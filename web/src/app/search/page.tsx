@@ -131,6 +131,8 @@ function SearchInner() {
   const [pageState, setPageState] = useState<"idle" | "busy" | "failed" | "limited">("idle");
   // Bumped on every change of the box, so a page that lands after the reader moved on is dropped.
   const asking = useRef(0);
+  // Set when More results, pressed and still focused, brings the partial rows: the button unmounts with them.
+  const focusPartial = useRef(false);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   // A rejected search is NOT the same as no results: without this flag every
@@ -208,13 +210,15 @@ function SearchInner() {
     };
   }, [q, router]);
 
-  async function loadMore() {
+  async function loadMore(e: React.MouseEvent<HTMLButtonElement>) {
+    const button = e.currentTarget;
     const asked = asking.current;
     if (pageState === "busy" || !nextBefore) return;
     setPageState("busy");
     try {
       const page = await searchEvents(resultsTerm, nextBefore, ASK_PARTIAL);
       if (asking.current !== asked) return;
+      focusPartial.current = page.partialIds.length > 0 && document.activeElement === button;
       setFound((held) => {
         const ids = new Set(held.items.map((i) => i.id));
         return {
@@ -222,7 +226,8 @@ function SearchInner() {
           items: [...held.items, ...page.items.filter((i) => !ids.has(i.id))],
           stories: mergeStories(held.stories, page.stories),
           nextBefore: page.nextBefore,
-          partialIds: [...held.partialIds, ...page.partialIds],
+          // Only rows this page added: a repeat of a held every-word row stays every-word.
+          partialIds: [...held.partialIds, ...page.partialIds.filter((id) => !ids.has(id))],
         };
       });
       setPageState("idle");
@@ -230,6 +235,15 @@ function SearchInner() {
       if (asking.current === asked) setPageState(e instanceof TooManySearches ? "limited" : "failed");
     }
   }
+
+  useEffect(() => {
+    if (!focusPartial.current) return;
+    focusPartial.current = false;
+    // SectionHead takes no tabIndex: the heading is made focusable here, only when it receives the focus.
+    const head = document.getElementById("partial-title");
+    head?.setAttribute("tabindex", "-1");
+    head?.focus();
+  }, [partialIds]);
 
   const term = q.trim();
   // ponytail: after Back only the first page is fetched again, so an offset past it clamps.
@@ -261,6 +275,10 @@ function SearchInner() {
   // With no every-word row at all the line below the head says so; a "0 results" head would sit over results.
   const count = settled && !noEvery ? counted(every.length, more && !ended) : null;
   const outlets = new Set(every.flatMap((i) => (i.outlets ?? []).map((o) => o.publisher)));
+  const statusText = loading ? "Searching…"
+    : settled && results.length > 0
+      ? `${every.length} ${every.length === 1 ? "result" : "results"} shown${some.length ? `, ${some.length} matching most of your words` : ""}`
+      : "";
   const strip = count ? `${count}${outlets.size ? ` · ${outlets.size} ${outlets.size === 1 ? "outlet" : "outlets"}` : ""}` : null;
 
   return (
@@ -338,7 +356,8 @@ function SearchInner() {
           </section>
         )}
         <section aria-label="Results" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
-          {loading && <p className="p-count py-6" role="status">Searching…</p>}
+          {/* Mounted from the start, its text changing: a live region that mounts already holding its text is often not read. */}
+          <p role="status" className={loading ? "p-count py-6" : "sr-only"}>{statusText}</p>
           {!loading && failed && (
             <Alert tone="error">{failed}</Alert>
           )}
@@ -351,14 +370,17 @@ function SearchInner() {
             <>
               <SectionHead id="records-title" title="Results" sub={strip ?? undefined} />
               <SectorStrip active={group} onPick={setGroup} allHref="/search" allLabel="All stories" />
-              {/* The strip hid every every-word row (partial rows may remain below); with none at all, every row. */}
-              {every.length === 0 && (everyAll > 0 || shown.length === 0) && (
-                <EmptyState title={<>None of the {everyAll || results.length} matches for &ldquo;{term}&rdquo; are in {navItem(group)?.name}.</>} />
+              {/* The strip hid every every-word row (partial rows may remain below them). */}
+              {everyAll > 0 && every.length === 0 && (
+                <EmptyState title={<>None of the {everyAll} matches for &ldquo;{term}&rdquo; are in {navItem(group)?.name}.</>} />
               )}
             </>
           )}
           {settled && noEvery && (
-            <p style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>No story has every word of &ldquo;{term}&rdquo;.</p>
+            <p style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>
+              No story has every word of &ldquo;{term}&rdquo;
+              {shown.length === 0 && <>; none of the {results.length} matching most of them are in {navItem(group)?.name}</>}.
+            </p>
           )}
           {every.length > 0 && (
             <ol className="p-print grid gap-2.5">
@@ -366,16 +388,6 @@ function SearchInner() {
                 b.story ? <StoryGroup key={`story-${b.story.slug}`} story={b.story} items={b.items} /> : <ChartRow key={b.item.id} item={b.item} primaryLang={primaryLang} />,
               )}
             </ol>
-          )}
-          {some.length > 0 && (
-            <section aria-labelledby="partial-title" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
-              <SectionHead id="partial-title" title={PARTIAL} sub={settled ? counted(some.length, false) : undefined} />
-              <ol className="p-print grid gap-2.5">
-                {someBlocks.map((b) =>
-                  b.story ? <StoryGroup key={`story-${b.story.slug}`} story={b.story} items={b.items} /> : <ChartRow key={b.item.id} item={b.item} primaryLang={primaryLang} />,
-                )}
-              </ol>
-            </section>
           )}
           {settled && nextBefore && !ended && (
             <div className="grid justify-items-start gap-2.5 pt-2">
@@ -387,15 +399,18 @@ function SearchInner() {
               </button>
             </div>
           )}
-          {/* Announces what a further page added; there from the first page, so a live region exists to change. */}
-          {settled && results.length > 0 && (
-            <p role="status" className="sr-only">
-              {some.length > 0
-                ? `${every.length} ${every.length === 1 ? "result" : "results"}, ${some.length} matching most of your words`
-                : `${shown.length} ${shown.length === 1 ? "result" : "results"} shown`}
-            </p>
-          )}
         </section>
+        {/* Beside Results, not inside it: its head is an h2 like Results' own. More results never shows with it. */}
+        {some.length > 0 && (
+          <section aria-labelledby="partial-title" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+            <SectionHead id="partial-title" title={PARTIAL} sub={settled ? counted(some.length, false) : undefined} />
+            <ol className="p-print grid gap-2.5">
+              {someBlocks.map((b) =>
+                b.story ? <StoryGroup key={`story-${b.story.slug}`} story={b.story} items={b.items} /> : <ChartRow key={b.item.id} item={b.item} primaryLang={primaryLang} />,
+              )}
+            </ol>
+          </section>
+        )}
       </div>
     </div>
   );

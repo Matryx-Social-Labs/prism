@@ -679,8 +679,8 @@ describe("Search — matches holding most of the words (T-037 phase 3d)", () => 
     expect(within(region()).queryByRole("link", { name: /Every word row/ })).toBeNull();
     expect(top.closest("ol")!.contains(row)).toBe(false);
     expect(top.compareDocumentPosition(region()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // Inside the Results landmark, each head counting its own rows.
-    expect(within(screen.getByRole("region", { name: "Results" })).getByRole("region", { name: LABEL })).toBeInTheDocument();
+    // Beside the Results landmark, not inside it under a head of the same level; each head counts its own rows.
+    expect(within(screen.getByRole("region", { name: "Results" })).queryByRole("region", { name: LABEL })).toBeNull();
     expect(screen.getAllByText("1 result")).toHaveLength(2);
     expect(within(region()).getByText("1 result")).toBeInTheDocument();
   });
@@ -787,7 +787,7 @@ describe("Search — matches holding most of the words (T-037 phase 3d)", () => 
     expect(screen.queryByText(/Nothing found for/)).toBeNull();
     // The line above says it: the Results head prints no "0 results" over a list of results.
     expect(screen.queryByText("0 results")).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent(/^0 results, 1 matching most of your words$/);
+    expect(screen.getByRole("status")).toHaveTextContent(/^0 results shown, 1 matching most of your words$/);
   });
 
   // The strip emptying the every-word list reads as it does with no partial rows: the subject holds none of them.
@@ -816,7 +816,9 @@ describe("Search — matches holding most of the words (T-037 phase 3d)", () => 
     await userEvent.type(input(), "freight");
     await screen.findByRole("region", { name: LABEL });
     await userEvent.click(screen.getByRole("button", { name: /Business & Markets/ }));
-    expect(screen.getByText(/None of the 2 matches for “freight” are in Business/)).toBeInTheDocument();
+    // One sentence, counting the rows it speaks of: there are no every-word matches to count.
+    expect(screen.getByText(/^No story has every word of “freight”; none of the 2 matching most of them are in Business/)).toBeInTheDocument();
+    expect(screen.queryByText(/None of the/)).toBeNull();
   });
 
   it("removes the region when the subject strip hides every partial row", async () => {
@@ -846,11 +848,71 @@ describe("Search — matches holding most of the words (T-037 phase 3d)", () => 
     expect(screen.queryByRole("region", { name: LABEL })).toBeNull();
   });
 
+  // A row the API repeats on a later page and lists there as partial was already held as an every-word row.
+  it("keeps a held every-word row where it is when a later page repeats it as partial", async () => {
+    searchEvents.mockImplementation((_q: string, before?: string) =>
+      Promise.resolve(before ? found([every, some], [], { partialIds: ["w1", "p1"] }) : found([every], [], { nextBefore: CURSOR })));
+    render(<SearchPage />);
+    await userEvent.type(input(), "freight");
+    await userEvent.click(await screen.findByRole("button", { name: "More results" }));
+    await screen.findByRole("region", { name: LABEL });
+    expect(within(region()).queryByRole("link", { name: /Every word row/ })).toBeNull();
+    expect(screen.getAllByText("1 result")).toHaveLength(2);
+    expect(screen.queryByText(/No story has every word/)).toBeNull();
+  });
+
+  // The button unmounts once partial rows arrive; its focus goes to their head, not to <body>.
+  it("moves the focus to the partial head when More results brings partial rows", async () => {
+    searchEvents.mockImplementation((_q: string, before?: string) =>
+      Promise.resolve(before ? found([some], [], { partialIds: ["p1"] }) : found([every], [], { nextBefore: CURSOR })));
+    render(<SearchPage />);
+    await userEvent.type(input(), "freight");
+    await userEvent.click(await screen.findByRole("button", { name: "More results" }));
+    await screen.findByRole("region", { name: LABEL });
+    await waitFor(() => expect(screen.getByRole("heading", { name: LABEL })).toHaveFocus());
+  });
+
+  it("leaves the focus in the box when the first page brings partial rows", async () => {
+    searchEvents.mockResolvedValue(found([every, some], [], { partialIds: ["p1"] }));
+    render(<SearchPage />);
+    await userEvent.type(input(), "freight");
+    await screen.findByRole("region", { name: LABEL });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(input()).toHaveFocus();
+  });
+
+  it("leaves the focus where the reader moved it while More results loaded", async () => {
+    let land: (v: SearchResult) => void = () => {};
+    searchEvents.mockImplementation((_q: string, before?: string) =>
+      before ? new Promise<SearchResult>((res) => { land = res; }) : Promise.resolve(found([every], [], { nextBefore: CURSOR })));
+    render(<SearchPage />);
+    await userEvent.type(input(), "freight");
+    await userEvent.click(await screen.findByRole("button", { name: "More results" }));
+    const link = screen.getByRole("link", { name: /Every word row/ });
+    link.focus();
+    land(found([some], [], { partialIds: ["p1"] }));
+    await screen.findByRole("region", { name: LABEL });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(link).toHaveFocus();
+  });
+
+  // A live region that mounts already holding its text is often not read; this one is there before the query.
+  it("keeps one status region mounted from the start and changes only its text", async () => {
+    searchEvents.mockResolvedValue(found([every, some], [], { partialIds: ["p1"] }));
+    render(<SearchPage />);
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent(/^$/);
+    await userEvent.type(input(), "freight");
+    await screen.findByRole("region", { name: LABEL });
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status).toHaveTextContent(/^1 result shown, 1 matching most of your words$/);
+  });
+
   it("announces both counts in plain words", async () => {
     searchEvents.mockResolvedValue(found([every, some, item({ id: "p2", title: "Another some row" })], [], { partialIds: ["p1", "p2"] }));
     render(<SearchPage />);
     await userEvent.type(input(), "freight");
     await screen.findByRole("region", { name: LABEL });
-    expect(screen.getByRole("status")).toHaveTextContent(/^1 result, 2 matching most of your words$/);
+    expect(screen.getByRole("status")).toHaveTextContent(/^1 result shown, 2 matching most of your words$/);
   });
 });
