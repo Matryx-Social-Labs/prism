@@ -510,9 +510,6 @@ class _Statements:
         self.seen.append((stmt, params or {}))
         return await self.s.execute(stmt, params or {})
 
-    def begin_nested(self):
-        return self.s.begin_nested()
-
 
 @pytest.mark.parametrize("more", ["", " dam breach"])
 async def test_search_never_has_to_read_every_record(more):
@@ -1203,6 +1200,44 @@ async def test_search_partial_lookup_out_of_time_returns_the_every_word_rows_and
             assert (await s.execute(text("SHOW statement_timeout"))).scalar() == "30s"
     finally:
         await _drop_events([every, partial])
+
+
+async def test_search_partial_lookup_whose_rollback_is_cancelled_leaves_the_transaction_usable(monkeypatch):
+    # The ROLLBACK TO that ends the partial lookup runs under the lookup's own short limit (the SET
+    # LOCAL holds until that rollback completes), so the limit can cancel the rollback too. That
+    # was reported as an ordinary timeout and left the request's transaction aborted: its next
+    # statement raised InFailedSQLTransactionError, a 500 (T-037 phase 3d, on production).
+    if not await _db_reachable():
+        pytest.skip("no database")
+    import asyncpg
+    from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+    from sqlalchemy.pool import NullPool
+
+    import api.queries.search as queries
+    from common.config import get_settings
+    from common.db import engine_url
+
+    real_prepare, cancelled = asyncpg.Connection.prepare, []
+
+    async def prepare(self, query, *a, **k):
+        if query.startswith("ROLLBACK TO SAVEPOINT") and not cancelled:
+            cancelled.append(query)
+            raise asyncpg.exceptions.QueryCanceledError("canceling statement due to statement timeout")
+        return await real_prepare(self, query, *a, **k)
+
+    monkeypatch.setattr(asyncpg.Connection, "prepare", prepare)
+    monkeypatch.setattr(queries, "SEARCH_PARTIAL_TIMEOUT", "20ms")
+    engine = create_async_engine(engine_url(get_settings().database_url), poolclass=NullPool)  # no cached rollback
+    w = [_letters() for _ in range(3)]
+    try:
+        async with AsyncSession(engine) as s:
+            await s.execute(text("SET LOCAL statement_timeout = '30s'"))
+            rows = await queries.search_rows(_Slow(s), " ".join(w), w, 10, partial=True)
+            assert cancelled, "the rollback was never cancelled: the test tested nothing"
+            assert list(rows) == [] and rows.partial_timed_out is True
+            assert (await s.execute(text("SHOW statement_timeout"))).scalar() == "30s"
+    finally:
+        await engine.dispose()
 
 
 async def test_search_partial_lookup_leaves_the_requests_time_limit_as_it_was():

@@ -206,18 +206,29 @@ def _some_words(kept: list[str]) -> str | None:
 
 async def _partial_page(db: AsyncSession, page, some: str, n: int, words: int):
     """page(some, n) under SEARCH_PARTIAL_TIMEOUT; out of time, None (and a warning)."""
+    await db.execute(text("SAVEPOINT search_partial"))  # a cancel aborts the savepoint, not the request
     try:
-        async with db.begin_nested() as nested:  # a cancel aborts the savepoint, not the request
-            await db.execute(text(f"SET LOCAL statement_timeout = '{SEARCH_PARTIAL_TIMEOUT}'"))
-            rows = await page(some, n)
-            # A RELEASE would keep the SET LOCAL for the rest of the request; a rollback undoes it.
-            await nested.rollback()
-            return rows
+        await db.execute(text(f"SET LOCAL statement_timeout = '{SEARCH_PARTIAL_TIMEOUT}'"))
+        return await page(some, n)
     except DBAPIError as exc:
         if not sqlstate_in_chain(exc, {QUERY_CANCELED}):
             raise
         logger.warning("search_partial_timed_out", words=words)
         return None
+    finally:
+        await _undo_partial_savepoint(db)
+
+
+async def _undo_partial_savepoint(db: AsyncSession) -> None:
+    """ROLLBACK TO the partial lookup's savepoint: it undoes the SET LOCAL (a RELEASE would keep it for
+    the rest of the request) and, after a timeout, the aborted state. It runs under that same short
+    limit, which can cancel it too; once more is a fresh timer on an already-prepared statement."""
+    try:
+        await db.execute(text("ROLLBACK TO SAVEPOINT search_partial"))
+    except DBAPIError as exc:
+        if not sqlstate_in_chain(exc, {QUERY_CANCELED}):
+            raise
+        await db.execute(text("ROLLBACK TO SAVEPOINT search_partial"))
 
 
 async def _story_groups(db: AsyncSession, rows) -> list[SearchStoryOut]:
