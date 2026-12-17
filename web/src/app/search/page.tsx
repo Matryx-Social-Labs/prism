@@ -42,6 +42,9 @@ const FIELD_ID = "search-q";
 const START = "Search every story by its headline, its summary and the people and organisations it names: a person, an organisation or a place.";
 const UNREACHABLE = "Search is unreachable right now: check your connection and try again.";
 const TOO_MANY = "Too many searches just now. Try again in a minute.";
+/** Ask for the records holding only some of the words, listed apart under PARTIAL (T-037 phase 3d). */
+const ASK_PARTIAL = true;
+const PARTIAL = "Matching only some of your words";
 
 type Block = { item: FeedItem; story?: undefined } | { story: SearchStory; items: FeedItem[]; item?: undefined };
 
@@ -82,8 +85,10 @@ function mergeStories(held: SearchStory[], next: SearchStory[]): SearchStory[] {
 }
 
 /** What one search holds: every page so far. */
-type Found = { items: FeedItem[]; stories: SearchStory[]; nextBefore: string | null; people: EntityRef[]; storyMatches: SearchStory[] };
-const NOTHING: Found = { items: [], stories: [], nextBefore: null, people: [], storyMatches: [] };
+type Found = { items: FeedItem[]; stories: SearchStory[]; nextBefore: string | null; people: EntityRef[]; storyMatches: SearchStory[]; partialIds: string[] };
+const NOTHING: Found = { items: [], stories: [], nextBefore: null, people: [], storyMatches: [], partialIds: [] };
+
+const counted = (n: number, more: boolean) => `${n}${more ? "+" : ""} ${n === 1 && !more ? "result" : "results"}`;
 
 function StoryGroup({ story, items }: { story: SearchStory; items: FeedItem[] }) {
   const verified = story.boundary_status === "verified";
@@ -119,7 +124,7 @@ function SearchInner() {
   const router = useRouter();
   const [q, setQ] = useState(params.get("q") ?? "");
   const [found, setFound] = useState<Found>(NOTHING);
-  const { items: results, stories, nextBefore, people } = found;
+  const { items: results, stories, nextBefore, people, partialIds } = found;
   // A page past the first: busy in place, or failed (or rate limited) and open to a retry.
   const [pageState, setPageState] = useState<"idle" | "busy" | "failed" | "limited">("idle");
   // Bumped on every change of the box, so a page that lands after the reader moved on is dropped.
@@ -179,7 +184,7 @@ function SearchInner() {
     let cancelled = false;
     const t = setTimeout(async () => {
       try {
-        const page = await searchEvents(term);
+        const page = await searchEvents(term, undefined, ASK_PARTIAL);
         if (cancelled) return;
         setFound(page);
         setResultsTerm(term);
@@ -206,7 +211,7 @@ function SearchInner() {
     if (pageState === "busy" || !nextBefore) return;
     setPageState("busy");
     try {
-      const page = await searchEvents(resultsTerm, nextBefore);
+      const page = await searchEvents(resultsTerm, nextBefore, ASK_PARTIAL);
       if (asking.current !== asked) return;
       setFound((held) => {
         const ids = new Set(held.items.map((i) => i.id));
@@ -215,6 +220,7 @@ function SearchInner() {
           items: [...held.items, ...page.items.filter((i) => !ids.has(i.id))],
           stories: mergeStories(held.stories, page.stories),
           nextBefore: page.nextBefore,
+          partialIds: [...held.partialIds, ...page.partialIds],
         };
       });
       setPageState("idle");
@@ -231,16 +237,25 @@ function SearchInner() {
   // order stands: re-sorted most-outlets-first, the exact record for a query
   // sank below broad stories that merely mention it (audit 2026-09-27).
   const shown = useMemo(() => results.filter((r) => underNav(group, r)), [results, group]);
-  const blocks = useMemo(() => searchBlocks(shown, stories), [shown, stories]);
+  // The partial rows are the tail of every page, so the two lists split cleanly; each is grouped on its own,
+  // so a story never pulls a partial row above its label.
+  const partial = useMemo(() => new Set(partialIds), [partialIds]);
+  const every = useMemo(() => shown.filter((r) => !partial.has(r.id)), [shown, partial]);
+  const some = useMemo(() => shown.filter((r) => partial.has(r.id)), [shown, partial]);
+  const blocks = useMemo(() => searchBlocks(every, stories), [every, stories]);
+  const someBlocks = useMemo(() => searchBlocks(some, stories), [some, stories]);
+  // Unfiltered: the strip emptying the list is not "no story has every word".
+  const noEvery = results.length > 0 && results.every((r) => partial.has(r.id));
   // Stories found by their own name, as served: the API leaves out the first page's groups, and one a later
   // page groups stays here rather than move above the reader.
   const { storyMatches } = found;
   const anything = results.length > 0 || people.length > 0 || storyMatches.length > 0;
   const settled = searched && !loading && !failed;
 
-  const more = !group && nextBefore ? "+" : "";
-  const count = searched && !loading && !failed ? `${shown.length}${more} ${shown.length === 1 && !more ? "result" : "results"}` : null;
-  const outlets = new Set(shown.flatMap((i) => (i.outlets ?? []).map((o) => o.publisher)));
+  const more = !group && Boolean(nextBefore);
+  // Once a partial row has arrived, every every-word row has.
+  const count = settled ? counted(every.length, more && partialIds.length === 0) : null;
+  const outlets = new Set(every.flatMap((i) => (i.outlets ?? []).map((o) => o.publisher)));
   const strip = count ? `${count}${outlets.size ? ` · ${outlets.size} ${outlets.size === 1 ? "outlet" : "outlets"}` : ""}` : null;
 
   return (
@@ -336,12 +351,25 @@ function SearchInner() {
               )}
             </>
           )}
-          {shown.length > 0 && (
+          {settled && noEvery && (
+            <p style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>No story has every word of &ldquo;{term}&rdquo;.</p>
+          )}
+          {every.length > 0 && (
             <ol className="p-print grid gap-2.5">
               {blocks.map((b) =>
                 b.story ? <StoryGroup key={`story-${b.story.slug}`} story={b.story} items={b.items} /> : <ChartRow key={b.item.id} item={b.item} primaryLang={primaryLang} />,
               )}
             </ol>
+          )}
+          {some.length > 0 && (
+            <section aria-labelledby="partial-title" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+              <SectionHead id="partial-title" title={PARTIAL} sub={settled ? counted(some.length, more) : undefined} />
+              <ol className="p-print grid gap-2.5">
+                {someBlocks.map((b) =>
+                  b.story ? <StoryGroup key={`story-${b.story.slug}`} story={b.story} items={b.items} /> : <ChartRow key={b.item.id} item={b.item} primaryLang={primaryLang} />,
+                )}
+              </ol>
+            </section>
           )}
           {settled && nextBefore && (
             <div className="grid justify-items-start gap-2.5 pt-2">
@@ -355,7 +383,11 @@ function SearchInner() {
           )}
           {/* Announces what a further page added; there from the first page, so a live region exists to change. */}
           {settled && results.length > 0 && (
-            <p role="status" className="sr-only">{shown.length} {shown.length === 1 ? "result" : "results"} shown</p>
+            <p role="status" className="sr-only">
+              {some.length > 0
+                ? `${every.length} ${every.length === 1 ? "result" : "results"}, ${some.length} matching only some of your words`
+                : `${shown.length} ${shown.length === 1 ? "result" : "results"} shown`}
+            </p>
           )}
         </section>
       </div>
