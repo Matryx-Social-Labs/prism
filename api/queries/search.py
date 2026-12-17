@@ -237,9 +237,13 @@ async def _undo_savepoint(db: AsyncSession) -> None:
     trip before Execute counts against it (a cancelled rollback left the request's transaction aborted,
     a 500). A failure here raises (a 57014 is get_db's 503)."""
     raw = await (await db.connection()).get_raw_connection()
-    began = time.perf_counter()
-    await raw.driver_connection.execute("ROLLBACK TO SAVEPOINT under_limit")
-    mark("sql ROLLBACK TO SAVEPOINT under_limit", began)  # past SQLAlchemy, so past its listeners
+    began = time.perf_counter()  # sent past SQLAlchemy, so past request_trace's listeners: marked here
+    try:
+        await raw.driver_connection.execute("ROLLBACK TO SAVEPOINT under_limit")
+    except Exception:
+        mark("sql! ROLLBACK TO SAVEPOINT under_limit", began)
+        raise
+    mark("sql ROLLBACK TO SAVEPOINT under_limit", began)
 
 
 async def _story_groups(db: AsyncSession, rows) -> list[SearchStoryOut]:

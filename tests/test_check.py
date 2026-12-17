@@ -251,11 +251,12 @@ async def test_a_text_check_gives_the_request_its_own_limit_back_and_survives_a_
     import asyncio
 
     import asyncpg
+    from sqlalchemy.exc import DBAPIError
     from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
     from sqlalchemy.pool import NullPool
 
     from common.config import get_settings
-    from common.db import engine_url
+    from common.db import QUERY_CANCELED, engine_url, sqlstate_in_chain
 
     real_prepare = asyncpg.Connection.prepare
 
@@ -271,6 +272,12 @@ async def test_a_text_check_gives_the_request_its_own_limit_back_and_survives_a_
         eid = await _seed(tag, f"Quorvant{tag} pledges laptops", f"https://news.example/{tag}/s")
         monkeypatch.setattr(asyncpg.Connection, "prepare", prepare)
         monkeypatch.setattr(search_route, "CHECK_TEXT_TIMEOUT", "500ms")  # roomy for the lookup itself
+        async with AsyncSession(engine) as s:  # the harness reproduces the server-side cancel of a prepared RELEASE
+            await s.execute(text("SAVEPOINT probe"))
+            await s.execute(text(f"SET LOCAL statement_timeout = '{search_route.CHECK_TEXT_TIMEOUT}'"))
+            with pytest.raises(DBAPIError) as cancelled:
+                await s.execute(text("RELEASE SAVEPOINT probe"))
+            assert sqlstate_in_chain(cancelled.value, {QUERY_CANCELED}), "the harness tested nothing"
         async with AsyncSession(engine) as s:
             await s.execute(text("SET LOCAL statement_timeout = '30s'"))
             row = await search_route._by_words(s, f"Quorvant{tag} pledges laptops")

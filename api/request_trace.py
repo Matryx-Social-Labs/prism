@@ -48,14 +48,19 @@ def _statement_began(conn, cursor, statement, parameters, context, executemany) 
 
 @event.listens_for(Engine, "after_cursor_execute")
 def _statement_ended(conn, cursor, statement, parameters, context, executemany) -> None:
-    began = conn.info.pop(_BEGAN, None)
-    if began is not None:
-        mark(f"sql {_sql(statement)}", began)
+    if _steps.get() is not None:
+        began = conn.info.pop(_BEGAN, None)
+        if began is not None:
+            mark(f"sql {_sql(statement)}", began)
 
 
 @event.listens_for(Engine, "handle_error")
 def _statement_failed(ctx) -> None:
-    began = ctx.connection.info.pop(_BEGAN, None) if ctx.connection is not None else None
+    # Untraced: never touch the connection. Invalidated: .info would try to reconnect inside the error handler.
+    conn = ctx.connection
+    if _steps.get() is None or conn is None or conn.invalidated:
+        return
+    began = conn.info.pop(_BEGAN, None)
     if began is not None and ctx.statement is not None:
         mark(f"sql! {_sql(ctx.statement)}", began)
 
