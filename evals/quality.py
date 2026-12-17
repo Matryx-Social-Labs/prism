@@ -5,11 +5,14 @@ an environment override is what gets scored.
     uv run python -m evals.quality [--baseline evals/baseline.json] [--write-baseline PATH]
 
 --baseline exits 1 when a gated row's (k, n) or threshold differs from the file: the
-label sets are fixed, so a difference is a threshold or label change (live code: later T-019). Comparing (k, n) and
+label sets are fixed, so a difference is a threshold or label change. Comparing (k, n) and
 not "the lower bound did not fall" also catches a stricter threshold that shrinks n; the
 threshold catches a looser one when no label sits between the old and new value.
 Rows marked "not gated" are printed only: a constant, silver (model) labels, or what
 production stores (datasets/prod_snapshot.jsonl, written by `python -m evals.snapshot`).
+The band rows (T-019 phase 2c) replay the judges' frozen scores on the band label sets, which a
+model labelled: their gate is change detection on (k, n) and the range, never trust in the labels.
+A "does not hold" or "not enough labels" verdict prints; it never exits 1.
 """
 
 from __future__ import annotations
@@ -46,7 +49,7 @@ CLIPS = "clip candidate floor"
 BAND = "band escalation"
 
 
-def wilson_lower(k: int, n: int) -> float | None:
+def wilson_lower(k: float, n: float) -> float | None:
     if n == 0:
         return None
     p, z2 = k / n, Z * Z
@@ -187,7 +190,7 @@ def _snapshot() -> tuple[str, dict[str, list[dict]]]:
     taken = next((r["taken"] for r in snap if r["kind"] == "meta"), None)
     if taken is None:
         raise SystemExit(f"evals.quality: {PROD_SNAPSHOT} has no meta row, so its date is unknown")
-    kinds = {kind: [r for r in snap if r["kind"] == kind] for kind in ("pair", "cluster", "clip")}
+    kinds = {kind: [r for r in snap if r["kind"] == kind] for kind in ("pair", "cluster", "clip", "band_cell")}
     if not any(kinds.values()):
         raise SystemExit(
             f"evals.quality: {PROD_SNAPSHOT} has no pair, cluster or clip rows; run {SNAPSHOT_CMD}"
@@ -231,7 +234,123 @@ def stored_notes() -> list[str]:
     ]
 
 
+# Band rows (T-019 phase 2c, .context/T-019-p2c-rules.md): precision INSIDE [lo, hi) on the band
+# label sets, each band weighted by its share of the set's population over its decided items (A1).
+HOLD = 0.95  # a gated band row holds only at a Wilson lower bound of at least this (A3)
+SAME, SAME_OR_LATER = ("same",), ("same", "follow_up")
+DECIDED = SAME_OR_LATER + ("different",)
+PROXY = "proxy label"  # A7: a record is shown by its founding report, a story by label, scope and hero
+
+
+def _edge(setting: str, value: float, set_: str, cells: list[dict]) -> float:
+    """A threshold the cells can score: on the 0.05 grid, at or above the set's lowest label, below its top (R4)."""
+    low, top = min(c["lo"] for c in cells), max(c["hi"] for c in cells)
+    if abs(value * 20 - round(value * 20)) > 1e-9 or not low <= round(value, 2) < top:
+        raise SystemExit(
+            f"evals.quality: {setting} = {value:g} cannot be scored on {set_}: its labels are 0.05 cells"
+            f" from {low:.2f} to {top:.2f}"
+        )
+    return round(value, 2)
+
+
+def _regions(cells: list[dict]) -> list[tuple]:
+    """(set, lo, hi, gated, note) of every band row (R10), each edge checked against its set."""
+    s, on = get_settings(), {c["set"] for c in cells}
+    # = correlation.merge._floor() unless MERGE_MIN is set (see _merge_judge)
+    verify, merge, story, running, escalate = (
+        ("prism_event_verify_min", s.prism_event_verify_min), ("prism_event_verify_min", s.prism_event_verify_min),
+        ("prism_story_min", s.prism_story_min), ("prism_story_running_min", s.prism_story_running_min),
+        ("prism_event_escalate_floor", s.prism_event_escalate_floor))
+    plan = [
+        ("gist_floor", verify, None, True, ""),
+        ("merge_band", merge, None, True, f"one order, {PROXY}"),
+        ("merge_band", None, merge, False, f"one order, {PROXY}"),
+        ("story_band", story, None, True, PROXY),
+        ("story_band", running, story, False, f"{PROXY}, accepted for running stories only; sample not split"),
+        ("story_band", None, running, False, PROXY),
+        ("attach_band", escalate, None, False, "first reading, not the attach"),
+        ("attach_band", None, escalate, False, "first reading, not the attach"),
+    ]
+    out = []
+    for set_, lo, hi, gated, note in (p for p in plan if p[0] in on):
+        mine = [c for c in cells if c["set"] == set_]
+        edge = [None if e is None else _edge(*e, set_, mine) for e in (lo, hi)]
+        out.append((set_, edge[0] if lo is not None else min(c["lo"] for c in mine),
+                    edge[1] if hi is not None else max(c["hi"] for c in mine), gated, note))
+    return out
+
+
+def _band_row(cells: list[dict], set_: str, lo: float, hi: float, right: tuple, gated: bool, note: str) -> dict:
+    mine = [c for c in cells if c["set"] == set_]
+    decided = Counter()
+    for c in mine:
+        decided[c["band"]] += sum(c[o] for o in DECIDED)
+    inside = [c for c in mine if lo <= c["lo"] < hi]
+    weighted = [(c["share"] / decided[c["band"]] if decided[c["band"]] else 0.0, c) for c in inside]
+    sw = sum(w * sum(c[o] for o in DECIDED) for w, c in weighted)
+    sw2 = sum(w * w * sum(c[o] for o in DECIDED) for w, c in weighted)
+    rate = sum(w * sum(c[o] for o in right) for w, c in weighted) / sw if sw else 0.0
+    n_eff = sw * sw / sw2 if sw2 else 0.0  # Kish
+    lower = wilson_lower(rate * n_eff, n_eff) if n_eff else None
+    bare = {c["band"] for c in inside} - {c["band"] for c in inside if sum(c[o] for o in DECIDED)}
+    short = bool(bare) or not n_eff or wilson_lower(n_eff, n_eff) < HOLD
+    reading = "" if right == SAME or set_ == "story_band" else " +follow_up"
+    gated = gated and not reading
+    audited = f"audited {sum(c['audited'] for c in inside)} of {sum(c['drawn'] for c in inside)}"
+    audit = audited if any(c["audited"] for c in mine) else "unaudited"  # A5: never both
+    verdict = "not enough labels" if short else ("holds" if lower >= HOLD else "does not hold") if gated else "printed only"
+    return {
+        "decision": set_ + reading, "threshold": f"{lo:.2f}-{hi:.2f}",
+        "labels": f"[{lo:.2f},{hi:.2f}) {note + ', ' if note else ''}model-labelled, {audit}",
+        "k": sum(c[o] for c in inside for o in right), "n": sum(sum(c[o] for o in DECIDED) for c in inside),
+        "rate": rate, "n_eff": n_eff, "lower": lower, "verdict": verdict, "gated": gated,
+        "unsure": sum(c["unsure"] for c in inside), "skipped": sum(c["skipped"] for c in inside),
+    }
+
+
+def _band_rows(cells: list[dict]) -> list[dict]:
+    return [
+        _band_row(cells, set_, lo, hi, right, gated, note)
+        for set_, lo, hi, gated, note in _regions(cells)
+        for right in ((SAME_OR_LATER,) if set_ == "story_band" else (SAME, SAME_OR_LATER))
+    ]
+
+
+CELL_KEYS = {"set", "lo", "hi", "band", "share", "drawn", "same", "follow_up", "different", "unsure", "skipped", "audited"}
+
+
+def band_rows() -> list[dict]:
+    cells = _snapshot()[1]["band_cell"]
+    for c in cells:
+        if CELL_KEYS - c.keys():
+            raise SystemExit(
+                f"evals.quality: a band_cell row lacks {', '.join(sorted(CELL_KEYS - c.keys()))}: rerun evals.snapshot"
+                f" ({SNAPSHOT_CMD})"
+            )
+    return _band_rows(cells)
+
+
+BAND_HEADER = (
+    f"{'band label sets':<24} {'range':>9} {'k':>4} {'n':>4} {'k/n wtd':>9} {'wilson95':>8} {'n eff':>6}"
+    "  left out  verdict, gate  labels"
+)
+
+
+def _band_line(r: dict) -> str:
+    counts = r["n_eff"] < SMALL_N
+    fig = f"{r['k']} of {r['n']}" if counts else f"{r['rate']:.3f}"
+    lb = "-" if counts or r["lower"] is None else f"{r['lower']:.3f}"
+    verdict = f"{r['verdict']}, " if r["verdict"] else ""
+    return (
+        f"{r['decision']:<24} {r['threshold']:>9} {r['k']:>4} {r['n']:>4} {fig:>9} {lb:>8} {r['n_eff']:>6.1f}"
+        f"  {r['unsure']} unsure {r['skipped']} skipped  {verdict}{'gated' if r['gated'] else 'not gated'}"
+        f"  {r['labels']}"
+    )
+
+
 def _line(r: dict) -> str:
+    if "n_eff" in r:
+        return _band_line(r)
     counts = r["n"] < SMALL_N or r["k"] == 0  # "0 of n" says more than "0.000 0.000"
     lb = None if counts or not r.get("wilson", True) else wilson_lower(r["k"], r["n"])
     p = f"{r['k']} of {r['n']}" if counts else f"{r['k'] / r['n']:.3f}"
@@ -263,13 +382,18 @@ def main(argv: list[str] | None = None) -> int:
     io.add_argument("--baseline", type=pathlib.Path)
     io.add_argument("--write-baseline", type=pathlib.Path)
     args = ap.parse_args(argv)
-    current = rows() + stored_rows()
+    current, bands = rows() + stored_rows(), band_rows()
     print(
         f"{'decision':<24} {'labels':<{LABELS_W}} {'threshold':>9} {'k':>4} {'n':>4} {'k/n':>9} {'wilson95':>8}  gate"
     )
     for r in current:
         print(_line(r))
+    if bands:
+        print(f"\n{BAND_HEADER}")
+        for r in bands:
+            print(_line(r))
     print("\n".join(stored_notes()))
+    current = current + bands
     if args.write_baseline:
         args.write_baseline.write_text(json.dumps(_gated(current), indent=2) + "\n")
     return compare(current, json.loads(args.baseline.read_text())) if args.baseline else 0

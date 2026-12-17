@@ -3,5 +3,20 @@
     "k": 23,
     "n": 53,
     "threshold": "0.84"
+  },
+  "gist_floor": {
+    "k": 99,
+    "n": 100,
+    "threshold": "0.85-0.95"
+  },
+  "merge_band": {
+    "k": 37,
+    "n": 40,
+    "threshold": "0.85-0.95"
+  },
+  "story_band": {
+    "k": 20,
+    "n": 31,
+    "threshold": "0.70-0.85"
   }
 }

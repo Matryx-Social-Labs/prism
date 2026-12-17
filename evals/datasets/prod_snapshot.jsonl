@@ -1,4 +1,4 @@
-{"kind": "meta", "taken": "2026-12-14", "alive": {"gold_pairs": {"asked": 449, "found": 447}, "batch3": {"asked": 356, "found": 356}, "silver": {"asked": 238, "found": 237}, "gold_labels": {"asked": 171, "found": 170}, "gold_clips": {"asked": 48, "found": 48}}}
+{"kind": "meta", "taken": "2026-12-17", "alive": {"gold_pairs": {"asked": 449, "found": 447}, "batch3": {"asked": 356, "found": 356}, "silver": {"asked": 238, "found": 237}, "gold_labels": {"asked": 171, "found": 170}, "gold_clips": {"asked": 48, "found": 48}}, "bands": {"attach_band": 200, "gist_floor": 100, "merge_band": 100, "story_band": 100}, "bands_unresolved": 0}
 {"kind": "pair", "set": "batch3", "a": "015ec7b9-dbe7-4d51-8587-8859d81592e0", "b": "4dfcf699-851d-4d35-bfc3-39021a8d4ace", "label": false, "together": false, "merge_noul": null}
 {"kind": "pair", "set": "batch3", "a": "01d0e492-63b0-480a-b706-1e4e03f581a5", "b": "705d1532-a25d-44d7-af8f-b020f3e4f75d", "label": false, "together": false, "merge_noul": null}
 {"kind": "pair", "set": "batch3", "a": "01d0e492-63b0-480a-b706-1e4e03f581a5", "b": "c3569f35-c215-46f8-8063-c02207d53ad6", "label": false, "together": false, "merge_noul": null}
@@ -485,12 +485,12 @@
 {"kind": "pair", "set": "gold_pairs", "a": "9584aee9-5f6a-4972-bcfb-c6942ea5c960", "b": "8d42dc86-58fd-4521-b5b3-f8a6ca0cd343", "label": true, "together": true, "merge_noul": null}
 {"kind": "pair", "set": "gold_pairs", "a": "9584aee9-5f6a-4972-bcfb-c6942ea5c960", "b": "e4fb0127-ed6e-49bc-ac4c-558e05b5a9b1", "label": false, "together": false, "merge_noul": null}
 {"kind": "pair", "set": "gold_pairs", "a": "9584aee9-5f6a-4972-bcfb-c6942ea5c960", "b": "f2ff1e70-bd14-4eef-9e54-7e0d7014035a", "label": false, "together": false, "merge_noul": null}
-{"kind": "pair", "set": "gold_pairs", "a": "9815cfed-6373-4ffc-b3c0-777cde47787d", "b": "0f636310-16cc-4f3a-b450-b78b9c28710e", "label": true, "together": true, "merge_noul": null}
+{"kind": "pair", "set": "gold_pairs", "a": "9815cfed-6373-4ffc-b3c0-777cde47787d", "b": "0f636310-16cc-4f3a-b450-b78b9c28710e", "label": true, "together": false, "merge_noul": 0.01}
 {"kind": "pair", "set": "gold_pairs", "a": "9815cfed-6373-4ffc-b3c0-777cde47787d", "b": "2d64f477-9edc-49ae-8c21-d2618db912b2", "label": false, "together": false, "merge_noul": null}
 {"kind": "pair", "set": "gold_pairs", "a": "9815cfed-6373-4ffc-b3c0-777cde47787d", "b": "6ead88ea-8c48-4fda-a6d8-68ca68778a32", "label": false, "together": false, "merge_noul": null}
 {"kind": "pair", "set": "gold_pairs", "a": "9815cfed-6373-4ffc-b3c0-777cde47787d", "b": "78425d11-7b87-49ee-a45a-2f24e51beb2e", "label": false, "together": false, "merge_noul": null}
-{"kind": "pair", "set": "gold_pairs", "a": "9815cfed-6373-4ffc-b3c0-777cde47787d", "b": "8ac1c4bb-a85a-4987-84d9-97c9f6b5b43c", "label": true, "together": true, "merge_noul": null}
-{"kind": "pair", "set": "gold_pairs", "a": "9815cfed-6373-4ffc-b3c0-777cde47787d", "b": "a3a61129-ecbf-4472-b229-293b5ec67a37", "label": true, "together": true, "merge_noul": null}
+{"kind": "pair", "set": "gold_pairs", "a": "9815cfed-6373-4ffc-b3c0-777cde47787d", "b": "8ac1c4bb-a85a-4987-84d9-97c9f6b5b43c", "label": true, "together": false, "merge_noul": 0.01}
+{"kind": "pair", "set": "gold_pairs", "a": "9815cfed-6373-4ffc-b3c0-777cde47787d", "b": "a3a61129-ecbf-4472-b229-293b5ec67a37", "label": true, "together": false, "merge_noul": 0.01}
 {"kind": "pair", "set": "gold_pairs", "a": "9815cfed-6373-4ffc-b3c0-777cde47787d", "b": "e0620cbf-066d-437e-9f94-e9d357a425b6", "label": true, "together": true, "merge_noul": null}
 {"kind": "pair", "set": "gold_pairs", "a": "9815cfed-6373-4ffc-b3c0-777cde47787d", "b": "e867125b-f7d4-43e9-a876-3a54c29840ab", "label": false, "together": false, "merge_noul": null}
 {"kind": "pair", "set": "gold_pairs", "a": "9c3d44df-a4b6-4321-959a-77252d488803", "b": "07ce4336-8a7b-4200-ba09-0c6ab45b137c", "label": true, "together": false, "merge_noul": null}
@@ -804,7 +804,7 @@
 {"kind": "cluster", "article": "10872948-66af-436a-b4b6-36728ed1fca7", "label": "assam-floods", "event": "92763a3c-fc95-4028-8670-987a9d875a46"}
 {"kind": "cluster", "article": "111883b1-30bc-453e-8553-b5acf3f7b0b9", "label": "e20-town-hall", "event": "226a3dfa-d9c2-436f-84c5-5d2c20ed0152"}
 {"kind": "cluster", "article": "18b06660-baaa-46eb-aa97-365c708860bf", "label": "mgu-poster-row", "event": "6c31846c-5155-440f-815d-1436814154af"}
-{"kind": "cluster", "article": "1909b62c-5479-44a3-979e-e65893bdf37f", "label": "assam-floods", "event": "92763a3c-fc95-4028-8670-987a9d875a46"}
+{"kind": "cluster", "article": "1909b62c-5479-44a3-979e-e65893bdf37f", "label": "assam-floods", "event": "3aa363d3-59b4-44f6-8041-3a0df3afd3cb"}
 {"kind": "cluster", "article": "19238d48-b51b-4b88-a494-a2357a9cdd3c", "label": "rahul-meets-irfan", "event": "37bd8b81-1e54-4088-8494-31022275737e"}
 {"kind": "cluster", "article": "1977b6bc-0a36-4ec0-a65f-befd05e6d046", "label": "cauvery-cwrc-order", "event": "252db0aa-2a51-4620-8475-73ad6af3f296"}
 {"kind": "cluster", "article": "19abae8a-3f0b-441e-a77b-a3ca1c840f02", "label": "anti-leak-bill", "event": "b86b4764-0b19-4611-9d23-8c2714adf8a0"}
@@ -1017,3 +1017,24 @@
 {"kind": "clip", "event": "f8c39893-3851-4bf6-a3d3-854186265cd3", "window": "dd168dce-4c8c-457f-9b63-42ef73daa999", "label": "y", "verdict": "event"}
 {"kind": "clip", "event": "f97da34b-86a0-4caf-8df8-0a83aa002288", "window": "d475ccbf-4873-476d-9b77-d50eb81ef68b", "label": "n", "verdict": null}
 {"kind": "clip", "event": "fd3ee520-88ae-4ca2-bc7b-d52f177e81dc", "window": "8a779fa2-b822-41c9-b2de-b980b943c80b", "label": "n", "verdict": null}
+{"kind": "band_cell", "set": "attach_band", "lo": 0.55, "hi": 0.6, "band": "0.55-0.60", "share": 0.15, "drawn": 34, "same": 27, "follow_up": 4, "different": 1, "unsure": 2, "skipped": 0, "audited": 0}
+{"kind": "band_cell", "set": "attach_band", "lo": 0.6, "hi": 0.65, "band": "0.60-0.65", "share": 0.147, "drawn": 34, "same": 28, "follow_up": 3, "different": 2, "unsure": 1, "skipped": 0, "audited": 0}
+{"kind": "band_cell", "set": "attach_band", "lo": 0.65, "hi": 0.7, "band": "0.65-0.70", "share": 0.151, "drawn": 33, "same": 29, "follow_up": 2, "different": 1, "unsure": 1, "skipped": 0, "audited": 0}
+{"kind": "band_cell", "set": "attach_band", "lo": 0.7, "hi": 0.75, "band": "0.70-0.75", "share": 0.165, "drawn": 33, "same": 29, "follow_up": 1, "different": 3, "unsure": 0, "skipped": 0, "audited": 0}
+{"kind": "band_cell", "set": "attach_band", "lo": 0.75, "hi": 0.8, "band": "0.75-0.80", "share": 0.182, "drawn": 33, "same": 32, "follow_up": 1, "different": 0, "unsure": 0, "skipped": 0, "audited": 0}
+{"kind": "band_cell", "set": "attach_band", "lo": 0.8, "hi": 0.85, "band": "0.80-0.85", "share": 0.206, "drawn": 33, "same": 32, "follow_up": 1, "different": 0, "unsure": 0, "skipped": 0, "audited": 0}
+{"kind": "band_cell", "set": "gist_floor", "lo": 0.85, "hi": 0.9, "band": "0.85-0.90", "share": 0.437, "drawn": 50, "same": 50, "follow_up": 0, "different": 0, "unsure": 0, "skipped": 0, "audited": 0}
+{"kind": "band_cell", "set": "gist_floor", "lo": 0.9, "hi": 0.95, "band": "0.90-0.95", "share": 0.563, "drawn": 50, "same": 49, "follow_up": 1, "different": 0, "unsure": 0, "skipped": 0, "audited": 0}
+{"kind": "band_cell", "set": "merge_band", "lo": 0.7, "hi": 0.75, "band": "0.70-0.75", "share": 0.335, "drawn": 20, "same": 16, "follow_up": 2, "different": 1, "unsure": 1, "skipped": 0, "audited": 0}
+{"kind": "band_cell", "set": "merge_band", "lo": 0.75, "hi": 0.8, "band": "0.75-0.80", "share": 0.266, "drawn": 20, "same": 16, "follow_up": 3, "different": 0, "unsure": 1, "skipped": 0, "audited": 0}
+{"kind": "band_cell", "set": "merge_band", "lo": 0.8, "hi": 0.85, "band": "0.80-0.85", "share": 0.191, "drawn": 20, "same": 18, "follow_up": 1, "different": 0, "unsure": 1, "skipped": 0, "audited": 0}
+{"kind": "band_cell", "set": "merge_band", "lo": 0.85, "hi": 0.9, "band": "0.85-0.90", "share": 0.122, "drawn": 20, "same": 17, "follow_up": 1, "different": 2, "unsure": 0, "skipped": 0, "audited": 0}
+{"kind": "band_cell", "set": "merge_band", "lo": 0.9, "hi": 0.95, "band": "0.90-0.95", "share": 0.086, "drawn": 20, "same": 20, "follow_up": 0, "different": 0, "unsure": 0, "skipped": 0, "audited": 0}
+{"kind": "band_cell", "set": "story_band", "lo": 0.45, "hi": 0.5, "band": "0.45-0.55", "share": 0.272, "drawn": 12, "same": 0, "follow_up": 3, "different": 9, "unsure": 0, "skipped": 0, "audited": 0}
+{"kind": "band_cell", "set": "story_band", "lo": 0.5, "hi": 0.55, "band": "0.45-0.55", "share": 0.272, "drawn": 13, "same": 1, "follow_up": 1, "different": 10, "unsure": 1, "skipped": 0, "audited": 0}
+{"kind": "band_cell", "set": "story_band", "lo": 0.55, "hi": 0.6, "band": "0.55-0.65", "share": 0.24, "drawn": 13, "same": 2, "follow_up": 0, "different": 10, "unsure": 1, "skipped": 0, "audited": 0}
+{"kind": "band_cell", "set": "story_band", "lo": 0.6, "hi": 0.65, "band": "0.55-0.65", "share": 0.24, "drawn": 12, "same": 2, "follow_up": 2, "different": 8, "unsure": 0, "skipped": 0, "audited": 0}
+{"kind": "band_cell", "set": "story_band", "lo": 0.65, "hi": 0.7, "band": "0.65-0.75", "share": 0.221, "drawn": 17, "same": 1, "follow_up": 7, "different": 8, "unsure": 1, "skipped": 0, "audited": 0}
+{"kind": "band_cell", "set": "story_band", "lo": 0.7, "hi": 0.75, "band": "0.65-0.75", "share": 0.221, "drawn": 8, "same": 2, "follow_up": 2, "different": 4, "unsure": 0, "skipped": 0, "audited": 0}
+{"kind": "band_cell", "set": "story_band", "lo": 0.75, "hi": 0.8, "band": "0.75-0.85", "share": 0.268, "drawn": 10, "same": 2, "follow_up": 5, "different": 2, "unsure": 1, "skipped": 0, "audited": 0}
+{"kind": "band_cell", "set": "story_band", "lo": 0.8, "hi": 0.85, "band": "0.75-0.85", "share": 0.268, "drawn": 15, "same": 5, "follow_up": 4, "different": 5, "unsure": 1, "skipped": 0, "audited": 0}
