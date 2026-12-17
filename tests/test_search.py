@@ -497,8 +497,8 @@ class _Statements:
 async def test_search_never_has_to_read_every_record(more):
     # A plan on a test database of a few hundred rows prefers a sequential scan whatever
     # exists, so the planner is told not to: what is left says whether an index CAN serve
-    # each lookup. The one-OR statement still scanned `events` here. (The cast lookup is not
-    # asserted: at this size the planner reaches entities from either side.)
+    # each lookup. The one-OR statement still scanned `events` here. Nor may it walk the
+    # documents by their primary key, which reads every one of them just the same.
     if not await _db_reachable():
         pytest.skip("no database")
     from api.queries.search import search_rows
@@ -511,11 +511,10 @@ async def test_search_never_has_to_read_every_record(more):
         assert len(statements) == 2, "nothing in the title: the first tier, then every place a word may sit"
         stmt, params = statements[-1]
         await s.execute(text("SET LOCAL enable_seqscan = off"))
+        await s.execute(text("SET LOCAL enable_indexscan = off"))
         plan = "\n".join(r[0] for r in await s.execute(text(f"EXPLAIN {stmt.text}"), params))
-    assert "Seq Scan on events" not in plan, plan
-    for word in q.split():
-        assert f"Index Cond: (title ~~* '%{word}%'::text)" in plan, plan
-        assert f"Index Cond: (summary ~~* '%{word}%'::text)" in plan, plan
+    assert "Seq Scan on event" not in plan, plan
+    assert "Bitmap Index Scan on ix_event_search_doc_trgm" in plan, plan
 
 
 async def test_search_fills_a_page_from_title_matches_alone_in_one_statement():
@@ -551,6 +550,33 @@ async def test_search_fills_a_page_from_title_matches_alone_in_one_statement():
     finally:
         async with session_scope() as s:
             await s.execute(text("DELETE FROM events WHERE id = ANY(:ids)"), {"ids": ids})
+
+
+async def test_search_does_not_match_member_headlines_yet_nor_a_phrase_across_two_parts():
+    # The document also holds the member headlines (phase 3c will match them); until then a
+    # word found only there is no match, and it lifts no rank. The parts are a line apart, so
+    # a title's last word and the summary's first are two words found, never the phrase.
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from api.queries.search import search_rows
+
+    tag = uuid.uuid4().hex[:8]
+    headline_only = await _seed("A quiet day", "x", "civic")
+    both = await _seed("Markets close", f"Mirvan{tag} is watched", "civic")
+    across = await _seed(f"Rain at Orlak{tag}", f"Pevin{tag} is watched", "civic")
+    try:
+        async with session_scope() as s:
+            await s.execute(
+                text("UPDATE events SET projection = projection || CAST(:h AS jsonb) WHERE id = ANY(CAST(:ids AS uuid[]))"),
+                {"h": json.dumps({"headlines": [{"title": f"Mirvan{tag} speaks at Orlak{tag} Pevin{tag}"}]}),
+                 "ids": [str(headline_only), str(both)]},
+            )
+        async with session_scope() as s:
+            assert [r["id"] for r in await search_rows(s, f"Mirvan{tag}", [f"Mirvan{tag}"], 5)] == [both]
+            q = f"Orlak{tag} Pevin{tag}"
+            assert [(r["id"], r["search_tier"]) for r in await search_rows(s, q, q.split(), 5)] == [(across, 3)]
+    finally:
+        await _drop_events([headline_only, both, across])
 
 
 async def test_search_ranks_by_the_word_that_is_left_when_a_one_letter_word_is_dropped():
