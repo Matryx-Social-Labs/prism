@@ -106,8 +106,10 @@ async def seeded_stories(plan: dict[str, dict]):
     `records`, one string per record with a character per outlet reporting it (x and y
     are two publishers; "xx" is one masthead twice); `judged` (an anchor, default
     True), `ago` (minutes since it moved, default 0), `status` (default active),
-    `pinned`, `merged`, `hero_apart` (the list holds the first record only, the second is
-    the hero: story_members adds it back). Every story stores source_count 2, so only the page's own count
+    `pinned`, `merged` (absorbed: its rows moved to the winner, so it holds none), `hero_apart`
+    (the story holds the first record only, the second is the hero: story_members adds it back),
+    `json_only` (the old member_event_ids list holds the records, story_events one of them:
+    serving must not count the list). Every story stores source_count 2, so only the page's own count
     of mastheads can keep a one-masthead story out; velocity 1000 leads the list.
     event_memberships is UNIQUE(article_id): one report per membership."""
     tag = uuid.uuid4().hex[:6]
@@ -144,8 +146,9 @@ async def seeded_stories(plan: dict[str, dict]):
                      "pin": spec.get("pinned", False), "into": str(uuid.uuid4()) if spec.get("merged") else None,
                      "ago": spec.get("ago", 0)},
                 )
-                if spec.get("judged", True):  # a judge-built story's members are its story_events rows
-                    for e in members:
+                # a judge-built story's members are its story_events rows; a merged one holds none
+                if spec.get("judged", True) and not spec.get("merged"):
+                    for e in members[:1] if spec.get("json_only") else members:
                         await s.execute(text("INSERT INTO story_events (event_id, story_id) VALUES (:e, :s)"),
                                         {"e": e, "s": story_id})
         outlets.reset_cache()
@@ -205,16 +208,28 @@ async def test_changed_urls_announce_a_dormant_story_that_moved(monkeypatch):
     assert story["dormant"] in urls
 
 
-async def test_changed_urls_announce_an_absorbed_story_once_it_had_two_records(monkeypatch):
+async def test_changed_urls_announce_an_absorbed_story_whatever_it_held(monkeypatch):
     # Its page answers a permanent redirect to the story that absorbed it, so the
-    # index moves the URL over; a one-record story never asked to be indexed.
+    # index moves the URL over. Absorb moves its story_events rows to the winner, so
+    # what it held is no longer counted: every judge-built one goes out (T-028 phase 3).
     story, urls = await _announced(
         {"two": {"records": ("x", "y"), "status": "dormant", "merged": True},
-         "one": {"records": ("xy",), "status": "dormant", "merged": True}},
+         "one": {"records": ("xy",), "status": "dormant", "merged": True},
+         "unjudged": {"records": ("x", "y"), "status": "dormant", "merged": True, "judged": False},
+         "shadow": {"records": ("x", "y"), "status": "shadow", "merged": True}},
         monkeypatch,
     )
     assert story["two"] in urls
-    assert story["one"] not in urls
+    assert story["one"] in urls
+    assert story["unjudged"] not in urls, "an anchorless story never asked to be indexed"
+    assert story["shadow"] not in urls, "a shadow story was never served"
+
+
+async def test_changed_urls_count_a_story_on_story_events_never_the_old_list(monkeypatch):
+    # The old member_event_ids list is retired (T-028): a story whose list says two
+    # records but whose story_events hold one is one record, and is not announced.
+    story, urls = await _announced({"json": {"records": ("x", "y"), "json_only": True}}, monkeypatch)
+    assert story["json"] not in urls
 
 
 class FakeRedis:
