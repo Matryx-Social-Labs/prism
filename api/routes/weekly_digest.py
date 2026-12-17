@@ -72,7 +72,9 @@ WORDS = {
 def _page(title: str, line: str, status: int, kind: str, confirm: str | None = None) -> HTMLResponse:
     """A plain page in the record's words: no script; the only thing from the
     request ever printed is a VERIFIED token, escaped, in the confirm form."""
-    account = f"{get_settings().prism_web_url.rstrip('/')}/account#{kind.replace('_', '-')}"
+    web = get_settings().prism_web_url.rstrip("/")
+    # The daily email has no account control yet: its pages link to none.
+    account = f'<p><a href="{web}/account#digest" style="color:#0B57D0">Your account</a></p>' if kind == "digest" else ""
     button = (
         f'<form method="post" action="{weekly_digest.KINDS[kind][1]}?t={html.escape(confirm, quote=True)}">'
         '<button type="submit" style="font:bold 16px/1 Arial,Helvetica,sans-serif;padding:14px 18px;border-radius:8px;'
@@ -85,7 +87,7 @@ def _page(title: str, line: str, status: int, kind: str, confirm: str | None = N
 <body style="margin:0;background:#F7F6F2;color:#111317;font:16px/1.55 Arial,Helvetica,sans-serif">
 <main style="max-width:520px;margin:48px auto;padding:0 20px"><p style="font:12px/18px Menlo,Consolas,monospace;color:#5B6069">READPRISM.NEWS</p>
 <h1 style="font:bold 28px/34px Georgia,serif;margin:8px 0 12px">{title}</h1><p>{line}</p>{button}
-<p><a href="{account}" style="color:#0B57D0">Your account</a></p></main></body></html>""",
+{account}</main></body></html>""",
         status_code=status,
         headers={"Cache-Control": "no-store"},
     )

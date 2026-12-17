@@ -254,19 +254,39 @@ async def test_a_london_reader_is_mailed_at_its_own_edition_time(w):
     assert len(w.spy.sent) == 3  # the 09:00 account too, at 12:00 in India
 
 
-async def test_a_failed_send_is_retried_and_stops_after_max_attempts_without_stopping_others(w):
+def _count_composes(monkeypatch) -> list:
+    calls, real = [], edition_email._compose
+
+    def compose(*args, **kwargs):
+        calls.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(edition_email, "_compose", compose)
+    return calls
+
+
+async def test_a_failed_send_is_retried_30_minutes_apart_and_stops_after_max_attempts_without_stopping_others(
+        w, monkeypatch):
     await w.edition(DAY, [_item()])
     async with session_scope() as s:
         failing, uid = await w.subscriber(s)
         fine, _ = await w.subscriber(s)
     address = f"n-{uid[:10]}@example.com"
     w.spy.failing.add(address)
+    composed = _count_composes(monkeypatch)
 
     with capture_logs() as logs:
         await run.tick(AT)
         [first] = await _mails(failing)
-        for minutes in range(5, 30, 5):
+        before = len(composed)
+        await run.tick(AT + dt.timedelta(minutes=5))  # backing off: not sent, not even composed
+        [backing_off] = await _mails(failing)
+        sends_backing_off, composed_backing_off = len(w.spy.sent), len(composed) - before
+        for minutes in (30, 35, 60, 90, 120):
             await run.tick(AT + dt.timedelta(minutes=minutes))
+
+    assert (backing_off["status"], backing_off["payload"]["attempts"]) == ("failed", 1)
+    assert (sends_backing_off, composed_backing_off) == (2, 0)
 
     failed = [e for e in logs if e["event"] == "edition_email_send_failed"]
     assert [(e["reader"], e["error"]) for e in failed] == [(failing, "RuntimeError")] * 3
@@ -320,19 +340,21 @@ async def test_a_day_is_claimed_once_and_a_failed_one_again_while_attempts_remai
         reader, _ = await w.subscriber(s)
     row = _claim_row(reader)
 
-    async def fail(attempts: int) -> None:
+    async def fail(attempts: int, ago: dt.timedelta = dt.timedelta(hours=1)) -> None:
         async with session_scope() as s:
-            await s.execute(text("UPDATE notification_log SET status = 'failed', "
-                                 "payload = jsonb_set(payload, '{attempts}', to_jsonb(CAST(:a AS int))) "
-                                 "WHERE reader_id = :r"), {"a": attempts, "r": reader})
+            await s.execute(text("UPDATE notification_log SET status = 'failed', payload = payload || "
+                                 "jsonb_build_object('attempts', CAST(:a AS int), 'failed_at', CAST(:f AS timestamptz)) "
+                                 "WHERE reader_id = :r"), {"a": attempts, "f": AT - ago, "r": reader})
 
     first, again = await edition_email._claim(row), await edition_email._claim(row)
+    await fail(1, ago=dt.timedelta(minutes=29))
+    backing_off = await edition_email._claim(row)
     await fail(2)
     retried = await edition_email._claim(row)
     await fail(3)
     spent = await edition_email._claim(row)
 
-    assert (first, again, retried, spent) == (True, False, True, False)
+    assert (first, again, backing_off, retried, spent) == (True, False, False, True, False)
     [r] = await _mails(reader)
     assert (r["status"], r["payload"]["attempts"]) == ("failed", 3)
 
@@ -455,12 +477,14 @@ async def test_sends_past_the_ticks_bound_wait_for_the_next_tick(w, monkeypatch)
         a, _ = await w.subscriber(s)
         b, _ = await w.subscriber(s)
 
+    composed = _count_composes(monkeypatch)
     first = await run.tick(AT)
-    sent_first = len(w.spy.sent)
+    sent_first, composed_first = len(w.spy.sent), len(composed)
     second = await run.tick(AT + dt.timedelta(minutes=5))
     await run.tick(AT + dt.timedelta(minutes=10))
 
     assert first["edition_email"] == {"mode": "live", "sent": 1, "deferred": 1}
     assert second["edition_email"] == {"mode": "live", "sent": 1}
-    assert sent_first == 1 and len({m["to"] for m in w.spy.sent}) == len(w.spy.sent) == 2
+    assert sent_first == composed_first == 1, "only what this tick sends is composed"
+    assert len({m["to"] for m in w.spy.sent}) == len(w.spy.sent) == 2
     assert ([r["status"] for r in await _mails(a)], [r["status"] for r in await _mails(b)]) == (["sent"], ["sent"])

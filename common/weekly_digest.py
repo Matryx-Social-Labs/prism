@@ -235,7 +235,7 @@ def digest_email(week: Week, *, to: str, unsubscribe: str) -> tuple[str, str]:
 # ── The Sunday run ───────────────────────────────────────────────────────────
 
 
-def _is_local(url: str) -> bool:
+def is_local_url(url: str) -> bool:
     host = (urlsplit(url).hostname or "").lower()
     return host in {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
 
@@ -245,7 +245,7 @@ def _assert_links_reachable(settings) -> None:
     unsubscribe link built on PRISM_API_URL, and a consent-based email whose
     withdrawal link points at localhost is worse than no email (review
     2026-09-29). Local development (the web on localhost too) is fine."""
-    if _is_local(settings.prism_api_url) and not _is_local(settings.prism_web_url):
+    if is_local_url(settings.prism_api_url) and not is_local_url(settings.prism_web_url):
         raise RuntimeError("PRISM_API_URL points at localhost while the site is public; set it on the worker before the digest runs")
 
 

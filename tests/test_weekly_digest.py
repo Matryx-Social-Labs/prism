@@ -514,6 +514,7 @@ async def test_the_daily_link_asks_its_button_stops_only_the_daily_email():
             asked = await c.get("/api/v1/daily-email/unsubscribe", params={"t": daily})
             assert asked.status_code == 200 and "Stop the daily email?" in asked.text
             assert asked.headers["cache-control"] == "no-store", "the page keeps its own header"
+            assert "/account" not in asked.text, "no account control for the daily email exists yet"
             assert 'action="/api/v1/daily-email/unsubscribe?t=' in asked.text
             assert (await _daily(a))["on_"], "opening the link changes nothing"
 
@@ -522,6 +523,9 @@ async def test_the_daily_link_asks_its_button_stops_only_the_daily_email():
                               headers={"Content-Type": "application/x-www-form-urlencoded"})
             assert ok.status_code == 200 and "You are unsubscribed" in ok.text
             assert "in your account" not in ok.text, "the daily email has no account toggle yet"
+            assert "/account" not in ok.text + crossed.text
+            digest_page = await c.get("/api/v1/digest/unsubscribe", params={"t": wd.unsubscribe_token(b)})
+            assert "/account#digest" in digest_page.text, "the digest's pages keep their account link"
             after = await _daily(a)
             assert not after["on_"] and after["digest"], "the daily link leaves the week's stories on"
 

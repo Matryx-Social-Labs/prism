@@ -27,8 +27,8 @@ from common.email_templates import render
 from common.logging import get_logger
 from common.weekly_digest import (
     SEND_INTERVAL_S,
-    _is_local,
     consent_sql,
+    is_local_url,
     monitored_text,
     unsubscribe_url,
 )
@@ -40,18 +40,23 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 KIND = "edition_email"
-MAX_ATTEMPTS = 3  # a dead address tried all day would hurt the sender's reputation
+MAX_ATTEMPTS = 3  # a dead address tried every tick would hurt the sender's reputation
+RETRY_AFTER = dt.timedelta(minutes=30)  # apart, so a provider's outage of minutes does not spend all three
 MAX_SENDS_PER_TICK = 250  # x SEND_INTERVAL_S (0.6 s) = 150 s: half the 5-minute tick, so a tick ends before the next
 _ON = consent_sql("daily_email", "u")
 _AUDIENCE = text(f"SELECT r.id::text, u.id::text, u.email FROM readers r JOIN users u ON u.id = r.user_id WHERE {_ON}")
-# Of these (reader, dedupe) pairs, the ones this day is done for: written, claimed ('sending': the mail
-# may have gone), sent, or failed MAX_ATTEMPTS times.
+# A failed row's last failure within RETRY_AFTER of the tick's :at (not the database clock: tests drive it).
+_BACKING_OFF = ("COALESCE(({t}payload->>'failed_at')::timestamptz, '-infinity') "
+                "> CAST(:at AS timestamptz) - CAST(:retry AS interval)")
+# Of these (reader, dedupe) pairs, the ones not to compose this tick: written, claimed ('sending': the mail
+# may have gone), sent, failed MAX_ATTEMPTS times, or failed and backing off.
 _SETTLED = text(
     "SELECT reader_id::text FROM notification_log "
     "JOIN unnest(CAST(:r AS uuid[]), CAST(:d AS text[])) AS t (reader_id, dedupe) USING (reader_id, dedupe) "
-    f"WHERE status <> 'failed' OR COALESCE((payload->>'attempts')::int, 0) >= {MAX_ATTEMPTS}"
+    f"WHERE status <> 'failed' OR COALESCE((payload->>'attempts')::int, 0) >= {MAX_ATTEMPTS} "
+    f"OR {_BACKING_OFF.format(t='')}"
 )
-# Claimed iff a row comes back: a new day while consent holds, or a failed one with attempts left.
+# Claimed iff a row comes back: a new day while consent holds, or a failed one with attempts left, backed off.
 _CLAIM = text(
     f"""
     INSERT INTO notification_log (reader_id, kind, dedupe, local_date, status, payload, created_at)
@@ -62,6 +67,7 @@ _CLAIM = text(
           payload = EXCLUDED.payload || jsonb_build_object('attempts', notification_log.payload->'attempts')
       WHERE notification_log.status = 'failed'
         AND COALESCE((notification_log.payload->>'attempts')::int, 0) < {MAX_ATTEMPTS}
+        AND NOT {_BACKING_OFF.format(t="notification_log.")}
     RETURNING reader_id
     """
 )
@@ -69,7 +75,8 @@ _CLAIMED = "WHERE reader_id = CAST(:r AS uuid) AND dedupe = :dd AND status = 'se
 _SENT = text(f"UPDATE notification_log SET status = 'sent' {_CLAIMED}")
 _FAILED = text(
     "UPDATE notification_log SET status = 'failed', "
-    "payload = jsonb_set(payload, '{attempts}', to_jsonb(COALESCE((payload->>'attempts')::int, 0) + 1)) "
+    "payload = payload || jsonb_build_object('attempts', COALESCE((payload->>'attempts')::int, 0) + 1, "
+    "'failed_at', CAST(:at AS timestamptz)) "
     f"{_CLAIMED} RETURNING (payload->>'attempts')::int"
 )
 
@@ -84,7 +91,7 @@ class Mail(NamedTuple):
 
 def _assert_sendable(settings: Settings) -> None:
     assert_admin_token_configured(settings)  # the unsubscribe link is signed with it
-    if _is_local(settings.prism_api_url) or _is_local(settings.prism_web_url):
+    if is_local_url(settings.prism_api_url) or is_local_url(settings.prism_web_url):
         raise RuntimeError("PRISM_API_URL or PRISM_WEB_URL is localhost: the daily email's links would not open")
     if settings.prism_email_provider != "resend":
         raise RuntimeError("PRISM_EMAIL_PROVIDER is not resend: the console sender only logs the address and body")
@@ -97,25 +104,27 @@ async def edition_emails(db: AsyncSession, readers: dict[str, Reader], now: dt.d
         return {}
     if mode == "live":
         _assert_sendable(settings)
-    mails = await _due(db, readers, now, live=mode == "live")
+    mails, deferred = await _due(db, readers, now, live=mode == "live")
     if mode == "dry_run":
         from notify.run import _write  # run lists this stage in its STAGES
 
         return {"mode": mode, "dry_run": await _write(db, [m.row for m in mails])} if mails else {}
     await db.commit()  # the reads are done: no transaction waits through the paced sends
     sender, counts = get_email_sender(), defaultdict(int)
-    for m in mails[:MAX_SENDS_PER_TICK]:
+    for m in mails:
         outcome = await _deliver(m, sender)
         counts[outcome] += 1
         if outcome != "unclaimed":
             await asyncio.sleep(SEND_INTERVAL_S)
-    if len(mails) > MAX_SENDS_PER_TICK:  # left unclaimed: still due at the next tick (policy.edition_due)
-        counts["deferred"] = len(mails) - MAX_SENDS_PER_TICK
+    if deferred:  # left unclaimed: still due at the next tick (policy.edition_due)
+        counts["deferred"] = deferred
     return {"mode": mode, **counts} if counts else {}
 
 
-async def _due(db: AsyncSession, readers: dict[str, Reader], now: dt.datetime, *, live: bool) -> list[Mail]:
-    """Each consenting account's mail for its local day, from its edition time, not yet settled."""
+async def _due(db: AsyncSession, readers: dict[str, Reader], now: dt.datetime, *,
+               live: bool) -> tuple[list[Mail], int]:
+    """Each consenting account's mail for its local day, from its edition time, not yet settled; live, only
+    the first MAX_SENDS_PER_TICK are composed and the rest counted (deferred)."""
     from notify.run import _row, edition_reader  # run lists this stage in its STAGES
 
     audience = {rid: (uid, email) for rid, uid, email in (await db.execute(_AUDIENCE)).all() if rid in readers}
@@ -123,11 +132,13 @@ async def _due(db: AsyncSession, readers: dict[str, Reader], now: dt.datetime, *
     prefix = "email:" if live else "email:dry_run:"
     due = {rid: f"{prefix}{local[rid].date().isoformat()}" for rid in audience
            if edition_due(local[rid], readers[rid].edition_time or DEFAULT_EDITION_TIME)}
-    settled = set((await db.execute(_SETTLED, {"r": list(due), "d": list(due.values())})).scalars()) if due else set()
+    settled = set((await db.execute(_SETTLED, {"r": list(due), "d": list(due.values()), "at": now,
+                                               "retry": RETRY_AFTER})).scalars()) if due else set()
+    pending = [rid for rid in due if rid not in settled]
+    deferred = max(len(pending) - MAX_SENDS_PER_TICK, 0) if live else 0
     read, web, mails = edition_reader(db), get_settings().prism_web_url.rstrip("/"), []
-    for rid, dedupe in due.items():
-        if rid in settled:
-            continue
+    for rid in pending[:len(pending) - deferred]:
+        dedupe = due[rid]
         doc = await read(readers[rid].lang, (local[rid].date(),))  # a database error fails the stage, once
         try:
             composed = _compose(doc, web)
@@ -140,7 +151,7 @@ async def _due(db: AsyncSession, readers: dict[str, Reader], now: dt.datetime, *
         payload = {"subject": subject, "items": len(records), "dropped": dropped, **({"attempts": 0} if live else {})}
         mails.append(Mail(_row(rid, local[rid], KIND, dedupe, "sending" if live else "dry_run", payload),
                           *audience[rid], subject, records))
-    return mails
+    return mails, deferred
 
 
 def _compose(doc: dict | None, web: str) -> tuple[str, list[tuple[str, str, str]], int] | None:
@@ -165,7 +176,7 @@ def _email(m: Mail, unsubscribe: str) -> tuple[str, str]:
 
 async def _claim(row: dict) -> bool:
     async with session_scope() as s:
-        return (await s.execute(_CLAIM, row)).first() is not None
+        return (await s.execute(_CLAIM, {**row, "retry": RETRY_AFTER})).first() is not None
 
 
 async def _failed(m: Mail, e: Exception) -> None:

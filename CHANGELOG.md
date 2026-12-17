@@ -20,13 +20,13 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   unsubscribe, also sent as List-Unsubscribe headers.
 - `dry_run` writes what would go to `notification_log` (kind `edition_email`, `email:dry_run:<date>`) and sends
   nothing; it never blocks the live send. `live` claims the day as `sending`, only while consent still holds,
-  and the provider's answer makes it `sent` or `failed`; a failed send is retried by later ticks, at most 3
-  attempts a day, and a row left `sending` (the mail may have gone) is not retried. At most 250 are sent a
+  and the provider's answer makes it `sent` or `failed`; a failed send is retried by later ticks, tried at
+  most 3 times, at least 30 minutes apart, and a row left `sending` (the mail may have gone) is not retried. At most 250 are composed and sent a
   tick (150 s of pacing); the rest are counted `deferred` and go at the next tick. A reader whose edition
   cannot be composed is skipped and logged; the others are mailed. The tick's log names the stage's mode
   (`dry_run` or `live`). It refuses to send while `PRISM_API_URL` or
   `PRISM_WEB_URL` is localhost, with the placeholder admin token, or with any email provider but Resend.
-- The unsubscribe page of the daily email no longer points to an account setting that does not exist yet.
+- The unsubscribe pages of the daily email no longer point or link to an account setting that does not exist yet.
 - Migration `1656f0a5ab44`: `users.daily_email_opted_in_at` and `daily_email_unsubscribed_at`; notification_log
   allows kind `edition_email` and statuses `sending` and `failed` (checks added unvalidated, then validated
   after the commit). The flag stays off and no account has opted in.
