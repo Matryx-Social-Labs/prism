@@ -15,6 +15,7 @@ migration connection's 5 s lock_timeout.
 
 from collections.abc import Sequence
 
+import sqlalchemy as sa
 from alembic import op
 
 revision: str = "a3c9e1f47b20"
@@ -34,8 +35,9 @@ def upgrade() -> None:
         op.execute(
             "SET statement_timeout = 0"
         )  # nor may a role's statement timeout cancel the wait
-        # A failed build leaves an INVALID index that IF NOT EXISTS would keep.
-        op.execute(f"DROP INDEX CONCURRENTLY IF EXISTS {INDEX}")
+        # A failed build leaves an INVALID index that IF NOT EXISTS would keep; a valid one is never rebuilt.
+        if _invalid(INDEX):
+            op.execute(f"DROP INDEX CONCURRENTLY {INDEX}")
         op.execute(
             f"CREATE INDEX CONCURRENTLY IF NOT EXISTS {INDEX} ON stories (pinned_until) "
             "WHERE pinned_until IS NOT NULL"
@@ -44,8 +46,24 @@ def upgrade() -> None:
         op.execute("RESET lock_timeout")
 
 
+def _invalid(index: str) -> bool:
+    return bool(
+        op.get_bind()
+        .execute(
+            sa.text(
+                "SELECT NOT i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
+                "WHERE c.relname = :name AND c.relnamespace = 'public'::regnamespace"
+            ),
+            {"name": index},
+        )
+        .scalar()
+    )
+
+
 def downgrade() -> None:
     with op.get_context().autocommit_block():
         op.execute("SET lock_timeout = 0")
+        op.execute("SET statement_timeout = 0")
         op.execute(f"DROP INDEX CONCURRENTLY IF EXISTS {INDEX}")
+        op.execute("RESET statement_timeout")
         op.execute("RESET lock_timeout")

@@ -8,7 +8,8 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 ### Changed — the /trending list and the archive pages read by index instead of walking whole tables (T-091-c)
 - The /trending list picked its 3 active stories by reading all 152k: its "pinned while the pin holds" clause
   could use no index. The clause now has one (migration `a3c9e1f47b20`, a partial index on `stories.pinned_until`,
-  built concurrently), so the list's rule is two small index reads. The worker's summary refresh uses the same rule.
+  built concurrently), so the list's rule is two small index reads; so is the worker's summary refresh's read of it
+  (its clearing of the rest, every 10 minutes, still reads every story).
 - An archive day page and the archive index found the first and last article of each day by reading every article.
   They now read the fetch-time index: on production the index went from a 413 ms walk to 3 ms, and the answers are
   identical (101 read days and two day windows compared). `fetched_at` and `created_at` are the same insert time on

@@ -15,7 +15,7 @@ records over 77 days back to 2019 (misdated feeds, backlog) and cost 3.5 s on
 production; first-seen puts every record on a day Prism was working.
 
 Whether Prism was READING on a day is not assumed: it is the articles it
-fetched (`articles.created_at`). A day with none says so and counts nothing
+fetched (`articles.fetched_at`, the insert time). A day with none says so and counts nothing
 (DESIGN.md: a figure not counted is never 0). A day read only in part carries
 its reading window; a day after which Prism has read nothing is not settled
 (reading stopped mid-day on 28 Sep 2026) and does not ask to be indexed.

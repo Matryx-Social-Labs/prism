@@ -62,6 +62,8 @@ async def _plan_of(call, without: tuple[str, ...] = ()) -> str:
         ("dormant", "future", True),
         ("dormant", "past", False),
         ("shadow", "future", False),
+        ("active", "past", True),
+        ("shadow", None, False),
     ],
 )
 async def test_the_listed_rule_is_true_or_false_never_null(status, pinned, listed):
@@ -97,10 +99,12 @@ async def test_the_trending_list_reads_stories_by_index():
         without=("ix_stories_merged_into", "ix_stories_anchor_event"),
     )
     lines = [ln.strip().removeprefix("->").strip() for ln in plan.splitlines()]
-    scan = next(
-        i for i, ln in enumerate(lines) if " on stories st " in ln
-    )  # the list's own read, not a subplan's
-    cond = next(ln for ln in lines[scan + 1 :] if ln.startswith(("Index Cond", "Recheck Cond")))
+    # The list's own read (alias st), not a subplan's; the first condition under it is its own.
+    scan = next((i for i, ln in enumerate(lines) if " on stories st " in ln), None)
+    assert scan is not None, plan
+    cond = next(
+        (ln for ln in lines[scan + 1 :] if ln.startswith(("Index Cond", "Recheck Cond"))), ""
+    )
     assert "pinned_until" in cond and "status" in cond, plan
 
 
