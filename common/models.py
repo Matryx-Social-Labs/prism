@@ -85,12 +85,6 @@ class RawItem(TimestampMixin, Base):
         # /healthz freshness (common/freshness.py, c5a89f55cbb7): its window and oldest-pending ages.
         Index("ix_raw_items_observed_at", "observed_at"),
         Index("ix_raw_items_pending_observed_at", "observed_at", postgresql_where=text("relevance = 'pending'")),
-        Index(
-            "ix_raw_items_relevant_classified_at",
-            "classified_at",
-            "id",
-            postgresql_where=text("relevance = 'relevant' AND classified_at IS NOT NULL"),
-        ),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()

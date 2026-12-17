@@ -214,11 +214,6 @@ _FRESHNESS_SQL = text(
 )
 
 
-# The default random_page_cost (4, spinning disks) prices an index-only scan of the
-# anti-joins' few-MB indexes (c5a89f55cbb7) above walking event_memberships whole; the
-# database is on SSDs, where 1.1 is the usual figure. Until the end of the transaction.
-_PLANNER_COSTS = text("SELECT set_config('random_page_cost', '1.1', true)")
-
 # Only read when the window saw nothing: when it saw something, the newest
 # observation is the window's own `latest_observed_at`.
 _NEWEST_OBSERVED_SQL = text("SELECT max(observed_at) AS newest_observed_at FROM raw_items")
@@ -305,7 +300,6 @@ async def pipeline_freshness(
     """
     window_hours = _clamped(window_hours)
     try:
-        await db.execute(_PLANNER_COSTS)
         result = await db.execute(_FRESHNESS_SQL, {"window_hours": window_hours})
         row = result.mappings().one()
     except Exception as exc:  # noqa: BLE001 - a slow or failed telemetry query is not an outage

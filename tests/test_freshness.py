@@ -6,7 +6,7 @@ from unittest.mock import ANY
 
 import pytest
 
-from common.freshness import _NEWEST_OBSERVED_SQL, WINDOW_HOURS, pipeline_freshness
+from common.freshness import WINDOW_HOURS, pipeline_freshness
 
 pytestmark = pytest.mark.asyncio
 
@@ -158,7 +158,7 @@ async def test_a_window_that_observed_nothing_is_not_ok_and_says_since_when():
 async def test_a_stall_whose_newest_observation_cannot_be_read_is_still_a_stall():
     class NewestFails(FakeSession):
         async def execute(self, statement, params=None):
-            if statement is _NEWEST_OBSERVED_SQL:
+            if params is None:
                 raise RuntimeError("timeout")
             return await super().execute(statement, params)
 

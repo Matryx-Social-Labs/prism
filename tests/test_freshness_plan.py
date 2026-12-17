@@ -1,5 +1,5 @@
-"""/healthz freshness on a real database (T-091-b): the figures, and a plan that
-reads no whole table. Each test runs in one transaction that is rolled back, so
+"""/healthz freshness on a real database (T-091-b): the figures, and the indexes
+its plan reads. Each test runs in one transaction that is rolled back, so
 the TRUNCATE leaves the database as it found it and the figures see only the seed."""
 
 import uuid
@@ -104,11 +104,8 @@ async def test_the_figures_count_the_window_and_age_every_stuck_item():
         try:
             now = await _seed(s, SEED.values())
             out = await freshness.pipeline_freshness(s, window_hours=24)
-            costs = (await s.execute(text("SHOW random_page_cost"))).scalar_one()
         finally:
             await s.rollback()
-
-    assert costs == "1.1"  # the costs the plan test below plans with (_PLANNER_COSTS)
 
     assert (out["ok"], out["stalled"]) == (True, False)
     assert out["observation"]["count"] == 5
@@ -177,51 +174,36 @@ _BULK = (
 _TABLES = ("raw_items", "articles", "event_memberships")
 
 
-async def test_freshness_reads_no_whole_table():
-    """The plan production gets (the T-091-b bench: production's row counts, default
-    settings) made on a test database: statistics from a seed of our own, the heap
-    all-visible as VACUUM leaves it, seq scans priced out (every test table is small
-    enough to scan whole), and the planner costs freshness sets itself. No table is
-    walked; each index c5a89f55cbb7 built is read, the anti-joins' index-only."""
+async def _plan(s, sql, params) -> str:
+    return "\n".join(r[0] for r in await s.execute(text(f"EXPLAIN {sql.text}"), params))
+
+
+async def test_freshness_reads_its_indexes():
+    """Statistics from a seed of our own; seq scans priced out, since every test table is
+    small enough to scan whole. The oldest enrichment pending is not asserted: it still walks
+    raw_items once, an anti-join over every relevant row, where an index-only scan lost at
+    production's visibility (T-091-b bench: 55% of raw_items pages all-visible, 120k heap
+    fetches against one 117k-page scan)."""
     if not await _db_reachable():
         pytest.skip("no database")
     async with get_session_factory()() as s:
-        try:  # everything here, pg_class included, is rolled back
+        try:  # rolled back
             await _seed(s, [])  # empty tables, a source and an event for the bulk rows
             for statement in _BULK:
                 await s.execute(text(statement))
-            for table in _TABLES:
+            for table in ("raw_items", "articles", "event_memberships"):
                 await s.execute(text(f"ANALYZE {table}"))
-            await s.execute(
-                text(
-                    "UPDATE pg_class SET relallvisible = relpages WHERE oid = ANY(CAST(:t AS regclass[]))"
-                ),
-                {"t": list(_TABLES)},
-            )
             await s.execute(text("SET LOCAL enable_seqscan = off"))
-            await s.execute(freshness._PLANNER_COSTS)
-            plan = ""
-            for sql, params in (
-                (freshness._FRESHNESS_SQL, {"window_hours": 24}),
-                (freshness._NEWEST_OBSERVED_SQL, {}),
-            ):
-                plan += (
-                    "\n".join(r[0] for r in await s.execute(text(f"EXPLAIN {sql.text}"), params))
-                    + "\n"
-                )
+            freshness_plan = await _plan(s, freshness._FRESHNESS_SQL, {"window_hours": 24})
+            newest_plan = await _plan(s, freshness._NEWEST_OBSERVED_SQL, {})
         finally:
             await s.rollback()
 
-    for table in _TABLES:
-        assert f"Seq Scan on {table} " not in plan, plan  # "Parallel Seq Scan on" contains it too
-    assert "Index Scan using ix_raw_items_observed_at on raw_items" in plan, plan  # the window
-    assert "Index Only Scan Backward using ix_raw_items_observed_at" in plan, (
-        plan
-    )  # max(observed_at)
-    for index in (  # the oldest-pending ages
-        "ix_raw_items_pending_observed_at",
-        "ix_raw_items_relevant_classified_at",
-        "ix_articles_fetched_at_covering",
-        "uq_event_memberships_article",
-    ):
-        assert f"Index Only Scan using {index} " in plan, plan
+    assert "ix_raw_items_observed_at" in freshness_plan, freshness_plan  # the window
+    assert "ix_raw_items_pending_observed_at" in freshness_plan, (
+        freshness_plan
+    )  # oldest classification pending
+    assert "ix_articles_fetched_at_covering" in freshness_plan, (
+        freshness_plan
+    )  # oldest correlation pending
+    assert "Index Only Scan Backward using ix_raw_items_observed_at" in newest_plan, newest_plan
