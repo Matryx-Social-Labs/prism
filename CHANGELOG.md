@@ -17,7 +17,8 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 - No chart: seven points whose counts differ are a table. No API change: the response is typed by hand in
   `web/src/lib/admin.ts`, as every admin page's is (admin routes are not in the public API schema).
 - The admin `DataTable` takes two optional props: `caption` (a name a screen reader hears) and `fit` (every
-  row shown, the first column on one line, the scroll box reachable by keyboard). Other pages are unchanged.
+  row shown, a row's name never split mid-word, the scroll box reachable by keyboard). Other pages are unchanged.
+
 ## [0.0.141.213] - 2026-12-17
 
 ### Changed — a search also finds a record through its member headlines (T-037 phase 3c)
