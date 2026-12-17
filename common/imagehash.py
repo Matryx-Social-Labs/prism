@@ -135,7 +135,7 @@ def dhash_bytes(data: bytes) -> str | None:
     except (OSError, ValueError):  # not an image, a truncated one or an oversized PNG text chunk: no hash
         return None
     except Exception as exc:  # noqa: BLE001 — still no hash, but a broken hasher must be heard
-        if type(exc).__name__ != "DecompressionBombError":  # by name: Image is unbound when the import failed
+        if type(exc).__name__ != "DecompressionBombError":  # by name: not an OSError, and only nameable once the try's import has run
             logger.warning("image_hash_error", error=type(exc).__name__, detail=str(exc)[:120])
         return None
     bits = 0

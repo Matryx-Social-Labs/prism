@@ -1,5 +1,6 @@
 """Two uploads of one photograph read as one picture; two photographs do not."""
 import io
+import random
 
 from PIL import Image
 
@@ -33,6 +34,11 @@ def checker(im):
             im.putpixel((x, y), 0 if (x // 8 + y // 8) % 2 else 255)
 
 
+def noise(im):
+    rng = random.Random(7)
+    im.frombytes(bytes(rng.randrange(256) for _ in range(64 * 48)))
+
+
 def test_a_re_encode_of_the_same_photo_lands_within_a_few_bits():
     a = _png(gradient)
     assert hamming(dhash_bytes(a), dhash_bytes(_jpeg(a, 60))) <= 6
@@ -54,6 +60,7 @@ def test_the_hash_holds_with_deprecations_raised_as_errors():
         warnings.simplefilter("error", DeprecationWarning)
         assert dhash_bytes(_png(gradient)) == "0000000000000000"
         assert dhash_bytes(_png(checker)) == "a55a5aa55aa5a55a"
+        assert dhash_bytes(_png(noise)) == "ccafe5e0864773c6"  # gradient alone hashes to all zeros
 
 
 def test_an_unexpected_hashing_error_is_logged_not_swallowed(monkeypatch):
@@ -68,9 +75,15 @@ def test_an_unexpected_hashing_error_is_logged_not_swallowed(monkeypatch):
     def removed(self, *a, **k):
         raise AttributeError("removed")
 
+    png = _png(checker)
+    with capture_logs() as quiet:  # bytes that are no usable image are not a broken hasher
+        assert dhash_bytes(b"<html>not a picture</html>") is None
+        assert dhash_bytes(png[: len(png) // 2]) is None
+    assert not [x for x in quiet if x["event"] == "image_hash_error"]
+
     monkeypatch.setattr(Image.Image, "resize", removed)
     with capture_logs() as logs:
-        assert dhash_bytes(_png(checker)) is None
+        assert dhash_bytes(png) is None
     assert [x["error"] for x in logs if x["event"] == "image_hash_error"] == ["AttributeError"]
 
 
