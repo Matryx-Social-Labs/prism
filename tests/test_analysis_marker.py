@@ -2,8 +2,8 @@
 joins between regen tiers does not buy the analysis again (T-004-b).
 
 The "already analysed" test used to be "has perspectives rows". T-004-b stops
-asking the model for perspectives, so the marker has to stand on its own; rows
-written before it still count until the table goes (T-028).
+asking the model for perspectives, so the marker has to stand on its own; since
+T-028 phase 4 rows written before it no longer count (the table is dropped later).
 """
 
 import json
@@ -110,15 +110,21 @@ async def test_an_analysed_record_reaching_a_tier_is_analysed_again(monkeypatch,
     assert (await _projection(eid))["analysed_members"] == 5
 
 
-async def test_a_legacy_record_with_perspectives_rows_is_not_analysed_again(monkeypatch, record):
-    monkeypatch.setattr(consumer, "structured_chat", _no_call)
+async def test_a_legacy_record_with_only_perspectives_rows_is_analysed_once_more(monkeypatch, record):
+    # T-028 phase 4: perspectives rows no longer count as "analysed" (the table is dropped
+    # later). Accepted by the ruling: an old record without the marker is analysed once more
+    # when it is next touched, and is marked then.
+    calls = []
+    monkeypatch.setattr(consumer, "structured_chat", _answer(READ, calls))
     eid = await record({})
     async with session_scope() as s:
         await s.execute(
             text("INSERT INTO perspectives (id, event_id, label) VALUES (:i, :e, 'Legacy framing')"),
             {"i": str(uuid.uuid4()), "e": str(eid)},
         )
-    assert await consumer._analyze_event(eid) == (True, False)
+    assert await consumer._analyze_event(eid) == (True, True)
+    assert len(calls) == 1
+    assert (await _projection(eid))["analysed_members"] == BETWEEN_TIERS
 
 
 async def test_a_record_never_analysed_is_analysed_once_and_marked(monkeypatch, record):
