@@ -20,13 +20,21 @@ from common import stream
 from common.db import get_db, session_scope
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
-SHIPPED_SEARCH_LIMIT = search_route.SEARCHES_PER_ADDRESS_PER_MINUTE
 
 
 @pytest.fixture(autouse=True)
-def _unlimited_searches(monkeypatch):
-    """Every test here searches from the transport's one address (127.0.0.1): far past 60 a minute in all."""
-    monkeypatch.setattr(search_route, "SEARCHES_PER_ADDRESS_PER_MINUTE", 10**6)
+def _searches_uncounted():
+    """Every test here searches from the transport's one address (127.0.0.1): far past 60 a minute in all, on a
+    key later files would be refused on. Only the limit's own tests count (`counted`)."""
+    app.dependency_overrides[search_route._search_limit] = lambda: None
+    yield
+    app.dependency_overrides.pop(search_route._search_limit, None)
+
+
+@pytest.fixture
+def counted(monkeypatch):
+    app.dependency_overrides.pop(search_route._search_limit)
+    monkeypatch.setattr(stream, "_redis", None)  # bound to another test module's loop otherwise
 
 
 async def _db_reachable() -> bool:
@@ -1308,12 +1316,10 @@ async def _no_database():
     yield  # pragma: no cover — a generator, as get_db is
 
 
-async def test_one_address_gets_sixty_searches_a_minute_then_a_429_before_any_database_work(monkeypatch):
+async def test_one_address_gets_sixty_searches_a_minute_then_a_429_before_any_database_work(counted):
     if not await _db_reachable():
         pytest.skip("no database")
-    monkeypatch.setattr(stream, "_redis", None)  # bound to another test module's loop otherwise
-    monkeypatch.setattr(search_route, "SEARCHES_PER_ADDRESS_PER_MINUTE", SHIPPED_SEARCH_LIMIT)
-    assert SHIPPED_SEARCH_LIMIT == 60
+    assert search_route.SEARCHES_PER_ADDRESS_PER_MINUTE == 60
     address = _address()
     await _within_one_minute()
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
@@ -1328,19 +1334,48 @@ async def test_one_address_gets_sixty_searches_a_minute_then_a_429_before_any_da
     assert refused.json()["detail"] == "Too many searches from this connection. Try again in a minute."
 
 
-async def test_the_search_limit_is_per_address(monkeypatch):
+async def test_the_search_limit_is_per_address_and_an_ipv6_one_counts_by_its_64(counted, monkeypatch):
     if not await _db_reachable():
         pytest.skip("no database")
-    monkeypatch.setattr(stream, "_redis", None)
     monkeypatch.setattr(search_route, "SEARCHES_PER_ADDRESS_PER_MINUTE", 1)
     first = _address()
+    net = uuid.uuid4().hex[:12]
+    v6 = [f"2001:db8:{net[:4]}:{net[4:8]}::{i}" for i in (1, 2)]  # one /64: what a carrier hands one subscriber
     await _within_one_minute()
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
-        codes = [(await _search(ac, a)).status_code for a in (first, first, _address())]
-    assert codes == [200, 429, 200]
+        codes = [(await _search(ac, a)).status_code for a in (first, first, _address(), *v6)]
+    assert codes == [200, 429, 200, 200, 429]
 
 
-async def test_a_counting_outage_lets_searches_through(monkeypatch):
+async def test_a_search_count_expires_after_two_minutes(counted):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from common import usage
+
+    address = _address()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+        assert (await _search(ac, address)).status_code == 200
+    r = stream.get_redis()
+    now = dt.datetime.now(usage.IST)
+    salt = await r.get(f"prism:usage:salt:{now.date().isoformat()}")
+    key = f"prism:search:ip:{now.strftime('%Y-%m-%dT%H:%M')}:{usage.visitor(salt, address, '')}"
+    assert 0 < await r.ttl(key) <= 120
+
+
+async def test_a_stalled_redis_lets_the_search_through_within_its_bound(counted, monkeypatch):
+    if not await _db_reachable():
+        pytest.skip("no database")
+
+    class Stalled:
+        async def set(self, *a, **k):
+            await asyncio.Event().wait()  # never answers
+    monkeypatch.setattr(search_route, "get_redis", Stalled)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+        r = await asyncio.wait_for(_search(ac, _address()), 5)
+    assert r.status_code == 200
+
+
+async def test_a_counting_outage_lets_searches_through(counted, monkeypatch):
     if not await _db_reachable():
         pytest.skip("no database")
 
@@ -1352,10 +1387,9 @@ async def test_a_counting_outage_lets_searches_through(monkeypatch):
         assert (await _search(ac, _address())).status_code == 200
 
 
-async def test_a_checks_word_search_does_not_spend_the_search_allowance(monkeypatch):
+async def test_a_checks_word_search_does_not_spend_the_search_allowance(counted, monkeypatch):
     if not await _db_reachable():
         pytest.skip("no database")
-    monkeypatch.setattr(stream, "_redis", None)
     monkeypatch.setattr(search_route, "SEARCHES_PER_ADDRESS_PER_MINUTE", 1)
     address = _address()
     await _within_one_minute()
@@ -1367,12 +1401,11 @@ async def test_a_checks_word_search_does_not_spend_the_search_allowance(monkeypa
         assert (await _search(ac, address)).status_code == 200
 
 
-async def test_a_refused_search_is_never_marked_public(monkeypatch):
+async def test_a_refused_search_is_never_stored(counted, monkeypatch):
     if not await _db_reachable():
         pytest.skip("no database")
-    monkeypatch.setattr(stream, "_redis", None)
     monkeypatch.setattr(search_route, "SEARCHES_PER_ADDRESS_PER_MINUTE", 0)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
         r = await _search(ac, _address())
     assert r.status_code == 429
-    assert "public" not in r.headers.get("cache-control", "") and "etag" not in r.headers
+    assert r.headers["cache-control"] == "no-store" and "etag" not in r.headers

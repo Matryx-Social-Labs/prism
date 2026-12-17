@@ -229,11 +229,12 @@ async def test_a_counting_outage_lets_checks_through(monkeypatch):
 
 
 @on_session_loop
-async def test_a_capped_check_says_when_to_try_again(monkeypatch):
+async def test_a_capped_check_is_never_stored_and_names_no_retry_time(monkeypatch):
     if not await _db_reachable():
         pytest.skip("no database")
     monkeypatch.setattr(search_route, "CHECKS_PER_ADDRESS_PER_DAY", 0)
     async with _client() as c:
         r = await c.post("/api/v1/check", json={"url": f"https://news.example/{uuid.uuid4().hex}"},
                          headers={"x-forwarded-for": _address()})
-    assert r.status_code == 429 and r.headers["retry-after"] == "3600"
+    # The cap lasts until the IST day ends: no single wait is true for every caller.
+    assert r.status_code == 429 and r.headers["cache-control"] == "no-store" and "retry-after" not in r.headers
