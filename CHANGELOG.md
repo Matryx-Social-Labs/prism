@@ -3,6 +3,15 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.222] - 2026-12-17
+
+### Added — the search bench measures meaning matches (T-037 phase 3e-1)
+- `tools/search_bench.py --knn` embeds each judged query on the machine running the bench, finds the records whose
+  English gist is nearest on production (read-only), and scores today's search against three ways of adding those
+  records. 738 more judged results go into `tools/gold_search.jsonl`. Nothing a reader sees changes: the numbers say
+  meaning matches would find much more, but too many of the extra rows are wrong and the lookup is far too slow
+  today, so they are not served.
+
 ## [0.0.141.221] - 2026-12-17
 
 ### Added — a dead or complaining address stops getting bulk email (T-036-c)
