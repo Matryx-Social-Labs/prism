@@ -1,4 +1,4 @@
-"""The worker waits for the schema it names (the API migrates before or at its boot, the
+"""The worker waits for the schema it names (the API migrates in its pre-deploy step, the
 worker may start first), and exits for a platform restart if it never arrives."""
 
 import asyncio

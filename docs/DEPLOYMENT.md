@@ -1,14 +1,14 @@
 # Deployment Guide — Railway (backend + Langfuse) & Vercel (web)
 
 Everything scriptable lives in the repo (`Dockerfile`, `railway.json`, migrations run
-automatically on API start). This guide covers the dashboard steps you click through once;
+automatically in the api's pre-deploy step). This guide covers the dashboard steps you click through once;
 after that, every push to `main` auto-deploys backend and web.
 
 Topology:
 
 | Piece | Where | Purpose |
 |---|---|---|
-| `api` service | Railway (this repo) | FastAPI, public domain, runs migrations before each deploy (§2.3b) and on boot |
+| `api` service | Railway (this repo) | FastAPI, public domain, runs migrations before each deploy (§2.3b), never at boot |
 | `worker` service | Railway (this repo) | pipeline consumers + scheduled collectors |
 | Postgres (pgvector) | Railway template | canonical store + vector retrieval |
 | Redis | Railway | stream spine (Redis Streams) |
@@ -244,13 +244,9 @@ composite inside a composite.
 2. Rename the service to `api`.
 3. Service → **Settings**:
    - **Networking → Generate Domain** (note it — the web app needs it).
-   - Start command: leave empty (Dockerfile default runs migrations + uvicorn).
-   - Migrations run in the pre-deploy step when the service has `PRISM_SERVICE_ROLE=api` (§2.3b).
-   - ⚠️ **Migrations also still run before uvicorn** (`alembic upgrade head && uvicorn …`; a
-     no-op once the pre-deploy step has migrated). While the pre-deploy step is skipped, a
-     slow migration delays the web server and the `/healthz` healthcheck fails until it
-     finishes — see the *"API healthcheck fails right after a deploy"* row below before
-     writing a data-backfill migration.
+   - Start command: leave empty (Dockerfile default runs uvicorn; it does not migrate).
+   - Migrations run in the pre-deploy step, and only there, when the service has
+     `PRISM_SERVICE_ROLE=api` (§2.3b). Without the variable the step fails and the deployment stops.
 4. Service → **Variables** (use *References* for the DB/Redis ones):
 
    | Variable | Value |
@@ -381,9 +377,12 @@ services until the cutover, `.railway/railway.ts` to `api` only after it.
 ### 2.3b Migrations: the pre-deploy step (T-026 phase 3)
 
 Each deployment runs `sh /app/db/predeploy.sh` between its build and its start (`deploy.preDeployCommand`).
-The script runs `alembic upgrade head` when `PRISM_SERVICE_ROLE` is exactly `api`. With `worker`, or with
-no value, it prints `predeploy: PRISM_SERVICE_ROLE='…' is not 'api': no migration run` and exits 0. Any
-other value (`API`, a trailing space) fails the step, so a typo cannot pass for a skip.
+The script runs `alembic upgrade head` when `PRISM_SERVICE_ROLE` is exactly `api`. With `worker` it prints
+`predeploy: PRISM_SERVICE_ROLE='worker' is not 'api': no migration run` and exits 0. With no value it
+fails the step: it prints that no migration was run and the deployment is stopped. Any other value
+(`API`, a trailing space) fails the step too, so a typo cannot pass for a skip. This step is the only place
+migrations run: the image's start command does not migrate (T-026 phase 4). So a service that loses the
+variable stops deploying instead of shipping code against an unmigrated schema.
 Migrations take no lock of their own (`db/env.py`), so only one service may run them: the worker, which
 reads the same `railway.json`, always prints the skip line.
 
@@ -406,20 +405,19 @@ Rules:
   (`RELEASE.md` step 3). Read the step's log. If the migration lost its lock wait
   (`LockNotAvailable`), check for an INVALID index first (db/README.md), then redeploy. If the command
   itself could not start, revert the commit: Railway reads `railway.json` from the commit it deploys.
-- **Once a migration has run, the previous deployment cannot restart or be rolled back to.** Its
-  container still runs `alembic upgrade head` at boot with the old migration files, and alembic
-  refuses a database revision it does not know ("Can't locate revision"). This was already so with
-  the boot-time run; the step makes the window longer (a migration that succeeds, then a new
-  container that fails `/healthz`). A migration with an `autocommit_block()` can also leave part of
-  its work behind when it fails. Fix forward; do not use the dashboard's rollback across a migration.
-- Still no migration between 20:00 and 23:45 UTC (Part 7).
-- The API container still runs `alembic upgrade head` before uvicorn. That is a no-op after the
-  pre-deploy step, and the only migration while the role is unset on `api`. It goes away in a later
-  release, after one promote with a new build has shown alembic's lines in the api's pre-deploy log.
+- **Never bring a previous deployment back across a migration.** An image built before v0.0.141.195
+  runs `alembic upgrade head` at boot, with its old migration files. When the database is
+  ahead of it, alembic refuses the revision it does not know ("Can't locate revision") and that
+  container cannot boot at all. A newer image does not migrate at boot, but its code meets a
+  schema it was not written for. A migration with an `autocommit_block()` can also leave part of its
+  work behind when it fails. Fix forward; do not use the dashboard's rollback across a migration.
+- No migration between 20:00 and 23:45 UTC (Part 7).
+- The worker waits for the schema it needs at start-up (`SCHEMA_COLUMN`), because Railway may
+  start it before the api's pre-deploy step has finished.
 
-Setting the variable (the founder, once): `PRISM_SERVICE_ROLE=api` on the `api` service, with no
-deployment running and outside 20:00–23:45 UTC. The change redeploys `api`. The Dockerfile treats
-every value but `worker` as the API, so nothing else changes.
+The variable must be set on every service in every Railway environment: `api` on the `api` service,
+`worker` on the `worker` service. A change to it redeploys the service; make it with no deployment
+running and outside 20:00–23:45 UTC. The Dockerfile treats every value but `worker` as the API.
 
 ### 2.4 Verify
 
@@ -902,4 +900,4 @@ Never run rclone against R2 with `-vv` or `--dump`: they print the request heade
 | Traces missing but prompts/API work (SDK logs `Internal Server Error … exporting span batch`) | The Langfuse **ingestion chain** is down inside the Langfuse Railway project: trace writes go web → MinIO (S3 event upload) → Redis → worker → ClickHouse, while prompt/read APIs only need Postgres. Two failures found (and fixed) on this deployment, both template defaults that don't survive Railway: **(1) langfuse-worker CRASHED** with `ZodError … NEXTAUTH_URL Invalid URL` — its value was a bare `https://` (unresolved template); fix: `railway variables --service langfuse-worker --set 'NEXTAUTH_URL=https://${{langfuse-web.RAILWAY_PUBLIC_DOMAIN}}'`. **(2) web logs showed `Failed to upload JSON to S3 … The Access Key Id you provided does not exist`** — web/worker shipped with `minio`/`minio123` defaults while the MinIO service generated random root credentials; fix: set all four `LANGFUSE_S3_{EVENT,MEDIA}_UPLOAD_{ACCESS_KEY_ID,SECRET_ACCESS_KEY}` vars on **both** web and worker to `${{minio.MINIO_ROOT_USER}}` / `${{minio.MINIO_ROOT_PASSWORD}}`, then redeploy both. Verify with `curl -s -X POST <langfuse-url>/api/public/ingestion -u pk:sk -H 'Content-Type: application/json' -d '{"batch":[{"id":"t1","type":"trace-create","timestamp":"<now-iso>","body":{"id":"tr1","name":"smoke","timestamp":"<now-iso>"}}]}'` — expect **207**, and the trace visible via `GET /api/public/traces` within ~30s |
 | Ask agent errors | Verify `OPENROUTER_API_KEY` and the credit balance (`GET /api/v1/admin/status`); a 402/429 puts the LLM client in a cooldown (`common/llm.py`) — look for `llm_quota_cooldown` in the logs |
 | Web can't reach API | `NEXT_PUBLIC_API_URL` has no trailing slash; CORS_ORIGINS includes your Vercel domain |
-| API healthcheck fails right after a deploy, then recovers on its own | Only while the pre-deploy step is skipped (`PRISM_SERVICE_ROLE` is not `api`, §2.3b); with it, the migration has finished before the container starts. The API container runs `alembic upgrade head` **before** uvicorn (`Dockerfile` CMD), so a slow migration delays the web server past Railway's `/healthz` grace window → the deploy shows unhealthy and may restart (`restartPolicyType: ON_FAILURE`). It self-heals: once the migration finishes uvicorn starts, and any restart re-runs `alembic upgrade head` as a fast no-op (already at head). **Prevent it for heavy migrations:** prefer a **set-based SQL migration** (a single `UPDATE`) over a row-by-row Python loop over a large table (v0.0.55.0's lens-key remap looped ~4.5k events and tripped this), or run the backfill as a separate one-off — `railway run --service api alembic upgrade head` — *before* deploying the code that depends on it. |
+| An api deployment sits in the pre-deploy step for a long time, or fails there | The migration runs in the pre-deploy step (§2.3b), before the new container starts; the previous deployment keeps serving meanwhile. A slow data migration only delays the deployment. A failed one, or `PRISM_SERVICE_ROLE` missing on `api`, stops it, and it is not retried: read the step's log, fix forward, redeploy. **Keep heavy migrations short:** prefer a **set-based SQL migration** (a single `UPDATE`) over a row-by-row Python loop over a large table (v0.0.55.0's lens-key remap looped ~4.5k events), or run the backfill as a separate one-off (`tools/backfill_*`) *after* the deploy that adds the column. |

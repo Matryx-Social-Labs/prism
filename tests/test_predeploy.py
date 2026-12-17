@@ -58,23 +58,39 @@ def test_a_failed_migration_fails_the_deploy(tmp_path: Path):
     assert result.returncode == 3
 
 
-@pytest.mark.parametrize(
-    "role", [ABSENT, "", "worker"], ids=lambda r: "absent" if r is ABSENT else repr(r)
-)
-def test_the_worker_and_an_unset_role_skip_the_migration(tmp_path: Path, role: object):
-    """Production sets no PRISM_SERVICE_ROLE on the api today, so an absent variable must not
-    exit non-zero under `set -u` (that would fail every deploy) nor migrate from the worker."""
-    result, calls = _run(tmp_path, role)
+def test_the_worker_skips_the_migration(tmp_path: Path):
+    result, calls = _run(tmp_path, "worker")
 
     assert result.returncode == 0, result.stderr
     assert calls == []
     assert "no migration run" in result.stdout
 
 
+@pytest.mark.parametrize("role", [ABSENT, ""], ids=["absent", "empty"])
+def test_an_unset_role_fails_the_deploy_without_migrating(tmp_path: Path, role: object):
+    """Nothing migrates at boot any more, so a deleted variable must stop the deployment
+    rather than let migrations silently stop (T-026 phase 4)."""
+    result, calls = _run(tmp_path, role)
+
+    assert result.returncode == 1
+    assert calls == []
+    assert "PRISM_SERVICE_ROLE is not set" in result.stderr
+    assert "no migration was run" in result.stderr
+
+
+def test_the_image_does_not_migrate_at_boot():
+    """Migrations run once, in the pre-deploy step; a boot-time migrate in CMD would run
+    again on every restart and crash-loop the API on a failed migration."""
+    cmd = [ln for ln in (ROOT / "Dockerfile").read_text().splitlines() if ln.startswith("CMD ")]
+
+    assert len(cmd) == 1
+    assert "alembic" not in cmd[0]
+
+
 @pytest.mark.parametrize("role", ["API", "api ", "web"])
 def test_a_misspelt_role_fails_the_deploy_without_migrating(tmp_path: Path, role: str):
-    """A typo must not print a skip and go green: once the boot-time migrate is gone that
-    would start new code on an unmigrated schema with nothing red anywhere."""
+    """A typo must not print a skip and go green: nothing migrates at boot, so that would
+    start new code on an unmigrated schema with nothing red anywhere."""
     result, calls = _run(tmp_path, role)
 
     assert result.returncode != 0

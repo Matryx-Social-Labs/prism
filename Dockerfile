@@ -60,6 +60,7 @@ ENV PATH="/app/.venv/bin:$PATH"
 RUN python -c "from common.embeddings import _get_model; _get_model()"
 
 # One image, two roles: PRISM_SERVICE_ROLE=worker runs the pipeline worker;
-# anything else (default) runs migrations + the API. Lets both Railway
-# services share the image with no per-service start-command override.
-CMD ["sh", "-c", "if [ \"$PRISM_SERVICE_ROLE\" = \"worker\" ]; then exec python -m worker; else alembic upgrade head && exec uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8000}; fi"]
+# anything else (default) runs the API. Lets both Railway services share the
+# image with no per-service start-command override. Nothing migrates at boot:
+# migrations run in Railway's pre-deploy step (db/predeploy.sh).
+CMD ["sh", "-c", "if [ \"$PRISM_SERVICE_ROLE\" = \"worker\" ]; then exec python -m worker; else exec uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8000}; fi"]

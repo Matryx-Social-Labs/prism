@@ -58,7 +58,7 @@ _migrated = False
 
 async def migrated(session) -> bool:
     """Whether events.first_published_at exists yet. Only the API container
-    migrates (Dockerfile CMD), so a worker on this code can start first, and a
+    migrates (db/predeploy.sh), so a worker on this code can start first, and a
     statement naming the column would then fail every attach: the verified tier
     stalled exactly so on 2026-09-29. Asked until the answer is yes."""
     global _migrated
