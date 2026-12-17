@@ -41,7 +41,7 @@ flowchart LR
 
 | Part | What it is | Where it runs | Entry point |
 |---|---|---|---|
-| web | Next.js 15, React 19: reader UI, `/admin`, `/label` | Vercel, root directory `web/` (`vercel.json`) | `web/src/app/**`, `web/src/middleware.ts` |
+| web | Next.js 15, React 19: reader UI, `/admin`, `/label` | Vercel, root directory `web/` (`vercel.json`) | `web/src/app/**`, `web/next.config.ts` |
 | api | FastAPI REST + SSE; one uvicorn process | Railway, default role of the shared Docker image | `api/main.py` |
 | worker | Stage consumers and scheduled jobs in one process | Railway, same image, `PRISM_SERVICE_ROLE=worker` | `worker/__main__.py` |
 | Postgres | The only system of record; extensions `vector` and `pg_trgm` (created in the baseline migration) | Railway in production; `pgvector/pgvector:pg16` locally (`docker-compose.yml`) | `common/db.py`, `common/models.py`, `db/versions/` |
@@ -106,7 +106,7 @@ loop are in `worker/__main__.py` and [PIPELINE](./PIPELINE.md).
 | `worker` | The worker entry point | `__main__.py` |
 | `evals`, `design` | Offline eval harness; design-token CSS generation checked in CI | `evals/run_all.py`, `design/gen_css.py` |
 | `tools` | Offline and operations scripts, gold label sets; twelve finished scripts are in `tools/archive/` | `tools/` |
-| `web` | Next.js app | `src/app/**`, `src/components/**`, `src/lib/api.ts`, `src/middleware.ts` |
+| `web` | Next.js app | `src/app/**`, `src/components/**`, `src/lib/api.ts`, `next.config.ts` |
 
 `common/models.py` is not the whole schema: some tables are reached only through raw SQL (for example
 `story_events`). See [DB-SCHEMA](./DB-SCHEMA.md).
@@ -149,8 +149,8 @@ API routes at a glance (`api/routes/`, full list in [API](./API.md)):
 The web app is Next.js App Router: server components fetch from the API with `web/src/lib/api.ts`.
 Anonymous requests may use `next: { revalidate }`; requests carrying a token use `no-store` so paid
 fields cannot be served from a shared cache. The API strips paid-lens fields the caller has not
-unlocked. `/` is prerendered; the returning-reader redirect to `/feed` is in `web/src/middleware.ts`
-(matcher `/` only). `web/scripts/check-cache-windows.mjs` fails the build if `/entity/[slug]` becomes
+unlocked. `/` is prerendered; the returning-reader redirect to `/feed` is a routing rule in `web/next.config.ts`
+(`redirects()`, no function runs). `web/scripts/check-cache-windows.mjs` fails the build if `/entity/[slug]` becomes
 cached. The API sets `Cache-Control` headers per route (for example `api/routes/entity.py`,
 `api/routes/hubs.py`); Railway's edge caches nothing, so those headers matter only to a CDN that is not
 yet in front of the API (T-033). Event and story payloads are not yet typed through a generated

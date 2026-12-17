@@ -39,7 +39,7 @@ describe("Brand", () => {
 
   // `/` is prerendered; a prefetched landing is reused by the client router for
   // five minutes, so a reader who has since reached the chart would be shown the
-  // pitch without the middleware's redirect ever running.
+  // pitch without the redirect (next.config.ts) ever running.
   it("never prefetches the landing, and leaves other addresses on the default", () => {
     const { unmount } = render(<Brand />);
     expect(screen.getByRole("link")).toHaveAttribute("data-prefetch", "false");

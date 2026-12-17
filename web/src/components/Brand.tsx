@@ -15,7 +15,7 @@ import { PrismMark } from "@/components/PrismMark";
 export function Brand({ href = "/", size = 26 }: { href?: string; size?: number }) {
   return (
     // `/` is prerendered: a prefetched landing is reused for five minutes without a
-    // request, so a reader who has since reached the chart would skip middleware's redirect.
+    // request, so a reader who has since reached the chart would skip the redirect (next.config.ts).
     // data-no-progress: on /feed that redirect lands back on /feed, so the route never
     // changes and RouteProgress would hold its line until it gives up.
     <Link href={href} prefetch={href === "/" ? false : undefined} data-no-progress className="flex items-center no-underline" style={{ color: "var(--ink)", gap: Math.round(size * 0.42) }}>

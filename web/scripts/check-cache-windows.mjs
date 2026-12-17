@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs";
 
 const EXPECTED = {
-  // The landing: prerendered since the returning reader's redirect moved to middleware.ts.
+  // The landing: prerendered since the returning reader's redirect moved to a redirects() rule in next.config.ts.
   "/": 60,
   "/feed": 60,
   "/sector/politics": 60,
