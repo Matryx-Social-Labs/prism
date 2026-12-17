@@ -39,7 +39,8 @@ def listed_sql(alias: str) -> str:
 # before any counting — the stories sitemap's and IndexNow's candidates. Judge-built,
 # never merged, never shadow; dormant too, as the page's robots do not read the status.
 # Two records at least (story_members: its story_events rows plus the hero), so a row that
-# is not the hero. One EXISTS, so the planner hashes it: probing each story is 10x slower.
+# is not the hero; with no hero (none in production) any row passes, and indexable_stories
+# counts again. One EXISTS, so the planner hashes it: probing each story is 10x slower.
 INDEX_CANDIDATE_SQL = (
     "anchor_event_id IS NOT NULL AND merged_into IS NULL AND status <> 'shadow' "
     "AND EXISTS (SELECT 1 FROM story_events se WHERE se.story_id = stories.id "

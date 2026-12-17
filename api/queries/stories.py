@@ -382,7 +382,7 @@ async def _related_stories(db: AsyncSession, story_id, member_ids: list, cast: l
                 FROM stories st
                 LEFT JOIN causal ca ON ca.id = st.id
                 LEFT JOIN shared sh ON sh.id = st.id
-                WHERE st.id <> :sid AND st.status = 'active' AND st.merged_into IS NULL
+                WHERE st.id <> :sid AND st.status = 'active' AND st.merged_into IS NULL AND st.anchor_event_id IS NOT NULL
                   AND (ca.id IS NOT NULL OR sh.weight >= :min_weight)
                 ORDER BY (ca.id IS NOT NULL) DESC, COALESCE(sh.weight, 0) DESC, st.source_count DESC
                 LIMIT 5
@@ -528,11 +528,7 @@ async def _resolve_story(db: AsyncSession, slug: str):
     seen: set[str] = set()
     for _ in range(_MAX_MERGE_HOPS):
         if story["merged_into"] is None:
-            # Grouped before the judge (no anchor, no story_events rows): retired from serving, T-028
-            # phase 3; so is a merged story whose chain ends at one.
-            if story["anchor_event_id"] is None or story["status"] == "shadow":  # shadow: never served
-                raise HTTPException(status_code=404, detail="no such story")
-            return story
+            break
         nxt = str(story["merged_into"])
         if nxt in seen:
             raise HTTPException(status_code=500, detail="merge cycle")
@@ -542,6 +538,10 @@ async def _resolve_story(db: AsyncSession, slug: str):
             raise HTTPException(status_code=404, detail="no such story")
     if story["merged_into"] is not None:
         raise HTTPException(status_code=500, detail="merge chain too deep")
+    # Grouped before the judge (no anchor, no story_events rows): retired from serving, T-028
+    # phase 3, and so is a merged story whose chain ends at one. A shadow story is never served.
+    if story["anchor_event_id"] is None or story["status"] == "shadow":
+        raise HTTPException(status_code=404, detail="no such story")
     return story
 
 

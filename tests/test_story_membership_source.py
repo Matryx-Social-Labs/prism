@@ -140,3 +140,24 @@ async def test_a_shadow_story_and_one_merged_into_it_answer_404(world):  # noqa:
                              "WHERE slug = :l"), {"w": shadow, "l": loser})
     assert (await _get(f"/api/v1/trending/{shadow}")).status_code == 404
     assert (await _get(f"/api/v1/trending/{loser}")).status_code == 404
+
+
+async def test_a_merge_chain_of_the_full_eight_hops_is_checked_at_its_end(world):  # noqa: F811
+    # The 404 is decided where the chain ends, even on its last allowed hop.
+    async with session_scope() as s:
+        chain = [await world.story_row(s) for _ in range(9)]
+        for a, b in zip(chain, chain[1:], strict=False):
+            await s.execute(text("UPDATE stories SET merged_into = :b, status = 'dormant' WHERE id = :a"),
+                            {"a": str(a), "b": str(b)})
+        await s.execute(text("UPDATE stories SET status = 'dormant' WHERE id = :i"), {"i": str(chain[-1])})
+    assert (await _get(f"/api/v1/trending/tmp-{chain[0].hex}")).status_code == 404
+
+
+async def test_related_stories_leave_out_an_anchorless_one_that_shares_the_cast(world):  # noqa: F811
+    name = f"Cast {world.tag}"
+    async with session_scope() as s:
+        anchorless = await world.story_row(s)
+        await s.execute(text("UPDATE stories SET status = 'active', \"cast\" = CAST(:c AS jsonb) WHERE id = :i"),
+                        {"c": f'["{name}"]', "i": str(anchorless)})
+        related = await _related_stories(s, uuid.uuid4(), [], [name])
+    assert f"tmp-{anchorless.hex}" not in {r["slug"] for r in related}
