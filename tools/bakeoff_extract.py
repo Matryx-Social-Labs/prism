@@ -1,27 +1,41 @@
-"""Which extraction model is the cheapest that loses nothing? Measured, not guessed.
+"""Can extraction move to a cheaper model without losing quotes and entities, language by language? (T-013)
 
-Extraction is ~45% of LLM spend, on google/gemini-3.1-flash-lite ($0.25 / $1.50
-per M tokens). qwen/qwen3.7-flash is 8x cheaper on input and 11x on output;
-glm-5.3-flash and gpt-5-nano sit between. qwen3.5-flash went to 100% schema
-failure on 2026-09-04 and was dropped, so a cheaper model has to earn the stage
-on the same articles, against the same incumbent, on the things the product
-actually reads off an extraction:
+Each model runs the production extraction call (tools/bench_extract_facts's harness, arm `off`: today's
+prompt and schema with the fact fields pruned, as PRISM_EXTRACT_FACTS=off runs; extract_call_limits(),
+REASONING_OFF, the 12,000-character slice) on the same articles, and is read against the incumbent's
+answer to the same article on the same day:
 
-  schema     structured_chat still raises after its retries -> the article is lost
-  headline   the Prism headline rule (<= 12 words, English, no quotes, no stop)
-  brief      a reader_brief that is one (>= 2 sentences, English)
-  entities   agreement with the incumbent's entities on the same article (Jaccard
-             on canonical slugs) and the count — a model that names half the cast
-             breaks clustering, which is IDF-weighted over exactly these names
-  claims     verbatim survival: claims proposed, claims verify_claims keeps
-  cost/time  tokens used at the model's price; wall seconds per article
+  calls      failures by error class — LlmContentBlocked is a REFUSAL, LlmEmptyResponse an empty answer,
+             "structured_chat failed after" a schema failure. PRISM_MODEL_FALLBACK is emptied for the
+             run, or a refusal would be answered by the fallback and stored as this model's success.
+  quality    headline and brief rules; entity Jaccard (canonical slugs) and gist cosine (the gist the
+             record matcher embeds, local embedder, no spend) against the incumbent; claims proposed,
+             kept by verify_claims, not verbatim, kept in the article's own script
+  noise      the incumbent named a second time runs as `<model>#2`: its agreement with the first run is
+             the floor every candidate's agreement is read against
+  gold       tools/gold_claims' adjudicated quotes found with their speaker, one "k of n" per model
+             (59 September claims, mostly English: never read per language)
+  tokens     prompt, cached, output and USD per call, from each call's own usage (bench report tables)
+  monthly    USD a month at 5k and 50k articles a day, the language mix weighted by production's own
+             14-day counts (the sample is equal parts per language; production is not)
 
-  uv run python -m tools.bakeoff_extract --articles 40 \
-      --models google/gemini-3.1-flash-lite qwen/qwen3.7-flash z-ai/glm-5.3-flash openai/gpt-5-nano
+  set -a; . ~/prism-program/secrets/prod-ro.env; set +a      # PROD_RO_DATABASE_URL, the read-only role
+  uv run python -m tools.bakeoff_extract sample --per-language 75 --languages en hi kn ta te bn mr ml
+  uv run python -m tools.bakeoff_extract run --budget 5 \
+      --models google/gemini-3.1-flash-lite openai/gpt-6-luna anthropic/claude-haiku-5.5 \
+               google/gemini-3.1-flash-lite --provider openai/gpt-6-luna=openai/flex
+  uv run python -m tools.bakeoff_extract report
 
-Reads production (read-only) for the sample and the incumbent's stored
-extraction; spends ~$0.30 for 40 articles x 4 models. Prints a table and writes
-.cache/bakeoff_extract.json so the numbers can be quoted later.
+`--models` starts with the incumbent (PRISM_MODEL_EXTRACT, which keeps PRISM_EXTRACT_PROVIDERS' pin);
+naming it again, last, runs the noise floor. `--budget` is USD for the whole folder, every model's
+earlier calls included. The sample comes from production (the local database is synthetic): articles
+fetched in the last 14 days with at least 120 words, equal parts per language, each language spread
+over its outlets and then over its short, middle and long thirds; plus the gold-claim articles.
+Production sends sports, entertainment, health and science to PRISM_MODEL_EXTRACT_LIGHT, which is the
+same model today. Run with production's PRISM_RUNAWAY_GUARD; every row records the guard it ran under.
+
+Files live in ~/prism-bench/bakeoff-extract/ (outside the worktree): articles.jsonl holds article text
+and calls-*.jsonl the models' raw output, so neither goes into the repository.
 """
 
 from __future__ import annotations
@@ -29,23 +43,39 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
+import random
 import re
 import sys
-import time
 from collections import Counter
+from datetime import UTC, datetime
+from itertools import zip_longest
 from pathlib import Path
 
 import asyncpg
 
-from common.llm import REASONING_OFF, structured_chat
-from common.observability import fetch_prompt
+from common.config import get_settings
 from common.text import entity_slug
-from enrichment.claims import verify_claims
-from enrichment.schemas import ArticleExtraction, extract_prune_fields
-from tools.snapshot_l2 import _prod_url
+from enrichment.consumer import MAX_EXTRACT_CHARS
+from tools import gold_claims
+from tools.bench_extract_facts import (
+    Runner,
+    _append,
+    _count,
+    _positive,
+    _read,
+    charged,
+    execute,
+    interrupted,
+)
+from tools.replay_attach import _prod_ro_url
 
-OUT = Path(".cache/bakeoff_extract.json")
-SAMPLE_SEED = 0.19
+DEFAULT_DIR = Path.home() / "prism-bench" / "bakeoff-extract"
+SEED = 13
+DAYS = 14
+STATEMENT_TIMEOUT = "5s"
+PER_DAY = (5_000, 50_000)
+_GAP = object()
 
 
 def headline_ok(h: str | None) -> bool:
@@ -56,28 +86,6 @@ def headline_ok(h: str | None) -> bool:
 def brief_ok(b: str | None) -> bool:
     b = (b or "").strip()
     return len(b) >= 80 and b.count(".") >= 2 and not re.search(r"[ऀ-෿]", b)
-
-
-async def sample(n: int, languages: list[str] | None = None) -> list[dict]:
-    c = await asyncpg.connect(_prod_url(), timeout=180)
-    try:
-        await c.execute("SET default_transaction_read_only = on")
-        await c.execute("SELECT setseed($1)", SAMPLE_SEED)
-        return [dict(r) for r in await c.fetch(
-            """
-            SELECT a.id::text AS id, a.clean_text, ri.title, ri.published_at, ri.language,
-                   s.slug AS src, en.shared_fields AS incumbent
-            FROM articles a
-            JOIN raw_items ri ON ri.id = a.raw_item_id
-            JOIN sources s ON s.id = ri.source_id
-            JOIN enrichments en ON en.article_id = a.id
-            WHERE s.source_type <> 'cve_feed' AND a.word_count >= 120
-              AND a.created_at > now() - interval '3 days'
-              AND ($2::text[] IS NULL OR ri.language = ANY($2::text[]))
-            ORDER BY random() LIMIT $1
-            """, n, languages)]
-    finally:
-        await c.close()
 
 
 def native_script(quote: str) -> bool:
@@ -91,89 +99,341 @@ def slugs(entities) -> set[str]:
     return {entity_slug(e["name"]) for e in (entities or []) if isinstance(e, dict) and e.get("name")}
 
 
-async def run_model(model: str, rows: list[dict], prompt) -> dict:
-    m = Counter()
-    secs = 0.0
-    jacc = []
-    for r in rows:
-        inc = r["incumbent"] if isinstance(r["incumbent"], dict) else json.loads(r["incumbent"] or "{}")
-        t0 = time.monotonic()
-        try:
-            ext = await structured_chat(
-                model=model,
-                messages=prompt.compile(title=r["title"], source=r["src"], published_at=str(r["published_at"] or "unknown"), text=(r["clean_text"] or "")[:12000]),
-                output_model=ArticleExtraction, trace_name="bakeoff-extract", prune_fields=extract_prune_fields(), max_tokens=6000, reasoning=REASONING_OFF,
-            )
-        except Exception as e:  # noqa: BLE001 — the failure IS the measurement
-            m["schema_fail"] += 1
-            m["secs"] += time.monotonic() - t0
-            print(f"    ! {model} {r['id'][:8]}: {str(e)[:80]}", file=sys.stderr)
-            continue
-        secs += time.monotonic() - t0
-        sh = ext.shared
-        m["ok"] += 1
-        m["headline_ok"] += headline_ok(sh.headline)
-        m["brief_ok"] += brief_ok(sh.reader_brief)
-        mine, theirs = slugs(sh.model_dump().get("entities")), slugs(inc.get("entities"))
-        m["entities"] += len(mine)
-        m["entities_inc"] += len(theirs)
-        if mine or theirs:
-            jacc.append(len(mine & theirs) / len(mine | theirs))
-        kept, rejected = verify_claims(sh.claims, r["clean_text"] or "")
-        m["claims"] += len(sh.claims)
-        m["claims_kept"] += len(kept)
-        m["not_verbatim"] += rejected["not_verbatim"]
-        m["kept_native"] += sum(native_script(c.quote_text) for c in kept)
-        m["claims_inc"] += len(inc.get("claims") or [])
-    n = max(1, m["ok"])
-    return {
-        "model": model, "articles": len(rows), "schema_fail": m["schema_fail"],
-        "headline_ok": round(m["headline_ok"] / n, 2), "brief_ok": round(m["brief_ok"] / n, 2),
-        "entities_per_article": round(m["entities"] / n, 1), "incumbent_entities_per_article": round(m["entities_inc"] / n, 1),
-        "entity_jaccard_vs_incumbent": round(sum(jacc) / max(1, len(jacc)), 2),
-        "claims_per_article": round(m["claims"] / n, 2), "claims_kept_per_article": round(m["claims_kept"] / n, 2),
-        "incumbent_claims_per_article": round(m["claims_inc"] / n, 2),
-        # A quote the model translated fails verify_claims as not_verbatim, so on
-        # non-English articles this is the translation rate, measured.
-        "not_verbatim_per_article": round(m["not_verbatim"] / n, 2),
-        "kept_native_share": round(m["kept_native"] / max(1, m["claims_kept"]), 2),
-        "secs_per_article": round(secs / n, 1),
-    }
+# --- sample --------------------------------------------------------------------
+
+CANDIDATES = """
+SELECT a.id::text AS id, ri.language, s.slug AS source, a.word_count AS words
+FROM articles a
+JOIN raw_items ri ON ri.id = a.raw_item_id
+JOIN sources s ON s.id = ri.source_id
+WHERE a.fetched_at > now() - make_interval(days => $1) AND a.word_count >= 120 AND s.source_type <> 'cve_feed'
+"""
+
+TEXTS = """
+SELECT a.id::text AS id, left(a.clean_text, $2) AS text, ri.title, ri.published_at, ri.language, s.slug AS source
+FROM articles a
+JOIN raw_items ri ON ri.id = a.raw_item_id
+JOIN sources s ON s.id = ri.source_id
+WHERE a.id = ANY($1::uuid[])
+"""
 
 
-async def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--articles", type=int, default=40)
-    ap.add_argument("--models", nargs="+", required=True)
-    ap.add_argument("--languages", nargs="+", help="sample only articles in these languages (e.g. kn hi)")
-    ap.add_argument("--baseline-prompt", type=Path,
-                    help="a second extract-shared JSON to run beside the current one on the same "
-                         "articles and models — a PROMPT bake-off rather than a model one")
-    a = ap.parse_args()
-    rows = await sample(a.articles, a.languages)
-    print(f"  {len(rows)} articles (seed {SAMPLE_SEED}); languages {dict(Counter(r['language'] for r in rows))}")
-    prompts = [("current", fetch_prompt("extract-shared"))]
-    if a.baseline_prompt:
-        from common.observability import _LocalPrompt
+def _interleave(lists: list[list]) -> list:
+    return [x for group in zip_longest(*lists, fillvalue=_GAP) for x in group if x is not _GAP]
 
-        prompts.insert(0, ("baseline", _LocalPrompt("extract-shared", json.loads(a.baseline_prompt.read_text()), "chat")))
-    results = []
-    for model in a.models:
-        for label, prompt in prompts:
-            print(f"  running {model} with the {label} prompt …", flush=True)
-            out = await run_model(model, rows, prompt)
-            out["model"] = f"{model} [{label}]" if a.baseline_prompt else model
-            results.append(out)
-    OUT.parent.mkdir(exist_ok=True)
-    OUT.write_text(json.dumps(results, indent=1))
-    keys = ["schema_fail", "headline_ok", "brief_ok", "entities_per_article", "entity_jaccard_vs_incumbent",
-            "claims_per_article", "claims_kept_per_article", "not_verbatim_per_article", "kept_native_share", "secs_per_article"]
-    print(f"\n  {'model':46} " + " ".join(f"{k[:14]:>14}" for k in keys))
-    for r in results:
-        print(f"  {r['model']:46} " + " ".join(f"{str(r[k]):>14}" for k in keys))
-    print(f"\n  incumbent stored: {results[0]['incumbent_entities_per_article']} entities, {results[0]['incumbent_claims_per_article']} claims per article")
+
+def pick(candidates: list[dict], per_language: int, languages: list[str], seed: int) -> list[dict]:
+    """Equal parts per language; within one, outlets in turn, and within an outlet its short, middle and
+    long thirds (by the language's own word counts) in turn — so no one outlet or length fills a language."""
+    out = []
+    for lang in languages:
+        rows = sorted((r for r in candidates if r["language"] == lang), key=lambda r: (r["words"], r["id"]))
+        rng = random.Random(f"{seed}:{lang}")
+        thirds: dict[str, list[list[dict]]] = {}
+        for i, r in enumerate(rows):
+            thirds.setdefault(r["source"], [[], [], []])[i * 3 // len(rows)].append(r)
+        per_source = []
+        for src in sorted(thirds):
+            bands = thirds[src]
+            for band in bands:
+                rng.shuffle(band)
+            k = rng.randrange(3)
+            per_source.append(_interleave(bands[k:] + bands[:k]))
+        rng.shuffle(per_source)
+        out += _interleave(per_source)[:per_language]
+    return out
+
+
+async def sample(per_language: int, languages: list[str], seed: int, out_dir: Path) -> int:
+    if (out_dir / "articles.jsonl").exists():
+        raise SystemExit(f"{out_dir / 'articles.jsonl'} exists: a drawn sample is kept, pick another --dir")
+    conn = await asyncpg.connect(_prod_ro_url(), timeout=60, server_settings={
+        "default_transaction_read_only": "on", "statement_timeout": STATEMENT_TIMEOUT})
+    try:
+        cands = [dict(r) for r in await conn.fetch(CANDIDATES, DAYS)]
+        picked = pick(cands, per_language, languages, seed)
+        gold_ids = sorted({c[0] for c in gold_claims.CLAIMS.values()})
+        texts = {r["id"]: dict(r) for r in await conn.fetch(TEXTS, [r["id"] for r in picked] + gold_ids,
+                                                             MAX_EXTRACT_CHARS)}
+    finally:
+        await conn.close()
+    rows = [{**_article(texts[r["id"]]), "stratum": "sample", "words": r["words"]} for r in picked
+            if (texts.get(r["id"]) or {}).get("text")]
+    rows += [{**_article(texts[g]), "stratum": "gold"} for g in gold_ids if (texts.get(g) or {}).get("text")]
+    if not any(r["stratum"] == "sample" for r in rows):
+        raise SystemExit(f"no article drawn ({len(cands)} candidates in {DAYS} days): nothing written")
+    _append(out_dir / "articles.jsonl", rows)
+    mix = Counter(r["language"] for r in cands)
+    (out_dir / "mix.json").write_text(json.dumps({"days": DAYS, "drawn_at": datetime.now(UTC).isoformat(
+        timespec="seconds"), "seed": seed, "languages": dict(mix.most_common())}, indent=1))
+    print(f"  {len(cands)} candidates in {DAYS} days; drew {dict(Counter(r['language'] for r in rows if r['stratum'] == 'sample'))}")
+    print(f"  gold-claim articles still in production: {sum(r['stratum'] == 'gold' for r in rows)} of {len(gold_ids)}")
     return 0
 
 
+def _article(r: dict) -> dict:
+    # str(), not isoformat(): enrichment/consumer.py sends the model str(published_at).
+    return {"id": r["id"], "language": r["language"], "source": r["source"], "title": r["title"],
+            "published_at": str(r["published_at"]) if r["published_at"] else None, "text": r["text"]}
+
+
+# --- run -----------------------------------------------------------------------
+
+
+def labelled(models: list[str]) -> list[tuple[str, str]]:
+    """(label, model): a model named again runs again as `<model>#2`, `#3` …"""
+    seen: Counter = Counter()
+    out = []
+    for m in models:
+        seen[m] += 1
+        out.append((m if seen[m] == 1 else f"{m}#{seen[m]}", m))
+    return out
+
+
+def provider_pins(specs: list[str]) -> dict[str, list[str]]:
+    out = {}
+    for spec in specs:
+        model, sep, tags = spec.partition("=")
+        if not sep or not model.strip() or not tags.strip():
+            raise argparse.ArgumentTypeError(f"{spec!r} is not model=provider[,provider]")
+        out[model.strip()] = [t.strip() for t in tags.split(",") if t.strip()]
+    return out
+
+
+def calls_path(out_dir: Path, label: str) -> Path:
+    return out_dir / f"calls-{label.replace('/', '--')}.jsonl"
+
+
+def label_of(path: Path) -> str:
+    return path.stem.removeprefix("calls-").replace("--", "/")
+
+
+def spent_elsewhere(out_dir: Path, own: Path, ceiling: float) -> float:
+    """The folder's budget: every other model's calls, as Runner counts its own."""
+    return sum(charged(r, ceiling) for p in sorted(out_dir.glob("calls-*.jsonl")) if p != own for r in _read(p))
+
+
+async def run(args: argparse.Namespace) -> int:
+    s = get_settings()
+    if s.llm_provider == "openrouter" and not s.openrouter_api_key:
+        print("  OPENROUTER_API_KEY is empty: no model can be called from this workspace.")
+        return 2
+    if args.models[0] != s.prism_model_extract:
+        print(f"  --models must start with the incumbent, PRISM_MODEL_EXTRACT ({s.prism_model_extract})")
+        return 2
+    articles = [a for a in _read(args.dir / "articles.jsonl") if not args.languages or a["language"] in args.languages]
+    pins = provider_pins(args.provider or [])
+    production_pin = [p.strip() for p in s.prism_extract_providers.split(",") if p.strip()] or None
+    fallback, s.prism_model_fallback = s.prism_model_fallback, ""  # a refusal reaches the table as a refusal
+    try:
+        for label, model in labelled(args.models):
+            path = calls_path(args.dir, label)
+            providers = pins.get(model) or (production_pin if model == s.prism_model_extract else None)
+            runner = Runner(path, model, providers, args.budget, args.ceiling,
+                            spent=spent_elsewhere(args.dir, path, args.ceiling))
+            print(f"  {label} on {providers or 'any provider'}")
+            await execute(runner, articles, ["off"], args.concurrency)
+            if runner.stopped:
+                print(f"  budget reached at {label}: skipped {dict(runner.skipped)}; later models not run")
+                break
+            print(f"  spent (counted, whole folder) USD {runner.spent:.4f} of {args.budget}")
+    finally:
+        s.prism_model_fallback = fallback
+    return 0
+
+
+# --- figures -------------------------------------------------------------------
+
+
+def cosine(a: list[float], b: list[float]) -> float:
+    return sum(x * y for x, y in zip(a, b, strict=True)) / (math.hypot(*a) * math.hypot(*b))
+
+
+def _norm(s: str) -> str:
+    return " ".join(re.sub(r"[^\w\s]", " ", s.casefold()).split())
+
+
+def _same_speaker(gold: str, said: str) -> bool:
+    return bool({w for w in _norm(gold).split() if len(w) > 2} & set(_norm(said).split()))
+
+
+def gold_found(calls: list[dict], gold: dict) -> tuple[int, int]:
+    """(found, n) over the gold claims the labellers said yes to, on articles this model answered: a claim
+    whose quote holds the gold quote's opening words (the gold text is cut at "[...]") under the same speaker."""
+    answered = {c["article"]: (c["output"]["shared"].get("claims") or []) for c in calls if c["ok"]}
+    k = n = 0
+    for article, speaker, quote, attributed, _ in gold.values():
+        if not attributed or article not in answered:
+            continue
+        n += 1
+        opening = _norm(quote.split("[...]")[0])[:40]
+        k += any(opening in _norm(c.get("quote_text") or "") and _same_speaker(speaker, c.get("speaker") or "")
+                 for c in answered[article])
+    return k, n
+
+
+def monthly(cost_by_language: dict[str, float], mix: dict[str, int], per_day: int) -> float | None:
+    """USD a month: each measured language's cost per article, weighted by its share of production's mix
+    over the measured languages. None when no language in the mix was measured."""
+    measured = {lang: n for lang, n in mix.items() if lang in cost_by_language}
+    total = sum(measured.values())
+    if not total:
+        return None
+    return per_day * 30 * sum(n / total * cost_by_language[lang] for lang, n in measured.items())
+
+
+# --- report --------------------------------------------------------------------
+
+
+def _calls(out_dir: Path) -> list[dict]:
+    rows = []
+    for path in sorted(out_dir.glob("calls-*.jsonl")):
+        rows += [{**r, "arm": label_of(path)} for r in _read(path) if not r.get("warmup") and not interrupted(r)]
+    return rows
+
+
+def _gists(rows: list[dict], articles: dict[str, dict]) -> dict[tuple[str, str], list[float]] | None:
+    """(label, article) -> the gist vector, or None when the local embedder is not production's."""
+    from common.config import Settings
+    from common.embeddings import embed_texts_sync
+    from correlation.verify import gist_text
+
+    want = Settings.model_fields["prism_embed_model"].default
+    if get_settings().prism_embed_model != want:
+        print(f"  gist cosine left out: the local embedder is {get_settings().prism_embed_model}, production's is {want}")
+        return None
+    texts = {(r["arm"], r["article"]): gist_text(r["output"]["shared"], articles[r["article"]]["title"] or "")
+             for r in rows if r["ok"] and r["article"] in articles}
+    texts = {k: v for k, v in texts.items() if v}
+    vectors = embed_texts_sync(list(texts.values()))
+    return dict(zip(texts, vectors, strict=True))
+
+
+def _quality_line(scope: str, label: str, rs: list[dict], inc: dict[str, dict], gists, articles) -> str:
+    from enrichment.claims import verify_claims
+    from tools.bench_extract_facts_report import _cost, _shared_of, _unpriced, pctl, share
+
+    ok = [r for r in rs if r["ok"]]
+    m: Counter = Counter()
+    jacc, cos = [], []
+    for r in ok:
+        sh, art = _shared_of(r), articles[r["article"]]
+        m["headline"] += headline_ok(sh.headline)
+        m["brief"] += brief_ok(sh.reader_brief)
+        kept, rejected = verify_claims(sh.claims, art["text"] or "", art["language"])
+        m["claims"] += len(sh.claims)
+        m["kept"] += len(kept)
+        m["not_verbatim"] += rejected.get("not_verbatim", 0)
+        m["native"] += sum(native_script(c.quote_text) for c in kept)
+        mine = slugs(r["output"]["shared"].get("entities"))
+        m["entities"] += len(mine)
+        other = inc.get(r["article"])
+        if other is not None and other is not r:
+            theirs = slugs(other["output"]["shared"].get("entities"))
+            if mine or theirs:
+                jacc.append(len(mine & theirs) / len(mine | theirs))
+            a, b = (gists or {}).get((label, r["article"])), (gists or {}).get((other["arm"], r["article"]))
+            if a is not None and b is not None:
+                cos.append(cosine(a, b))
+    n = max(1, len(ok))
+    priced = [_cost(r) for r in rs if not _unpriced(r)]
+    refused = sum((r["error"] or "").startswith("LlmContentBlocked") for r in rs)
+    mean = lambda v: f"{sum(v) / len(v):.3f} (n={len(v)})" if v else "-"  # noqa: E731
+    return (f"  {scope:4} {label:38} ok {share(len(ok), len(rs))}  refused {share(refused, len(rs))}  "
+            f"headline {share(m['headline'], len(ok))}  brief {share(m['brief'], len(ok))}  "
+            f"entities/art {m['entities'] / n:.1f}  jaccard {mean(jacc)}  gist cos {mean(cos)}  "
+            f"claims/art {m['claims'] / n:.2f} kept {m['kept'] / n:.2f} not-verbatim {m['not_verbatim'] / n:.2f} "
+            f"native {share(m['native'], m['kept'])}  USD/art {mean(priced)}  "
+            f"secs p50 {pctl([r['secs'] for r in rs], .5)} p95 {pctl([r['secs'] for r in rs], .95)}")
+
+
+def _quality_table(rows: list[dict], articles: dict[str, dict], incumbent: str) -> None:
+    from tools.bench_extract_facts_report import _by_arm, _scopes
+
+    print(f"\n  QUALITY (stratum sample; agreement against {incumbent} on the same article; "
+          f"{incumbent}#2 against it is the noise floor)")
+    gists = _gists(rows, articles)
+    inc = {r["article"]: r for r in rows if r["arm"] == incumbent and r["ok"]}
+    for scope, rs in _scopes(rows):
+        for label, mine in _by_arm(rs).items():
+            print(_quality_line(scope, label, mine, inc, gists, articles))
+
+
+def _money_table(rows: list[dict], mix: dict[str, int], incumbent: str) -> None:
+    from tools.bench_extract_facts_report import _by_arm, _cost, _unpriced
+
+    measured = {r["language"] for r in rows}
+    cover = sum(n for lang, n in mix.items() if lang in measured) / max(1, sum(mix.values()))
+    print(f"\n  MONTHLY USD (production's {DAYS}-day language mix over the measured languages, "
+          f"{cover:.0%} of its articles; failed calls' spend included)")
+    base = {}
+    for label, rs in _by_arm(rows).items():
+        by_lang: dict[str, list[float]] = {}
+        for r in rs:
+            if not _unpriced(r):
+                by_lang.setdefault(r["language"], []).append(_cost(r))
+        cost = {lang: sum(v) / len(v) for lang, v in by_lang.items()}
+        figures = {d: monthly(cost, mix, d) for d in PER_DAY}
+        if label == incumbent:
+            base = figures
+        cells = "  ".join(f"{d:,}/day {f:,.2f}" if f is not None else f"{d:,}/day -" for d, f in figures.items())
+        delta = "  ".join(f"vs incumbent {f - base[d]:+,.2f}" for d, f in figures.items()
+                          if f is not None and base.get(d) is not None and label != incumbent)
+        print(f"  {label:38} {cells}  {delta}")
+
+
+def report(out_dir: Path) -> int:
+    from tools.bench_extract_facts_report import (
+        _cache_table,
+        _calls_table,
+        _provenance,
+        _tokens_table,
+    )
+
+    articles = {a["id"]: a for a in _read(out_dir / "articles.jsonl")}
+    mix = json.loads((out_dir / "mix.json").read_text())["languages"]
+    rows = [r for r in _calls(out_dir) if r["article"] in articles]
+    incumbent = get_settings().prism_model_extract
+    sample_rows = [r for r in rows if r["stratum"] == "sample"]
+    print(f"  {len(rows)} calls over {len(articles)} articles; sample by language "
+          f"{dict(Counter(a['language'] for a in articles.values() if a['stratum'] == 'sample'))}")
+    _provenance(rows)
+    _calls_table(sample_rows)
+    _tokens_table(sample_rows)
+    _cache_table(sample_rows)
+    _quality_table(sample_rows, articles, incumbent)
+    print("\n  GOLD CLAIMS (tools/gold_claims, adjudicated; found with the same speaker; all languages together)")
+    for label in sorted({r["arm"] for r in rows}):
+        k, n = gold_found([r for r in rows if r["arm"] == label and r["stratum"] == "gold"], gold_claims.CLAIMS)
+        print(f"  {label:38} {k} of {n}")
+    _money_table(sample_rows, mix, incumbent)
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("sample")
+    s.add_argument("--per-language", type=_count, required=True)
+    s.add_argument("--languages", nargs="+", required=True)
+    s.add_argument("--seed", type=int, default=SEED)
+    r = sub.add_parser("run")
+    r.add_argument("--models", nargs="+", required=True)
+    r.add_argument("--provider", nargs="*", help="model=provider[,provider]: the OpenRouter endpoint a candidate is pinned to")
+    r.add_argument("--languages", nargs="+")
+    r.add_argument("--budget", type=_positive, required=True, help="USD for everything in --dir, every model's earlier calls included")
+    r.add_argument("--ceiling", type=_positive, default=0.01, help="USD a failed or unpriced call counts at")
+    r.add_argument("--concurrency", type=_count, default=4)
+    rep = sub.add_parser("report")
+    for p in (s, r, rep):
+        p.add_argument("--dir", type=Path, default=DEFAULT_DIR)
+    a = ap.parse_args()
+    if a.cmd == "sample":
+        return asyncio.run(sample(a.per_language, a.languages, a.seed, a.dir))
+    if a.cmd == "run":
+        return asyncio.run(run(a))
+    return report(a.dir)
+
+
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main()))
+    sys.exit(main())

@@ -871,12 +871,14 @@ it happens" (`enrichment/claims.py:122-160`). `speaker_key()` was measured on th
 live window: 3% of events carry one person under two speaker strings, all of
 them punctuation/case variants, no date given (`enrichment/claims.py:163-172`).
 
-**Extraction's claim quality is measured by `tools/bakeoff_extract.py`**, which
-runs `enrichment.claims.verify_claims` against each candidate model's output and
-reports `claims_per_article`, `claims_kept_per_article`, `not_verbatim_per_article`
-(on non-English articles this is effectively the translation-vs-verbatim rate),
-and `kept_native_share` — a live bakeoff tool, not a frozen number; see §7 for
-the run command.
+**Extraction's claim quality is measured by `tools/bakeoff_extract.py`** (T-013), which
+runs the production extraction call per model on one stratified sample, runs
+`enrichment.claims.verify_claims` on each answer, and reports per language claims
+proposed, kept and not verbatim (on non-English articles this is effectively the
+translation-vs-verbatim rate), the kept share in the article's own script, the
+`tools/gold_claims` quotes found, and entity and gist agreement with the incumbent
+against the incumbent's own rerun — a live bake-off tool, not a frozen number; see
+§7 for the run command.
 
 ### 4.3.2 Quote-language renderings judge (`enrichment/renderings.py`, `tools/gold_renderings.py`)
 
@@ -1339,7 +1341,9 @@ uv run python -m tools.gold_xposts --report      # reports "url" and "judge" met
 uv run python -m tools.gold_renderings --score <BATCH_KEY>
 
 # Extraction-model claim quality (verbatim survival, per candidate model).
-uv run python -m tools.bakeoff_extract --articles <N> --models <ids>
+uv run python -m tools.bakeoff_extract sample --per-language <N> --languages <codes>   # PROD_RO_DATABASE_URL
+uv run python -m tools.bakeoff_extract run --budget <USD> --models <incumbent> <ids> <incumbent>
+uv run python -m tools.bakeoff_extract report
 
 # What the extraction's hard-fact fields (identifiers, figures, place, form — PRISM_EXTRACT_FACTS)
 # cost and how often they are right (T-012). Needs a model key; --budget is USD for the whole
@@ -1405,7 +1409,7 @@ uv run python -m tools.link_entities --fold --write
 
 # Model bake-offs for the brief-writing, extraction, and subject-taxonomy stages.
 uv run python -m tools.archive.bakeoff_brief --events 12 --models <ids>
-uv run python -m tools.bakeoff_extract --articles 40 --models <ids>
+uv run python -m tools.bakeoff_extract run --budget <USD> --models <incumbent> <ids> <incumbent>
 uv run python -m tools.archive.bakeoff_subject --n 400 --sample 40
 
 # Brief per-line citation gate (constructed-negative labels, GATE=0.995).
