@@ -56,7 +56,7 @@ TABLES = [
     ("raw_items", ("id", "source_id", "external_id", "url", "title", "body", "language",
                    "published_at", "image_url", "relevance", "classification")),
     ("articles", ("id", "raw_item_id", "clean_text", "retrieval_tier", "word_count")),
-    ("enrichments", ("id", "article_id", "event_type", "summary", "occurred_at", "sentiment",
+    ("enrichments", ("id", "article_id", "event_type", "summary", "occurred_at",
                      "shared_fields", "lens_fields", "model")),
     ("events", ("id", "title", "summary", "sector", "subsector", "regions", "image_url",
                 "occurred_at", "first_seen_at", "last_updated_at", "projection", "embedding")),

@@ -150,7 +150,7 @@ it leaves before retrying.
 ### `enrichments`
 ORM `common/models.py`. `enrichments`: one row per article's LLM extraction — `id` PK,
 `article_id` FK→articles, `event_type` nullable (a general happening type since T-012; older rows hold
-cyber incident kinds), `summary`, `occurred_at` date, `sentiment` float (no longer written since T-012),
+cyber incident kinds), `summary`, `occurred_at` date, `sentiment` float (no longer written since T-012, nor in the ORM),
 `shared_fields` JSONB (claims/entities/regions, and — when `PRISM_EXTRACT_FACTS=on` — the verified
 `identifiers`, `figures`, `place` and `form`; `enrichment/facts.py`), `lens_fields` JSONB (keyed by lens),
 `raw_model_output` JSONB (reproducibility), `model` (provider+model id, for audit).

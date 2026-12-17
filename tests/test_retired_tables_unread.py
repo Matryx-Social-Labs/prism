@@ -11,18 +11,22 @@ from contextlib import asynccontextmanager
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import undefer
 
 import agent.rag as rag
 import enrichment.consumer as ec
 from common.config import get_settings
 from common.db import get_session_factory
 from common.freshness import pipeline_freshness
+from common.models import Enrichment, Event
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
-RETIRED = ("partition_runs", "event_story", "story_veto", "events.story_visible_at", "field_provenance")  # dropped in T-028
+RETIRED = ("partition_runs", "event_story", "story_veto", "events.story_visible_at", "field_provenance",
+           "enrichments.sentiment", "events.breaking_at", "events.breaking_outlets", "events.breaking_languages",
+           "events.breaking_sudden")  # dropped in T-028
 
 
 async def _event(s, src: str, vec: str) -> tuple[uuid.UUID, uuid.UUID]:
@@ -151,3 +155,24 @@ async def test_an_enrichment_write_touches_no_retired_table(renamed, monkeypatch
                                        "WHERE a.raw_item_id = :r"), {"r": str(second)})).scalar_one() == 1
     assert (await session.execute(text("SELECT a.retrieval_tier FROM articles a WHERE a.raw_item_id = :r"),
                                   {"r": str(second)})).scalar_one() == "duplicate_url"
+
+
+async def test_the_orm_reads_an_enrichment_without_a_retired_column(renamed):
+    session, [(_, art_a), _] = renamed
+    eid = uuid.uuid4()
+    await session.execute(text("INSERT INTO enrichments (id, article_id, model, raw_model_output) VALUES "
+                               "(:i, :a, 'test', CAST(:p AS jsonb))"),
+                          {"i": str(eid), "a": str(art_a), "p": '{"shared": {"headline_summary": "once"}}'})
+
+    got = (await session.execute(select(Enrichment).where(Enrichment.id == eid))).scalar_one()
+
+    assert got.article_id == art_a
+
+
+async def test_the_orm_reads_an_event_without_a_retired_column(renamed):
+    session, [(ev_a, _), _] = renamed
+
+    loaded = await session.get(Event, ev_a, options=[undefer("*")], populate_existing=True)
+    plain = await session.get(Event, ev_a, populate_existing=True)
+
+    assert loaded.id == plain.id == ev_a

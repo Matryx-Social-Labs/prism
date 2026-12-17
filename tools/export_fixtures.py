@@ -93,7 +93,7 @@ async def export() -> None:
                 "WHERE a.id = ANY($1::uuid[])", articles),
             "sources": await q("SELECT id::text, slug, name, source_type, publisher, country, language FROM sources"),
             "enrichments": await q(
-                "SELECT id::text, article_id::text, event_type, summary, occurred_at::text, sentiment, "
+                "SELECT id::text, article_id::text, event_type, summary, occurred_at::text, "
                 "shared_fields, lens_fields, model FROM enrichments WHERE article_id = ANY($1::uuid[])", articles),
             "event_memberships": await q(
                 "SELECT event_id::text, article_id::text, match_type, match_score, is_survivor "
