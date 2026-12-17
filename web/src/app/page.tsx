@@ -6,7 +6,7 @@ import { Landing } from "@/components/Landing";
 // (founder decision D5 revised, 2026-09-16). "Everyone else" is anyone who has
 // reached the chart once — FrontPage sets the cookie — so the pitch is read
 // once and the product is what the domain opens to after that. The redirect
-// lives in middleware.ts, not here: the landing is the page crawlers and first
+// is a routing rule in next.config.ts, not here: the landing is the page crawlers and first
 // visitors hit, so it reads no cookie and no query, is prerendered and served
 // from the CDN, and a returning reader is redirected before it (no flash of
 // marketing; a crawler, with no cookie, always gets the landing).

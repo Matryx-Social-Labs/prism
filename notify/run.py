@@ -11,6 +11,7 @@ audience is every reader (T-036-b narrows it to readers with a device).
   with no such line is `skipped`, never given a Prism-written title.
 - Edition trigger: once a day from the reader's chosen time, when that day's edition is served.
 - Digest: what quiet hours or the cap held, once, the next morning (notify/policy).
+- Daily email: the edition by email, to an account that turned it on (notify/edition_email, PRISM_NOTIFY_EMAIL).
 
 Each reader is read in its own zone and language (T-036-b): its newest device's, else the account's
 first language, else IST and English. Quiet hours, the edition's hour, local_date and the cap are
@@ -20,6 +21,7 @@ that zone's; headlines and the edition are in that language where the data has o
 import datetime as dt
 import json
 from collections import defaultdict
+from collections.abc import Awaitable, Callable
 from typing import NamedTuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -34,6 +36,7 @@ from common.db import session_scope
 from common.logging import get_logger
 from common.weekly_digest import _plural
 from correlation.edition import _counted, headline, read_edition
+from notify.edition_email import edition_emails
 from notify.policy import DEFAULT_EDITION_TIME, IST, digest_due, edition_due, follow_statuses
 
 logger = get_logger(__name__)
@@ -210,19 +213,36 @@ async def digests(db: AsyncSession, readers: dict[str, Reader], now: dt.datetime
     return await _write(db, rows)
 
 
+def edition_reader(db: AsyncSession) -> Callable[[str, tuple[dt.date, ...]], Awaitable[dict | None]]:
+    """read(lang, days): the stored edition of the first of `days` that has one, in `lang`, else in
+    English; each language and day read once."""
+    docs: dict[tuple[str, dt.date], dict | None] = {}
+
+    async def read(lang: str, days: tuple[dt.date, ...]) -> dict | None:
+        for day in days:
+            for code in (lang, "en"):
+                if (code, day) not in docs:
+                    docs[(code, day)] = await read_edition(db, day, code)
+                if docs[(code, day)]:
+                    return docs[(code, day)]
+        return None
+
+    return read
+
+
+def edition_title(doc: dict) -> str:
+    n, lead = len(doc["items"]), doc["items"][0]
+    return (f"Today: {_plural(n, 'story', 'stories')} · lead reported by "
+            f"{_plural(lead['outlets'], 'outlet', 'outlets')} in {_plural(lead['languages'], 'language', 'languages')}")
+
+
 async def edition_triggers(db: AsyncSession, readers: dict[str, Reader], now: dt.datetime) -> int:
     """Only while the edition is served: under shadow the link would 404. Once a reader's local day,
     from its chosen time: that day's edition, else the day before's (written at 06:00 IST, it is not
     there yet for a reader east of India), never a later day's. In its language, else English."""
     if get_settings().prism_edition != "live":
         return 0
-    docs: dict[tuple[str, dt.date], dict | None] = {}  # one read a language and day a tick
-
-    async def stored(lang: str, day: dt.date) -> dict | None:
-        if (lang, day) not in docs:
-            docs[(lang, day)] = await read_edition(db, day, lang)
-        return docs[(lang, day)]
-
+    read = edition_reader(db)
     local = {rid: now.astimezone(r.zone) for rid, r in readers.items()}
     due = {rid: f"edition:{local[rid].date().isoformat()}" for rid, r in readers.items()
            if edition_due(local[rid], r.edition_time or DEFAULT_EDITION_TIME)}
@@ -231,22 +251,17 @@ async def edition_triggers(db: AsyncSession, readers: dict[str, Reader], now: dt
     for rid, dedupe in due.items():
         if rid in done:
             continue
-        r, doc = readers[rid], None
-        for day in (local[rid].date(), local[rid].date() - dt.timedelta(days=1)):
-            if doc := await stored(r.lang, day) or await stored("en", day):
-                break
+        doc = await read(readers[rid].lang, (local[rid].date(), local[rid].date() - dt.timedelta(days=1)))
         if not doc or not doc.get("items"):
             continue
-        n, lead = len(doc["items"]), doc["items"][0]
-        payload = {"date": doc["date"], "lang": doc["lang"], "stories": n, "url": "/",
-                   "title": f"Today: {_plural(n, 'story', 'stories')} · lead reported by "
-                            f"{_plural(lead['outlets'], 'outlet', 'outlets')} in "
-                            f"{_plural(lead['languages'], 'language', 'languages')}"}
+        payload = {"date": doc["date"], "lang": doc["lang"], "stories": len(doc["items"]), "url": "/",
+                   "title": edition_title(doc)}
         rows.append(_row(rid, local[rid], "edition", dedupe, "dry_run", payload))
     return await _write(db, rows)
 
 
-STAGES = (("follow", follow_alerts), ("digest", digests), ("edition", edition_triggers))
+STAGES = (("follow", follow_alerts), ("digest", digests), ("edition", edition_triggers),
+          ("edition_email", edition_emails))
 
 
 async def tick(now: dt.datetime | None = None) -> dict:

@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
 
+import { RETURNING_COOKIE } from "./src/lib/returning";
+
 // The Content-Security-Policy, REPORT-ONLY first (audit H4): a wrong allowance
 // breaks sign-in or checkout silently, so it reports to the API for a while
 // before anything is enforced. Every origin here is one the browser really
@@ -64,6 +66,15 @@ const nextConfig: NextConfig = {
     // still fail. Trade-off: no server resize, but 92–120px news JPGs are small.
     unoptimized: true,
     remotePatterns: [{ protocol: "https", hostname: "**" }],
+  },
+  // `/` is the landing for a first visitor and the chart for everyone else
+  // (founder decision D5 revised). The rule lives in routing so the landing
+  // stays prerendered and served from the CDN with no function in the way
+  // (T-055-e: as middleware it was a cold function start on most requests).
+  // Every query word goes on to /feed: UsageBeacon reads the first value of a
+  // word and /feed reads none on the server. `permanent: false` is a 307.
+  async redirects() {
+    return [{ source: "/", has: [{ type: "cookie", key: RETURNING_COOKIE }], destination: "/feed", permanent: false }];
   },
   async headers() {
     return [

@@ -3,7 +3,7 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
-## [0.0.141.206] - 2026-12-17
+## [0.0.141.213] - 2026-12-17
 
 ### Changed — a search also finds a record through its member headlines (T-037 phase 3c)
 - A record now matches when every word of the search is somewhere in its search document, member headlines
@@ -22,6 +22,89 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   controls (39 agreed; a first round at 35 of 40 was thrown away). Each judgement records who judged it.
 - Known and open: the search route has no rate limit, and a `partial=true` request can spend up to 300 ms more
   database time.
+
+## [0.0.141.211] - 2026-12-17
+
+### Added — a daily email of the morning edition, behind `PRISM_NOTIFY_EMAIL` (default off: nothing is sent) (T-036-b, phase 2b)
+- An account can turn the daily email on (`PUT /api/v1/me/daily-email`, refused with a documented 409 while the
+  flag is off) and off, and stop it from any copy in one click (`GET` asks, `POST` stops:
+  `/api/v1/daily-email/unsubscribe`, RFC 8058). Its consent and its links are its own: stopping it leaves the
+  week's stories as they were, and the other way round. The toggles' answers (the digest's too) are now
+  `private, no-store`.
+- A new stage of the notification tick (`notify/edition_email.py`, after the edition trigger, only while
+  `PRISM_NOTIFY` is `dry_run` and `PRISM_EDITION` is live) mails each account that turned it on the stored
+  edition of its OWN local day, from its edition time in its own zone and language. Never the day before's:
+  with no edition yet for that day, nothing is written and the next tick tries again.
+- The subject is the edition trigger's title, counted from the items the email lists; each item is an outlet's
+  own headline, its count of outlets as the story page prints it, and the story's link. An item with no outlet
+  headline is left out and counted; an edition with none left is not mailed. The footer says who sends it and
+  carries the one-click unsubscribe, also sent as List-Unsubscribe headers.
+- `dry_run` writes what would go to `notification_log` (kind `edition_email`, `email:dry_run:<date>`) and sends
+  nothing; it never blocks the live send. `live` claims the day as `sending`, only while consent still holds,
+  and the provider's answer makes it `sent` or `failed`. A failed send is tried at most 3 times, at least 30
+  minutes apart; a row left `sending` (the mail may have gone) is not tried again.
+- Live sends one email a second (half Resend's limit, which sign-in emails share), at most 150 a tick; the
+  readers after are counted `deferred` and go at the next tick. After 3 failed sends in a row the tick stops
+  sending and the rest, counted `stopped`, are left unclaimed for the next tick. A reader whose edition cannot
+  be composed is skipped and logged; the others are mailed. The tick's log names the stage's mode.
+- Live refuses to send while `PRISM_API_URL` or `PRISM_WEB_URL` is localhost, with the placeholder admin
+  token, or with any email provider but Resend.
+- Migration `1656f0a5ab44`: `users.daily_email_opted_in_at` and `daily_email_unsubscribed_at`; notification_log
+  allows kind `edition_email` and statuses `sending` and `failed` (checks added unvalidated, validated after
+  the commit; the migration can be re-run). The flag stays off and no account has opted in.
+
+## [0.0.141.210] - 2026-12-17
+
+### Added — the daily quality figures for the founders: `GET /api/v1/admin/quality` (T-019, phase 5)
+- The route answers the founder allowlist only, takes `days` from 1 to 30 (default 7), counts UTC days and is
+  `no-store`. Like every admin route it is not in the public API schema.
+- Cost per article: the model spend ledger for the day over the articles fetched that day. It is a lower bound,
+  and a day's spend includes work on articles fetched earlier.
+- Copies the judges found: records first seen that day that were merged, or whose founding report a stored
+  verdict puts at or above the verified-tier floor against a record first seen at most 72 hours earlier (the
+  lower score when both orders were asked). It sees only pairs the candidate search reached, so it is NOT a
+  duplicate rate. It is null on a day the merge pass asked nothing and nothing was merged; the last two days
+  are marked provisional.
+- Order split: of the escalation re-reads where both orders returned a score, those whose two orders fall on
+  opposite sides of the attach line. It is counted from this release on by two new counters in
+  `correlation/verify.py`; earlier days are null.
+- Watched-story fragmentation: per watched story and day, the matched records, how many sit in the largest
+  story and how many stories. The watch list and its matching moved from `tools/audit_stories.py` to
+  `common/quality.py`, which the tool now imports. Records in no served story count as unplaced.
+- Every figure carries its count beside the rate, and a part not counted is null, never 0. Each figure is read
+  in its own transaction with a 5 second limit; one that cannot be read is returned as unavailable while the
+  others answer.
+- The two sampled precisions (wrong-attach rate, story attach precision) are not in the response until a daily
+  sample exists.
+- The Iran exclusion pattern is now matched on whole words (it used to drop titles containing "clashes"). That
+  also changes `tools/audit_stories.py`'s counts.
+- No page yet (phase 6), no migration, no flag, no model call.
+## [0.0.141.209] - 2026-12-17
+
+### Fixed — the photo fingerprint no longer rests on a call Pillow is removing (T-093-b)
+- `dhash_bytes` read the 72 greyscale pixels with `Image.getdata()`, which Pillow 13 deprecates and Pillow 14
+  (2027-10-15) removes. It now reads them with `tobytes()`. The fingerprint of a picture is unchanged: 12 images
+  of 9 formats hash the same on the old and the new code, and three are pinned in a test that runs with
+  deprecations raised as errors.
+- The function answered `None` for any exception, so the removal would have turned every fingerprint into
+  `None` with no error anywhere (repeated photos back in a story's rail). Bytes that are not a usable image are
+  still a quiet `None`; anything else is now logged as `image_hash_error` with the error's type, and still
+  answers `None`.
+
+## [0.0.141.207] - 2026-12-17
+
+### Changed — the landing is answered with no function in the way: the returning reader's redirect is a routing rule (T-055-e)
+- A returning reader (cookie `prism.returning`) is still sent from `/` to `/feed` with a 307, but by a
+  `redirects()` rule in `web/next.config.ts`, not by a middleware. The middleware ran as a function on every
+  request to `/`. In Vercel's request logs for the 24 hours to 2026-12-17 10:48 UTC, 398 of 475 requests to `/`
+  were a cold start of that function and took 570 to 1,414 ms (median 843); the 77 that met a running one had
+  a median under 100 ms. Most of those requests are link previews and crawlers, each arriving alone.
+- What changes for a reader: every query word on `/` now goes on to `/feed` (the middleware carried `ref`, `s`
+  and `utm_*` and dropped a word given twice). `/feed` reads none of them on the server, and the usage beacon
+  reads a word's first value, as it already does for a first visitor on the landing.
+- Checked on a preview deployment: with the cookie `/` answers 307 to `/feed` with its words; without it the
+  prerendered landing is served, and the request log shows no function event for `/`.
+- `web/src/middleware.ts` is deleted, and a test fails if one comes back.
 
 ## [0.0.141.205] - 2026-12-17
 

@@ -433,6 +433,9 @@ class User(TimestampMixin, Base):
     digest_opted_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     digest_unsubscribed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     digest_last_week: Mapped[str | None] = mapped_column(Text)
+    # The daily email's consent record, the same shape (migration 1656f0a5ab44).
+    daily_email_opted_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    daily_email_unsubscribed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Sign in with Apple's stable subject (the id token's `sub`); migration e56d10a8ab6c.
     apple_sub: Mapped[str | None] = mapped_column(Text)
 

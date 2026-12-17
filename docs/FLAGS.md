@@ -1,6 +1,6 @@
 # Flags and settings
 
-This page lists every `PRISM_*` setting the services take: 93 fields in the `Settings` class in
+This page lists every `PRISM_*` setting the services take: 94 fields in the `Settings` class in
 `common/config.py`, one row each (the field name upper-cased is the environment name). Two more names,
 `PRISM_SERVICE_ROLE` and `PRISM_REQUIRE_DB`, are not `Settings` fields and are described after the tables.
 
@@ -12,6 +12,9 @@ Serving gates: `PRISM_QUOTE_VERDICTS_SERVE`, `PRISM_X_SERVE` and `PRISM_PODCASTS
 serves. When one is unset it takes the value of its pipeline flag (`PRISM_QUOTE_VERDICTS`, `PRISM_X_ENABLED`,
 `PRISM_PODCASTS_ENABLED`) in that same service. So those three pipeline flags must not have their defaults
 changed until the serve settings are set explicitly on the API.
+
+The daily email: `PRISM_NOTIFY_EMAIL` is read by a stage of the notification tick (notify/edition_email.py), so
+nothing is written or sent unless `PRISM_NOTIFY` is `dry_run` and `PRISM_EDITION` is `live`, whatever it says.
 
 Kinds: a rollout flag is an off, shadow or live style mode, meant to be deleted once live; a permanent switch
 is a kill switch or a choice that stays; tuning is a number, interval, model name or threshold.
@@ -35,6 +38,7 @@ Local runs read these settings from `.env` as well as from the environment.
 | `PRISM_MATCH` | `legacy` | not exported yet | not exported yet | rollout flag | correlation/consumer.py |
 | `PRISM_EDITION` | `off` | not exported yet | not exported yet | rollout flag | api/routes/edition.py, notify/run.py, worker/__main__.py |
 | `PRISM_NOTIFY` | `off` | not exported yet | not exported yet | rollout flag | notify/run.py |
+| `PRISM_NOTIFY_EMAIL` | `off` | not exported yet | not exported yet | rollout flag | api/routes/weekly_digest.py, notify/edition_email.py |
 | `PRISM_RUNAWAY_GUARD` | `off` | not exported yet | not exported yet | rollout flag | enrichment/consumer.py |
 | `PRISM_CLOCK12_FIX` | `off` | not exported yet | not exported yet | rollout flag | ingestion/rss.py |
 | `PRISM_FETCH_QUALITY` | `off` | not exported yet | not exported yet | rollout flag | enrichment/fulltext.py |
@@ -155,7 +159,7 @@ Local runs read these settings from `.env` as well as from the environment.
 ## Candidates for deletion — for the founder to decide
 
 Nothing was deleted in T-003. What was checked: for every field, a search of the `.py` files (excluding tests
-and scratch directories) for its name. Every one of the 93 fields has at least one reader, so no setting is
+and scratch directories) for its name. Every one of the 94 fields has at least one reader, so no setting is
 unread. No setting has only a deleted or dead reader that I could find; readers that are only under `tools/`
 or `evals/` were not found either, apart from the secondary readers listed in the table.
 
@@ -168,7 +172,7 @@ recommendations:
 - `PRISM_STORIES`, `PRISM_STORY_MERGE`, `PRISM_RECORD_MERGE`, `PRISM_EDITION`, `PRISM_ENTITY_VARIANTS` (each off,
   shadow, live).
 - `PRISM_STORY_LOOP`, `PRISM_RUNAWAY_GUARD`, `PRISM_CLOCK12_FIX`, `PRISM_FETCH_QUALITY` (each off, shadow, on),
-  `PRISM_ORIGIN` (off or shadow), `PRISM_STORY_NEAR` (exact or ann), `PRISM_MATCH` (legacy or optimistic) and `PRISM_NOTIFY` (off or dry_run).
+  `PRISM_ORIGIN` (off or shadow), `PRISM_STORY_NEAR` (exact or ann), `PRISM_MATCH` (legacy or optimistic), `PRISM_NOTIFY` (off or dry_run) and `PRISM_NOTIFY_EMAIL` (off, dry_run, live).
 - `PRISM_DECISIONS_MODE` (off, shadow, live) and `PRISM_JUDGE_BACKEND` (llm or decide).
 - `PRISM_PODCASTS_ENABLED`, `PRISM_X_ENABLED`, `PRISM_QUOTE_VERDICTS`, with their three `*_SERVE` gates, which
   would go together with them once the shadow pattern is no longer used.

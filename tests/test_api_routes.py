@@ -52,6 +52,10 @@ EXPECTED = {
     ("PUT", "/api/v1/me/digest"),
     ("GET", "/api/v1/digest/unsubscribe"),
     ("POST", "/api/v1/digest/unsubscribe"),
+    # The daily email's consent (T-036-b): the toggle and its own one-click way out.
+    ("PUT", "/api/v1/me/daily-email"),
+    ("GET", "/api/v1/daily-email/unsubscribe"),
+    ("POST", "/api/v1/daily-email/unsubscribe"),
     ("GET", "/api/v1/events/{event_id}/versions"),
     ("GET", "/api/v1/professions"),
     ("GET", "/api/v1/languages"),
@@ -128,6 +132,7 @@ EXPECTED = {
     ("GET", "/api/v1/admin/coverage"),
     ("GET", "/api/v1/admin/spend"),
     ("GET", "/api/v1/admin/pipeline"),
+    ("GET", "/api/v1/admin/quality"),
     # People, read-only switches, and the collection trigger (api/routes/admin_controls.py).
     ("GET", "/api/v1/admin/people"),
     ("GET", "/api/v1/admin/flags"),
@@ -240,7 +245,7 @@ def test_the_metered_reads_are_tagged_metered():
 
 def test_an_error_reply_is_documented_as_the_envelope_not_fastapis_422():
     # The emailed unsubscribe link answers a bad token with a page (api/routes/weekly_digest.py).
-    html_pages = {("GET", "/api/v1/digest/unsubscribe"), ("POST", "/api/v1/digest/unsubscribe")}
+    html_pages = {(m, f"/api/v1/{kind}/unsubscribe") for m in ("GET", "POST") for kind in ("digest", "daily-email")}
     for m, path, op in _operations():
         responses = op["responses"]
         assert "422" not in responses, (m, path)
