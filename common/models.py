@@ -82,6 +82,15 @@ class RawItem(TimestampMixin, Base):
     __table_args__ = (
         UniqueConstraint("source_id", "external_id", name="uq_raw_items_source_external"),
         Index("ix_raw_items_created_at", "created_at"),
+        # /healthz freshness (common/freshness.py, c5a89f55cbb7): its window and oldest-pending ages.
+        Index("ix_raw_items_observed_at", "observed_at"),
+        Index("ix_raw_items_pending_observed_at", "observed_at", postgresql_where=text("relevance = 'pending'")),
+        Index(
+            "ix_raw_items_relevant_classified_at",
+            "classified_at",
+            "id",
+            postgresql_where=text("relevance = 'relevant' AND classified_at IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -117,6 +126,8 @@ class Article(TimestampMixin, Base):
         CheckConstraint("origin_id <> id", name="ck_articles_origin_not_self"),
         Index("ix_articles_fetched_at", "fetched_at"),
         Index("ix_articles_origin_id", "origin_id", postgresql_where=text("origin_id IS NOT NULL")),
+        # /healthz freshness's oldest correlation pending, index-only (c5a89f55cbb7).
+        Index("ix_articles_fetched_at_covering", "fetched_at", postgresql_include=["id", "raw_item_id"]),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
