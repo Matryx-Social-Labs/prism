@@ -120,8 +120,8 @@ function SearchInner() {
   const [q, setQ] = useState(params.get("q") ?? "");
   const [found, setFound] = useState<Found>(NOTHING);
   const { items: results, stories, nextBefore, people } = found;
-  // A page past the first: busy in place, or failed and open to a retry.
-  const [pageState, setPageState] = useState<"idle" | "busy" | "failed">("idle");
+  // A page past the first: busy in place, or failed (or rate limited) and open to a retry.
+  const [pageState, setPageState] = useState<"idle" | "busy" | "failed" | "limited">("idle");
   // Bumped on every change of the box, so a page that lands after the reader moved on is dropped.
   const asking = useRef(0);
   const [loading, setLoading] = useState(false);
@@ -218,8 +218,8 @@ function SearchInner() {
         };
       });
       setPageState("idle");
-    } catch {
-      if (asking.current === asked) setPageState("failed");
+    } catch (e) {
+      if (asking.current === asked) setPageState(e instanceof TooManySearches ? "limited" : "failed");
     }
   }
 
@@ -346,6 +346,7 @@ function SearchInner() {
           {settled && nextBefore && (
             <div className="grid justify-items-start gap-2.5 pt-2">
               {pageState === "failed" && <Alert tone="error">More results did not load: check your connection and try again.</Alert>}
+              {pageState === "limited" && <Alert tone="error">{TOO_MANY}</Alert>}
               {/* aria-disabled, not disabled: a disabled button drops the focus the reader pressed it with. */}
               <button type="button" onClick={loadMore} className="p-btn p-btn--secondary" aria-disabled={pageState === "busy"} aria-busy={pageState === "busy"}>
                 {pageState === "busy" ? "Loading…" : "More results"}

@@ -290,8 +290,13 @@ describe("searchEvents", () => {
 
   // A later page that fails is an error the reader can retry, never "no more results".
   it("throws when a later page fails", async () => {
-    serve("x", 429);
+    serve("x", 500);
     await expect(searchEvents("q", "0~t~a")).rejects.toThrow();
+  });
+
+  it("rejects with TooManySearches when a later page is rate limited", async () => {
+    serve("x", 429);
+    await expect(searchEvents("q", "0~t~a")).rejects.toBeInstanceOf(TooManySearches);
   });
 
   it("an older payload without stories answers an empty list", async () => {

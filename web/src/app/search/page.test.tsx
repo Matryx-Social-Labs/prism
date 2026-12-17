@@ -554,6 +554,26 @@ describe("Search — more results (T-037 phase 5)", () => {
     expect(screen.getByRole("button", { name: "More results" })).toHaveAttribute("aria-busy", "false");
   });
 
+  // A rate-limited page is not the reader's connection: retrying at once spends more of the allowance.
+  it("says a rate-limited page was too many searches, keeps the button, and the retry appends", async () => {
+    let calls = 0;
+    searchEvents.mockImplementation((_q: string, before?: string) => {
+      if (!before) return Promise.resolve(found([item({ id: "r1", title: "First page row" })], [], { nextBefore: CURSOR }));
+      calls += 1;
+      return calls === 1 ? Promise.reject(new TooManySearches())
+        : Promise.resolve(found([item({ id: "r2", title: "Second page row" })], [], { nextBefore: "1~t~r2" }));
+    });
+    render(<SearchPage />);
+    await userEvent.type(input(), "freight");
+    await userEvent.click(await screen.findByRole("button", { name: "More results" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many searches just now. Try again in a minute.");
+    expect(screen.queryByText(/check your connection/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "More results" }));
+    expect(await screen.findByRole("link", { name: /Second page row/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /First page row/ })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("leaves no failed-page alert over a new query's results", async () => {
     searchEvents.mockImplementation((q: string, before?: string) =>
       before ? Promise.reject(new Error("429"))

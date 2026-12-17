@@ -526,9 +526,9 @@ export class TooManySearches extends Error {}
 export async function searchEvents(q: string, before?: string): Promise<SearchResult> {
   const { data, response } = await api.GET("/api/v1/search", { params: { query: { q, before } }, cache: "no-store" });
   if (!response.ok || !data) {
+    if (response.status === 429) throw new TooManySearches();
     // A later page that fails is an error the reader can retry, never "no more results".
     if (before) throw new Error(`search page: HTTP ${response.status}`);
-    if (response.status === 429) throw new TooManySearches();
     return { items: [], stories: [], nextBefore: null, people: [], storyMatches: [] };
   }
   // An older payload may have none of the lists.
