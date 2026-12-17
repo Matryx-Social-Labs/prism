@@ -2,9 +2,10 @@
 
 /**
  * The pipeline's daily quality figures, per UTC day (common/quality.py): the
- * spend ledger and the timings counters are keyed by UTC day. A day not counted
- * reads "not counted", never 0; below 30 a share is "k of n", at 30 or more a
- * rate with its count. Today's UTC day is partial on every figure. Newest day
+ * spend ledger and the timings counters are keyed by UTC day. Cells hold counts
+ * only: a day not counted is "—" (read aloud as "not counted", keyed under the
+ * table), never 0; below 30 a share is "k of n", from 30 a rate with its count.
+ * Provisional days and today (partial) are marked in the day cell. Newest day
  * first, as pipeline prints its days (the API sends oldest first).
  */
 
@@ -14,71 +15,89 @@ import { AdminHead, AdminSection, Quiet, useAdmin } from "@/components/admin/Adm
 import { CountedIn, DataTable, InfoButton } from "@/components/admin/charts/ChartPanel";
 import { SMALL_N, share } from "@/components/admin/charts/format";
 import { Alert } from "@/components/ui";
-import { fetchQuality, usd, type Quality, type QualityDay, type QualityFigure } from "@/lib/admin";
+import { fetchQuality, usd, type Quality, type QualityDay, type QualityFigure, type QualityWatchedDay } from "@/lib/admin";
 
 const DAYS = 7;
 const NONE_COUNTED = "Not counted on any of these days.";
+// Short column heads by figure key; a ratio figure added later reads "Share".
+const HEAD: Record<string, string> = { copies_found: "Copies of new records", order_split: "Flipped of re-reads" };
 
-type WatchedDay = QualityDay & { stories: number };
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const storyName = (name: string) => capital(name.replaceAll("_", " "));
+const rate = (k: number, n: number) => `${n >= SMALL_N ? `${share(k, n)} · ` : ""}${k} of ${n}`;
+/** "—" on screen, the words to a screen reader. */
+const dash = (words: string) => (
+  <>
+    <span aria-hidden="true">—</span>
+    <span className="sr-only">{words}</span>
+  </>
+);
+const NOT_COUNTED = dash("not counted");
+const NOT_PLACED = dash("none placed in a story");
 
-const rate = (k: number, n: number) => (n < SMALL_N ? share(k, n) : `${share(k, n)} · ${k} of ${n}`);
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-// Five places: a cost per article is a fraction of a cent, which usd's four would round to $0.0000.
-const perArticle = (v: number) => `$${v.toFixed(5)}`;
+const ratioCells = (d: QualityDay) => [d.num === null || d.n === null ? NOT_COUNTED : rate(d.num, d.n)];
 
-function ratio(d: QualityDay): string {
-  if (d.num === null || d.n === null) return "not counted";
-  return d.n === 0 ? "none to count" : rate(d.num, d.n);
+function costCells(d: QualityDay): React.ReactNode[] {
+  if (d.num === null || d.n === null) return [NOT_COUNTED, NOT_COUNTED, NOT_COUNTED];
+  // Five places: a cost per article is a fraction of a cent, which usd's four would round to $0.0000.
+  return [d.n ? `$${(d.num / d.n).toFixed(5)}` : dash("no articles fetched"), d.n, usd(d.num)];
 }
 
-function cost(d: QualityDay): string {
-  if (d.num === null || d.n === null) return "not counted";
-  return d.n === 0 ? `${usd(d.num)} spent · no articles fetched` : `${perArticle(d.num / d.n)} · ${plural(d.n, "article", "articles")}`;
+// value is null when none was placed (num is then 0) or nothing matched; num null only ever comes with n 0.
+const watchedCells = (d: QualityWatchedDay) => [d.n, d.num === null || d.value === null ? NOT_PLACED : rate(d.num, d.n), d.stories];
+
+/** Day | counts, newest first; the day cell carries "provisional" and "so far"; a key line names each dash. */
+function DaysTable<D extends QualityDay>(p: { caption: string; columns: string[]; days: D[]; end: string; cells: (d: D) => React.ReactNode[]; keys: Array<string | false> }) {
+  const day = (d: D) => [d.day, d.provisional && "provisional", d.day === p.end && "so far"].filter(Boolean).join(" · ");
+  const rows = [...p.days].reverse().map((d) => [day(d), ...p.cells(d)]);
+  const keys = p.keys.filter(Boolean);
+  return (
+    <>
+      <DataTable fit caption={p.caption} table={{ columns: ["Day (UTC)", ...p.columns], rows }} />
+      {keys.length > 0 && <Quiet>{keys.map((k) => `— ${k}`).join(" · ")}</Quiet>}
+    </>
+  );
 }
 
-function watchedDay(d: WatchedDay): string {
-  if (!d.n) return "none matched";
-  // Matched but in no served story: the API sends num 0 and value null, not a share of 0.
-  if (d.num === null || d.value === null) return `${d.n} matched · none placed in a story`;
-  return `${rate(d.num, d.n)} in the largest story · ${plural(d.stories, "story", "stories")}`;
-}
-
-/** Day | figure, newest first, today marked as partial. */
-function Days<D extends QualityDay>({ head, days, end, text }: { head: string; days: D[]; end: string; text: (d: D) => string }) {
-  const rows = days.toReversed().map((d) => [d.day, `${text(d)}${d.provisional ? " · may still change" : ""}${d.day === end ? " · so far" : ""}`]);
-  return <DataTable fit table={{ columns: ["Day (UTC)", head], rows }} />;
-}
-
-function body(f: QualityFigure, end: string): React.ReactNode {
-  if ("days" in f) {
-    if (!f.days.some((d) => d.num !== null)) return <Quiet>{NONE_COUNTED}</Quiet>;
-    return f.unit === "usd" ? <Days head="Cost" days={f.days} end={end} text={cost} /> : <Days head="Share" days={f.days} end={end} text={ratio} />;
-  }
-  if ("watched" in f) {
-    if (!f.watched.some((w) => w.days.some((d) => d.n))) return <Quiet>{NONE_COUNTED}</Quiet>;
-    return f.watched.map((w) => {
-      const name = w.name.replaceAll("_", " ");
-      return (
-        <div key={w.name} role="group" aria-label={name} className="grid gap-1.5">
-          <h3 className="p-count">{name}</h3>
-          {w.days.some((d) => d.n) ? <Days head="Share" days={w.days} end={end} text={watchedDay} /> : <Quiet>None matched on any of these days.</Quiet>}
+function Watched({ title, watched, end }: { title: string; watched: Array<{ name: string; days: QualityWatchedDay[] }>; end: string }) {
+  const none = watched.filter((w) => !w.days.some((d) => d.n)).map((w) => storyName(w.name));
+  return (
+    <>
+      {watched.filter((w) => w.days.some((d) => d.n)).map((w) => (
+        <div key={w.name} className="grid gap-1.5">
+          <h3 className="text-[14.5px] font-semibold leading-[1.3]" style={{ color: "var(--ink)" }}>{storyName(w.name)}</h3>
+          <DaysTable caption={`${title} — ${storyName(w.name)}`} columns={["Matched", "In the largest story", "Stories"]} days={w.days} end={end}
+            cells={watchedCells} keys={[w.days.some((d) => d.value === null) && "none placed in a story"]} />
         </div>
-      );
-    });
-  }
+      ))}
+      {none.length > 0 && <Quiet>No record matched on these days: {none.join(", ")}.</Quiet>}
+    </>
+  );
+}
+
+function body(f: QualityFigure, title: string, end: string): React.ReactNode {
+  if ("watched" in f) return <Watched title={title} watched={f.watched} end={end} />;
   // Absent, or a shape this page does not know yet: either way not readable here.
-  return <Quiet>Could not be read just now. The other figures still answered.</Quiet>;
+  if (!("days" in f)) return <Quiet>Could not be read just now. The other figures still answered.</Quiet>;
+  if (!f.days.some((d) => d.num !== null)) return <Quiet>{NONE_COUNTED}</Quiet>;
+  const notCounted = f.days.some((d) => d.num === null) && "not counted";
+  if (f.unit === "usd")
+    return <DaysTable caption={title} columns={["Cost per article", "Articles", "Spent"]} days={f.days} end={end} cells={costCells}
+      keys={[notCounted, f.days.some((d) => d.n === 0) && "no articles fetched"]} />;
+  return <DaysTable caption={title} columns={[HEAD[f.key] ?? "Share"]} days={f.days} end={end} cells={ratioCells} keys={[notCounted]} />;
 }
 
 /** One figure: its section, with where it is counted behind the ⓘ, as spend does it. */
 function Figure({ f, end }: { f: QualityFigure; end: string }) {
   const [info, setInfo] = useState(false);
-  const title = f.label.charAt(0).toUpperCase() + f.label.slice(1);
-  const floor = "floor" in f && f.floor !== undefined ? `Pairs counted at a judge score of ${f.floor} or above`.toUpperCase() : undefined;
+  const title = capital(f.label);
+  const floor = "floor" in f && f.floor !== undefined
+    ? `Pairs counted at a judge score of ${f.floor} or above · the last two days can still change: the merge pass looks back two days`.toUpperCase()
+    : undefined;
   return (
     <AdminSection title={title} sub={floor} right={<InfoButton label={title} open={info} onToggle={() => setInfo((v) => !v)} />}>
       {info && <CountedIn source={f.source} note={f.note} />}
-      {body(f, end)}
+      {body(f, title, end)}
     </AdminSection>
   );
 }
@@ -114,8 +133,7 @@ export default function QualityPage() {
         <>
           {data.figures.length ? data.figures.map((f) => <Figure key={f.key} f={f} end={data.range.end} />) : <Quiet>No figures came back.</Quiet>}
           <AdminSection title="Not measured yet">
-            <Quiet>Wrong-attach rate · Story attach precision</Quiet>
-            <Quiet>Both need a labelled daily sample. Not measured yet, so not shown.</Quiet>
+            <Quiet>Wrong-attach rate and story attach precision each need a labelled daily sample, so neither is shown.</Quiet>
           </AdminSection>
         </>
       )}

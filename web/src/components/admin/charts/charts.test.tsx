@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { BarList, Funnel } from "./Bars";
-import { ChartPanel } from "./ChartPanel";
+import { ChartPanel, DataTable } from "./ChartPanel";
 import { CohortGrid, step } from "./CohortGrid";
 import { DotPlot } from "./DotPlot";
 import { change, figure, share } from "./format";
@@ -135,6 +135,27 @@ describe("the panel", () => {
     expect(screen.queryByText("chart")).not.toBeInTheDocument();
     expect(screen.getByRole("row", { name: /27 Jan/ })).toHaveTextContent("—");
     expect(screen.getByRole("row", { name: /28 Jan/ })).toHaveTextContent("4");
+  });
+});
+
+describe("the data table", () => {
+  const table = { columns: ["Day", "Views"], rows: [["2026-12-17", 4]] };
+
+  it("fit: shows every row (no height cap), keeps the day on one line, and scrolls sideways by keyboard under its caption", () => {
+    render(<DataTable fit caption="Views by day" table={table} />);
+    expect(screen.getByRole("table", { name: "Views by day" })).toBeInTheDocument();
+    const box = screen.getByRole("region", { name: "Views by day" });
+    expect(box).toHaveAttribute("tabindex", "0");
+    expect(box.className).not.toMatch(/max-h-/);
+    expect(screen.getByRole("rowheader")).toHaveClass("whitespace-nowrap");
+  });
+
+  it("without fit: capped, the day may wrap, and no scroll region of its own", () => {
+    render(<DataTable table={table} />);
+    expect(screen.getByRole("table").parentElement).toHaveClass("max-h-[320px]");
+    expect(screen.getByRole("rowheader")).not.toHaveClass("whitespace-nowrap");
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    expect(screen.getByRole("table").querySelector("caption")).toBeNull();
   });
 });
 

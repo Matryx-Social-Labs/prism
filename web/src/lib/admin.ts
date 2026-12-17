@@ -392,12 +392,15 @@ export interface QualityDay {
   provisional?: true;
 }
 
+/** A watched story's day: n records matched (0 when none), num in the largest served
+ *  story (0 when none placed, then value is null), stories they sit in. */
+export type QualityWatchedDay = QualityDay & { n: number; stories: number };
+
 /** A figure that could not be read is absent; the others still answer. */
 export type QualityFigure = { key: string; label: string; unit: "usd" | "ratio"; source: string; note: string } & (
   | { absent: "unavailable" }
   | { days: QualityDay[]; floor?: number }
-  /** Per watched story: n records matched, num in the largest served story (0 when none placed). */
-  | { watched: Array<{ name: string; days: Array<QualityDay & { stories: number }> }> }
+  | { watched: Array<{ name: string; days: QualityWatchedDay[] }> }
 );
 
 export interface Quality {

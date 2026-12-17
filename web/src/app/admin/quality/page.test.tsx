@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 
 import QualityPage from "@/app/admin/quality/page";
 import type { Quality, QualityDay, QualityFigure } from "@/lib/admin";
@@ -30,7 +30,7 @@ const quality: Quality = {
       // The API sends this label in lower case.
       key: "copies_found", label: "copies the judges found", unit: "ratio", ...META, floor: 0.65,
       days: [
-        pt(DAYS[0], null, null), pt(DAYS[1], 3, 40), pt(DAYS[2], 0, 4), pt(DAYS[3], 2, 4), pt(DAYS[4], 1, 4),
+        pt(DAYS[0], null, null), pt(DAYS[1], 3, 40), pt(DAYS[2], 0, 4), pt(DAYS[3], 2, 29), pt(DAYS[4], 3, 30),
         { ...pt(DAYS[5], 1, 5), provisional: true }, { ...pt(DAYS[6], 2, 6), provisional: true },
       ],
     },
@@ -41,25 +41,33 @@ const quality: Quality = {
         {
           name: "iran_war",
           days: [
-            { ...pt(DAYS[0], null, 0), stories: 0 },
+            { ...pt(DAYS[0], null, 0), n: 0, stories: 0 },
             // Matched but none placed: the API sends num 0 (max of nothing) and value null.
             { day: DAYS[1], num: 0, n: 5, value: null, stories: 0 },
-            ...DAYS.slice(2).map((d) => ({ ...pt(d, 3, 5), stories: 2 })),
+            ...DAYS.slice(2).map((d) => ({ ...pt(d, 3, 5), n: 5, stories: 2 })),
           ],
         },
-        { name: "asian_games", days: DAYS.map((d) => ({ ...pt(d, null, 0), stories: 0 })) },
+        { name: "asian_games", days: DAYS.map((d) => ({ ...pt(d, null, 0), n: 0, stories: 0 })) },
       ],
     },
   ],
 };
 
-const panel = async (name: string) => within(await screen.findByRole("region", { name }));
-const row = async (panelName: string, day: string) => (await panel(panelName)).getByRole("row", { name: new RegExp(day) });
-const story = async (name: string) => within((await panel(FRAG)).getByRole("group", { name }));
 const COST = "Model cost per article";
 const COPIES = "Copies the judges found";
 const SPLIT = "Re-reads whose two orders disagree";
 const FRAG = "Share of a watched story's records in its largest story";
+const section = async (name: string) => (await screen.findByRole("heading", { level: 2, name })).closest("section") as HTMLElement;
+const panel = async (name: string) => within(await section(name));
+const row = async (name: string, day: string) => (await panel(name)).getByRole("row", { name: new RegExp(day) });
+const cells = async (name: string, day: string) => within(await row(name, day)).getAllByRole("cell");
+const dayCell = async (name: string, day: string) => within(await row(name, day)).getByRole("rowheader");
+const story = async (name: string) => within((await panel(FRAG)).getByRole("table", { name: `${FRAG} — ${name}` }));
+const storyCells = async (name: string, day: string) => within((await story(name)).getByRole("row", { name: new RegExp(day) })).getAllByRole("cell");
+const withFigure = (key: string, change: Partial<QualityFigure>): Quality => ({
+  ...quality,
+  figures: quality.figures.map((f) => (f.key === key ? ({ ...f, ...change } as QualityFigure) : f)),
+});
 
 beforeEach(() => {
   ADMIN.session = SESSION;
@@ -67,11 +75,11 @@ beforeEach(() => {
 });
 
 describe("the quality page", () => {
-  it("prints a share below 30 as k of n, and a rate at 30 or more with its count", async () => {
+  it("prints a share below 30 as k of n, and from 30 on a rate with its count", async () => {
     render(<QualityPage />);
-    expect(await row(COPIES, DAYS[3])).toHaveTextContent("2 of 4");
-    expect(await row(COPIES, DAYS[3])).not.toHaveTextContent("%");
-    expect(await row(COPIES, DAYS[1])).toHaveTextContent("8% · 3 of 40");
+    expect((await cells(COPIES, DAYS[3]))[0]).toHaveTextContent(/^2 of 29$/);
+    expect((await cells(COPIES, DAYS[4]))[0]).toHaveTextContent(/^10% · 3 of 30$/);
+    expect((await cells(COPIES, DAYS[1]))[0]).toHaveTextContent(/^8% · 3 of 40$/);
   });
 
   it("says the days are UTC days", async () => {
@@ -79,12 +87,17 @@ describe("the quality page", () => {
     expect(await screen.findByText(/UTC DAY/)).toBeInTheDocument();
   });
 
-  it("titles each figure with the API's label, first letter capitalised, and a short column head", async () => {
+  it("titles each figure with the API's label, first letter capitalised, and heads its columns in short", async () => {
     render(<QualityPage />);
     const copies = await panel(COPIES);
-    expect(copies.getByRole("columnheader", { name: "Share" })).toBeInTheDocument();
-    expect(copies.queryByRole("columnheader", { name: /judges/i })).not.toBeInTheDocument();
-    expect((await panel(COST)).getByRole("columnheader", { name: "Cost" })).toBeInTheDocument();
+    expect(copies.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Day (UTC)", "Copies of new records"]);
+    expect((await panel(COST)).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Day (UTC)", "Cost per article", "Articles", "Spent"]);
+  });
+
+  it("heads a ratio figure it has no short head for as Share", async () => {
+    fetchQuality.mockResolvedValue(withFigure("order_split", { key: "a_new_ratio", days: [pt(DAYS[6], 1, 4)] } as Partial<QualityFigure>));
+    render(<QualityPage />);
+    expect((await panel(SPLIT)).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Day (UTC)", "Share"]);
   });
 
   it("lists the newest day first", async () => {
@@ -92,33 +105,47 @@ describe("the quality page", () => {
     const rows = (await panel(COPIES)).getAllByRole("row").slice(1);
     expect(rows[0]).toHaveTextContent(DAYS[6]);
     expect(rows[6]).toHaveTextContent(DAYS[0]);
-    const iran = (await story("iran war")).getAllByRole("row").slice(1);
-    expect(iran[0]).toHaveTextContent(DAYS[6]);
+    expect((await story("Iran war")).getAllByRole("row")[1]).toHaveTextContent(DAYS[6]);
   });
 
-  it("prints a day not counted as not counted, never 0", async () => {
+  it("prints a day not counted as a dash read as not counted, never 0, with its key under the table", async () => {
     render(<QualityPage />);
     for (const name of [COST, COPIES]) {
-      const r = await row(name, DAYS[0]);
-      expect(r).toHaveTextContent("not counted");
-      expect(r).not.toHaveTextContent(/\$0|\b0 of/);
+      for (const cell of await cells(name, DAYS[0])) {
+        expect(cell).toHaveTextContent(/^—not counted$/);
+        expect(within(cell).getByText("—")).toHaveAttribute("aria-hidden", "true");
+      }
+      expect((await panel(name)).getByText(/— not counted/)).toBeInTheDocument();
     }
   });
 
-  it("prints a real zero as 0 of n, not as not counted", async () => {
+  it("prints a real zero as 0 of n", async () => {
     render(<QualityPage />);
-    const r = await row(COPIES, DAYS[2]);
-    expect(r).toHaveTextContent("0 of 4");
-    expect(r).not.toHaveTextContent("not counted");
+    expect((await cells(COPIES, DAYS[2]))[0]).toHaveTextContent(/^0 of 4$/);
   });
 
-  it("prints the cost per article to five places with its article count, and spend on a day with no article fetched", async () => {
+  it("prints a day with nothing to count as 0 of 0, since it was counted", async () => {
+    fetchQuality.mockResolvedValue(withFigure("order_split", { days: [pt(DAYS[5], 1, 4), pt(DAYS[6], 0, 0)] } as Partial<QualityFigure>));
     render(<QualityPage />);
-    expect(await row(COST, DAYS[2])).toHaveTextContent("$0.00200 · 600 articles");
-    expect(await row(COST, DAYS[3])).toHaveTextContent("$0.00004 · 500 articles");
-    expect(await row(COST, DAYS[4])).toHaveTextContent("$0.00050 · 1 article");
-    expect(await row(COST, DAYS[4])).not.toHaveTextContent("articles");
-    expect(await row(COST, DAYS[1])).toHaveTextContent("$0.5000 spent · no articles fetched");
+    expect((await cells(SPLIT, DAYS[6]))[0]).toHaveTextContent(/^0 of 0$/);
+    expect((await panel(SPLIT)).getAllByRole("columnheader")[1]).toHaveTextContent("Flipped of re-reads");
+  });
+
+  it("still prints the table, with no key line, when every day is a real 0 of n", async () => {
+    fetchQuality.mockResolvedValue(withFigure("copies_found", { days: DAYS.map((d) => pt(d, 0, 4)) } as Partial<QualityFigure>));
+    render(<QualityPage />);
+    expect((await cells(COPIES, DAYS[3]))[0]).toHaveTextContent(/^0 of 4$/);
+    expect((await panel(COPIES)).queryByText(/— not counted/)).not.toBeInTheDocument();
+  });
+
+  it("prints cost per article to five places, articles and spend as numbers, and a dash when no article was fetched", async () => {
+    render(<QualityPage />);
+    const text = async (day: string) => (await cells(COST, day)).map((c) => c.textContent);
+    expect(await text(DAYS[2])).toEqual(["$0.00200", "600", "$1.20"]);
+    expect(await text(DAYS[3])).toEqual(["$0.00004", "500", "$0.0200"]);
+    expect(await text(DAYS[4])).toEqual(["$0.00050", "1", "$0.0005"]);
+    expect(await text(DAYS[1])).toEqual(["—no articles fetched", "0", "$0.5000"]);
+    expect((await panel(COST)).getByText(/— no articles fetched/)).toBeInTheDocument();
   });
 
   it("says a figure that could not be read is unavailable, and the others still render", async () => {
@@ -126,7 +153,7 @@ describe("the quality page", () => {
     const split = await panel(SPLIT);
     expect(split.getByText(/could not be read just now/i)).toBeInTheDocument();
     expect(split.queryByRole("table")).not.toBeInTheDocument();
-    expect(await row(COPIES, DAYS[3])).toHaveTextContent("2 of 4");
+    expect((await cells(COPIES, DAYS[2]))[0]).toHaveTextContent("0 of 4");
   });
 
   it("treats a figure of a shape it does not know as unavailable instead of failing", async () => {
@@ -134,25 +161,26 @@ describe("the quality page", () => {
     fetchQuality.mockResolvedValue({ ...quality, figures: [future, ...quality.figures] });
     render(<QualityPage />);
     expect((await panel("A later figure")).getByText(/could not be read just now/i)).toBeInTheDocument();
-    expect(await row(COPIES, DAYS[3])).toHaveTextContent("2 of 4");
+    expect((await cells(COPIES, DAYS[2]))[0]).toHaveTextContent("0 of 4");
   });
 
-  it("prints one line and no table for a figure with no day counted", async () => {
+  it("prints one line and no table for a figure with no day counted, and folds stories nothing matched", async () => {
     const empty: Quality = {
       ...quality,
       figures: quality.figures.map((f) =>
         "days" in f ? { ...f, days: f.days.map((d) => pt(d.day, null, null)) }
-        : "watched" in f ? { ...f, watched: f.watched.map((w) => ({ ...w, days: w.days.map((d) => ({ ...pt(d.day, null, 0), stories: 0 })) })) }
+        : "watched" in f ? { ...f, watched: f.watched.map((w) => ({ ...w, days: w.days.map((d) => ({ ...d, num: null, n: 0, value: null, stories: 0 })) })) }
         : f,
       ),
     };
     fetchQuality.mockResolvedValue(empty);
     render(<QualityPage />);
-    for (const name of [COST, FRAG]) {
-      const p = await panel(name);
-      expect(p.getByText("Not counted on any of these days.")).toBeInTheDocument();
-      expect(p.queryByRole("table")).not.toBeInTheDocument();
-    }
+    const cost = await panel(COST);
+    expect(cost.getByText("Not counted on any of these days.")).toBeInTheDocument();
+    expect(cost.queryByRole("table")).not.toBeInTheDocument();
+    const frag = await panel(FRAG);
+    expect(frag.getByText("No record matched on these days: Iran war, Asian games.")).toBeInTheDocument();
+    expect(frag.queryByRole("table")).not.toBeInTheDocument();
   });
 
   it("says so when no figure came back", async () => {
@@ -161,43 +189,49 @@ describe("the quality page", () => {
     expect(await screen.findByText("No figures came back.")).toBeInTheDocument();
   });
 
-  it("marks the provisional copies days and prints the floor", async () => {
+  it("marks provisional days and today in the day cell, never among the counts, and says why under the title", async () => {
     render(<QualityPage />);
-    expect(await row(COPIES, DAYS[5])).toHaveTextContent("1 of 5 · may still change");
-    expect(await row(COPIES, DAYS[4])).not.toHaveTextContent("may still change");
-    expect((await panel(COPIES)).getByText(/0\.65/)).toBeInTheDocument();
+    expect(await dayCell(COPIES, DAYS[6])).toHaveTextContent(/^2026-12-17 · provisional · so far$/);
+    expect(await dayCell(COPIES, DAYS[5])).toHaveTextContent(/^2026-12-16 · provisional$/);
+    expect(await dayCell(COPIES, DAYS[4])).toHaveTextContent(/^2026-12-15$/);
+    expect((await cells(COPIES, DAYS[6]))[0]).toHaveTextContent(/^2 of 6$/);
+    const sub = (await panel(COPIES)).getByText(/0\.65/);
+    expect(sub).toHaveTextContent(/merge pass looks back two days/i);
   });
 
-  it("gives each watched story its own table, and says none placed rather than 0", async () => {
+  it("marks only range.end as so far", async () => {
+    fetchQuality.mockResolvedValue({ ...quality, range: { ...quality.range, end: DAYS[5] } });
     render(<QualityPage />);
-    const iran = await story("iran war");
-    expect(iran.getByRole("row", { name: new RegExp(DAYS[2]) })).toHaveTextContent("3 of 5 in the largest story · 2 stories");
-    const none = iran.getByRole("row", { name: new RegExp(DAYS[1]) });
-    expect(none).toHaveTextContent("5 matched · none placed in a story");
-    expect(none).not.toHaveTextContent(/\b0\b/);
-    expect(iran.getByRole("row", { name: new RegExp(DAYS[0]) })).toHaveTextContent("none matched");
-    const games = await story("asian games");
-    expect(games.getByText("None matched on any of these days.")).toBeInTheDocument();
-    expect(games.queryByRole("table")).not.toBeInTheDocument();
+    expect(await dayCell(COST, DAYS[5])).toHaveTextContent("so far");
+    expect(await dayCell(COST, DAYS[6])).not.toHaveTextContent("so far");
+    expect((await story("Iran war")).getByRole("row", { name: new RegExp(DAYS[6]) })).not.toHaveTextContent("so far");
   });
 
-  it("marks today's UTC day as so far, and only that day", async () => {
+  it("gives each matched story a table of counts under its name, and folds the stories nothing matched", async () => {
     render(<QualityPage />);
-    for (const name of [COST, COPIES]) {
-      expect(await row(name, DAYS[6])).toHaveTextContent("so far");
-      expect(await row(name, DAYS[5])).not.toHaveTextContent("so far");
-    }
-    const iran = await story("iran war");
-    expect(iran.getByRole("row", { name: new RegExp(DAYS[6]) })).toHaveTextContent("so far");
-    expect(iran.getByRole("row", { name: new RegExp(DAYS[5]) })).not.toHaveTextContent("so far");
+    const frag = await panel(FRAG);
+    expect(frag.getByRole("heading", { level: 3, name: "Iran war" })).toBeInTheDocument();
+    expect((await story("Iran war")).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Day (UTC)", "Matched", "In the largest story", "Stories"]);
+    const text = async (day: string) => (await storyCells("Iran war", day)).map((c) => c.textContent);
+    expect(await text(DAYS[2])).toEqual(["5", "3 of 5", "2"]);
+    expect(await text(DAYS[1])).toEqual(["5", "—none placed in a story", "0"]);
+    expect(await text(DAYS[0])).toEqual(["0", "—none placed in a story", "0"]);
+    expect(frag.getByText(/— none placed in a story/)).toBeInTheDocument();
+    expect(frag.getByText("No record matched on these days: Asian games.")).toBeInTheDocument();
+    expect(frag.queryByRole("heading", { level: 3, name: "Asian games" })).not.toBeInTheDocument();
   });
 
-  it("names the two sampled precisions as not measured yet", async () => {
+  it("prints a placed share of 0 as 0 of n, not as none placed", async () => {
+    const frag = quality.figures[3] as Extract<QualityFigure, { watched: unknown }>;
+    const watched = [{ name: "iran_war", days: [{ day: DAYS[6], num: 0, n: 5, value: 0, stories: 1 }] }];
+    fetchQuality.mockResolvedValue(withFigure(frag.key, { watched } as Partial<QualityFigure>));
     render(<QualityPage />);
-    const section = await panel("Not measured yet");
-    expect(section.getByText(/Wrong-attach rate/)).toBeInTheDocument();
-    expect(section.getByText(/Story attach precision/)).toBeInTheDocument();
-    expect(section.queryByText(/\d/)).not.toBeInTheDocument();
+    expect((await storyCells("Iran war", DAYS[6]))[1]).toHaveTextContent(/^0 of 5$/);
+  });
+
+  it("names the two sampled precisions as not measured yet, in one line", async () => {
+    render(<QualityPage />);
+    expect((await panel("Not measured yet")).getByText("Wrong-attach rate and story attach precision each need a labelled daily sample, so neither is shown.")).toBeInTheDocument();
   });
 
   it("asks for 7 days", async () => {
@@ -226,6 +260,21 @@ describe("the quality page", () => {
     ADMIN.session = { ...SESSION, token: "t2" };
     rerender(<QualityPage />);
     expect(await screen.findByRole("alert")).toHaveTextContent("API 500");
-    expect(screen.queryByRole("region", { name: COPIES })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 2, name: COPIES })).not.toBeInTheDocument();
+  });
+
+  it("keeps the newer answer when an older read comes back last", async () => {
+    let older: (q: Quality) => void = () => {};
+    let newer: (q: Quality) => void = () => {};
+    fetchQuality
+      .mockReturnValueOnce(new Promise<Quality>((r) => { older = r; }))
+      .mockReturnValueOnce(new Promise<Quality>((r) => { newer = r; }));
+    const { rerender } = render(<QualityPage />);
+    ADMIN.session = { ...SESSION, token: "t2" };
+    rerender(<QualityPage />);
+    await act(async () => newer({ ...quality, figures: [{ ...quality.figures[2], label: "The newer answer" } as QualityFigure] }));
+    await act(async () => older(quality));
+    expect(screen.getByRole("heading", { level: 2, name: "The newer answer" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 2, name: COPIES })).not.toBeInTheDocument();
   });
 });
