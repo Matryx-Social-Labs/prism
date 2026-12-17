@@ -1253,7 +1253,9 @@ async def _analyze_event(event_id: uuid.UUID) -> tuple[bool, bool]:
         event_regions = list(event.regions or []) if event else []
         event_projection = dict(event.projection or {}) if event else {}
         # The marker the analysis writes. Records analysed before it existed (perspectives
-        # rows only) are analysed once more when next touched, and marked (T-028 phase 4).
+        # rows only) are analysed once more when next touched, and marked then if that pass
+        # stores anything; an empty pass retries on the next member, as for any record (T-028
+        # phase 4; ruled: re-analysis accepted, no marker backfill).
         analysed = "analysed_members" in event_projection
     if not members:
         return False, False
