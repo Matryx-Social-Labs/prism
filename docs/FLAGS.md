@@ -147,8 +147,8 @@ Local runs read these settings from `.env` as well as from the environment.
 ## Names that are not Settings fields
 
 - `PRISM_SERVICE_ROLE` is read by the shell in the last line of the `Dockerfile` (`worker` runs the worker,
-  anything else runs migrations and the API) and by `db/predeploy.sh` (only `api` migrates in the pre-deploy
-  step). No `.py` file reads it. It is live, not dead.
+  anything else runs the API) and by `db/predeploy.sh` (only `api` migrates in the pre-deploy step; unset
+  fails it). No `.py` file reads it. It is live, not dead.
 - `PRISM_REQUIRE_DB` is read by `tests/conftest.py` and set by the `Makefile` and CI (`1` turns a skipped
   database test into a failure). It is a test-harness switch and never reaches the services.
 

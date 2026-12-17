@@ -6,7 +6,7 @@
 // dockerfilePath "/Dockerfile" (the worker's dashboard value; railway.json says "Dockerfile",
 // the same file, and the plan reads "Dockerfile" as a change to null).
 // Hand-added: the restart policy (railway.json sets it; migrate did not emit it) and api's
-// preDeployCommand (T-026).
+// preDeployCommand (T-026). The worker reads railway.json, so it runs the step too and prints the skip line.
 //
 // A named partial owns only what it declares: Postgres, Redis and their volumes are owned by
 // no partial and are left alone (docs.railway.com/infrastructure-as-code, "named partials").

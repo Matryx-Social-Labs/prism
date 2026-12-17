@@ -282,7 +282,7 @@ async def test_under_the_floor_there_is_no_link():
 
 
 async def test_a_verdict_without_a_follow_up_answer_never_names_the_new_column():
-    """Review 2026-09-29: only the API container migrates. A worker on this code
+    """Review 2026-09-29: only the api's pre-deploy step migrates. A worker on this code
     that started first wrote story_noul on every live verdict, the INSERT failed,
     and the verified tier stalled until the migration ran."""
     sql = []

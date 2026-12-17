@@ -3,8 +3,8 @@
 Alembic migrations (`db/versions/`), written by hand — each one's docstring says why
 the change exists and what was measured. Railway runs `db/predeploy.sh` before each
 deployment starts, and on the `api` service (`PRISM_SERVICE_ROLE=api`) that script runs
-`alembic upgrade head`; the API container runs it again before it starts serving
-(`Dockerfile`, a no-op at head). So a migration ships with the deploy that needs it; keep heavy backfills out of migrations (see
+`alembic upgrade head`. Nothing else migrates in production: the container does not migrate at
+boot. So a migration ships with the deploy that needs it; keep heavy backfills out of migrations (see
 [docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md) troubleshooting) and in `tools/backfill_*`.
 
 ```bash

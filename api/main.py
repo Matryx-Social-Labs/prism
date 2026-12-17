@@ -5,6 +5,8 @@ Route handlers live in api/routes/*; this module only wires the app,
 middleware, and routers. Response models live in api/schemas.py.
 """
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
@@ -15,6 +17,7 @@ from api.deps import (
     PREVIEW_ORIGIN,
     assert_admin_token_configured,
     assert_email_provider_configured,
+    assert_schema_at_head,
     docs_urls,
 )
 from api.routes import (
@@ -61,8 +64,17 @@ def unique_id(route: APIRoute) -> str:
 
 
 settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    await assert_schema_at_head(settings)  # raising here fails uvicorn's start, so /healthz never passes
+    yield
+
+
 app = FastAPI(
     title="Prism API",
+    lifespan=lifespan,
     version="0.1.0",
     openapi_url="/api/openapi.json",
     generate_unique_id_function=unique_id,

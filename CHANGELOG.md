@@ -3,6 +3,16 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.197] - 2026-12-17
+
+### Changed — the API no longer migrates when it starts (T-026 phase 4)
+- The api container starts uvicorn only. Migrations run once, in Railway's pre-deploy step (`db/predeploy.sh`);
+  a failed one stops the deployment and the previous one keeps serving.
+- A missing or empty `PRISM_SERVICE_ROLE` now fails the pre-deploy step instead of skipping the migration.
+- The API refuses to start on a database below its code's head: it logs `api_schema_behind` with both
+  revisions and uvicorn exits, so the deployment fails its healthcheck and the previous one keeps serving.
+  A database ahead of the code (an older container restarting) starts with an `api_schema_ahead` warning.
+- Never bring a previous deployment back across a migration (docs/DEPLOYMENT.md §2.3b).
 ## [0.0.141.196] - 2026-12-17
 
 ### Changed — the overlap that makes an article a copy is 0.7, set from labelled pairs (T-014, phase 1b)

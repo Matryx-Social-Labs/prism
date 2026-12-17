@@ -231,7 +231,7 @@ async def test_the_timeline_reads_in_order_of_first_report_and_never_shows_a_rej
 
 
 async def test_before_the_migration_lands_a_rebuild_names_no_new_column(monkeypatch):
-    """Only the API container migrates; a worker on this code that starts first
+    """Only the api's pre-deploy step migrates; a worker on this code that starts first
     must not fail every attach on a column that does not exist yet."""
     sql = []
 

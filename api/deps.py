@@ -1,20 +1,31 @@
 """Shared FastAPI dependencies for the serving layer."""
 
+import asyncio
 import hmac
 import re
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 from uuid import UUID
 
+from alembic.script import ScriptDirectory
+from alembic.util import CommandError
 from fastapi import Depends, Header, HTTPException, Request, Response
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.pool import NullPool
 
 from common import auth
 from common.config import Settings, get_settings
-from common.db import get_db
+from common.db import engine_url, get_db
+from common.logging import get_logger
+
+logger = get_logger(__name__)
 
 ADMIN_TOKEN_PLACEHOLDER = "change-me"
+# alembic.ini's script_location, absolute so the working directory does not matter.
+SCRIPTS = ScriptDirectory(str(Path(__file__).resolve().parents[1] / "db"))
+SCHEMA_CHECK_TIMEOUT_S = 10  # an unanswering database must not hold the start past Railway's healthcheck
 
 
 def is_local(settings: Settings) -> bool:
@@ -51,6 +62,43 @@ def assert_email_provider_configured(settings: Settings) -> None:
             "PRISM_EMAIL_PROVIDER is console: sign-in links and codes would be written to the log "
             "and nobody gets an email; set it (and RESEND_API_KEY) before serving"
         )
+
+
+async def _database_revision(settings: Settings) -> str:
+    # Its own unpooled engine: the start-up loop is not the one requests (or a test) run on.
+    engine = create_async_engine(engine_url(settings.database_url), poolclass=NullPool)
+    try:
+        async with asyncio.timeout(SCHEMA_CHECK_TIMEOUT_S), engine.connect() as conn:
+            return (await conn.execute(text("SELECT version_num FROM alembic_version"))).scalar_one()
+    finally:
+        await engine.dispose()
+
+
+async def assert_schema_at_head(settings: Settings) -> None:
+    """Refuse to start on a schema below this code's head (T-026 phase 4).
+
+    Only the pre-deploy step migrates (db/predeploy.sh); if it was skipped, this is the one thing
+    that notices. A revision this code does not know means the database is ahead (an older
+    container restarting during a newer release): that starts, or every release would take the
+    serving API down. A check that cannot run starts too, as the API did before it existed."""
+    head = SCRIPTS.get_current_head()
+    try:
+        current = await _database_revision(settings)
+    except Exception:  # noqa: BLE001 - no verdict without an answer; /healthz reports a dead database
+        logger.warning("api_schema_check_skipped", exc_info=True)
+        return
+    if current == head:
+        return
+    try:
+        SCRIPTS.get_revision(current)
+    except CommandError:
+        logger.warning("api_schema_ahead", database_revision=current, code_head=head)
+        return
+    logger.error("api_schema_behind", database_revision=current, code_head=head)
+    raise RuntimeError(
+        f"the database is at {current}, below this code's head {head}: the pre-deploy step "
+        "(db/predeploy.sh) did not migrate; locally, run `uv run alembic upgrade head`"
+    )
 
 
 def client_ip(request: Any) -> str | None:
