@@ -9,9 +9,8 @@ times (plus once for max(observed_at)), articles and event_memberships whole. Th
 serve its window, its oldest-pending ages and its two all-time anti-joins as index or
 index-only scans (the anti-joins' partial/covering indexes are a few MB each).
 
-CONCURRENTLY so ingestion keeps writing during the build. lock_timeout 30 s, like
-5244cd8126b5: a build that waits on an old transaction fails the deploy fast instead of
-holding the API's start, and the next deploy drops the INVALID leftover and rebuilds it.
+CONCURRENTLY so ingestion keeps writing during the build, with lock_timeout off around it
+(db/README.md): a timeout part-way leaves an INVALID index, dropped and rebuilt on a re-run.
 """
 
 from collections.abc import Sequence
@@ -43,7 +42,9 @@ INDEXES = {
 
 def upgrade() -> None:
     with op.get_context().autocommit_block():
-        op.execute("SET lock_timeout = '30s'")
+        # CONCURRENTLY waits out every older transaction: the connection's lock_timeout
+        # (migration_connect_args) would fail it. Off for the build, then back.
+        op.execute("SET lock_timeout = 0")
         op.execute(
             "SET statement_timeout = 0"
         )  # nor may a role's statement timeout cancel the build
