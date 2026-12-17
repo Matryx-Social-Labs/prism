@@ -17,8 +17,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from common.text import _words
 
 MIN_SHINGLES = 40  # both sides, after stripping: shorter texts are never compared
-# On cont_dup, the share of the NEW text found in the root. A starting value: the labelled set fixes it.
-ORIGIN_MIN_CONTAINMENT = 0.8
+# On cont_dup, the share of the NEW text found in the root. Set by the labelled draw of 2026-12-16
+# (docs/ML-EVALUATION.md, "Origin detection"): English only; a held-out read of shadow detections must confirm it before any count uses an origin.
+ORIGIN_MIN_CONTAINMENT = 0.7
 SHINGLE_WORDS = 5
 DATELINE_MAX_CHARS = 120
 CANDIDATE_WINDOW_HOURS = 48
