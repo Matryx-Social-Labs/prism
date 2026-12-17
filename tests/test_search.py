@@ -1028,6 +1028,20 @@ async def test_search_short_words_count_but_never_drive_the_partial_lookup():
         await _drop_events([with_short, long_only, two_long])
 
 
+async def test_search_partial_misses_by_design_a_record_whose_long_words_number_fewer_than_k():
+    # The documented recall limit: every arm of the OR is k long words, so a record holding the
+    # short word and k - 1 long ones has found k words yet no arm reaches it.
+    if not await _db_reachable():
+        pytest.skip("no database")
+    w = [_letters() for _ in range(3)]
+    kept = ["xw", *w]  # four words: k = 3
+    short_and_two = await _seed(f"xw {w[0]} {w[1]}", "x", "civic")  # 3 of 4, two long
+    try:
+        assert await _ids_tiers(" ".join(kept), kept, partial=True) == []
+    finally:
+        await _drop_events([short_and_two])
+
+
 async def test_search_asks_for_partial_matches_only_when_the_page_is_short():
     if not await _db_reachable():
         pytest.skip("no database")

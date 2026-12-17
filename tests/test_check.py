@@ -149,6 +149,27 @@ async def test_check_text_still_needs_every_word():
 
 
 @on_session_loop
+async def test_check_text_never_matches_on_member_headlines_alone():
+    # The search finds words in member headlines (tier 4); a check counts the title, summary or cast only.
+    if not await _db_reachable():
+        pytest.skip("no database")
+    tag = uuid.uuid4().hex[:8]
+    words = f"Quorvant{tag} pledges{tag}"
+    try:
+        eid = await _seed(tag, f"Quiet-{tag} day", f"https://news.example/{tag}/h")
+        async with session_scope() as s:
+            await s.execute(text("UPDATE events SET projection = projection || CAST(:h AS jsonb) WHERE id = :i"),
+                            {"h": json.dumps({"headlines": [{"title": f"{words} laptops"}]}), "i": str(eid)})
+        async with _client() as c:
+            searched = (await c.get("/api/v1/search", params={"q": words})).json()
+            assert [i["id"] for i in searched["items"]] == [str(eid)], "the search finds it in a member headline"
+            got = await c.post("/api/v1/check", json={"text": words}, headers={"x-forwarded-for": _address()})
+            assert got.json() == {"item": None}
+    finally:
+        await _cleanup(tag)
+
+
+@on_session_loop
 async def test_a_text_check_out_of_time_is_no_match_not_an_error(monkeypatch):
     if not await _db_reachable():
         pytest.skip("no database")

@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.deps import client_ip
 from api.queries.search import (
+    SEARCH_HEADLINE_TIER,
     SEARCH_MAX_TIER,
     SEARCH_PARTIAL_TIER,
     Cursor,
@@ -207,10 +208,11 @@ async def _by_words(db: AsyncSession, message: str):
     try:
         async with db.begin_nested():  # a cancel aborts the savepoint only
             await db.execute(text(f"SET LOCAL statement_timeout = '{CHECK_TEXT_TIMEOUT}'"))
-            rows = await search_rows(db, " ".join(kept), kept, 1, partial=False)  # "reported" on every word only
+            rows = await search_rows(db, " ".join(kept), kept, 1)
     except DBAPIError as exc:
         if not sqlstate_in_chain(exc, {QUERY_CANCELED}):
             raise
         logger.warning("check_text_timed_out", words=len(kept))
         return None
-    return rows[0] if rows else None
+    # "Reported" on every word in the title, summary or cast: a headline-only row sorts below every such one.
+    return rows[0] if rows and rows[0]["search_tier"] < SEARCH_HEADLINE_TIER else None

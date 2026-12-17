@@ -1,5 +1,6 @@
 """The search route's SQL (api/routes/search.py). Moved out of the route module (T-031)."""
 
+import functools
 import itertools
 import uuid
 from datetime import datetime
@@ -30,6 +31,8 @@ SEARCH_PEOPLE_WINDOW = 50
 Cursor = tuple[int, datetime, uuid.UUID]
 # Tiers 0-4 hold every word; from 5, 4 + the words a record is missing (search_rows' partial lookup).
 SEARCH_PARTIAL_TIER = 5
+# A word found only in a member headline: a search match, never a check's (api/routes/search._by_words).
+SEARCH_HEADLINE_TIER = 4
 SEARCH_MAX_TIER = 6
 # The partial lookup gives up past this (its OR of index ANDs can read a lot for common words): the
 # every-word rows are served alone. A worst case measured 551 ms on a local copy of production.
@@ -74,28 +77,26 @@ def _narrowing(before: Cursor | None, since: datetime | None, until: datetime | 
     return "".join(f" AND {c}" for c in clauses), params
 
 
-async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int, *, before: Cursor | None = None,
-                      since: datetime | None = None, until: datetime | None = None, partial: bool = False):
-    # Served by the GIN trigram index on event_search.doc (migration 9e4b2c7a1f05): one
-    # document per record, its title, summary and cast names, then its member headlines.
-    # Substring matching is kept deliberately — switching to tsvector would change what a
-    # query MEANS ("modi" would stop finding "Modinagar") and would have to pick a stemming
-    # language the multilingual corpus does not have. Trigrams need a word of >=3
-    # characters to use the index, so a search whose words are all shorter still scans;
-    # that is the documented floor, not an oversight.
-    #
-    # The cast is searched as well as the words. The search page offers the
-    # names in the news now — the cast of the trending stories — and a name like
-    # "Nanavati Hospital" sits in a record's cast without being in its headline
-    # or summary: 4 of the 6 names offered on 2026-09-25 returned nothing.
-    #
-    # Every word must be found, not the whole phrase: "earthquake Nepal" missed
-    # "earthquake strikes Nepal's" (2026-12-04). With `partial`, a page still short is
-    # filled with records holding most of the words (_some_words), ranked below.
-    # Only parameter names and integers are generated; the reader's words stay bound.
-    words = {f"w{i}": contains(w) for i, w in enumerate(kept)}
-    # With one word the phrase IS the word (a dropped one-letter word or repeat aside).
-    phrase = "w0" if len(words) == 1 else "q"
+def _every_word(words: dict[str, str], phrase: str) -> str:
+    """The every-word statement, tiers 0-4.
+
+    Served by the GIN trigram index on event_search.doc (migration 9e4b2c7a1f05): one
+    document per record, its title, summary and cast names, then its member headlines.
+    Substring matching is kept deliberately — switching to tsvector would change what a
+    query MEANS ("modi" would stop finding "Modinagar") and would have to pick a stemming
+    language the multilingual corpus does not have. Trigrams need a word of >=3
+    characters to use the index, so a search whose words are all shorter still scans;
+    that is the documented floor, not an oversight.
+
+    The cast is searched as well as the words. The search page offers the
+    names in the news now — the cast of the trending stories — and a name like
+    "Nanavati Hospital" sits in a record's cast without being in its headline
+    or summary: 4 of the 6 names offered on 2026-09-25 returned nothing.
+
+    Every word must be found, not the whole phrase: "earthquake Nepal" missed
+    "earthquake strikes Nepal's" (2026-12-04). Only parameter names are generated;
+    the reader's words stay bound.
+    """
     # The bare `doc ILIKE` is what the index answers; `core` is the document's length before
     # its member headlines, so `left()` tells a title, summary or cast match from a headline one.
     # As three lookups a word (title, summary, the cast by entity name) a common name was a
@@ -107,59 +108,72 @@ async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int, *, 
     # summary match lifted an old title match over a fresh one): the phrase in the title, the
     # phrase in the summary or cast, every word in the title, every word in those, then a word
     # found only in a member headline.
-    every_place = f"""SELECT s.event_id AS id,
-                               CASE WHEN s.title ILIKE :{phrase} THEN 0
-                                    WHEN left(s.doc, s.core) ILIKE :{phrase} THEN 1
-                                    WHEN {in_title} THEN 2 WHEN {in_core} THEN 3 ELSE 4 END AS tier
-                        FROM event_search s WHERE {found}"""
+    return f"""SELECT s.event_id AS id,
+                      CASE WHEN s.title ILIKE :{phrase} THEN 0
+                           WHEN left(s.doc, s.core) ILIKE :{phrase} THEN 1
+                           WHEN {in_title} THEN 2 WHEN {in_core} THEN 3 ELSE {SEARCH_HEADLINE_TIER} END AS tier
+               FROM event_search s WHERE {found}"""
+
+
+async def _page(db: AsyncSession, params: dict, narrow: str, matched: str, n: int):
+    """The first n listed records of `matched` (id, tier), in tier then recency order."""
+    return (
+        await db.execute(
+            text(
+                f"""
+            SELECT {RECORD_COLUMNS}, top.tier AS search_tier, top.last_updated_at AS listed_at
+            FROM (
+                -- A merged record has no listing row.
+                SELECT m.id, m.tier, l.last_updated_at
+                FROM ({matched}) m
+                JOIN event_listing l ON l.event_id = m.id AND {LISTED}{narrow}
+                -- The record the query NAMES leads: a title match outranks a
+                -- fresher record that only mentions it in its summary or cast
+                -- ("Sun Pharma" sank below the day's market wraps, audit
+                -- 2026-09-27 P0 #7). Nothing found as a phrase is displaced by
+                -- scattered words; recency orders within each tier.
+                ORDER BY m.tier, l.last_updated_at DESC, m.id
+                LIMIT :limit
+            ) top
+            JOIN events e ON e.id = top.id
+            {report_photo_join("e")}
+            ORDER BY top.tier, top.last_updated_at DESC, top.id
+            """
+            ),
+            params | {"limit": n},
+        )
+    ).mappings().all()
+
+
+async def search_rows(db: AsyncSession, q: str, kept: list[str], limit: int, *, before: Cursor | None = None,
+                      since: datetime | None = None, until: datetime | None = None, partial: bool = False):
+    """Records holding every word (_every_word), ranked; with `partial`, a page still short is
+    filled with records holding most of the words (_some_words), ranked below."""
+    words = {f"w{i}": contains(w) for i, w in enumerate(kept)}
+    # With one word the phrase IS the word (a dropped one-letter word or repeat aside).
+    phrase = "w0" if len(words) == 1 else "q"
     narrow, narrowed = _narrowing(before, since, until)
-    params = {"q": contains(q.strip()), **words, "limit": limit,
-              "placeholders": list(await placeholders(db)), **narrowed}
-
-    async def page(matched: str, n: int = limit):
-        return (
-            await db.execute(
-                text(
-                    f"""
-                SELECT {RECORD_COLUMNS}, top.tier AS search_tier, top.last_updated_at AS listed_at
-                FROM (
-                    -- A merged record has no listing row.
-                    SELECT m.id, m.tier, l.last_updated_at
-                    FROM ({matched}) m
-                    JOIN event_listing l ON l.event_id = m.id AND {LISTED}{narrow}
-                    -- The record the query NAMES leads: a title match outranks a
-                    -- fresher record that only mentions it in its summary or cast
-                    -- ("Sun Pharma" sank below the day's market wraps, audit
-                    -- 2026-09-27 P0 #7). Nothing found as a phrase is displaced by
-                    -- scattered words; recency orders within each tier.
-                    ORDER BY m.tier, l.last_updated_at DESC, m.id
-                    LIMIT :limit
-                ) top
-                JOIN events e ON e.id = top.id
-                {report_photo_join("e")}
-                ORDER BY top.tier, top.last_updated_at DESC, top.id
-                """
-                ),
-                params | {"limit": n},
-            )
-        ).mappings().all()
-
+    params = {"q": contains(q.strip()), **words, "placeholders": list(await placeholders(db)), **narrowed}
+    page = functools.partial(_page, db, params, narrow)
     # A common word ("india": 55k matches, a quarter of the records) fills the page from the
     # first tier alone, so ask for that tier first, on events.title's own index. A cursor
     # past the first tier has nothing left there.
     rows = []
     if before is None or before[0] == 0:
-        rows = await page(f"SELECT e.id, 0 AS tier FROM events e WHERE e.title ILIKE :{phrase}")
+        rows = await page(f"SELECT e.id, 0 AS tier FROM events e WHERE e.title ILIKE :{phrase}", limit)
         if len(rows) >= limit:
             return SearchRows(rows)
     if before is None or before[0] < SEARCH_PARTIAL_TIER:
-        rows = await page(every_place)
+        rows = await page(_every_word(words, phrase), limit)
     # Still run when only the caller's "is there a next page" row is missing: without it a full
     # page of every-word rows could not say whether partial rows follow.
     some = _some_words(kept) if partial and len(rows) < limit else None
-    if some is None:
-        return SearchRows(rows)
-    more = await _partial_page(db, page, some, limit - len(rows), len(kept))
+    return SearchRows(rows) if some is None else await _filled(db, page, rows, some, limit, len(kept))
+
+
+async def _filled(db: AsyncSession, page, rows: list, some: str, limit: int, words: int) -> SearchRows:
+    """rows, then the partial lookup's up to the limit; rows alone (timed out) when it runs out of time."""
+    more = await _partial_page(db, page, some, limit - len(rows), words)
     if more is None:
         return SearchRows(rows, partial_timed_out=True)
     # Two statements, two snapshots: a record edited between them could be in both.
