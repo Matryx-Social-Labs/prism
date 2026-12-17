@@ -31,6 +31,7 @@ UNTYPED: tuple[str, ...] = ()
 HIDDEN = (
     "GET /healthz",  # the deploy's liveness probe
     "POST /api/v1/billing/razorpay/webhook",  # Razorpay's callback, checked by its signature; no client of ours calls it
+    "POST /api/v1/email/resend/webhook",  # Resend's bounces and complaints, Svix-signed; no client of ours calls it
 )
 PUBLISHED_TAGS = ("public", "reader", "metered")
 

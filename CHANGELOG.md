@@ -3,6 +3,23 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.221] - 2026-12-17
+
+### Added — a dead or complaining address stops getting bulk email (T-036-c)
+- Resend can now tell the API when an email bounced for good or was marked as spam
+  (`POST /api/v1/email/resend/webhook`, signed by Resend, refused when unsigned, stale or forged). The accounts at
+  that address have the week's stories and the daily email turned off, as the unsubscribe link would. Sign-in and
+  billing emails still go. Until `RESEND_WEBHOOK_SECRET` is set the endpoint answers 503 and nothing changes.
+
+### Changed — the send log carries no address
+- A sent email's log line names Resend's message id and the subject, not the recipient. A refused send says the
+  status, Resend's error name and its message with any address masked. (The console sender, which only runs on a
+  laptop, still logs the address and the message: the local sign-in tool reads it.)
+
+### Fixed — a sign-in email is not lost to a moment's rate limit
+- When Resend refuses a send for its rate limit and asks to wait 5 seconds or less, the send waits and tries once
+  more. A longer wait is a quota and fails at once, as before.
+
 ## [0.0.141.220] - 2026-12-17
 
 ### Added — where a search's time goes, one log line per request (T-037-c phase 1)

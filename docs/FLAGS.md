@@ -138,6 +138,7 @@ Local runs read these settings from `.env` as well as from the environment.
 | `PRISM_WEB_URL` | `http://localhost:3000` | not exported yet | not exported yet | permanent switch | api/routes/auth.py, common/weekly_digest.py |
 | `PRISM_API_URL` | `http://localhost:8000` | not exported yet | not exported yet | permanent switch | common/weekly_digest.py |
 | `PRISM_EMAIL_FROM` | `Prism <onboarding@resend.dev>` | not exported yet | not exported yet | permanent switch | common/email.py |
+| `RESEND_WEBHOOK_SECRET` | empty (the webhook answers 503) | not exported yet | not exported yet | secret | common/email.py, api/routes/weekly_digest.py |
 | `PRISM_MAGIC_TOKEN_TTL_MIN` | `15` | not exported yet | not exported yet | tuning | common/auth.py, api/routes/auth.py |
 | `PRISM_SESSION_TTL_DAYS` | `30` | not exported yet | not exported yet | tuning | common/auth.py, api/deps.py |
 | `PRISM_SESSION_COOKIE` | `prism_session` | not exported yet | not exported yet | permanent switch | api/deps.py |

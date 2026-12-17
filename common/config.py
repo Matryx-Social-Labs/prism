@@ -365,6 +365,8 @@ class Settings(BaseSettings):
     prism_email_provider: str = "console"  # console (dev) | resend
     resend_api_key: str = Field("", repr=False)
     prism_email_from: str = "Prism <onboarding@resend.dev>"  # set to a verified domain sender
+    # Signs Resend's bounce/complaint webhook (whsec_…, issued when the webhook is created); empty = 503 there.
+    resend_webhook_secret: str = Field("", repr=False)
     # The week's record by email (common/weekly_digest.py), Sunday 08:00 IST from
     # the worker, only to accounts that turned it on. Off until the founder says;
     # at most this many a run (Resend's free tier is 100 a day), the rest next run.
