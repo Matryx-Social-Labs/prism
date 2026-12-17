@@ -158,8 +158,8 @@ async def world(monkeypatch):
                                  "VALUES (:r, :s, :x, :u, 't', :p, 'en', '{}', 'relevant', :img)"),
                             [{"r": r, "s": o, "x": f"cr-{r.hex}", "u": f"https://example.org/cr/{r.hex}", "p": YESTERDAY_NOON,
                               "img": f"https://example.org/cr/{r.hex}.jpg"} for o, r, *_ in reports])
-            await s.execute(text("INSERT INTO articles (id, raw_item_id, clean_text, retrieval_tier, word_count, created_at) "
-                                 "VALUES (:a, :r, :t, 'feed', 9, :c)"), [{"a": a, "r": r, "t": BODY, "c": YESTERDAY_NOON} for _, r, a, _ in reports])
+            await s.execute(text("INSERT INTO articles (id, raw_item_id, clean_text, retrieval_tier, word_count, created_at, fetched_at) "
+                                 "VALUES (:a, :r, :t, 'feed', 9, :c, :c)"), [{"a": a, "r": r, "t": BODY, "c": YESTERDAY_NOON} for _, r, a, _ in reports])
             await s.execute(text("INSERT INTO event_memberships (id, event_id, article_id, match_type, is_survivor) "
                                  "VALUES (gen_random_uuid(), :e, :a, 'new_event', true)"), [{"e": str(e), "a": a} for *_, a, e in reports])
             claim = {"speaker": person, "quote_text": QUOTE, "quote_start": BODY.index(QUOTE)}

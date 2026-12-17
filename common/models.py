@@ -140,6 +140,8 @@ class Article(TimestampMixin, Base):
     origin_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("articles.id", ondelete="SET NULL", name="fk_articles_origin_id")
     )
+    # The insert time, as created_at is: the archive reads it by its index as when Prism read
+    # the article (api/queries/hubs.py), so it is never set or updated after the insert.
     fetched_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

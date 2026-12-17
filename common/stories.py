@@ -29,8 +29,10 @@ def listed_sql(alias: str) -> str:
     """SQL: the stories /trending lists — active, or pinned by a founder
     (api/routes/admin_stories.py) while the pin holds, never merged, judge-built (a story
     grouped before the judge is retired, T-028 phase 3). Never NULL, so `NOT (...)` picks
-    exactly the rest. Read by the list and by refresh_summaries."""
-    return (f"(({alias}.status = 'active' OR (coalesce({alias}.pinned_until > now(), false) "
+    exactly the rest. Read by the list and by refresh_summaries. Each arm of the OR has its
+    index (ix_stories_status_velocity, ix_stories_pinned_until): a coalesce() round the pin
+    walked all 152k stories per /trending request for 3 active ones (T-091-c)."""
+    return (f"(({alias}.status = 'active' OR ({alias}.pinned_until IS NOT NULL AND {alias}.pinned_until > now() "
             f"AND {alias}.status <> 'shadow')) AND {alias}.merged_into IS NULL "
             f"AND {alias}.anchor_event_id IS NOT NULL)")
 
