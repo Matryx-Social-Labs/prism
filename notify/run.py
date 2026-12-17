@@ -42,13 +42,18 @@ LOOKBACK = dt.timedelta(hours=24)  # dry run reads `age_minutes` to set the live
 LOG_RETENTION_DAYS = 30
 HELD_HORIZON = dt.timedelta(hours=48)  # a hold older than this with no digest belongs to a reader who has gone
 
-# Every reader, the edition time its account chose, and the zone and language of its newest device.
+# Every reader, the edition time its account chose, and the zone and the language of its newest device
+# that gave each. The device's language leads the account's: onboarding stores ["en"] unasked.
+# id breaks a tie: a merge moves devices with one updated_at (api/routes/me._absorb_device).
 _READERS = text(
     """
     SELECT r.id::text, u.edition_time, d.tz, COALESCE(d.lang, u.languages[1], 'en') AS lang
     FROM readers r LEFT JOIN users u ON u.id = r.user_id
-    LEFT JOIN LATERAL (SELECT tz, lang FROM push_devices p WHERE p.reader_id = r.id
-                       ORDER BY p.updated_at DESC LIMIT 1) d ON true
+    LEFT JOIN LATERAL (
+        SELECT (array_agg(tz ORDER BY updated_at DESC, id DESC) FILTER (WHERE tz IS NOT NULL))[1] AS tz,
+               (array_agg(lang ORDER BY updated_at DESC, id DESC) FILTER (WHERE lang IS NOT NULL))[1] AS lang
+        FROM push_devices p WHERE p.reader_id = r.id
+    ) d ON true
     """
 )
 _FOLLOWED = "a.id IN (SELECT story_id FROM f)"  # a literal: story_members_sql interpolates it
@@ -99,7 +104,6 @@ _HELD = text(
     GROUP BY n.reader_id
     """
 )
-_DONE = text("SELECT reader_id::text FROM notification_log WHERE kind = :k AND dedupe = :d AND created_at > :since")
 _LOG = text(
     """
     INSERT INTO notification_log (reader_id, kind, dedupe, local_date, status, story_id, event_id, payload, created_at)
@@ -120,7 +124,7 @@ def _zone(reader: str, tz: str | None) -> ZoneInfo:
     """The device's zone; one the server cannot read (checked at write, so not expected) is IST."""
     try:
         return ZoneInfo(tz) if tz else IST
-    except (ZoneInfoNotFoundError, ValueError):
+    except (ZoneInfoNotFoundError, ValueError, OSError):  # OSError: a directory, as "Europe" on some hosts
         logger.warning("notify_unknown_zone", reader=reader, tz=tz)
         return IST
 
@@ -194,7 +198,7 @@ async def digests(db: AsyncSession, readers: dict[str, Reader], now: dt.datetime
     rows = []
     for rid, earliest, held in (await db.execute(_HELD, {"horizon": now - HELD_HORIZON})).all():
         local = now.astimezone(readers[rid].zone) if rid in readers else None
-        if local and digest_due(local, earliest):
+        if local is not None and digest_due(local, earliest):
             rows.append(_row(rid, local, "digest", f"digest:{local.date().isoformat()}", "dry_run",
                              {"held": held, "title": f"{_plural(held, 'update', 'updates')} on stories you follow",
                               "url": "/you"}))
@@ -202,31 +206,36 @@ async def digests(db: AsyncSession, readers: dict[str, Reader], now: dt.datetime
 
 
 async def edition_triggers(db: AsyncSession, readers: dict[str, Reader], now: dt.datetime) -> int:
-    """Only while the edition is served: under shadow the link would 404. The edition is India's
-    day's (it is written for IST); the reader's own clock says when it is told."""
+    """Only while the edition is served: under shadow the link would 404. Once a reader's local day,
+    from its chosen time: that day's edition, else the day before's (written at 06:00 IST, it is not
+    there yet for a reader east of India), never a later day's. In its language, else English."""
     if get_settings().prism_edition != "live":
         return 0
-    day = now.astimezone(IST).date()
-    dedupe = f"edition:{day.isoformat()}"
-    due = [rid for rid, r in readers.items()
-           if edition_due(now.astimezone(r.zone), r.edition_time or DEFAULT_EDITION_TIME)]
-    done = set((await db.execute(_DONE, {"k": "edition", "d": dedupe, "since": now - dt.timedelta(days=2)})).scalars())
-    docs: dict[str, dict | None] = {}  # one read a language a tick
+    docs: dict[tuple[str, dt.date], dict | None] = {}  # one read a language and day a tick
+
+    async def stored(lang: str, day: dt.date) -> dict | None:
+        if (lang, day) not in docs:
+            docs[(lang, day)] = await read_edition(db, day, lang)
+        return docs[(lang, day)]
+
     rows = []
-    for rid in (r for r in due if r not in done):
-        lang = readers[rid].lang
-        if lang not in docs:
-            docs[lang] = await read_edition(db, day, lang) or await read_edition(db, day, "en")
-        doc = docs[lang]
+    for rid, r in readers.items():
+        local = now.astimezone(r.zone)
+        if not edition_due(local, r.edition_time or DEFAULT_EDITION_TIME):
+            continue
+        doc = None
+        for day in (local.date(), local.date() - dt.timedelta(days=1)):
+            if doc := await stored(r.lang, day) or await stored("en", day):
+                break
         if not doc or not doc.get("items"):
             continue
         n, lead = len(doc["items"]), doc["items"][0]
-        payload = {"date": day.isoformat(), "lang": doc["lang"], "stories": n, "url": "/",
+        payload = {"date": doc["date"], "lang": doc["lang"], "stories": n, "url": "/",
                    "title": f"Today: {_plural(n, 'story', 'stories')} · lead reported by "
                             f"{_plural(lead['outlets'], 'outlet', 'outlets')} in "
                             f"{_plural(lead['languages'], 'language', 'languages')}"}
-        rows.append(_row(rid, now.astimezone(readers[rid].zone), "edition", dedupe, "dry_run", payload))
-    return await _write(db, rows)
+        rows.append(_row(rid, local, "edition", f"edition:{local.date().isoformat()}", "dry_run", payload))
+    return await _write(db, rows)  # a reader told today already keeps its row: (reader, dedupe) is unique
 
 
 STAGES = (("follow", follow_alerts), ("digest", digests), ("edition", edition_triggers))

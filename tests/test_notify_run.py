@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 import pytest
 import pytest_asyncio
 from sqlalchemy import text
+from structlog.testing import capture_logs
 
 from common.config import get_settings
 from common.db import session_scope
@@ -71,12 +72,14 @@ class Readers(World):
                         {"i": uid, "e": f"n-{uid[:10]}@example.com", "t": edition_time, "l": languages})
         return uid
 
-    async def device(self, s, reader: str, tz: str | None, lang: str | None, updated_at: dt.datetime = NOON) -> None:
+    async def device(self, s, reader: str, tz: str | None, lang: str | None, updated_at: dt.datetime = NOON,
+                     device_id: str | None = None) -> None:
         """A push subscription with the browser's zone and language (it cascades with the reader)."""
-        await s.execute(text("INSERT INTO push_devices (reader_id, channel, token, tz, lang, updated_at) "
-                             "VALUES (:r, 'webpush', :t, :tz, :l, :u)"),
-                        {"r": reader, "t": f"https://fcm.googleapis.com/fcm/send/{uuid.uuid4()}", "tz": tz,
-                         "l": lang, "u": updated_at})
+        await s.execute(text("INSERT INTO push_devices (id, reader_id, channel, token, tz, lang, updated_at) "
+                             "VALUES (:i, :r, 'webpush', :t, :tz, :l, :u)"),
+                        {"i": device_id or str(uuid.uuid4()), "r": reader,
+                         "t": f"https://fcm.googleapis.com/fcm/send/{uuid.uuid4()}", "tz": tz, "l": lang,
+                         "u": updated_at})
 
     async def cleanup(self) -> None:
         async with session_scope() as s:
@@ -487,20 +490,21 @@ async def test_a_london_readers_edition_comes_at_half_past_seven_london_time_in_
     await _stored_edition(w, day, [{"id": "x", "outlets": 2, "languages": 1}])
     await _stored_edition(w, day, [{"id": "x", "outlets": 2, "languages": 1}], lang="hi")
     async with session_scope() as s:
-        tamil, hindi = await w.reader(s, []), await w.reader(s, [])
+        tamil, hindi, hindi_too = await w.reader(s, []), await w.reader(s, []), await w.reader(s, [])
         await w.device(s, tamil, "Europe/London", "ta")
         await w.device(s, hindi, "Europe/London", "hi")
+        await w.device(s, hindi_too, "Europe/London", "hi")
 
     # Act: 07:30 in India is 02:00 in London
     await run.tick(dt.datetime.combine(day, dt.time(7, 30), IST))
     early = await _log(tamil) + await _log(hindi)
     await run.tick(dt.datetime.combine(day, dt.time(7, 30), LONDON))
 
-    # Assert
+    # Assert: each language's edition read once a tick, and each reader given its own
     assert early == []
-    [ta], [hi] = await _log(tamil), await _log(hindi)
+    [ta], [hi], [hi_too] = await _log(tamil), await _log(hindi), await _log(hindi_too)
     assert (ta["kind"], ta["payload"]["lang"], ta["local_date"]) == ("edition", "en", day)
-    assert hi["payload"]["lang"] == "hi"
+    assert (hi["payload"]["lang"], hi_too["payload"]["lang"]) == ("hi", "hi")
 
 
 async def test_a_london_readers_quiet_hours_and_digest_follow_london_nights(w):
@@ -594,13 +598,102 @@ async def test_the_cap_counts_a_london_readers_day_across_indian_midnight(w):
     assert {r["local_date"] for r in rows} == {NOON.date()}
 
 
-async def test_a_device_with_an_unknown_zone_is_read_in_india_and_the_tick_goes_on(w):
+@pytest.mark.parametrize("tz", ["Mars/Olympus_Mons", "Europe", "../etc/passwd"])
+async def test_a_device_with_an_unknown_zone_is_read_in_india_and_the_tick_goes_on(w, tz):
     async with session_scope() as s:
         dev = await w.dev(s, NOON - dt.timedelta(minutes=10), await w.pair(s))
         reader = await w.reader(s, [await w.story_of(s, [dev])])
-        await w.device(s, reader, "Mars/Olympus_Mons", None)
+        await w.device(s, reader, tz, None)
 
-    result = await run.tick(NOON.replace(hour=23))
+    with capture_logs() as logs:
+        result = await run.tick(NOON.replace(hour=23))
 
     assert "failed" not in result.values()
     assert [(r["status"], r["local_date"]) for r in await _log(reader)] == [("held", NOON.date())]
+    assert {"event": "notify_unknown_zone", "reader": reader, "tz": tz, "log_level": "warning"} in logs
+
+
+async def test_devices_updated_together_are_told_apart_by_id(w, monkeypatch):
+    # Arrange: a merge moves devices with one updated_at; the lower id written first
+    monkeypatch.setattr(get_settings(), "prism_edition", "live")
+    day = NOON.date() + dt.timedelta(days=7)
+    await _stored_edition(w, day, [{"id": "x", "outlets": 2, "languages": 1}])
+    async with session_scope() as s:
+        reader = await w.reader(s, [])
+        await w.device(s, reader, "Asia/Kolkata", None, device_id="00000000-0000-4000-8000-000000000000")
+        await w.device(s, reader, "Europe/London", None, device_id=f"ffffffff-ffff-4fff-8fff-{reader[-12:]}")
+
+    # Act
+    await run.tick(dt.datetime.combine(day, dt.time(7, 30), IST))
+    early = await _log(reader)
+    await run.tick(dt.datetime.combine(day, dt.time(7, 30), LONDON))
+
+    # Assert
+    assert early == []
+    assert len(await _log(reader)) == 1
+
+
+async def test_a_newer_device_that_did_not_say_does_not_unset_the_zone_or_language(w):
+    # Arrange: London/Hindi a day ago; a newer browser that gave neither
+    night = NOON.replace(hour=23)  # 17:30 in London
+    async with session_scope() as s:
+        en, hi = await w.source(s, "a", "en"), await w.source(s, "b", "hi")
+        lines = [{"title": f"{lang} line", "source_slug": slug, "lang": lang} for slug, lang in ((en, "en"), (hi, "hi"))]
+        dev = await w.record(s, night - dt.timedelta(minutes=5), [en, hi], title="en line", headlines=lines)
+        reader = await w.reader(s, [await w.story_of(s, [dev])])
+        await w.device(s, reader, "Europe/London", "hi", updated_at=NOON - dt.timedelta(days=1))
+        await w.device(s, reader, None, None, updated_at=NOON)
+
+    # Act
+    await run.tick(night)
+
+    # Assert: not held as an Indian night, and in Hindi
+    assert [(r["status"], r["payload"]["title"]) for r in await _log(reader)] == [("dry_run", "hi line")]
+
+
+NEW_YORK, AUCKLAND, PAGO_PAGO = ZoneInfo("America/New_York"), ZoneInfo("Pacific/Auckland"), ZoneInfo("Pacific/Pago_Pago")
+
+
+async def test_a_new_york_reader_is_told_one_edition_a_new_york_day(w, monkeypatch):
+    # Arrange: editions for two days (New York is on EDT: 07:30 there is 17:00 in India)
+    monkeypatch.setattr(get_settings(), "prism_edition", "live")
+    day = NOON.date() + dt.timedelta(days=8)
+    for d in (day, day + dt.timedelta(days=1)):
+        await _stored_edition(w, d, [{"id": "x", "outlets": 2, "languages": 1}])
+    async with session_scope() as s:
+        reader = await w.reader(s, [])
+        await w.device(s, reader, "America/New_York", None)
+
+    # Act: the morning, the afternoon (India has passed midnight), the next morning
+    await run.tick(dt.datetime.combine(day, dt.time(7, 30), NEW_YORK))
+    await run.tick(dt.datetime.combine(day, dt.time(15, 0), NEW_YORK))
+    await run.tick(dt.datetime.combine(day + dt.timedelta(days=1), dt.time(7, 30), NEW_YORK))
+
+    # Assert
+    rows = await _log(reader)
+    assert [(r["dedupe"], r["local_date"], r["payload"]["date"]) for r in rows] == [
+        (f"edition:{day}", day, day.isoformat()),
+        (f"edition:{day + dt.timedelta(days=1)}", day + dt.timedelta(days=1), (day + dt.timedelta(days=1)).isoformat())]
+
+
+async def test_an_edition_is_never_from_a_day_after_the_readers_own(w, monkeypatch):
+    # Arrange: editions for the day before and the day after, none yet for the day itself
+    monkeypatch.setattr(get_settings(), "prism_edition", "live")
+    day = NOON.date() + dt.timedelta(days=15)  # NZDT, UTC+13; Pago Pago is UTC-11
+    before, after = day - dt.timedelta(days=1), day + dt.timedelta(days=1)
+    for d in (before, after):
+        await _stored_edition(w, d, [{"id": "x", "outlets": 2, "languages": 1}])
+    async with session_scope() as s:
+        auckland, pago = await w.reader(s, []), await w.reader(s, [])
+        await w.device(s, auckland, "Pacific/Auckland", None)
+        await w.device(s, pago, "Pacific/Pago_Pago", None)
+
+    # Act: 07:30 in Auckland is midnight in India (and 07:30 the day before in Pago Pago); 15:00 in Pago
+    # Pago is 07:30 the next day in India
+    await run.tick(dt.datetime.combine(day, dt.time(7, 30), AUCKLAND))
+    await run.tick(dt.datetime.combine(day, dt.time(15, 0), PAGO_PAGO))
+
+    # Assert
+    told = {who: [(r["dedupe"], r["payload"]["date"]) for r in await _log(who)] for who in (auckland, pago)}
+    assert told[auckland] == [(f"edition:{day}", before.isoformat()), (f"edition:{after}", after.isoformat())]
+    assert told[pago] == [(f"edition:{before}", before.isoformat()), (f"edition:{day}", before.isoformat())]
