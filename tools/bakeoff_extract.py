@@ -396,7 +396,7 @@ def _money_table(rows: list[dict], mix: dict[str, int], incumbent: str) -> None:
           "priced in; answered failures' spend included, refusals and unanswered calls left out and counted)")
     arms = _by_arm(rows)
     costs = {label: _costs_by_language(rs) for label, rs in arms.items()}
-    base = {d: monthly(costs[incumbent], mix, d) for d in PER_DAY}
+    base = {d: monthly(costs.get(incumbent, {}), mix, d) for d in PER_DAY}
     total = max(1, sum(mix.values()))
     for label, rs in arms.items():
         figures = {d: monthly(costs[label], mix, d) for d in PER_DAY}
