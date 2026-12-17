@@ -179,9 +179,9 @@ class _Seed:
 
     async def story(self, *events: uuid.UUID, status: str = "active") -> uuid.UUID:
         sid = uuid.uuid4()
-        await self.s.execute(text('INSERT INTO stories (id, slug, label, "cast", member_event_ids, status) '
-                                  "VALUES (:i, :sl, 'x', '[]'::jsonb, '[]'::jsonb, :st)"),
-                             {"i": sid, "sl": f"q-{sid.hex[:12]}", "st": status})
+        await self.s.execute(text('INSERT INTO stories (id, slug, label, "cast", member_event_ids, anchor_event_id, status) '
+                                  "VALUES (:i, :sl, 'x', '[]'::jsonb, '[]'::jsonb, :a, :st)"),
+                             {"i": sid, "sl": f"q-{sid.hex[:12]}", "a": events[0], "st": status})
         for e in events:
             await self.s.execute(text("INSERT INTO story_events (event_id, story_id, facet) VALUES (:e, :s, 'event')"),
                                  {"e": e, "s": sid})

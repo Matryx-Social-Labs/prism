@@ -30,17 +30,20 @@ async def test_serving_scope_and_merge_redirect():
     if not await _db_reachable():
         pytest.skip("no database")
     tag = uuid.uuid4().hex[:8]
-    canonical, merged = uuid.uuid4(), uuid.uuid4()
+    canonical, merged, anchor = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     a_slug, b_slug = f"active-{tag}", f"merged-{tag}"
     try:
         async with session_scope() as s:
+            await s.execute(text("INSERT INTO events (id, title) VALUES (:i, 't')"), {"i": str(anchor)})
             await s.execute(
                 text(
-                    'INSERT INTO stories (id,slug,label,"cast",member_event_ids,regions,source_count,velocity,status) '
-                    "VALUES (:i,:sl,:lb,'[\"A\"]'::jsonb,'[]'::jsonb,ARRAY['IN-KA'],5,3,'active')"
+                    'INSERT INTO stories (id,slug,label,"cast",member_event_ids,anchor_event_id,regions,source_count,velocity,status) '
+                    "VALUES (:i,:sl,:lb,'[\"A\"]'::jsonb,'[]'::jsonb,:a,ARRAY['IN-KA'],5,3,'active')"
                 ),
-                {"i": str(canonical), "sl": a_slug, "lb": "Active story"},
+                {"i": str(canonical), "sl": a_slug, "lb": "Active story", "a": str(anchor)},
             )
+            await s.execute(text("INSERT INTO story_events (event_id, story_id) VALUES (:e, :s)"),
+                            {"e": str(anchor), "s": str(canonical)})
             await s.execute(
                 text(
                     'INSERT INTO stories (id,slug,label,"cast",member_event_ids,source_count,velocity,status,merged_into) '
@@ -67,6 +70,7 @@ async def test_serving_scope_and_merge_redirect():
     finally:
         async with session_scope() as s:
             await s.execute(text("DELETE FROM stories WHERE id = ANY(:ids)"), {"ids": [str(canonical), str(merged)]})
+            await s.execute(text("DELETE FROM events WHERE id = :i"), {"i": str(anchor)})
 
 
 async def test_subject_scope_reads_the_hero_records_subject_path():
