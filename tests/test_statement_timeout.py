@@ -387,14 +387,14 @@ async def test_the_trending_pass_runs_under_the_reconciler_timeout(monkeypatch):
     from worker import __main__ as worker_main
 
     seen: list = []
-    monkeypatch.setattr(db, "session_scope", _scope_recorder(seen, stop_after=4))
+    monkeypatch.setattr(db, "session_scope", _scope_recorder(seen, stop_after=3))
     monkeypatch.setattr(get_settings(), "prism_stories", "live")  # else only the follows sweep's scope opens
     monkeypatch.setattr(worker_main, "TRENDING_INTERVAL_S", 0)
     with pytest.raises(asyncio.CancelledError):
         await worker_main._trending_reconciler()
-    # refresh_stories, refresh_summaries, membership_drift, sweep_follows
-    summaries = worker_main.SUMMARIES_STATEMENT_TIMEOUT
-    assert seen == [db.RECONCILER_STATEMENT_TIMEOUT, summaries, summaries, db.RECONCILER_STATEMENT_TIMEOUT]
+    # refresh_stories, refresh_summaries, sweep_follows
+    assert seen == [db.RECONCILER_STATEMENT_TIMEOUT, worker_main.SUMMARIES_STATEMENT_TIMEOUT,
+                    db.RECONCILER_STATEMENT_TIMEOUT]
 
 
 async def _one_trending_tick(monkeypatch, mode: str) -> list[str]:
@@ -424,16 +424,12 @@ async def _one_trending_tick(monkeypatch, mode: str) -> list[str]:
     async def summaries(session):
         pass
 
-    async def drift(session):
-        return 0, 0
-
     async def sweep(session, *, apply):
         raise asyncio.CancelledError
 
     monkeypatch.setattr(db, "session_scope", scope)
     monkeypatch.setattr(stories, "refresh_stories", refresh)
     monkeypatch.setattr(queries, "refresh_summaries", summaries)
-    monkeypatch.setattr(queries, "membership_drift", drift)
     monkeypatch.setattr(stories, "sweep_follows", sweep)
     monkeypatch.setattr(get_settings(), "prism_stories", mode)
     monkeypatch.setattr(worker_main, "TRENDING_INTERVAL_S", 0)

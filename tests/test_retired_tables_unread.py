@@ -2,12 +2,14 @@
 
 One session renames them away inside a transaction that is rolled back at the
 end, seeds a story, and runs whole-story Ask retrieval and the /healthz
-freshness query on it, and an enrichment write. A reader or writer left on an
-old name fails here.
+freshness query on it, an enrichment write, and every serving read of a story's
+members (T-028 phase 3: stories.member_event_ids is still written, never read).
+A reader or writer left on an old name fails here.
 """
 
 import uuid
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 
 import pytest
 import pytest_asyncio
@@ -17,6 +19,12 @@ from sqlalchemy.orm import undefer
 
 import agent.rag as rag
 import enrichment.consumer as ec
+from api.queries.records import event_story_slug
+from api.queries.search import _story_groups, label_stories
+from api.queries.stories import listed_stories
+from api.routes.meta import sitemap_stories
+from api.routes.trending import trending_story
+from common import indexnow
 from common.config import get_settings
 from common.db import get_session_factory
 from common.freshness import pipeline_freshness
@@ -26,7 +34,7 @@ pytestmark = pytest.mark.asyncio(loop_scope="session")
 
 RETIRED = ("partition_runs", "event_story", "story_veto", "events.story_visible_at", "field_provenance",
            "enrichments.sentiment", "events.breaking_at", "events.breaking_outlets", "events.breaking_languages",
-           "events.breaking_sudden")  # dropped in T-028
+           "events.breaking_sudden", "stories.member_event_ids")  # dropped in T-028
 
 
 async def _event(s, src: str, vec: str) -> tuple[uuid.UUID, uuid.UUID]:
@@ -76,14 +84,17 @@ async def renamed():
         await session.close()
 
 
-async def _story(s, *events: uuid.UUID, status: str = "active") -> None:
-    sid = uuid.uuid4()
-    await s.execute(text("INSERT INTO stories (id, slug, label, \"cast\", member_event_ids, anchor_event_id, status) "
-                         "VALUES (:i, :sl, 'x', '[]'::jsonb, '[]'::jsonb, :a, :st)"),
-                    {"i": str(sid), "sl": f"rt-{sid.hex[:12]}", "a": str(events[0]), "st": status})
+async def _story(s, *events: uuid.UUID, status: str = "active") -> str:
+    """A judge-built story of `events` (the first its anchor and hero); its slug. The renamed
+    member_event_ids takes its column default ('[]'), as it will in T-028 phase 5."""
+    sid, slug = uuid.uuid4(), f"rt-{uuid.uuid4().hex[:12]}"
+    await s.execute(text("INSERT INTO stories (id, slug, label, \"cast\", anchor_event_id, hero_event_id, status) "
+                         "VALUES (:i, :sl, 'retired story', '[]'::jsonb, :a, :a, :st)"),
+                    {"i": str(sid), "sl": slug, "a": str(events[0]), "st": status})
     for ev in events:
         await s.execute(text("INSERT INTO story_events (event_id, story_id, facet) VALUES (:e, :s, 'event')"),
                         {"e": str(ev), "s": str(sid)})
+    return slug
 
 
 async def test_whole_story_ask_reads_story_events_only(renamed, monkeypatch):
@@ -176,3 +187,27 @@ async def test_the_orm_reads_an_event_without_a_retired_column(renamed):
     plain = await session.get(Event, ev_a, populate_existing=True)
 
     assert loaded.id == plain.id == ev_a
+
+
+async def test_serving_reads_a_story_without_member_event_ids(renamed):
+    # The story page, the record page's story, search's groups and labels, the list, the
+    # stories sitemap and IndexNow: every reader of a story's members, on story_events alone.
+    session, [(ev_a, _), (ev_b, _)] = renamed
+    slug = await _story(session, ev_a, ev_b)
+    since = datetime.now(UTC) - timedelta(hours=1)
+
+    page = await trending_story(slug, limit=30, db=session)
+    found = await event_story_slug(session, ev_a)
+    groups = await _story_groups(session, [{"id": ev_a, "first_published_at": since},
+                                           {"id": ev_b, "first_published_at": since}])
+    labelled = await label_stories(session, "retired story", [])
+    listed = await listed_stories(session, None, None, None, 100)
+    sitemap = await sitemap_stories(db=session)
+    announced = await indexnow.changed_urls(session, since)
+
+    assert page["counts"]["developments"] == 2
+    assert found["slug"] == slug
+    assert [(g.slug, g.developments) for g in groups] == [(slug, 2)]
+    assert (slug, 2) in [(g.slug, g.developments) for g in labelled]
+    assert slug in {r["slug"] for r in listed}
+    assert isinstance(sitemap["stories"], list) and isinstance(announced, list)  # one masthead: not indexable

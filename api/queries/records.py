@@ -3,7 +3,6 @@ and the corrections log read, and the quote card built from it. Moved out of the
 modules (T-031)."""
 
 import hashlib
-import json
 import uuid
 
 from sqlalchemy import text
@@ -474,35 +473,24 @@ async def event_story_slug(db: AsyncSession, event_id: uuid.UUID):
     # meant two member sets for one story. Dropping it also takes a Redis lookup
     # and a timeline assembly off the most-viewed route.
     #
-    # The story page still needs to FIND that owner, so this is the one thing it
-    # gets: the canonical (unmerged) story whose frozen member set holds this
-    # event. Newest first, because a story that was split leaves an older,
-    # still-unmerged row behind whose members overlap.
-    # ponytail: JSONB containment over the whole stories table — a few thousand
-    # rows today. Add a GIN index on member_event_ids if this shows up in p95.
-    # A judge-built story first (correlation/stories.py; a primary-key lookup), and
-    # only when it holds two or more records: a story of one is the record itself,
-    # and its page would print an empty "verified" section. A record placed in a
-    # judge-built story never falls back to an older grouping. Unplaced (stories
-    # in shadow): the anchorless story that holds it, grouped before the judge.
+    # The story page still needs to FIND that owner: the judge-built story whose story_events
+    # holds this record (a primary-key lookup), and only when it holds two or more records: a
+    # story of one is the record itself, and its page would print an empty "verified" section.
+    # A record no judge-built story holds has no story (T-028 phase 3 retired the anchorless
+    # groupings and their frozen member_event_ids): one row, slug NULL.
     return (
         await db.execute(
             text(
                 f"""
-                WITH v3 AS (
-                    SELECT st.slug, (SELECT count(*) FROM (SELECT FROM {story_members_sql("a.id = st.id")} m LIMIT 2) two) AS n
+                SELECT (
+                    SELECT st.slug
                     FROM story_events se JOIN stories st ON st.id = se.story_id
                     WHERE se.event_id = :eid AND st.status <> 'shadow'
-                )
-                SELECT CASE WHEN EXISTS (SELECT 1 FROM v3) THEN (SELECT slug FROM v3 WHERE n >= 2)
-                            ELSE (SELECT slug FROM stories
-                                  WHERE merged_into IS NULL AND anchor_event_id IS NULL
-                                    AND member_event_ids @> CAST(:member AS jsonb)
-                                  ORDER BY last_updated_at DESC
-                                  LIMIT 1) END AS slug
+                      AND (SELECT count(*) FROM (SELECT FROM {story_members_sql("a.id = st.id")} m LIMIT 2) two) >= 2
+                ) AS slug
                 """
             ),
-            {"eid": str(event_id), "member": json.dumps([str(event_id)])},
+            {"eid": str(event_id)},
         )
     ).mappings().first()
 

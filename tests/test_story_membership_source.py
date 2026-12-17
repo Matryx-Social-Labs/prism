@@ -1,7 +1,7 @@
-"""Serving reads a story's members from story_events (T-031 phase 4): a judge-built story
-(an anchor) is served from its story_events rows even where its frozen member_event_ids
-says otherwise, and an anchorless story, which has no story_events rows, from the JSON.
-The two member sets are made to differ so each test fails on the wrong store."""
+"""Serving reads a story's members from story_events only (T-031 phase 4, T-028 phase 3): a
+judge-built story (an anchor) is served from its story_events rows even where its frozen
+member_event_ids says otherwise, and an anchorless story, which has no rows, holds nothing:
+its page is gone. The two member sets are made to differ so each test fails on the wrong store."""
 
 import uuid
 from datetime import timedelta
@@ -93,12 +93,27 @@ async def test_an_anchored_story_is_served_from_story_events_not_its_json(world)
         assert (await event_story_slug(s, r[1]))["slug"] == slug
 
 
-async def test_an_anchorless_story_without_story_events_rows_is_served_from_its_json(world):  # noqa: F811
+async def test_an_anchorless_story_holds_nothing_and_its_page_answers_404(world):  # noqa: F811
+    # Retired from serving, not backfilled (T-028 phase 3): stories grouped before the judge,
+    # all dormant in production. Their JSON is never read again.
     slug, r = await _story(world, joined=0, listed=[0, 3], anchored=False)
-    members = {str(r[0]), str(r[3])}
-    assert await _served(world, slug) == {
-        "page": members, "page_count": 2, "listed_live": 2, "listed_stored": 2, "search": (2, members),
-    }
-    assert await _related_developments(world, slug, r[3]) == 2, "r3 is in the JSON only"
+    assert (await _get(f"/api/v1/trending/{slug}")).status_code == 404
+    assert (await _get(f"/api/v1/trending/{slug}/developments")).status_code == 404
+    groups = {g["slug"] for g in (await _get("/api/v1/search", q=world.tag)).json()["stories"]}
+    assert slug not in groups, "search groups no record under it"
+    assert await _related_developments(world, slug, r[3]) is None
     async with session_scope() as s:
-        assert (await event_story_slug(s, r[3]))["slug"] == slug
+        assert (await event_story_slug(s, r[3]))["slug"] is None, "the record page offers no grouping"
+
+
+async def test_a_merged_story_that_holds_only_its_json_still_redirects_to_the_winner(world):  # noqa: F811
+    # Merged stories hold no story_events rows (absorb moves them to the winner), so their
+    # members are only in the JSON; their address keeps following the merge, as before.
+    winner, _ = await _story(world, joined=2, listed=[0, 1], anchored=True)
+    loser, _ = await _story(world, joined=0, listed=[2, 3], anchored=True)
+    async with session_scope() as s:
+        await s.execute(text("UPDATE stories SET merged_into = (SELECT id FROM stories WHERE slug = :w), status = 'dormant' "
+                             "WHERE slug = :l"), {"w": winner, "l": loser})
+    page = await _get(f"/api/v1/trending/{loser}")
+    assert page.status_code == 200
+    assert page.json()["canonical_slug"] == winner

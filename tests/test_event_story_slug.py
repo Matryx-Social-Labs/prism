@@ -1,9 +1,9 @@
 """The ticket carries the way to its route.
 
 /events deliberately serves no timeline (one owner: /trending/{slug}). What it
-serves is the slug of the canonical story holding the event, so the story page
-can ask the owner. Pinned: the slug comes from an UNMERGED story that contains
-the event, and an event no story holds gets None rather than a 500.
+serves is the slug of the judge-built story holding the event, so the story page
+can ask the owner. Pinned: the slug comes from story_events (never the retired
+member_event_ids, T-028), and an event no story holds gets None rather than a 500.
 """
 
 import uuid
@@ -31,7 +31,7 @@ def _client(story_row, image_url=None):
                 return {"id": eid, "title": "t", "headline_by": None, "summary": "s", "sector": None, "subsector": None,
                         "image_url": image_url, "regions": [], "occurred_at": None,
                         "last_updated_at": T0, "projection": {}}
-            if "FROM stories" in self.sql:
+            if "story_events" in self.sql:
                 return story_row
             return None
         def all(self): return []
@@ -56,12 +56,11 @@ async def test_the_canonical_story_slug_rides_on_the_event():
             r = await c.get(f"/api/v1/events/{eid}")
         assert r.status_code == 200, r.text
         assert r.json()["story_slug"] == "vmware-auth-bypass"
-        sql, params = next((s, p) for s, p in seen if "FROM stories" in s)
-        # Only a story that still IS the story — a merged row points elsewhere.
-        assert "merged_into IS NULL" in sql
-        # Containment on the frozen member set, the same set /trending/{slug} reads.
-        assert "member_event_ids @>" in sql
-        assert params["member"] == f'["{eid}"]'
+        sql, params = next((s, p) for s, p in seen if "story_events" in s)
+        # The record's one story_events row (a merged story holds none), the set /trending/{slug} reads.
+        assert "FROM story_events se JOIN stories st" in sql
+        assert "member_event_ids" not in sql
+        assert params == {"eid": str(eid)}
     finally:
         done()
 
