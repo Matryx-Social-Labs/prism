@@ -16,7 +16,8 @@ import { InfoIcon } from "@/components/icons";
 
 export interface TableData {
   columns: string[];
-  rows: Array<Array<string | number | null>>;
+  /** A figure, words, or a node (a "—" with words for a screen reader); null prints "—". */
+  rows: Array<Array<React.ReactNode>>;
   /** Columns of words (a language), set in the reading voice rather than as figures. */
   text?: number[];
 }
@@ -120,10 +121,15 @@ const ROW_HEAD: React.CSSProperties = {
   borderBottom: "1px solid var(--line)",
 };
 
-export function DataTable({ table }: { table: TableData }) {
+/** `fit`: a short table shown whole (no height cap, so no inner vertical scroll); a row name wraps
+ *  only between words, never mid-word (the caller keeps a date whole in a nowrap span); with a
+ *  `caption` its sideways scroll is a named region a keyboard can reach. */
+export function DataTable({ table, fit = false, caption }: { table: TableData; fit?: boolean; caption?: string }) {
+  const reachable = fit && caption ? { tabIndex: 0, role: "region", "aria-label": caption } : {};
   return (
-    <div className="max-h-[320px] overflow-auto">
+    <div className={fit ? "overflow-x-auto overflow-y-hidden" : "max-h-[320px] overflow-auto"} {...reachable}>
       <table className="p-table">
+        {caption && <caption className="sr-only">{caption}</caption>}
         <thead className="sticky top-0" style={{ background: "var(--surface)" }}>
           <tr>
             {table.columns.map((c, i) => (
@@ -138,7 +144,7 @@ export function DataTable({ table }: { table: TableData }) {
             <tr key={i}>
               {r.map((v, j) =>
                 j === 0 ? (
-                  <th key={j} scope="row" className="[overflow-wrap:anywhere]" style={ROW_HEAD}>
+                  <th key={j} scope="row" className={fit ? undefined : "[overflow-wrap:anywhere]"} style={ROW_HEAD}>
                     {v ?? "—"}
                   </th>
                 ) : (

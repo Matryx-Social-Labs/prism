@@ -3,6 +3,22 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.214] - 2026-12-17
+
+### Added — the page `/admin/quality`: the four daily pipeline figures, each day with its count (T-019, phase 6)
+- A founder-only page beside Pipeline and Spend prints what `GET /api/v1/admin/quality` returns for the last 7
+  UTC days, newest first: model cost per article, copies the judges found, re-reads whose two orders disagree,
+  and the watched stories' fragmentation (one small table per watched story).
+- A share below 30 is printed as "k of n"; from 30 it is a rate with its count beside it. A day not counted is
+  a dash that reads "not counted", never 0. Today's row is marked "so far" and the copies figure's last two
+  days "provisional", with the floor it was counted at.
+- A figure the API could not read says so while the others still show. The two sampled precisions are named as
+  not measured yet.
+- No chart: seven points whose counts differ are a table. No API change: the response is typed by hand in
+  `web/src/lib/admin.ts`, as every admin page's is (admin routes are not in the public API schema).
+- The admin `DataTable` takes two optional props: `caption` (a name a screen reader hears) and `fit` (every
+  row shown, a row's name never split mid-word, the scroll box reachable by keyboard). Other pages are unchanged.
+
 ## [0.0.141.213] - 2026-12-17
 
 ### Changed — a search also finds a record through its member headlines (T-037 phase 3c)
