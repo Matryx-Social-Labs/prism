@@ -1,25 +1,28 @@
-"""The week's record by email: the account toggle and the one-click unsubscribe.
+"""The emails an account opts into: the weekly digest and the daily email.
 
-The toggle is the consent (common/weekly_digest.set_digest); the unsubscribe is
-the same withdrawal from the email itself, with no sign-in: an HMAC-signed link
-(GET, from the footer) or RFC 8058's one-click POST (List-Unsubscribe-Post,
-from the mail client). Both answer the same way for every valid token.
+Each has an account toggle (the consent, common/weekly_digest.set_digest) and a
+one-click unsubscribe: the same withdrawal from the email itself, with no
+sign-in: an HMAC-signed link (GET, from the footer) or RFC 8058's one-click
+POST (List-Unsubscribe-Post, from the mail client). Both answer the same way
+for every valid token. A kind's token stops only that kind.
 """
 
 import html
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, StrictBool
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.cache_headers import PrivateRoute
 from api.deps import get_current_user
+from api.routes.me import account_reader
 from common import weekly_digest
 from common.config import get_settings
 from common.db import get_db
 
-router = APIRouter()
+router = APIRouter(route_class=PrivateRoute)  # one account's consent; the pages set their own no-store
 
 
 class DigestState(BaseModel):
@@ -37,14 +40,45 @@ async def put_digest(body: DigestState, user_id: UUID = Depends(get_current_user
     return DigestState(on=await weekly_digest.set_digest(db, user_id, body.on))
 
 
-def _page(title: str, line: str, status: int, confirm: str | None = None) -> HTMLResponse:
+@router.put("/api/v1/me/daily-email", response_model=DigestState,
+            responses={409: {"description": "turning it on is refused while PRISM_NOTIFY_EMAIL is off"}})
+async def put_daily_email(body: DigestState, user_id: UUID = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    if body.on:
+        # No consent is collected before the email it consents to can be sent.
+        if get_settings().prism_notify_email == "off":
+            raise HTTPException(status_code=409, detail="the daily email is not available yet")
+        await account_reader(db, user_id)  # the sending stage reads readers; an account has none until its first write
+    return DigestState(on=await weekly_digest.set_digest(db, user_id, body.on, "daily_email"))
+
+
+# What each kind's pages say: (a link that is not valid, the question, the line under it, after it stops).
+# The daily email has no account toggle yet, so its pages never send a reader to one.
+WORDS = {
+    "digest": (
+        "Nothing was changed. You can turn the week's stories off in your account.",
+        "Stop the week's stories?",
+        "One press and they stop. You can turn them back on in your account.",
+        "The week's stories will not be sent to you again unless you turn them back on in your account.",
+    ),
+    "daily_email": (
+        "Nothing was changed. The unsubscribe link in any copy of the daily email stops it.",
+        "Stop the daily email?",
+        "One press and it stops. The week's stories, if you get them, are not affected.",
+        "The daily email will not be sent to you again. The week's stories, if you get them, are not affected.",
+    ),
+}
+
+
+def _page(title: str, line: str, status: int, kind: str, confirm: str | None = None) -> HTMLResponse:
     """A plain page in the record's words: no script; the only thing from the
     request ever printed is a VERIFIED token, escaped, in the confirm form."""
-    account = f"{get_settings().prism_web_url.rstrip('/')}/account#digest"
+    web = get_settings().prism_web_url.rstrip("/")
+    # The daily email has no account control yet: its pages link to none.
+    account = f'<p><a href="{web}/account#digest" style="color:#0B57D0">Your account</a></p>' if kind == "digest" else ""
     button = (
-        f'<form method="post" action="/api/v1/digest/unsubscribe?t={html.escape(confirm, quote=True)}">'
+        f'<form method="post" action="{weekly_digest.KINDS[kind][1]}?t={html.escape(confirm, quote=True)}">'
         '<button type="submit" style="font:bold 16px/1 Arial,Helvetica,sans-serif;padding:14px 18px;border-radius:8px;'
-        'border:0;background:#0B57D0;color:#fff;cursor:pointer">Stop the week\'s stories</button></form>'
+        f'border:0;background:#0B57D0;color:#fff;cursor:pointer">{WORDS[kind][1].rstrip("?")}</button></form>'
         if confirm else ""
     )
     return HTMLResponse(
@@ -53,21 +87,32 @@ def _page(title: str, line: str, status: int, confirm: str | None = None) -> HTM
 <body style="margin:0;background:#F7F6F2;color:#111317;font:16px/1.55 Arial,Helvetica,sans-serif">
 <main style="max-width:520px;margin:48px auto;padding:0 20px"><p style="font:12px/18px Menlo,Consolas,monospace;color:#5B6069">READPRISM.NEWS</p>
 <h1 style="font:bold 28px/34px Georgia,serif;margin:8px 0 12px">{title}</h1><p>{line}</p>{button}
-<p><a href="{account}" style="color:#0B57D0">Your account</a></p></main></body></html>""",
+{account}</main></body></html>""",
         status_code=status,
         headers={"Cache-Control": "no-store"},
     )
 
 
-async def _unsubscribe(t: str, db: AsyncSession) -> HTMLResponse:
-    user_id = weekly_digest.verify_unsubscribe_token(t)
+def _invalid(kind: str) -> HTMLResponse:
+    return _page("This link is not valid", WORDS[kind][0], 400, kind)
+
+
+def _ask(t: str, kind: str) -> HTMLResponse:
+    if weekly_digest.verify_unsubscribe_token(t, kind) is None:
+        return _invalid(kind)
+    _, question, line, _ = WORDS[kind]
+    return _page(question, line, 200, kind, confirm=t)
+
+
+async def _unsubscribe(t: str, db: AsyncSession, kind: str) -> HTMLResponse:
+    user_id = weekly_digest.verify_unsubscribe_token(t, kind)
     if user_id is None:
-        return _page("This link is not valid", "Nothing was changed. You can turn the week's stories off in your account.", 400)
-    await weekly_digest.unsubscribe(db, user_id)
-    return _page("You are unsubscribed", "The week's stories will not be sent to you again unless you turn them back on in your account.", 200)
+        return _invalid(kind)
+    await weekly_digest.unsubscribe(db, user_id, kind)
+    return _page("You are unsubscribed", WORDS[kind][3], 200, kind)
 
 
-# These two answer an invalid link with a page, not the JSON error envelope (api/main.ROUTERS).
+# These answer an invalid link with a page, not the JSON error envelope (api/main.ROUTERS).
 HTML_ERROR = {"4XX": {"description": "An HTML page", "content": {"text/html": {"schema": {"type": "string"}}}}}
 
 
@@ -77,11 +122,20 @@ HTML_ERROR = {"4XX": {"description": "An HTML page", "content": {"text/html": {"
 # (RFC 8058, List-Unsubscribe-Post), which never sees this page.
 @router.get("/api/v1/digest/unsubscribe", response_class=HTMLResponse, responses=HTML_ERROR)
 async def unsubscribe_link(t: str = ""):
-    if weekly_digest.verify_unsubscribe_token(t) is None:
-        return _page("This link is not valid", "Nothing was changed. You can turn the week's stories off in your account.", 400)
-    return _page("Stop the week's stories?", "One press and they stop. You can turn them back on in your account.", 200, confirm=t)
+    return _ask(t, "digest")
 
 
 @router.post("/api/v1/digest/unsubscribe", response_class=HTMLResponse, responses=HTML_ERROR)
 async def unsubscribe_one_click(t: str = "", db: AsyncSession = Depends(get_db)):
-    return await _unsubscribe(t, db)
+    return await _unsubscribe(t, db, "digest")
+
+
+# Whatever PRISM_NOTIFY_EMAIL says: a withdrawal is never refused.
+@router.get("/api/v1/daily-email/unsubscribe", response_class=HTMLResponse, responses=HTML_ERROR)
+async def daily_email_unsubscribe_link(t: str = ""):
+    return _ask(t, "daily_email")
+
+
+@router.post("/api/v1/daily-email/unsubscribe", response_class=HTMLResponse, responses=HTML_ERROR)
+async def daily_email_unsubscribe_one_click(t: str = "", db: AsyncSession = Depends(get_db)):
+    return await _unsubscribe(t, db, "daily_email")

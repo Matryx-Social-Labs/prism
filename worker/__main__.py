@@ -494,7 +494,7 @@ async def main(stages: list[str]) -> None:
             next_run_time=datetime.now(UTC) + timedelta(minutes=10),
         )
         # Notifications (notify/, T-036): what each reader would be told, every 5 minutes.
-        # A no-op unless PRISM_NOTIFY=dry_run; nothing is sent until T-036-b.
+        # A no-op unless PRISM_NOTIFY=dry_run; only the daily email is ever sent, and only while PRISM_NOTIFY_EMAIL=live.
         from notify.run import tick as notify_tick
 
         scheduler.add_job(

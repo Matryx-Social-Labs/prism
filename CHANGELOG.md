@@ -3,6 +3,36 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.211] - 2026-12-17
+
+### Added — a daily email of the morning edition, behind `PRISM_NOTIFY_EMAIL` (default off: nothing is sent) (T-036-b, phase 2b)
+- An account can turn the daily email on (`PUT /api/v1/me/daily-email`, refused with a documented 409 while the
+  flag is off) and off, and stop it from any copy in one click (`GET` asks, `POST` stops:
+  `/api/v1/daily-email/unsubscribe`, RFC 8058). Its consent and its links are its own: stopping it leaves the
+  week's stories as they were, and the other way round. The toggles' answers (the digest's too) are now
+  `private, no-store`.
+- A new stage of the notification tick (`notify/edition_email.py`, after the edition trigger, only while
+  `PRISM_NOTIFY` is `dry_run` and `PRISM_EDITION` is live) mails each account that turned it on the stored
+  edition of its OWN local day, from its edition time in its own zone and language. Never the day before's:
+  with no edition yet for that day, nothing is written and the next tick tries again.
+- The subject is the edition trigger's title, counted from the items the email lists; each item is an outlet's
+  own headline, its count of outlets as the story page prints it, and the story's link. An item with no outlet
+  headline is left out and counted; an edition with none left is not mailed. The footer says who sends it and
+  carries the one-click unsubscribe, also sent as List-Unsubscribe headers.
+- `dry_run` writes what would go to `notification_log` (kind `edition_email`, `email:dry_run:<date>`) and sends
+  nothing; it never blocks the live send. `live` claims the day as `sending`, only while consent still holds,
+  and the provider's answer makes it `sent` or `failed`. A failed send is tried at most 3 times, at least 30
+  minutes apart; a row left `sending` (the mail may have gone) is not tried again.
+- Live sends one email a second (half Resend's limit, which sign-in emails share), at most 150 a tick; the
+  readers after are counted `deferred` and go at the next tick. After 3 failed sends in a row the tick stops
+  sending and the rest, counted `stopped`, are left unclaimed for the next tick. A reader whose edition cannot
+  be composed is skipped and logged; the others are mailed. The tick's log names the stage's mode.
+- Live refuses to send while `PRISM_API_URL` or `PRISM_WEB_URL` is localhost, with the placeholder admin
+  token, or with any email provider but Resend.
+- Migration `1656f0a5ab44`: `users.daily_email_opted_in_at` and `daily_email_unsubscribed_at`; notification_log
+  allows kind `edition_email` and statuses `sending` and `failed` (checks added unvalidated, validated after
+  the commit; the migration can be re-run). The flag stays off and no account has opted in.
+
 ## [0.0.141.210] - 2026-12-17
 
 ### Added — the daily quality figures for the founders: `GET /api/v1/admin/quality` (T-019, phase 5)

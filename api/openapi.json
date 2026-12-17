@@ -8701,6 +8701,90 @@
         ]
       }
     },
+    "/api/v1/daily-email/unsubscribe": {
+      "get": {
+        "operationId": "weekly_digest_daily_email_unsubscribe_link",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "t",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "T",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "An HTML page"
+          }
+        },
+        "summary": "Daily Email Unsubscribe Link",
+        "tags": [
+          "reader"
+        ]
+      },
+      "post": {
+        "operationId": "weekly_digest_daily_email_unsubscribe_one_click",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "t",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "T",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "An HTML page"
+          }
+        },
+        "summary": "Daily Email Unsubscribe One Click",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
     "/api/v1/digest/markets": {
       "get": {
         "operationId": "digest_market_digest",
@@ -9617,6 +9701,62 @@
         "summary": "Resolve",
         "tags": [
           "public"
+        ]
+      }
+    },
+    "/api/v1/me/daily-email": {
+      "put": {
+        "operationId": "weekly_digest_put_daily_email",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DigestState"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigestState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "turning it on is refused while PRISM_NOTIFY_EMAIL is off"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Put Daily Email",
+        "tags": [
+          "reader"
         ]
       }
     },
