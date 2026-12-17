@@ -91,7 +91,7 @@ describe("the quality page", () => {
     render(<QualityPage />);
     const copies = await panel(COPIES);
     expect(copies.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Day (UTC)", "Copies of new records"]);
-    expect((await panel(COST)).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Day (UTC)", "Cost per article", "Articles", "Spent"]);
+    expect((await panel(COST)).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Day (UTC)", "Per article", "Articles", "Spent"]);
   });
 
   it("heads a ratio figure it has no short head for as Share", async () => {
@@ -117,6 +117,13 @@ describe("the quality page", () => {
       }
       expect((await panel(name)).getByText(/— not counted/)).toBeInTheDocument();
     }
+  });
+
+  it("prints large counts in a share with the table's thousands separator", async () => {
+    fetchQuality.mockResolvedValue(withFigure("copies_found", { days: [pt(DAYS[5], 2, 5000), pt(DAYS[6], 2000, 4000)] } as Partial<QualityFigure>));
+    render(<QualityPage />);
+    expect((await cells(COPIES, DAYS[5]))[0]).toHaveTextContent(/^0% · 2 of 5,000$/);
+    expect((await cells(COPIES, DAYS[6]))[0]).toHaveTextContent(/^50% · 2,000 of 4,000$/);
   });
 
   it("prints a real zero as 0 of n", async () => {
@@ -196,7 +203,7 @@ describe("the quality page", () => {
     expect(await dayCell(COPIES, DAYS[4])).toHaveTextContent(/^2026-12-15$/);
     expect((await cells(COPIES, DAYS[6]))[0]).toHaveTextContent(/^2 of 6$/);
     const sub = (await panel(COPIES)).getByText(/0\.65/);
-    expect(sub).toHaveTextContent(/merge pass looks back two days/i);
+    expect(sub).toHaveTextContent(/^judge score 0\.65 or above · last two days provisional$/i);
   });
 
   it("marks only range.end as so far", async () => {
@@ -211,12 +218,12 @@ describe("the quality page", () => {
     render(<QualityPage />);
     const frag = await panel(FRAG);
     expect(frag.getByRole("heading", { level: 3, name: "Iran war" })).toBeInTheDocument();
-    expect((await story("Iran war")).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Day (UTC)", "Matched", "In the largest story", "Stories"]);
+    expect((await story("Iran war")).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Day (UTC)", "Matched", "In largest", "Stories"]);
     const text = async (day: string) => (await storyCells("Iran war", day)).map((c) => c.textContent);
     expect(await text(DAYS[2])).toEqual(["5", "3 of 5", "2"]);
     expect(await text(DAYS[1])).toEqual(["5", "—none placed in a story", "0"]);
-    expect(await text(DAYS[0])).toEqual(["0", "—none placed in a story", "0"]);
-    expect(frag.getByText(/— none placed in a story/)).toBeInTheDocument();
+    expect(await text(DAYS[0])).toEqual(["0", "—nothing matched", "0"]);
+    expect(frag.getByText("— nothing matched, or none placed in a story")).toBeInTheDocument();
     expect(frag.getByText("No record matched on these days: Asian games.")).toBeInTheDocument();
     expect(frag.queryByRole("heading", { level: 3, name: "Asian games" })).not.toBeInTheDocument();
   });

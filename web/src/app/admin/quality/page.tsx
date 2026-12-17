@@ -13,7 +13,7 @@ import { useEffect, useState } from "react";
 
 import { AdminHead, AdminSection, Quiet, useAdmin } from "@/components/admin/AdminShell";
 import { CountedIn, DataTable, InfoButton } from "@/components/admin/charts/ChartPanel";
-import { SMALL_N, share } from "@/components/admin/charts/format";
+import { SMALL_N, figure, share } from "@/components/admin/charts/format";
 import { Alert } from "@/components/ui";
 import { fetchQuality, usd, type Quality, type QualityDay, type QualityFigure, type QualityWatchedDay } from "@/lib/admin";
 
@@ -24,7 +24,8 @@ const HEAD: Record<string, string> = { copies_found: "Copies of new records", or
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const storyName = (name: string) => capital(name.replaceAll("_", " "));
-const rate = (k: number, n: number) => `${n >= SMALL_N ? `${share(k, n)} · ` : ""}${k} of ${n}`;
+// Counts in the same form as the table's own numbers (5,000).
+const rate = (k: number, n: number) => `${n >= SMALL_N ? `${share(k, n)} · ` : ""}${figure(k)} of ${figure(n)}`;
 /** "—" on screen, the words to a screen reader. */
 const dash = (words: string) => (
   <>
@@ -33,7 +34,6 @@ const dash = (words: string) => (
   </>
 );
 const NOT_COUNTED = dash("not counted");
-const NOT_PLACED = dash("none placed in a story");
 
 const ratioCells = (d: QualityDay) => [d.num === null || d.n === null ? NOT_COUNTED : rate(d.num, d.n)];
 
@@ -43,8 +43,12 @@ function costCells(d: QualityDay): React.ReactNode[] {
   return [d.n ? `$${(d.num / d.n).toFixed(5)}` : dash("no articles fetched"), d.n, usd(d.num)];
 }
 
-// value is null when none was placed (num is then 0) or nothing matched; num null only ever comes with n 0.
-const watchedCells = (d: QualityWatchedDay) => [d.n, d.num === null || d.value === null ? NOT_PLACED : rate(d.num, d.n), d.stories];
+// value is null when nothing matched (n 0) or none was placed (num 0); num null only ever comes with n 0.
+const watchedCells = (d: QualityWatchedDay) => [
+  d.n,
+  d.num === null || d.value === null ? dash(d.n ? "none placed in a story" : "nothing matched") : rate(d.num, d.n),
+  d.stories,
+];
 
 /** Day | counts, newest first; the day cell carries "provisional" and "so far"; a key line names each dash. */
 function DaysTable<D extends QualityDay>(p: { caption: string; columns: string[]; days: D[]; end: string; cells: (d: D) => React.ReactNode[]; keys: Array<string | false> }) {
@@ -66,8 +70,8 @@ function Watched({ title, watched, end }: { title: string; watched: Array<{ name
       {watched.filter((w) => w.days.some((d) => d.n)).map((w) => (
         <div key={w.name} className="grid gap-1.5">
           <h3 className="text-[14.5px] font-semibold leading-[1.3]" style={{ color: "var(--ink)" }}>{storyName(w.name)}</h3>
-          <DaysTable caption={`${title} — ${storyName(w.name)}`} columns={["Matched", "In the largest story", "Stories"]} days={w.days} end={end}
-            cells={watchedCells} keys={[w.days.some((d) => d.value === null) && "none placed in a story"]} />
+          <DaysTable caption={`${title} — ${storyName(w.name)}`} columns={["Matched", "In largest", "Stories"]} days={w.days} end={end}
+            cells={watchedCells} keys={[w.days.some((d) => d.value === null) && "nothing matched, or none placed in a story"]} />
         </div>
       ))}
       {none.length > 0 && <Quiet>No record matched on these days: {none.join(", ")}.</Quiet>}
@@ -82,7 +86,7 @@ function body(f: QualityFigure, title: string, end: string): React.ReactNode {
   if (!f.days.some((d) => d.num !== null)) return <Quiet>{NONE_COUNTED}</Quiet>;
   const notCounted = f.days.some((d) => d.num === null) && "not counted";
   if (f.unit === "usd")
-    return <DaysTable caption={title} columns={["Cost per article", "Articles", "Spent"]} days={f.days} end={end} cells={costCells}
+    return <DaysTable caption={title} columns={["Per article", "Articles", "Spent"]} days={f.days} end={end} cells={costCells}
       keys={[notCounted, f.days.some((d) => d.n === 0) && "no articles fetched"]} />;
   return <DaysTable caption={title} columns={[HEAD[f.key] ?? "Share"]} days={f.days} end={end} cells={ratioCells} keys={[notCounted]} />;
 }
@@ -92,7 +96,7 @@ function Figure({ f, end }: { f: QualityFigure; end: string }) {
   const [info, setInfo] = useState(false);
   const title = capital(f.label);
   const floor = "floor" in f && f.floor !== undefined
-    ? `Pairs counted at a judge score of ${f.floor} or above · the last two days can still change: the merge pass looks back two days`.toUpperCase()
+    ? `Judge score ${f.floor} or above · last two days provisional`.toUpperCase()
     : undefined;
   return (
     <AdminSection title={title} sub={floor} right={<InfoButton label={title} open={info} onToggle={() => setInfo((v) => !v)} />}>
