@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.226] - 2026-12-17
+
+### Added — the extraction bake-off measures a cheaper model language by language, on production's own call (T-013)
+- `tools/bakeoff_extract.py` is rebuilt on the T-012 bench's harness: `sample` draws equal parts per language from
+  production through the read-only role (each language spread over its outlets, then its short, middle and long
+  thirds) plus the adjudicated gold-claim articles; `run` sends every model through the production extraction call
+  with one budget for the folder, every candidate pinned to one provider, and the fallback model off, so a refusal
+  is counted as a refusal and not stored as the candidate's answer; `report` prints, per language, refusals,
+  headline and brief rules, quotes kept and in the article's own script, entity and gist agreement with the
+  incumbent beside the incumbent's own rerun (the noise floor), gold quotes found, tokens, and the monthly cost and
+  saving at 5,000 and 50,000 articles a day weighted by production's language mix, per language and in all.
+- The T-012 bench now keeps each attempt's native finish reason and refusal flag, so a refusal from a provider
+  that answers empty is still read as one.
+- Tools only: no model is called by this release and nothing in the api, web or worker changes.
+
 ## [0.0.141.225] - 2026-12-17
 
 ### Fixed — the readers-and-follows migration's downgrade says what it now does (T-035-e)

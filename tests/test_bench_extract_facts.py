@@ -246,7 +246,8 @@ async def test_a_retry_keeps_both_attempts_and_the_ledger_is_untouched(tmp_path,
     assert [a["cost"] for a in row["attempts"]] == [0.002, 0.001]
     assert [a["finish_reason"] for a in row["attempts"]] == ["length", "stop"]
     assert row["attempts"][1] == {"prompt_tokens": 100, "cached_tokens": 900, "output_tokens": 50, "cost": 0.001,
-                                  "provider": "Google AI Studio", "served_model": MODEL, "finish_reason": "stop"}
+                                  "provider": "Google AI Studio", "served_model": MODEL, "finish_reason": "stop",
+                                  "native_finish_reason": None, "refusal": False}
 
 
 # --- budget, warm-up, resume ------------------------------------------------------
