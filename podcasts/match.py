@@ -87,7 +87,7 @@ async def story_slugs(s: AsyncSession, event_ids: list[uuid.UUID]) -> dict[str, 
         "SELECT se.event_id, st.slug FROM story_events se JOIN stories st ON st.id = se.story_id "
         "WHERE se.event_id = ANY(:ids) AND st.merged_into IS NULL "
         "AND st.anchor_event_id IS NOT NULL AND st.status <> 'shadow'"
-    ), {"ids": list(event_ids)})).all()
+    ), {"ids": event_ids})).all()
     return {str(eid): slug for eid, slug in rows}
 
 
