@@ -3,6 +3,30 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.218] - 2026-12-17
+
+### Added — search shows records that hold most of your words, under their own label (T-037 phase 3d)
+- The search page now asks for partial matches. Records that hold most but not every word of a search (3 of 4
+  words, or all but two of five or more) are listed below every full match, under the label "Matching most of
+  your words" with their count. They never sit in the full-match list, and a story's records are grouped within
+  each section separately.
+- "More results" asks for them too, and is no longer offered once they have arrived, so a search with exactly
+  one page of full matches still shows its partial matches on the next page.
+- If the partial lookup runs out of time, the page shows the full matches alone, with no error.
+- When only partial matches exist, the page says no story has every word, then lists them. One status line,
+  present from the start, tells a screen reader what was found; focus moves to the new section when "More
+  results" brings it.
+
+### Fixed — a search that asks for partial matches could answer 500
+- The partial lookup's 300 ms limit could cancel the rollback of its own savepoint, which left the request's
+  transaction aborted. The rollback is now sent as a single plain statement, outside the limit's reach.
+
+### Measured — the number of words a partial match needs stays as it is
+- 174 more judged results in `tools/gold_search.jsonl`, judged blind. Asking only 2 of 4 words raised the mean
+  reciprocal rank from 0.560 to 0.620 (n=100), but only 16 of its 181 extra top-10 rows were relevant and the
+  slowest searches got 89 ms slower, so by the rule fixed beforehand it was not adopted.
+- No migration, no flag, no model call, no API schema change.
+
 ## [0.0.141.217] - 2026-12-17
 
 ### Changed — tests seed stories the way production holds them (T-028 phase 2)
