@@ -10,6 +10,9 @@ writer that omits it needs this default first. The worker deploys apart from the
 pre-deploy step (db/README.md), so the default must be running in the database before
 any code omits the column: it ships here, a release ahead. A catalog-only change; the
 lock is brief and under the migration lock_timeout.
+
+Downgrade only after every writer that omits the column is rolled back: without the
+default their INSERT fails the NOT NULL.
 """
 
 from collections.abc import Sequence

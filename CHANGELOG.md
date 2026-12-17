@@ -3,6 +3,19 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.216] - 2026-12-17
+
+### Changed — a story's old member list gets a default, and five retired columns leave the ORM (T-028 phase 1)
+- Migration `72a5d08d9acb`: `stories.member_event_ids` defaults to `[]`. A catalogue change only; nothing is
+  rewritten. It ships a release ahead of the code that will stop writing the column, because the worker
+  deploys apart from the API's migration step.
+- `enrichments.sentiment` and `events.breaking_at`, `breaking_outlets`, `breaking_languages`,
+  `breaking_sudden` are no longer mapped by the ORM or named by the fixture tools. Nothing read them. The
+  columns stay in the database until the last phase of T-028 drops them, after a confirmed backup.
+- `tests/test_retired_tables_unread.py` now renames those five columns away and runs ORM reads and an
+  enrichment write on them; putting a column back in the ORM fails it.
+- No reader-visible change, no API change, no flag.
+
 ## [0.0.141.215] - 2026-12-17
 
 ### Added — search is limited to 60 a minute for one address, and the page says so (T-037-b)

@@ -107,7 +107,6 @@ async def _absorbed_since(db, since: datetime) -> list[str]:
     """Judge-built stories of two records or more absorbed since `since`: their page answers
     a permanent redirect. correlation/stories.absorb stamps last_updated_at at the merge and
     nothing touches the row again, so it goes out once (twice inside the overlap)."""
-    # The JSON list, not story_events: absorb moves the loser's story_events rows to the winner, so a count there is always 0.
     slugs = (
         await db.execute(
             text(

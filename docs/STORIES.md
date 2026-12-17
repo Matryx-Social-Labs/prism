@@ -78,7 +78,7 @@ A story can still split: a splinter founded before the main story was a candidat
 
 The Breaking marker (`correlation/heat.py`, flag `PRISM_BREAKING`) ran in shadow from 2026-10-05 and was deleted on 2026-12-14 (T-021, founder decision D-10). Its shadow read failed both bars: 49 false alarms in 8 full weeks against a bar of one a week, and 29 of 49 must-hit happenings caught against a bar of 0.8 ([the read](./evals/breaking-shadow-read-2026-12-12.md)). Nothing ever read its output.
 
-The four columns it wrote on `events` (`breaking_at`, `breaking_outlets`, `breaking_languages`, `breaking_sudden`) are no longer written. They stay until T-028 drops them after a confirmed backup.
+The four columns it wrote on `events` (`breaking_at`, `breaking_outlets`, `breaking_languages`, `breaking_sudden`) are no longer written, nor mapped by the ORM. They stay until T-028 drops them after a confirmed backup.
 
 ## 7. Storage
 
