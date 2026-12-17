@@ -318,6 +318,10 @@ def test_the_copy_window_is_the_merge_pass_own():
     assert quality.COPY_WINDOW == merge.PAIR_WINDOW
 
 
+def test_the_copies_query_filters_on_the_merge_pass_own_verdict_mode():
+    assert f"'{merge.PAIR_MODE}'" in quality.COPIES_SQL
+
+
 @ON_ONE_LOOP
 async def test_cost_per_article_is_null_where_the_ledger_is_absent_never_zero(seeded):
     got = _figure(await quality.quality(5, TODAY), "cost_per_article")

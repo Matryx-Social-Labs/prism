@@ -3,6 +3,32 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.210] - 2026-12-17
+
+### Added — the daily quality figures for the founders: `GET /api/v1/admin/quality` (T-019, phase 5)
+- The route answers the founder allowlist only, takes `days` from 1 to 30 (default 7), counts UTC days and is
+  `no-store`. Like every admin route it is not in the public API schema.
+- Cost per article: the model spend ledger for the day over the articles fetched that day. It is a lower bound,
+  and a day's spend includes work on articles fetched earlier.
+- Copies the judges found: records first seen that day that were merged, or whose founding report a stored
+  verdict puts at or above the verified-tier floor against a record first seen at most 72 hours earlier (the
+  lower score when both orders were asked). It sees only pairs the candidate search reached, so it is NOT a
+  duplicate rate. It is null on a day the merge pass asked nothing and nothing was merged; the last two days
+  are marked provisional.
+- Order split: of the escalation re-reads where both orders returned a score, those whose two orders fall on
+  opposite sides of the attach line. It is counted from this release on by two new counters in
+  `correlation/verify.py`; earlier days are null.
+- Watched-story fragmentation: per watched story and day, the matched records, how many sit in the largest
+  story and how many stories. The watch list and its matching moved from `tools/audit_stories.py` to
+  `common/quality.py`, which the tool now imports. Records in no served story count as unplaced.
+- Every figure carries its count beside the rate, and a part not counted is null, never 0. Each figure is read
+  in its own transaction with a 5 second limit; one that cannot be read is returned as unavailable while the
+  others answer.
+- The two sampled precisions (wrong-attach rate, story attach precision) are not in the response until a daily
+  sample exists.
+- The Iran exclusion pattern is now matched on whole words (it used to drop titles containing "clashes"). That
+  also changes `tools/audit_stories.py`'s counts.
+- No page yet (phase 6), no migration, no flag, no model call.
 ## [0.0.141.209] - 2026-12-17
 
 ### Fixed — the photo fingerprint no longer rests on a call Pillow is removing (T-093-b)
