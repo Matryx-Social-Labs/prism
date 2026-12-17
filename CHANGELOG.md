@@ -3,7 +3,7 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
-## [0.0.141.195] - 2026-12-17
+## [0.0.141.196] - 2026-12-17
 
 ### Changed — the overlap that makes an article a copy is 0.7, set from labelled pairs (T-014, phase 1b)
 - An article is stored as a copy when at least 0.7 of its own five-word runs are found in an earlier
