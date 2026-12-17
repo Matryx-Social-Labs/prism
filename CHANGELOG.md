@@ -6,7 +6,7 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 ## [0.0.141.204] - 2026-12-17
 
 ### Fixed — a feed that is refused again and stays down is told within hours, and so is its recovery (T-025-h)
-- Since 0.0.141.191 a feed's own refusal email is capped at one a day, so a feed told, recovered and down
+- Since 0.0.141.192 a feed's own refusal email is capped at one a day, so a feed told, recovered and down
   again the same day was silent for up to 24 hours even when it stayed down. A feed not yet told of its
   present outage is now told once that outage is 6 hours old (`FEED_RELAPSE_TOLD_AFTER_HOURS`), at its next
   retry, once per outage. Outages shorter than that are still under the daily cap: four of them in a day
