@@ -63,6 +63,7 @@
     <button class="c-sw" role="switch" type="button" aria-checked="false" data-k="fail"><span class="c-trk" aria-hidden="true"><span class="w on">On</span><span class="w off">Off</span><span class="c-seat"><b class="c-fill"></b></span></span><span class="c-st">Fail the next action</span></button>
     <span class="c-readout" id="readout" aria-live="off"></span>
   </div>
+  <div class="c-check" id="selfcheck" aria-live="off"></div>
 </header>
 
 <header class="c-mast">
@@ -89,25 +90,30 @@
   <button class="c-lk" role="radio" type="button" data-l="cyber" data-lens="cyber" aria-checked="false" tabindex="-1" lang="en" dir="ltr"><svg class="c-pane" viewBox="0 0 22 22" aria-hidden="true"><rect class="pb" x="3.5" y="3.5" width="15" height="15" rx="1.5"/><rect class="ph" x="5" y="5" width="12" height="12" rx="0.5"/></svg><span>Cyber</span></button>
   <button class="c-lk" role="radio" type="button" data-l="markets" data-lens="markets" aria-checked="false" tabindex="-1" lang="en" dir="ltr"><svg class="c-pane" viewBox="0 0 22 22" aria-hidden="true"><circle class="pb" cx="11" cy="11" r="9.5"/><circle class="ph" cx="11" cy="11" r="8"/></svg><span>Markets</span></button>
   <span class="c-seat"><b class="c-fill"></b></span>
-</div></div>
+</div><button class="c-lk1 press" type="button" aria-haspopup="dialog" aria-expanded="false"><span class="c-lk1-l"></span><svg class="i i--s" data-i="chevron" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="c-seat"><b class="c-fill"></b></span></button></div>
 
-<!-- One block per states.md element: id = the ?pin= element id, h2 = the row's name verbatim, data-states = the states it
-     draws, data-for = a selector when the control lives elsewhere (the band, the masthead, another block). Part 2 adds rows. -->
+<!-- One block per states.md element, in its order: id = the ?pin= element id, h2 = the row's name verbatim, data-states =
+     the states it draws (self-check b holds it to prototype-table.js), data-for = a selector when the control lives
+     elsewhere (the band, the masthead, another block). -->
 <main id="main" tabindex="-1">
 
 <section class="c-el" id="main-button" data-states="hover pressed focus busy done disabled error" aria-labelledby="h-main-button">
   <h2 id="h-main-button" lang="en" dir="ltr">Main button (Next, End, Ask)</h2>
   <form class="c-form" id="emailForm" novalidate>
-    <label class="c-lab" for="em"><span data-t="email">Email</span><span class="c-fld"><input type="email" dir="ltr" id="em" autocomplete="email" inputmode="email" aria-describedby="em-h" required><span class="c-seat"><b class="c-fill"></b></span></span></label>
+    <label class="c-lab" for="em"><span data-t="email">Email</span><span class="c-fld" id="em-fld"><input type="email" dir="ltr" id="em" autocomplete="email" inputmode="email" aria-describedby="em-h" required><span class="c-seat"><b class="c-fill"></b></span></span></label>
     <p class="c-help" id="em-h"></p>
     <button class="c-btn main press" type="submit" id="saveBtn" data-pin><span class="c-lbl"><span class="cur" data-t="save">Save</span><span data-t="saving">Saving…</span></span><span class="c-seat"><b class="c-fill"></b></span></button>
   </form>
+  <p class="c-note" lang="en" dir="ltr">Disabled is drawn on Turn on (the explanation, below): the only main button a reader meets disabled, with its reason.</p>
 </section>
 
-<section class="c-el" id="outlined-button" data-states="hover pressed focus done disabled error" aria-labelledby="h-outlined-button">
+<section class="c-el" id="outlined-button" data-states="hover pressed focus selected busy done error" aria-labelledby="h-outlined-button">
   <h2 id="h-outlined-button" lang="en" dir="ltr">Outlined button (Share today, Try again, Cancel)</h2>
   <p><button class="c-btn out press" type="button" id="shareBtn" data-pin><span class="c-lbl"><span class="cur"><svg class="i i--s" data-i="share" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="shareEdition">Share today's edition</span></span><span><svg class="i i--s" data-i="check" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="linkCopied">Link copied</span></span></span><span class="c-seat"><b class="c-fill"></b></span></button></p>
   <p class="c-err" role="alert" id="err-share"></p>
+  <p><button class="c-btn out press" type="button" id="tryBtn" data-err="err-try"><span class="c-lbl"><span class="cur" data-s="idle" data-t="tryAgain">Try again</span></span><span class="c-seat"><b class="c-fill"></b></span></button></p>
+  <p class="c-err" role="alert" id="err-try"></p>
+  <p class="c-note" lang="en" dir="ltr">Try again stays in place and is busy on itself; with Fail the next action on it says so under it.</p>
 </section>
 
 <section class="c-el" id="quiet-icon-control" data-states="hover pressed focus selected" aria-labelledby="h-quiet-icon-control">
@@ -116,10 +122,16 @@
   <p class="c-note" lang="en" dir="ltr">Selected is the open state: the press tone holds while its panel is open.</p>
 </section>
 
-<section class="c-el" id="icon-button" data-states="hover pressed focus done" aria-labelledby="h-icon-button">
-  <h2 id="h-icon-button" lang="en" dir="ltr">Icon button</h2>
-  <p><button class="c-q ic press" id="iconBtn" type="button" data-t-aria="share" data-pin><svg class="i" data-i="share" viewBox="0 0 24 24" aria-hidden="true"></svg></button></p>
-  <p class="c-note" lang="en" dir="ltr">A 44 px target, its flood a disc. Done is the toast.</p>
+<section class="c-el" id="share-quiet" data-states="hover pressed focus selected done error" aria-labelledby="h-share-quiet">
+  <h2 id="h-share-quiet" lang="en" dir="ltr">Share (quiet control with icon, top bar)</h2>
+  <p class="c-acts"><button class="c-q press" id="shareQ" type="button" aria-describedby="err-shareq" data-pin><svg class="i" data-i="share" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="share">Share</span></button><span class="c-st" role="status" id="shareQ-st"></span></p>
+  <p class="c-err" role="alert" id="err-shareq"></p>
+  <p class="c-note" lang="en" dir="ltr">Share does not toast: it confirms in the status line beside it, and a refused copy says so.</p>
+</section>
+
+<section class="c-el" id="quiet-text-control" data-states="hover pressed focus busy done" data-for="#q-clear" aria-labelledby="h-quiet-text-control">
+  <h2 id="h-quiet-text-control" lang="en" dir="ltr">Quiet text control (Clear, .linkish)</h2>
+  <p class="c-note" lang="en" dir="ltr">Clear, in the search field below, once it holds text: underlined in ink-3, the line turns to the text's colour on hover. Done: the field is empty and focus is back in it.</p>
 </section>
 
 <section class="c-el" id="follow" data-states="hover pressed focus selected busy done error" aria-labelledby="h-follow">
@@ -130,21 +142,25 @@
   <p class="c-note" lang="en" dir="ltr">Following: the outline becomes the lit rim, the body stays clear in every state. Its panel is a sheet under 600, an anchored glass panel from 600.</p>
 </section>
 
+<section class="c-el" id="follow-panel" data-states="focus selected busy done arrive leave error" data-for="#followBtn" aria-labelledby="h-follow-panel">
+  <h2 id="h-follow-panel" lang="en" dir="ltr">Follow panel (modal sheet; anchored from 600)</h2>
+  <p class="c-note" lang="en" dir="ltr">Press Following above. Under 600 the panel is a modal sheet that slides; from 600 it is the anchored glass panel. Unfollow closes it: Follow reads Unfollowing…, then the toast says Unfollowed.</p>
+</section>
+
+<section class="c-el" id="anchored-panel" data-states="focus selected busy done arrive leave error" data-for="#followBtn" aria-labelledby="h-anchored-panel">
+  <h2 id="h-anchored-panel" lang="en" dir="ltr">Anchored panel (Follow, from 600)</h2>
+  <p class="c-note" lang="en" dir="ltr">From 600, Following's panel, the Menu and the chips' “more” open from their trigger as glass, non-modal, fading and growing from it (instant by keyboard); under 600 they are sheets.</p>
+</section>
+
 <section class="c-el" id="chip" data-states="hover pressed focus selected done" data-for="#chips .c-chip:nth-child(2)" aria-labelledby="h-chip">
   <h2 id="h-chip" lang="en" dir="ltr">Chip (subject, kind)</h2>
   <div class="c-chips c-grp" role="group" id="chips" data-t-label="subjects"></div>
   <p class="c-st" role="status" id="count"></p>
 </section>
 
-<section class="c-el" id="tabs" data-states="hover pressed focus selected done" data-for="#tablist .c-tab:nth-child(2)" aria-labelledby="h-tabs">
-  <h2 id="h-tabs" lang="en" dir="ltr">Tabs / segmented control</h2>
-  <div class="c-tabs c-grp" role="tablist" id="tablist" aria-labelledby="h-tabs">
-    <button class="c-tab" role="tab" type="button" id="tab-summary" aria-selected="true" aria-controls="tabpanel" tabindex="0" data-tab="summary" data-t="summary">Summary</button>
-    <button class="c-tab" role="tab" type="button" id="tab-unfolded" aria-selected="false" aria-controls="tabpanel" tabindex="-1" data-tab="unfolded" data-t="howUnfolded">How it unfolded</button>
-    <button class="c-tab" role="tab" type="button" id="tab-who" aria-selected="false" aria-controls="tabpanel" tabindex="-1" data-tab="who" data-t="whoReported">Who reported it</button>
-    <span class="c-seat"></span>
-  </div>
-  <div class="c-tabpanel" role="tabpanel" id="tabpanel" aria-labelledby="tab-summary" tabindex="0"></div>
+<section class="c-el" id="more-chip" data-states="hover pressed focus done" data-for="#chips .c-chip.more" aria-labelledby="h-more-chip">
+  <h2 id="h-more-chip" lang="en" dir="ltr">"{n} more" chip</h2>
+  <p class="c-note" lang="en" dir="ltr">The last chip above. It opens the rest as rows; choosing one filters, the chip joins the row, the panel closes and focus returns here.</p>
 </section>
 
 <section class="c-el" id="destination-phone" data-states="hover pressed focus selected busy done" data-for="#dests .c-dest:nth-child(2)" aria-labelledby="h-destination-phone">
@@ -158,6 +174,16 @@
   <p class="c-note" lang="en" dir="ltr">From 1024 the same five sit in the sticky glass masthead as words; the lens bar docks at its end as a well.</p>
 </section>
 
+<section class="c-el" id="rail-item" data-states="hover pressed focus selected" data-for="#rail .c-opt:nth-child(2)" aria-labelledby="h-rail-item">
+  <h2 id="h-rail-item" lang="en" dir="ltr">Rail item (record, story)</h2>
+  <nav class="c-opts c-grp" id="rail" aria-label="Stories" data-t-label="navStories"></nav>
+</section>
+
+<section class="c-el" id="skip-link" data-states="hover pressed focus" data-for=".skip" aria-labelledby="h-skip-link">
+  <h2 id="h-skip-link" lang="en" dir="ltr">Skip link</h2>
+  <p class="c-note" lang="en" dir="ltr">The first Tab stop on the page (top left, over the strip): shown on focus, its ring bordered by its own ground so it never sits on the wordmark.</p>
+</section>
+
 <section class="c-el" id="lens-segment" data-states="hover pressed focus selected busy done error" data-for="#bar .c-lk:nth-child(2)" aria-labelledby="h-lens-segment">
   <h2 id="h-lens-segment" lang="en" dir="ltr">Lens segment (bar)</h2>
   <p class="c-scope" id="scope"></p>
@@ -165,18 +191,47 @@
   <p class="c-note" lang="en" dir="ltr">The bar is in the band under 1024 and docked in the masthead from 1024. A choice is busy in the drop; done swaps the scope line; a failure goes back to the last lens that saved.</p>
 </section>
 
-<section class="c-el" id="text-field" data-states="hover focus busy done error" data-for="#searchForm .c-fld" aria-labelledby="h-text-field">
-  <h2 id="h-text-field" lang="en" dir="ltr">Text field</h2>
-  <form class="c-form" role="search" id="searchForm">
-    <div class="c-fld"><svg class="i" data-i="search" viewBox="0 0 24 24" aria-hidden="true"></svg><input type="search" id="q" autocomplete="off" enterkeyhint="search" aria-describedby="q-h" data-t-ph="searchPlaceholder" data-t-aria="navSearch"><button class="c-q t press" type="button" id="q-clear" hidden data-t="clear">Clear</button><span class="c-seat"><b class="c-fill"></b></span></div>
-    <p class="c-help" id="q-h" role="status"></p>
-  </form>
-  <div class="c-rows" id="q-out"></div>
+<section class="c-el" id="lens-bar-compact" data-states="hover pressed focus selected busy done arrive leave error" aria-labelledby="h-lens-bar-compact">
+  <h2 id="h-lens-bar-compact" lang="en" dir="ltr">Lens bar, compact form (full-width control)</h2>
+  <div class="c-bar" data-lens="reader"><button class="c-lk1 solo press" id="lensOne" type="button" aria-haspopup="dialog" aria-expanded="false" data-pin><span class="c-lk1-l"></span><svg class="i i--s" data-i="chevron" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="c-seat"><b class="c-fill"></b></span></button></div>
+  <p class="c-note" lang="en" dir="ltr">Where the names do not fit the bar (200% text, a long script) the band's bar takes this form by fit, never a breakpoint: the chosen shape and name, a chevron, no drop. It opens the sheet of lenses.</p>
 </section>
 
-<section class="c-el" id="quiet-text-control" data-states="hover pressed focus" data-for="#q-clear" aria-labelledby="h-quiet-text-control">
-  <h2 id="h-quiet-text-control" lang="en" dir="ltr">Quiet text control (Clear, .linkish)</h2>
-  <p class="c-note" lang="en" dir="ltr">Clear, in the search field above, once it holds text: underlined in ink-3, the line turns to the text's colour on hover.</p>
+<section class="c-el" id="sheet" data-states="focus busy done arrive leave" aria-labelledby="h-sheet">
+  <h2 id="h-sheet" lang="en" dir="ltr">Sheet (Menu, Who reported it, Lens, chip rest)</h2>
+  <p><button class="c-btn out press" type="button" id="whoBtn" aria-haspopup="dialog" aria-expanded="false" data-pin><span data-t="whoReported">Who reported it</span></button></p>
+  <p class="c-note" lang="en" dir="ltr">Under 1024 a sheet slides from the foot; its 64 px lip is glass graded to an opaque body. From 1024 it is the centred dialog. Busy: the body holds the skeleton.</p>
+</section>
+
+<section class="c-el" id="sheet-close" data-states="hover pressed focus" data-for="#sheet-close" aria-labelledby="h-sheet-close">
+  <h2 id="h-sheet-close" lang="en" dir="ltr">Sheet Close (quiet control with icon)</h2>
+  <p class="c-note" lang="en" dir="ltr">Close, at the end of every sheet's lip: the quiet control's disc flood, press and ring, on the glass lip's own solid colour.</p>
+</section>
+
+<section class="c-el" id="sheet-choice-row" data-states="hover pressed focus selected done" data-for="#sheet-choice-row" aria-labelledby="h-sheet-choice-row">
+  <h2 id="h-sheet-choice-row" lang="en" dir="ltr">Sheet choice row (Menu, lens, chip rows)</h2>
+  <p class="c-note" lang="en" dir="ltr">The rows of the Menu and of the chips' “more”: hover flood, the press tone, the seat travels to the chosen row and the panel closes.</p>
+</section>
+
+<section class="c-el" id="task-dialog" data-states="focus busy done arrive leave error" data-for="#whoBtn" aria-labelledby="h-task-dialog">
+  <h2 id="h-task-dialog" lang="en" dir="ltr">Task sheet, centred dialog (from 1024)</h2>
+  <p class="c-note" lang="en" dir="ltr">The same lip and body, centred, fading with no slide: lip and body fade as two siblings, never through a parent. Its task is the explanation (the gated switch opens it).</p>
+</section>
+
+<section class="c-el" id="toast" data-states="done arrive leave" data-for="#toast" aria-labelledby="h-toast">
+  <h2 id="h-toast" lang="en" dir="ltr">Toast</h2>
+  <p class="c-note" lang="en" dir="ltr">Glass whole, one at a time, above the band (from 1024 at the bottom start). Follow, Unfollow and the icon button raise it.</p>
+</section>
+
+<section class="c-el" id="text-field" data-states="hover focus busy done error" data-for="#em-fld" aria-labelledby="h-text-field">
+  <h2 id="h-text-field" lang="en" dir="ltr">Text field</h2>
+  <p class="c-note" lang="en" dir="ltr">The email field above, with Save: checked on submit, then as it is typed. The error is words under it; its edge stays the hairline. Done says where the mail goes.</p>
+</section>
+
+<section class="c-el" id="select" data-states="hover pressed focus selected busy done error" data-for="#time-fld" aria-labelledby="h-select">
+  <h2 id="h-select" lang="en" dir="ltr">Select (native, small field)</h2>
+  <div class="c-swrow"><label for="time"><span data-t="time">Time</span> <span class="c-st" id="time-st" role="status"></span></label><span class="c-fld c-sel" id="time-fld"><select id="time" aria-describedby="time-s time-e"></select><span class="c-st" lang="en">IST</span><span class="c-seat"><b class="c-fill"></b></span></span><p class="c-err" role="alert" id="time-e"></p></div>
+  <p class="c-st" id="time-s"></p>
 </section>
 
 <section class="c-el" id="switch" data-states="hover pressed focus selected busy done error" data-for="#sw-stories" aria-labelledby="h-switch">
@@ -187,35 +242,148 @@
   </div>
 </section>
 
-<section class="c-el" id="sheet-choice-row" data-states="hover pressed focus selected" data-for="#sheet-choice-row" aria-labelledby="h-sheet-choice-row">
-  <h2 id="h-sheet-choice-row" lang="en" dir="ltr">Sheet choice row (Menu, lens, chip rows)</h2>
-  <p class="c-note" lang="en" dir="ltr">The rows of the Menu and of the chips' “more”: hover flood, the press tone, the seat travels to the chosen row and the panel closes.</p>
+<section class="c-el" id="gated-switch" data-states="hover pressed focus selected done" data-for="#gsw" aria-labelledby="h-gated-switch">
+  <h2 id="h-gated-switch" lang="en" dir="ltr">Gated switch (button with aria-haspopup)</h2>
+  <div class="c-swrow"><span id="gsw-l" data-t="swStories">Stories you follow</span><button class="c-sw" type="button" id="gsw" aria-haspopup="dialog" aria-labelledby="gsw-l" aria-describedby="gsw-d"><span class="c-trk" aria-hidden="true"><span class="w on" lang="en">On</span><span class="w off" lang="en">Off</span><span class="c-seat"><b class="c-fill"></b></span></span></button></div>
+  <p class="c-st" id="gsw-d"></p>
+  <p class="c-note" lang="en" dir="ltr">The switch a blocked browser leaves: a button drawn with its stored value, that value at the end of its description; a press opens the explanation and the knob does not move.</p>
 </section>
 
-<section class="c-el" id="sheet" data-states="arrive leave" aria-labelledby="h-sheet">
-  <h2 id="h-sheet" lang="en" dir="ltr">Sheet (Menu, Who reported it, Lens, chip rest)</h2>
-  <p><button class="c-btn out press" type="button" id="whoBtn" aria-haspopup="dialog" aria-expanded="false" data-pin><span data-t="whoReported">Who reported it</span></button></p>
-  <p class="c-note" lang="en" dir="ltr">Under 1024 a sheet slides from the foot; its 64 px lip is glass graded to an opaque body. From 1024 it is the centred dialog.</p>
+<section class="c-el" id="choice-row" data-states="hover pressed focus selected busy done error" data-for="#emf .c-opt:nth-child(2)" aria-labelledby="h-choice-row">
+  <h2 id="h-choice-row" lang="en" dir="ltr">Choice row (single, multiple)</h2>
+  <p class="c-acts"><span id="emf-l" data-t="emailK">Email</span><span class="c-st" id="emf-st" role="status"></span></p>
+  <p class="c-err" role="alert" id="emf-e"></p>
+  <div class="c-opts c-grp" id="emf" role="radiogroup" aria-labelledby="emf-l" aria-describedby="emf-e"></div>
+  <p class="c-note" lang="en" dir="ltr">Single: at once, the seat travels, the group is busy while it saves. Multiple choice rows: the languages and the explanation's kinds below.</p>
 </section>
 
-<section class="c-el" id="task-dialog" data-states="arrive leave" data-for="#whoBtn" aria-labelledby="h-task-dialog">
-  <h2 id="h-task-dialog" lang="en" dir="ltr">Task sheet, centred dialog (from 1024)</h2>
-  <p class="c-note" lang="en" dir="ltr">The same lip and body, centred, fading with no slide: lip and body fade as two siblings, never through a parent.</p>
+<section class="c-el" id="search-field" data-states="hover focus busy done error" data-for="#searchForm .c-fld" aria-labelledby="h-search-field">
+  <h2 id="h-search-field" lang="en" dir="ltr">Search field</h2>
+  <form class="c-form" role="search" id="searchForm">
+    <div class="c-fld"><svg class="i" data-i="search" viewBox="0 0 24 24" aria-hidden="true"></svg><input type="search" id="q" autocomplete="off" enterkeyhint="search" aria-describedby="q-h" data-t-ph="searchPlaceholder" data-t-aria="navSearch"><button class="c-q t press" type="button" id="q-clear" hidden><span data-t="clear">Clear</span><span class="c-seat"><b class="c-fill"></b></span></button><span class="c-seat"><b class="c-fill"></b></span></div>
+    <p class="c-help" id="q-h" role="status"></p>
+  </form>
+  <div class="c-rows" id="q-out"></div>
 </section>
 
-<section class="c-el" id="toast" data-states="arrive leave" data-for="#toast" aria-labelledby="h-toast">
-  <h2 id="h-toast" lang="en" dir="ltr">Toast</h2>
-  <p class="c-note" lang="en" dir="ltr">Glass whole, one at a time, above the band (from 1024 at the bottom start). Follow, Unfollow and the icon button raise it.</p>
+<section class="c-el" id="search-result-row" data-states="hover pressed focus selected busy" data-for="#sr-rows .c-row:nth-child(1) .c-open" aria-labelledby="h-search-result-row">
+  <h2 id="h-search-result-row" lang="en" dir="ltr">Search result row</h2>
+  <p class="c-help" id="sr-st" role="status"></p>
+  <div class="c-rows" id="sr-rows"></div>
 </section>
 
-<section class="c-el" id="anchored-panel" data-states="arrive leave" data-for="#followBtn" aria-labelledby="h-anchored-panel">
-  <h2 id="h-anchored-panel" lang="en" dir="ltr">Anchored panel (Follow, from 600)</h2>
-  <p class="c-note" lang="en" dir="ltr">From 600, Following's panel, the Menu and the chips' “more” open from their trigger as glass, non-modal; under 600 they are sheets.</p>
-</section>
-
-<section class="c-el wide" id="story-row" data-states="hover pressed focus done" data-for="#rows .c-row:nth-child(2) .c-open" aria-labelledby="h-story-row">
+<section class="c-el wide" id="story-row" data-states="hover pressed focus selected done" data-for="#rows .c-row:nth-child(2) .c-open" aria-labelledby="h-story-row">
   <h2 id="h-story-row" lang="en" dir="ltr">Story row (Today, chart, End recap)</h2>
   <div class="c-rows" id="rows"></div>
+</section>
+
+<section class="c-el" id="lead-headline" data-states="hover pressed focus" data-for="#leadA" aria-labelledby="h-lead-headline">
+  <h2 id="h-lead-headline" lang="en" dir="ltr">Lead headline link</h2>
+  <article class="c-row c-lead"><h3 class="c-ed"><a class="c-open" href="#lead-headline" id="leadA"></a></h3><p class="c-who" id="lead-who"></p></article>
+</section>
+
+<section class="c-el" id="edition-row" data-states="hover pressed focus busy done" data-for="#ed-step .c-open" aria-labelledby="h-edition-row">
+  <h2 id="h-edition-row" lang="en" dir="ltr">Edition row and foot buttons</h2>
+  <div class="c-rows" id="ed-step"></div>
+  <nav class="c-foot2" id="ed-foot" aria-label="Edition"><button class="c-btn out press" type="button" id="ed-prev"><span class="c-lbl"><span class="cur" data-s="idle">Today</span></span><span class="c-seat"><b class="c-fill"></b></span></button><span class="mono" id="ed-k"></span><button class="c-btn main press" type="button" id="ed-next"><span class="c-lbl"><span class="cur" data-s="idle">Next</span></span><span class="c-seat"><b class="c-fill"></b></span></button></nav>
+  <p class="c-help" id="ed-st" role="status"></p>
+</section>
+
+<section class="c-el" id="coverage-count" data-states="hover pressed focus done" data-for="#rows .c-row:first-child .c-meta .c-q" aria-labelledby="h-coverage-count">
+  <h2 id="h-coverage-count" lang="en" dir="ltr">Coverage count (opens Who reported it)</h2>
+  <p class="c-note" lang="en" dir="ltr">The first story row's count: the underlined unit turns ink on hover, the press tone over its target, and Who reported it opens; the count itself does not change.</p>
+</section>
+
+<section class="c-el" id="report-row" data-states="hover pressed focus" data-for="#rep-rows .c-row:first-child .c-open" aria-labelledby="h-report-row">
+  <h2 id="h-report-row" lang="en" dir="ltr">Report row (Who reported it)</h2>
+  <div class="c-rows" id="rep-rows"></div>
+</section>
+
+<section class="c-el" id="timeline-item" data-states="hover pressed focus busy done error" data-for="#tl .c-row:first-child .c-open" aria-labelledby="h-timeline-item">
+  <h2 id="h-timeline-item" lang="en" dir="ltr">Timeline item; Older developments button</h2>
+  <ol class="c-rows c-tl" id="tl"></ol>
+  <p><button class="c-btn out press" type="button" id="tl-more" data-err="tl-e"><span class="c-lbl"><span class="cur" data-s="idle" data-t="olderDevelopments">Older developments</span></span><span class="c-seat"><b class="c-fill"></b></span></button></p>
+  <p class="c-err" role="alert" id="tl-e"></p>
+</section>
+
+<section class="c-el" id="corrected-link" data-states="hover pressed focus" data-for="#corA" aria-labelledby="h-corrected-link">
+  <h2 id="h-corrected-link" lang="en" dir="ltr">Corrected link in the state line</h2>
+  <p class="c-st"><a class="c-cor" href="#corrections" id="corA"></a></p>
+  <h3 class="c-st" id="corrections" tabindex="-1" data-t="corrections">Corrections</h3>
+</section>
+
+<section class="c-el" id="link" data-states="hover pressed focus selected" data-for="#foot-links .c-lnk:nth-child(2)" aria-labelledby="h-link">
+  <h2 id="h-link" lang="en" dir="ltr">Link (headline, prose, footer)</h2>
+  <nav class="c-links c-grp" id="foot-links" aria-label="Footer"></nav>
+  <p class="c-note" lang="en" dir="ltr">The footer's links; a headline link is the story row's and the lead's. The current page in a list of links is the ink seat.</p>
+</section>
+
+<section class="c-el" id="settings-row" data-states="hover pressed focus" data-for="#setA" aria-labelledby="h-settings-row">
+  <h2 id="h-settings-row" lang="en" dir="ltr">Settings row, onward</h2>
+  <a class="c-set" href="#settings-row" id="setA"><span class="n" data-t="yourPlan">Your plan</span><span class="v" data-t="free">Free</span><svg class="i i--s" data-i="chevron-right" viewBox="0 0 24 24" aria-hidden="true"></svg></a>
+</section>
+
+<section class="c-el" id="settings-change" data-states="hover pressed focus busy done" data-for="#chg" aria-labelledby="h-settings-change">
+  <h2 id="h-settings-change" lang="en" dir="ltr">Settings Change / Sign out</h2>
+  <div class="c-swrow"><span><span data-t="readIn">Read the news in</span><br><span class="c-st" id="lang-v2" data-t="everyLang">Every language</span></span><button class="c-q t press" type="button" id="chg" aria-haspopup="dialog"><span data-t="change">Change</span></button></div>
+  <p><button class="c-q t press" type="button" id="signOut"><span class="c-lbl"><span class="cur" data-s="idle" data-t="signOut">Sign out</span><span data-s="busy" data-t="signingOut">Signing out…</span></span><span class="c-seat"><b class="c-fill"></b></span></button><button class="c-btn main press" type="button" id="signIn" hidden><span data-t="signIn">Sign in</span></button></p>
+</section>
+
+<section class="c-el" id="language-row" data-states="hover pressed focus selected busy done error" data-for="#langs .c-opt:nth-child(2)" aria-labelledby="h-language-row">
+  <h2 id="h-language-row" lang="en" dir="ltr">Language row (step, sheet)</h2>
+  <p class="c-acts"><span data-t="readIn">Read the news in</span><span class="c-st" id="lang-v" role="status"></span></p>
+  <div class="c-opts c-multi" id="langs" role="group" data-t-label="readIn"></div>
+  <p class="c-err" role="alert" id="lang-e"></p>
+  <p><button class="c-btn main press" type="button" id="lang-save" data-err="lang-e"><span class="c-lbl"><span class="cur" data-s="idle" data-t="save">Save</span><span data-s="busy" data-t="saving">Saving…</span></span><span class="c-seat"><b class="c-fill"></b></span></button></p>
+</section>
+
+<section class="c-el" id="explanation-actions" data-states="hover pressed focus selected busy done disabled error" data-for="#ex-on" aria-labelledby="h-explanation-actions">
+  <h2 id="h-explanation-actions" lang="en" dir="ltr">Explanation kinds and actions (Turn on, Send by email)</h2>
+  <h3 class="c-st" data-t="tStory">Get told when this story moves</h3>
+  <div id="ex-host"></div>
+  <p class="c-st" id="ex-said" role="status"></p>
+  <p class="c-note" lang="en" dir="ltr">Untick both kinds and Turn on is disabled: no fill, an ink-3 edge, its reason under it. The same body is the task sheet's.</p>
+</section>
+
+<section class="c-el" id="plan-row" data-states="hover pressed focus selected busy done disabled error" data-for="#plans .c-opt:nth-child(2)" aria-labelledby="h-plan-row">
+  <h2 id="h-plan-row" lang="en" dir="ltr">Plan row and action</h2>
+  <div class="c-opts c-grp" id="plans" role="radiogroup" aria-label="Plus"></div>
+  <p class="c-err" role="alert" id="pl-e"></p>
+  <p><button class="c-btn main press" type="button" id="pl-act" data-err="pl-e" data-err-k="declined" data-why="pl-why" aria-describedby="pl-why"><span class="c-lbl"><span class="cur" data-s="idle">Get Plus yearly</span><span data-s="busy" data-t="opening">Opening…</span><span data-s="soon" data-t="opensSoon">Opens soon</span></span><span class="c-seat"><b class="c-fill"></b></span></button></p>
+  <p class="c-why" id="pl-why" role="status" data-k="soonWhy"></p>
+  <p class="c-st" id="pl-ok" role="status"></p>
+</section>
+
+<section class="c-el" id="audio-player" data-states="hover pressed focus selected busy done error" data-for="#play" aria-labelledby="h-audio-player">
+  <h2 id="h-audio-player" lang="en" dir="ltr">Audio play, transport, Listen</h2>
+  <p><button class="c-btn out press" type="button" id="play" data-err="au-e" data-err-k="clipFail"><span class="c-lbl"><span class="cur" data-s="idle"><svg class="i i--s" data-i="play" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="play">Play</span></span><span data-s="busy"><svg class="i i--s" data-i="play" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="loadingE">Loading…</span></span><span data-s="on"><svg class="i i--s" data-i="pause" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="pause">Pause</span></span></span><span class="c-seat"><b class="c-fill"></b></span></button></p>
+  <p class="c-st" id="au-st" role="status"></p>
+  <p class="c-err" role="alert" id="au-e"></p>
+  <p class="c-note" lang="en" dir="ltr">The public data holds no clip, so none is named or played: the control's states only. Playing is the lit rim with Pause.</p>
+</section>
+
+<section class="c-el" id="icon-button" data-states="hover pressed focus done error" aria-labelledby="h-icon-button">
+  <h2 id="h-icon-button" lang="en" dir="ltr">Icon button</h2>
+  <p><button class="c-q ic press" id="iconBtn" type="button" data-t-aria="share" data-err-k="copyFailed" aria-describedby="err-icon" data-pin><svg class="i" data-i="share" viewBox="0 0 24 24" aria-hidden="true"></svg></button></p>
+  <p class="c-err" role="alert" id="err-icon"></p>
+  <p class="c-note" lang="en" dir="ltr">A 44 px target, its flood a disc. Done is the toast; a refused copy is said in place, never in a toast.</p>
+</section>
+
+<section class="c-el" id="tabs" data-states="hover pressed focus selected done" data-for="#tablist .c-tab:nth-child(2)" aria-labelledby="h-tabs">
+  <h2 id="h-tabs" lang="en" dir="ltr">Tabs / segmented control</h2>
+  <div class="c-tabs c-grp" role="tablist" id="tablist" aria-labelledby="h-tabs">
+    <button class="c-tab" role="tab" type="button" id="tab-summary" aria-selected="true" aria-controls="tabpanel" tabindex="0" data-tab="summary" data-t="summary">Summary</button>
+    <button class="c-tab" role="tab" type="button" id="tab-unfolded" aria-selected="false" aria-controls="tabpanel" tabindex="-1" data-tab="unfolded" data-t="howUnfolded">How it unfolded</button>
+    <button class="c-tab" role="tab" type="button" id="tab-who" aria-selected="false" aria-controls="tabpanel" tabindex="-1" data-tab="who" data-t="whoReported">Who reported it</button>
+    <span class="c-seat"></span>
+  </div>
+  <div class="c-tabpanel" role="tabpanel" id="tabpanel" aria-labelledby="tab-summary" tabindex="0"></div>
+</section>
+
+<section class="c-el wide" id="token-table" aria-labelledby="h-token-table">
+  <h2 id="h-token-table" lang="en" dir="ltr">Control × state → token</h2>
+  <p class="c-note" lang="en" dir="ltr">Generated from prototype-table.js, the one structure the pins and the self-checks read. A cell links to its pinned state; J is a state with nothing to draw, and why.</p>
+  <div class="c-tscroll" id="token-table-host" lang="en" dir="ltr" tabindex="0" aria-label="Control by state token table"></div>
 </section>
 
 </main>
@@ -227,6 +395,9 @@
 <script src="../directions/shared/data.js"></script>
 <script src="../directions/shared/lib.js"></script>
 <script src="../directions/shared/icons.js"></script>
+<script src="prototype-table.js"></script>
 <script src="prototype.js"></script>
+<script src="prototype-rows.js"></script>
+<script src="prototype-checks.js"></script>
 </body>
 </html>

@@ -97,16 +97,16 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 .c-q.t { padding: 0 var(--s-2); text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); }
 .c-q[aria-expanded="true"] { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); } /* the opener while its panel is open */
 /* hover: one flood; Following is excluded, its body stays clear in every state (decision 116) */
-:is(.c-btn.out:not([data-st="on"], [data-st="busyOff"]), .c-q:not([aria-expanded="true"]), .c-chip:not([aria-pressed="true"]), .c-dest:not([aria-current]), .c-opt:not([aria-checked="true"], [aria-current]), .c-tab:not([aria-selected="true"])):is(.hover-fine :hover, .is-hover) {
+:is(.c-btn.out:not([data-st="on"], [data-st="busyOff"], [aria-disabled="true"]:not([aria-busy])), .c-q:not([aria-expanded="true"]), .c-chip:not([aria-pressed="true"]), .c-dest:not([aria-current]), .c-opt:not([aria-checked="true"], [aria-current]), .c-tab:not([aria-selected="true"])):is(.hover-fine :hover, .is-hover) {
   background-color: color-mix(in oklab, var(--ink) var(--flood-hover), transparent); }
-.c-btn.main:is(.hover-fine :hover, .is-hover) { background-color: color-mix(in oklab, var(--ink) var(--main-hover), var(--ground)); }
+.c-btn.main:not([aria-disabled="true"]):is(.hover-fine :hover, .is-hover) { background-color: color-mix(in oklab, var(--ink) var(--main-hover), var(--ground)); }
 .c-q.t:is(.hover-fine :hover, .is-hover) { text-decoration-color: currentColor; }
 .c-chip:is(.hover-fine :hover, .is-hover) { color: var(--ink); }
 .c-dest:is(.hover-fine :hover, .is-hover) { color: var(--on-glass); }
 /* hover on Following: the rim's weakest arc to full strength (the unmixed rim colour) */
 .c-btn.out[data-st="on"]:is(.hover-fine :hover, .is-hover) > .c-seat { --rim-lo: var(--TODO-rim-hover); }
 /* press: a tone a step past the hover, painted on pointer-down (hover and press are two tones) */
-:is(.c-btn.out:not([data-st="on"], [data-st="busyOff"]), .c-q):is(:active, [data-pressed], .is-pressed) { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
+:is(.c-btn.out:not([data-st="on"], [data-st="busyOff"]), .c-q):not([aria-disabled="true"]:not([aria-busy])):is(:active, [data-pressed], .is-pressed) { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
 .c-btn.main:is(:active, [data-pressed], .is-pressed):not([aria-disabled="true"]) { background-color: color-mix(in oklab, var(--ink) var(--main-press), var(--ground)); }
 
 /* ---------- Glass. The STATIC form is the default and is opaque: glass-solid, hairline rim, inset top light, the
@@ -115,15 +115,15 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
   box-shadow: inset 0 1px 0 var(--glass-top), var(--drop); color: var(--on-glass); --sbg: var(--glass-solid); --halo: var(--glass-solid); }
 .c-surf { --gfill: var(--surface-glass); }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  html:is([data-glass="full"], [data-glass="lean"]):not(.held) .c-band,
-  html[data-glass="full"]:not(.modal-open):not(.pop-open) .c-toast:not(:empty),
-  html[data-glass="full"]:not(.modal-open) dialog.c-pop[open] {
+  html:is([data-glass="full"], [data-glass="lean"]):not(.held, .cap-band) .c-band,
+  html[data-glass="full"]:not(.modal-open, .pop-open, .cap-toast) .c-toast:not(:empty),
+  html[data-glass="full"]:not(.modal-open, .cap-pop) dialog.c-pop[open] {
     background: linear-gradient(180deg, var(--glass-sheen), transparent 50%), var(--gfill, var(--glass)); -webkit-backdrop-filter: var(--bf); backdrop-filter: var(--bf); }
   /* the lip: the modal, so live in full and lean; graded to the opaque body (decision 125) */
-  html:is([data-glass="full"], [data-glass="lean"]) .c-lip {
+  html:is([data-glass="full"], [data-glass="lean"]):not(.cap-lip) .c-lip {
     background: linear-gradient(180deg, var(--lip-top), var(--surface-glass) var(--lip-stop), var(--raised-2)); -webkit-backdrop-filter: var(--bf); backdrop-filter: var(--bf); }
   @media (min-width: 1024px) {
-    html:is([data-glass="full"], [data-glass="lean"]):not(.held) .c-mast { background: linear-gradient(180deg, var(--glass-sheen), transparent 50%), var(--glass); -webkit-backdrop-filter: var(--bf); backdrop-filter: var(--bf); }
+    html:is([data-glass="full"], [data-glass="lean"]):not(.held, .cap-mast) .c-mast { background: linear-gradient(180deg, var(--glass-sheen), transparent 50%), var(--glass); -webkit-backdrop-filter: var(--bf); backdrop-filter: var(--bf); }
   }
 }
 /* reader settings sit above every tier: 0 layers */
@@ -159,7 +159,7 @@ html[data-under="black"] .c-under { display: block; background: #000; } html[dat
 .c-slot:empty { display: none; }
 
 /* ---------- Destinations: current = the ink seat, no hue ---------- */
-.c-dests { display: flex; gap: var(--s-1); }
+.c-dests { display: flex; gap: var(--s-1); } .c-dest[hidden] { display: none; }
 .c-dest { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; min-width: var(--target);
   flex: 1; padding: var(--s-1); border-radius: var(--r-seat); color: var(--on-glass-2); font-size: var(--fs-1); line-height: 1.3; white-space: nowrap; }
 .c-dest[aria-current="page"] { color: var(--on-glass); font-weight: var(--w-strong); }
@@ -199,7 +199,7 @@ html[data-under="black"] .c-under { display: block; background: #000; } html[dat
 
 /* ---------- The band (<1024): ONE glass plate, lens bar row + five destinations row, hairline between ---------- */
 .c-band { position: fixed; z-index: 6; inset-inline: 12px; bottom: max(12px, env(safe-area-inset-bottom)); margin-inline: auto; max-width: 30rem;
-  display: grid; gap: var(--s-1); padding: var(--bar-pad); border-radius: var(--r-bar); }
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-1); padding: var(--bar-pad); border-radius: var(--r-bar); } /* the column never grows past the band: a lens track that does not fit overflows, and fitBar() turns it compact */
 .c-band .c-dest:is(:focus-visible, .is-focus) { outline-offset: -2px; box-shadow: inset 0 0 0 1px var(--halo); }
 .c-band .c-dests { border-top: var(--hairline) solid var(--glass-rim); padding-top: var(--s-1); }
 
@@ -271,7 +271,6 @@ main { padding: var(--s-6) var(--gutter) calc(var(--band-h, 0px) + var(--s-9)); 
 .c-fld :is(input, select):focus-visible { outline: none; box-shadow: none; }
 .c-fld:is(:has(:is(input, select):focus-visible), .is-focus) { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-field);
   box-shadow: inset 0 0 0 var(--rule) var(--ink), 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--halo); }
-.c-fld:has(input[aria-invalid="true"]) { box-shadow: inset 0 0 0 var(--rule) var(--ink); }
 .c-fld input { flex: 1; width: 0; min-width: 0; min-height: var(--target); border: 0; background: none; outline: none; font-size: var(--fs-3); appearance: none; -webkit-appearance: none; }
 [dir="rtl"] .c-fld input[type="email"] { text-align: end; }
 .c-fld input::placeholder { color: var(--ink-3); }
@@ -285,17 +284,17 @@ main { padding: var(--s-6) var(--gutter) calc(var(--band-h, 0px) + var(--s-9)); 
 .c-sw { position: relative; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--target); }
 .c-trk { position: relative; isolation: isolate; display: block; width: 4rem; height: 2rem; border-radius: 1rem; box-shadow: inset 0 0 0 var(--outline) var(--ink-3);
   transition: box-shadow var(--t-fade) var(--ease-out), background-color var(--t-fade) var(--ease-out); }
-.c-sw[aria-checked="true"] .c-trk { background: color-mix(in oklab, var(--ink) var(--flood-hover), transparent); box-shadow: inset 0 0 0 var(--rule) var(--ink); }
+.c-sw:is([aria-checked="true"], .on) .c-trk { background: color-mix(in oklab, var(--ink) var(--flood-hover), transparent); box-shadow: inset 0 0 0 var(--rule) var(--ink); }
 .c-sw:is(.hover-fine :hover, .is-hover) .c-trk { box-shadow: inset 0 0 0 var(--outline) var(--ink); }
-.c-sw[aria-checked="true"]:is(.hover-fine :hover, .is-hover) .c-trk { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); box-shadow: inset 0 0 0 var(--rule) var(--ink); }
+.c-sw:is([aria-checked="true"], .on):is(.hover-fine :hover, .is-hover) .c-trk { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); box-shadow: inset 0 0 0 var(--rule) var(--ink); }
 .c-trk .w { position: absolute; top: 50%; translate: 0 -50%; font: var(--w-strong) var(--fs-1)/1 var(--f-text); color: var(--ink); }
 .c-trk .w.on { inset-inline-start: 0.625rem; } .c-trk .w.off { inset-inline-end: 0.625rem; color: var(--ink-2); }
-.c-sw[aria-checked="true"] .w.off, .c-sw[aria-checked="false"] .w.on { visibility: hidden; }
+.c-sw:is([aria-checked="true"], .on) .w.off, .c-sw:not([aria-checked="true"], .on) .w.on { visibility: hidden; }
 .c-trk .c-seat { top: 0.25rem; left: 0.25rem; width: 1.5rem; height: 1.5rem; border-radius: 0.75rem; opacity: 1; scale: 1; z-index: 0;
   transition: translate var(--t-seat) var(--ease-seat), scale var(--t-squash) var(--ease-out); }
 .c-trk .c-seat::before { left: 5px; top: 5px; width: 5px; }
-.c-sw[aria-checked="true"] .c-trk .c-seat { translate: 2rem 0; }
-.c-trk .c-seat:dir(rtl) { left: auto; right: 0.25rem; } .c-sw[aria-checked="true"] .c-trk .c-seat:dir(rtl) { translate: -2rem 0; }
+.c-sw:is([aria-checked="true"], .on) .c-trk .c-seat { translate: 2rem 0; }
+.c-trk .c-seat:dir(rtl) { left: auto; right: 0.25rem; } .c-sw:is([aria-checked="true"], .on) .c-trk .c-seat:dir(rtl) { translate: -2rem 0; }
 .c-sw:is(:active, [data-pressed], .is-pressed) .c-trk .c-seat { scale: var(--knob-squash); }
 
 /* ---------- Sheet (<1024) and dialog (>=1024): a glass LIP (grabber, title, close) over an opaque body. The dialog
@@ -384,6 +383,94 @@ dialog.c-pop.now { transition: none; } /* opened by keyboard: instant */
 @media (min-width: 1024px) and (max-width: 1279px) { :root { --gutter: var(--margin-m); --lk-w: 5.75rem; } .c-mast { gap: var(--s-4); } .c-mast .c-dest { padding: 0 var(--s-3); } }
 @media (max-width: 374px) { :root { --lk-w: 5rem; } }
 
+
+/* ---------- Part 2: disabled, error, and the rows past part 1, from the same families ---------- */
+/* disabled: only a button (DESIGN.md Numbers), aria-disabled and still focusable: the fill goes, an --ink-3 edge (>= 3:1),
+   the word in --ink-2 (>= 4.5:1), no press, and its reason in words in the line under it. A busy button keeps its fill */
+.c-btn[aria-disabled="true"]:not([aria-busy]) { background: none; color: var(--ink-2); box-shadow: inset 0 0 0 var(--outline) var(--ink-3); cursor: not-allowed; }
+.c-btn[aria-disabled="true"]:not([aria-busy]) > .c-seat { opacity: 0; }
+.c-why { font-size: var(--fs-1); color: var(--ink-2); }
+.c-why:empty { position: absolute; } /* in the tree from the start, out of the layout until it speaks (dialog.md) */
+/* error: what happened and what to do, in words, in ink, after the info icon; never hue alone */
+.c-err, .c-help[role="alert"] { font-weight: var(--w-mid); }
+.c-err .i, .c-help .i { flex: none; } .c-help[role="alert"] { display: flex; gap: var(--s-2); align-items: center; color: var(--ink); }
+.c-err b { font-weight: var(--w-strong); }
+.c-err:has(> b) { display: grid; grid-template-columns: auto 1fr; column-gap: var(--s-2); } .c-err > b ~ span { grid-column: 2; } /* titled error: icon | title, then the sentence under the title */
+/* the busy ring on seats that rest unlit (outlined verbs, quiet text, the compact bar): it shows only while it runs */
+:is(.c-btn.out, .c-q, .c-lk1) > .c-seat:is([data-busy], [data-done]) { opacity: 1; scale: 1; }
+:is(.c-q, .c-lk1) > .c-seat { inset: 0; width: auto; height: auto; border-radius: inherit; background: none; box-shadow: none; }
+:is(.c-q, .c-lk1) > .c-seat::after, :is(.c-q, .c-lk1) > .c-seat::before { display: none; }
+.c-el.is-focus, .c-el.is-done { outline: none; box-shadow: none; } /* a block that is its own pin target never takes the ring */
+.c-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.c-skel { display: grid; gap: var(--s-5); padding-block: var(--s-4); }
+.c-skel > span { display: grid; } .c-skel .skel:nth-child(1) { width: 92%; height: 1.4em; } .c-skel .skel:nth-child(2) { width: 64%; height: 1.4em; margin-top: 6px; } .c-skel .skel:nth-child(3) { width: 40%; margin-top: 12px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* the skip link: shown for its pins as it is on focus */
+.skip:is(.is-hover, .is-pressed, .is-focus) { transform: none; }
+.skip { text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); border-radius: var(--r-ring); --halo: var(--raised-2); }
+.skip:is(.hover-fine :hover, .is-hover) { text-decoration-color: currentColor; }
+.skip:is(:active, [data-pressed], .is-pressed) { background: color-mix(in oklab, var(--ink) var(--flood-press), var(--raised-2)); }
+
+/* the compact lens bar (README decision 1): one full-width control, the chosen shape and name, a chevron; no drop */
+.c-bar[data-compact] .c-track { display: none; }
+.c-lk1 { display: none; position: relative; isolation: isolate; align-items: center; gap: var(--lk-gap); width: 100%; min-height: var(--lk-h); padding: 0 var(--s-3) 0 11px;
+  border-radius: var(--r-seat); color: var(--on-glass); font: var(--w-strong) var(--fs-2)/1.2 var(--f-text); text-align: start; }
+.c-bar[data-compact] .c-lk1, .c-lk1.solo { display: flex; }
+.c-lk1.solo { color: var(--ink); max-width: 24rem; box-shadow: inset 0 0 0 var(--outline) var(--ink-3); --sbg: var(--ground); }
+.c-lk1-l { display: inline-flex; align-items: center; gap: var(--lk-gap); min-width: 0; overflow-wrap: anywhere; }
+.c-lk1-l b, .c-lk1-l span { color: var(--lo); } .c-lk1[data-lens="reader"] .c-lk1-l span { color: inherit; }
+.c-lk1 > .i { margin-inline-start: auto; flex: none; }
+.c-lk1:not([aria-expanded="true"]):is(.hover-fine :hover, .is-hover) { background-color: color-mix(in oklab, var(--ink) var(--flood-hover), transparent); }
+.c-lk1:is(:active, [data-pressed], .is-pressed, [aria-expanded="true"]) { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
+.c-lk1 .c-fill { --fc: var(--lr, var(--ink)); }
+
+/* rows that are links (lead, report, timeline, result, settings): the story row's family */
+.c-lead .c-ed { font-size: var(--fs-6); }
+.c-row:has(.c-open[aria-current]) { background: color-mix(in oklab, var(--ink) var(--flood-hover), transparent); box-shadow: inset 0 0 0 var(--rule) var(--ink); } /* the selected result (search pane) */
+.c-row :is(a.c-open) { color: inherit; text-decoration: none; }
+.c-rep2 .o { display: flex; flex-wrap: wrap; gap: 0 var(--s-2); align-items: baseline; font-size: var(--fs-1); color: var(--ink-2); }
+.c-rep2 .o .mono { margin-inline-start: auto; }
+.c-rep2 h3 { font-size: var(--fs-3); }
+.c-tl { list-style: none; padding: 0; margin: 0; }
+.c-foot2 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); padding-top: var(--s-4); border-top: var(--hairline) solid var(--hair); }
+.c-foot2 .mono { color: var(--ink-2); font-size: var(--fs-1); }
+.c-set { position: relative; display: flex; align-items: center; gap: var(--s-3); min-height: var(--target); padding: var(--s-3) var(--s-2); margin-inline: calc(-1 * var(--s-2)); border-top: var(--hairline) solid var(--hair); border-radius: var(--r-record); color: var(--ink); }
+.c-set .n { font-weight: var(--w-mid); } .c-set .v { margin-inline-start: auto; } .c-set .i:dir(rtl) { scale: -1 1; }
+.c-set:is(.hover-fine :hover, .is-hover) { background: color-mix(in oklab, var(--ink) var(--flood-hover), transparent); }
+.c-set:is(.hover-fine :hover, .is-hover) .n { text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); }
+.c-set:is(:active, [data-pressed], .is-pressed) { background: color-mix(in oklab, var(--ink) var(--flood-row), transparent); }
+:is(.c-cor, .c-lnk) { position: relative; display: inline-flex; align-items: center; min-height: var(--target); padding-inline: var(--s-2); border-radius: var(--r-control); color: var(--ink);
+  text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); }
+:is(.c-cor, .c-lnk):is(.hover-fine :hover, .is-hover) { text-decoration-color: currentColor; }
+:is(.c-cor, .c-lnk):not([aria-current]):is(:active, [data-pressed], .is-pressed) { background: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
+.c-links { display: flex; flex-wrap: wrap; gap: var(--s-1); font-size: var(--fs-1); }
+.c-lnk[aria-current="page"] { font-weight: var(--w-strong); text-decoration: none; }
+.c-meta .c-q.t:is(.hover-fine :hover, .is-hover) { color: var(--ink); }
+/* multiple choice rows: each chosen row lights its own seat, with the check */
+.c-multi .c-opt > .c-seat { inset: 0; width: auto; height: auto; }
+.c-multi .c-opt[aria-checked="true"] > .c-seat { opacity: 1; scale: 1; }
+.c-opt { isolation: isolate; color: var(--ink); }
+.c-opt:not([aria-checked="true"], [aria-current]):is(.hover-fine :hover, .is-hover) { background-color: color-mix(in oklab, var(--ink) var(--flood-hover), transparent); }
+.c-opt[aria-disabled="true"] { cursor: progress; }
+/* the select: a field holding the native select, its time zone beside it */
+.c-sel { min-height: var(--target); padding-inline: var(--s-3); }
+.c-sel select { min-height: var(--target); border: 0; background: none; font-size: var(--fs-3); }
+.c-sel:is(:active, [data-pressed], .is-pressed) { background: color-mix(in oklab, var(--ink) var(--flood-press), var(--raised)); }
+/* plans: name and price on one line, its line under it; the price at 600 on the chosen row */
+.c-pl { display: grid; gap: 2px; flex: 1; min-width: 0; } .c-pl .n { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s-3); }
+.c-opt[aria-checked="true"] .c-pl .pr { font-weight: var(--w-strong); }
+/* the token table: generated from prototype-table.js; it scrolls inside its own box, never the page */
+.c-tscroll { overflow-x: auto; max-width: 100%; }
+.c-ttab { border-collapse: collapse; font-size: var(--fs-1); line-height: 1.4; min-width: 72rem; }
+.c-ttab :is(th, td) { border: var(--hairline) solid var(--hair); padding: var(--s-1) var(--s-2); text-align: start; vertical-align: top; }
+.c-ttab thead th { background: var(--raised); font-weight: var(--w-strong); }
+.c-ttab tbody th { font-weight: var(--w-mid); max-width: 14rem; }
+.c-ttab td.j { color: var(--ink-2); } .c-ttab a { color: inherit; text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); }
+.c-js { display: flex; flex-wrap: wrap; gap: 0 var(--s-3); font-size: var(--fs-1); color: var(--ink-2); }
+.c-js b { color: var(--ink); font-weight: var(--w-mid); }
+.c-check { display: grid; gap: 2px; font-size: var(--fs-1); color: var(--ink-2); }
+.c-check [data-ok="false"] { color: var(--ink); font-weight: var(--w-strong); }
+
 /* forced colours: system colours, no shadow or gradient, the seat becomes a 2 px Highlight outline, 0 layers */
 @media (forced-colors: active) {
   .c-seat { background: none; box-shadow: none; outline: 2px solid Highlight; } .c-seat::after, .c-seat::before { display: none; }
@@ -391,7 +478,7 @@ dialog.c-pop.now { transition: none; } /* opened by keyboard: instant */
   .c-pane .pb { stroke: CanvasText; fill: none; }
   :focus-visible, .is-focus { outline: 2px solid CanvasText; }
   :is(.c-chip, .c-btn.out, .c-fld, .c-trk) { outline: 1px solid CanvasText; outline-offset: -1px; }
-  .c-sw[aria-checked="true"] .c-trk { outline-width: 2px; outline-offset: -2px; }
+  .c-sw:is([aria-checked="true"], .on) .c-trk { outline-width: 2px; outline-offset: -2px; }
   .c-btn.main { outline: 1px solid ButtonText; }
   :is(.c-fld, .c-btn.main) > .c-seat { outline: none; } /* these seats only hold the busy ring; Highlight stays for seats that mark a state */
   .c-trk .c-seat { outline-color: CanvasText; }

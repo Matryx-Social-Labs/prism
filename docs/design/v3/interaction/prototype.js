@@ -1,7 +1,7 @@
 /* Prism v3 · direction D · the interaction prototype's engine (T-082-i-2b). Strings, records and icons come from
    ../directions/shared/{lib,data,icons}.js (window.P, DATA, ICONS); every duration is read from a token (ms('--t-…')).
-   Part 2 adds the remaining states.md rows: a block in prototype.html (id, h2, data-states, data-for) and, where a state
-   needs more than the generic painter, an entry in PIN_EL. */
+   Rows: prototype-table.js holds the control × state → token table (ELEMENTS and STATES are its keys); prototype-rows.js
+   wires the rows past part 1 through window.PRISM_KIT; prototype-checks.js prints the table and the self-checks. */
 'use strict';
 { // one block: the shared scripts declare globals (icons.js's root), this file declares none
 
@@ -9,13 +9,13 @@
    numbers are the advisor's code (§2), not tokens ---- */
 const NET_MS = 700;
 const PROBE_MS = 1000, PROBE_FRAME_MS = 24;
-/* every states.md row, in its order: the ?pin= element ids */
-const ELEMENTS = ['main-button', 'outlined-button', 'quiet-icon-control', 'share-quiet', 'quiet-text-control', 'follow', 'follow-panel', 'anchored-panel',
-  'chip', 'more-chip', 'destination-phone', 'destination-desktop', 'rail-item', 'skip-link', 'lens-segment', 'lens-bar-compact', 'sheet', 'sheet-close',
-  'sheet-choice-row', 'task-dialog', 'toast', 'text-field', 'select', 'switch', 'gated-switch', 'choice-row', 'search-field', 'search-result-row', 'story-row',
-  'lead-headline', 'edition-row', 'coverage-count', 'report-row', 'timeline-item', 'corrected-link', 'link', 'settings-row', 'settings-change', 'language-row',
-  'explanation-actions', 'plan-row', 'audio-player', 'icon-button', 'tabs'];
-const STATES = ['hover', 'pressed', 'focus', 'selected', 'busy', 'done', 'arrive', 'leave', 'disabled', 'error'];
+/* every states.md row, in its order (the ?pin= element ids), and the ten states: the token table's keys */
+const TABLE = window.PROTO_TABLE.rows, ELEMENTS = Object.keys(TABLE), STATES = window.PROTO_TABLE.COLS;
+const drawn = id => STATES.filter(st => TABLE[id] && !String(TABLE[id][st]).startsWith('J:')); // the states a block draws
+/* the icons the shared set lacks, copied from packages/icons/src/icons.ts (play and pause are filled there) */
+const IC = { ...ICONS, info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r="1" fill="currentColor" stroke="none"/>',
+  play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>', pause: '<path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor" stroke="none"/>',
+  'chevron-right': '<path d="m9 18 6-6-6-6"/>' };
 const SUBJ = ['politics', 'business', 'sports', 'tech', 'health', 'entertainment', 'education', 'civic'], SHOWN = 3;
 const LENSES = [['reader', 'Reader', 'what happened, and why it matters'], ['cyber', 'Cyber', "who's exposed by this, and what to fix first"], ['markets', 'Markets', 'what the reports say it means for listed companies']];
 const DESTS = ['today', 'stories', 'search', 'following', 'you'], DEST_T = { today: 'navToday', stories: 'navStories', search: 'navSearch', following: 'navFollowing', you: 'navYou' };
@@ -60,7 +60,7 @@ function h(tag, a = {}, ...kids) {
   for (const c of kids) if (c != null) el.append(c);
   return el;
 }
-function icon(n, small) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'i' + (small ? ' i--s' : '')); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = ICONS[n]; return s; }
+function icon(n, small) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'i' + (small ? ' i--s' : '')); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = IC[n]; return s; }
 function pane(slug) { const src = $(`#bar .c-lk[data-l="${slug}"] .c-pane`); return src ? src.cloneNode(true) : null; }
 const seatEl = () => h('span', { class: 'c-seat' }, h('b', { class: 'c-fill' }));
 const timeOf = iso => P.time(iso, DATA.pulledAt, S.script);
@@ -98,7 +98,26 @@ function busy(seat, on) { if (!seat) return; if (on) seat.removeAttribute('data-
 async function done(seat) { if (!seat) return; seat.removeAttribute('data-busy'); seat.setAttribute('data-done', ''); await wait(ms('--t-fade') + ms('--t-hold') / 3); seat.removeAttribute('data-done'); }
 /* the simulated network; the fail switch makes the next call fail, then turns itself off */
 async function net() { await wait(NET_MS); if (S.fail) { setFail(false); throw new Error('simulated'); } }
-function alertLine(el, k) { if (!el) return; el.textContent = ''; requestAnimationFrame(() => put(el, k)); }
+/* an error says what happened and what to do in words, with the info icon, in ink: never hue alone */
+function say(el, k, v) { if (!el) return el; put(el, k, v).prepend(icon('info', true)); return el; }
+function alertLine(el, k) { if (!el) return; el.textContent = ''; requestAnimationFrame(() => say(el, k)); }
+/* disabled: only a button, aria-disabled (still focusable), its reason in words in the line it is described by */
+function disable(b, on) { const why = document.getElementById(b.dataset.why || ''); if (on) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); if (why) on ? put(why, why.dataset.k) : (why.textContent = ''); }
+/* an action that goes out (Try again, Turn on, Older developments, Sign out, Get Plus, Play): its words swap in one cell
+   (.c-lbl > [data-s]), the seat's ring runs while busy and closes on done, a failure says so in its alert (data-err) */
+function actPaint(b, st, pinned) {
+  const has = $(`.c-lbl > [data-s="${st}"]`, b) ? st : 'idle', s = seatOf(b);
+  $$('.c-lbl > [data-s]', b).forEach(x => x.classList.toggle('cur', x.dataset.s === has));
+  if (st === 'busy') { b.setAttribute('aria-busy', 'true'); b.setAttribute('aria-disabled', 'true'); } else { b.removeAttribute('aria-busy'); b.removeAttribute('aria-disabled'); }
+  busy(s, st === 'busy'); if (st === 'done') pinned ? s && s.setAttribute('data-done', '') : done(s);
+  const err = document.getElementById(b.dataset.err || ''); if (err) st === 'error' ? say(err, b.dataset.errK || 'notSaved') : (err.textContent = '');
+}
+async function act(b, result, after) { // result runs on success; after (optional) once the done hold ends
+  if (b.getAttribute('aria-disabled') === 'true') return;
+  actPaint(b, 'busy');
+  try { await net(); actPaint(b, 'done'); if (result) result(); await wait(ms('--t-hold')); if (b.getAttribute('aria-busy') !== 'true') { actPaint(b, 'idle'); if (after) after(); } }
+  catch { actPaint(b, 'error'); }
+}
 
 /* ---- press: answered on pointer-down, held at least --t-press-min so a quick tap still shows it ---- */
 document.addEventListener('pointerdown', e => {
@@ -110,18 +129,32 @@ document.addEventListener('pointerdown', e => {
 });
 
 /* ---- the blur budget, read from the page: every visible surface whose computed backdrop-filter is live ---- */
-function countBlur() {
-  const vw = innerWidth, vh = innerHeight; let n = 0, area = 0;
-  $$('.c-gl, .c-lip, .c-mast').forEach(el => {
+/* the caps (decision 120): live layers 2 (<1024) / 3 (>=1024) in full, 1 in lean; live area <= 25%; no one surface > 15%.
+   A surface that would break one is drawn static (html.cap-<key>), the lowest priority first: toast, popover, band or
+   masthead, the modal lip last. Measured with every cap lifted, in one task, so nothing paints in between */
+const CAP_AREA = 25, CAP_ONE = 15, CAP_KEYS = [['c-lip', 'lip'], ['c-band', 'band'], ['c-mast', 'mast'], ['c-pop', 'pop'], ['c-toast', 'toast']]; // in priority order
+const capLayers = () => ({ full: wide.matches ? 3 : 2, lean: 1, solid: 0 })[S.glass] ?? 0;
+function liveSurfaces(vw, vh) {
+  return $$('.c-gl, .c-lip, .c-mast').map(el => {
     const cs = getComputedStyle(el), bf = cs.backdropFilter || cs.webkitBackdropFilter;
-    if (!bf || bf === 'none' || cs.display === 'none' || cs.visibility === 'hidden' || el.closest('dialog:not([open])')) return;
+    if (!bf || bf === 'none' || cs.display === 'none' || cs.visibility === 'hidden' || el.closest('dialog:not([open])')) return null;
     const r = el.getBoundingClientRect(), w = Math.min(vw, r.right) - Math.max(0, r.left), ht = Math.min(vh, r.bottom) - Math.max(0, r.top);
-    if (w <= 0 || ht <= 0) return; n++; area += w * ht;
-  });
-  const pct = Math.round(area / (vw * vh) * 1000) / 10;
+    const key = CAP_KEYS.find(([c]) => el.classList.contains(c)); return w > 0 && ht > 0 && key ? { key: key[1], pri: CAP_KEYS.indexOf(key), pct: w * ht / (vw * vh) * 100 } : null;
+  }).filter(Boolean);
+}
+function countBlur() {
+  const vw = innerWidth, vh = innerHeight;
+  root.classList.remove(...CAP_KEYS.map(k => 'cap-' + k[1]));
+  let live = liveSurfaces(vw, vh).filter(x => { if (x.pct <= CAP_ONE) return true; root.classList.add('cap-' + x.key); return false; });
+  live.sort((a, b) => a.pri - b.pri);
+  while (live.length > capLayers() || live.reduce((a, x) => a + x.pct, 0) > CAP_AREA) root.classList.add('cap-' + live.pop().key);
+  const n = live.length, one = Math.max(0, ...live.map(x => x.pct)), pct = Math.round(live.reduce((a, x) => a + x.pct, 0) * 10) / 10;
+  root.dataset.one = Math.round(one * 10) / 10;
   $('#readout').replaceChildren('Blurred layers: ', h('b', { text: String(n) }), ' · ' + pct + '% of the screen');
   root.dataset.layers = n; root.dataset.area = pct;
+  blurHooks.forEach(f => f());
 }
+const blurHooks = []; // self-check (e) reads every count
 let rcFrame = 0, rcTimers = [];
 function recount() { // one count next frame, one mid-arrival, one after the longest arrival or exit
   cancelAnimationFrame(rcFrame); rcTimers.forEach(clearTimeout);
@@ -210,7 +243,7 @@ $('#dests').addEventListener('click', e => { const a = e.target.closest('.c-dest
 async function go(id, viaMenu) {
   if (id === S.dest) return;
   const nav = $('#dests'), s = seatOf(nav.firstElementChild);
-  S.dest = id; $$('.c-dest', nav).forEach(a => a.toggleAttribute('aria-current', false)); const a = $(`.c-dest[data-d="${id}"]`, nav); a.setAttribute('aria-current', 'page');
+  S.dest = id; $$('.c-dest', nav).forEach(a => a.toggleAttribute('aria-current', false)); const a = $(`.c-dest[data-d="${id}"]`, nav); a.setAttribute('aria-current', 'page'); fitDests();
   seatTo(nav, a, viaMenu); busy(s, true); nav.setAttribute('aria-busy', 'true');
   await wait(NET_MS); // the next page loads; navigation's own failure is the page's (states.md: J)
   if (S.dest !== id) return;
@@ -218,14 +251,39 @@ async function go(id, viaMenu) {
 }
 function printDest() { const p = $('#dest-panel'); p.dataset.t = DEST_T[S.dest]; put(p, p.dataset.t); p.classList.remove('c-print'); p.getBoundingClientRect(); p.classList.add('c-print'); }
 
+/* ---- the compact form, by fit (README decision 1): where the segments do not fit the bar (200% text, a long script),
+   one control the bar's full width, the chosen lens's shape and name, a chevron; it opens the sheet of lenses ---- */
+function fitBar() {
+  const bar = $('#bar'), tr = $('#bar .c-track');
+  delete bar.dataset.compact; if (tr.scrollWidth > tr.clientWidth + 1) bar.dataset.compact = '';
+  paintOne(); fitDests(); replaceAll(); recount(); // re-seat: the segments moved
+}
+/* navigation.md: a destination that does not fit moves behind Menu (whose sheet holds all five); the current one stays,
+   and any that fits is shown, so a short word later in the row is not hidden behind a long one */
+function fitDests() {
+  const nav = $('#dests'), ds = $$('.c-dest', nav); ds.forEach(d => { d.hidden = false; });
+  const tight = () => nav.scrollWidth > nav.clientWidth + 1 || ds.some(d => !d.hidden && d.scrollWidth > d.clientWidth + 1); // a word wider than its slot counts
+  for (let i = ds.length - 1; i >= 0 && tight(); i--) if (!ds[i].hasAttribute('aria-current')) ds[i].hidden = true;
+  ds.filter(d => d.hidden).forEach(d => { d.hidden = false; if (tight()) d.hidden = true; });
+}
+new ResizeObserver(() => requestAnimationFrame(fitBar)).observe($('#bar'));
+function paintOne() { $$('.c-lk1').forEach(b => { const l = LENSES.find(x => x[0] === S.lens); b.querySelector('.c-lk1-l').replaceChildren(...[pane(l[0]), h('span', { text: l[1] })].filter(Boolean)); b.dataset.lens = l[0]; b.setAttribute('aria-label', t('lens').s + ': ' + l[1]); }); }
+function lensSheet(from) {
+  openSheet(t('lens').s, [choiceRowsAt(LENSES.map(l => [l[0], l[1]]), t('lens').s, S.lens, v => { chooseLens(v); })], from);
+}
+function choiceRowsAt(items, label, chosen, pick) { const g = choiceRows(items, label, chosen, pick); $$('.c-opt', g).forEach(b => { b.lang = 'en'; b.dir = 'ltr'; }); return g; }
+document.addEventListener('click', e => { const b = e.target.closest('.c-lk1'); if (b) lensSheet(b); });
+
 /* ---- the lens bar: one radio group, one Tab stop, arrows move and choose (instant); a choice is busy in the drop ---- */
 let lensReq = 0, lensOk = S.lens; // the newest request owns the bar; a failure goes back to the last lens that saved
-function setLens(sl) { const tr = $('#bar .c-track'); S.lens = sl; $('#bar').dataset.lens = sl; $$('.c-lk', tr).forEach(b => { const on = b.dataset.l === sl; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; }); seatTo(tr, $(`.c-lk[data-l="${sl}"]`, tr)); }
+function setLens(sl) { const tr = $('#bar .c-track'); S.lens = sl; $('#bar').dataset.lens = sl; $$('.c-lk', tr).forEach(b => { const on = b.dataset.l === sl; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; }); seatTo(tr, $(`.c-lk[data-l="${sl}"]`, tr)); paintOne(); }
 async function chooseLens(slug) {
   const tr = $('#bar .c-track'); if (slug === S.lens) return; const req = ++lensReq;
-  setLens(slug); const s = seatOf(tr.firstElementChild); busy(s, true); tr.setAttribute('aria-busy', 'true'); $('#err-lens').textContent = '';
-  try { await net(); lensOk = slug; if (req !== lensReq) return; tr.removeAttribute('aria-busy'); done(s); scope(); }
-  catch { if (req !== lensReq) return; tr.removeAttribute('aria-busy'); busy(s, false); setLens(lensOk); alertLine($('#err-lens'), 'notSaved'); }
+  setLens(slug); const s = seatOf(tr.firstElementChild), ones = $$('.c-lk1'); busy(s, true); tr.setAttribute('aria-busy', 'true'); $('#err-lens').textContent = '';
+  ones.forEach(b => { b.setAttribute('aria-busy', 'true'); busy(seatOf(b), true); });
+  const settle = () => ones.forEach(b => b.removeAttribute('aria-busy'));
+  try { await net(); lensOk = slug; if (req !== lensReq) return; tr.removeAttribute('aria-busy'); settle(); done(s); ones.forEach(b => done(seatOf(b))); scope(); }
+  catch { if (req !== lensReq) return; tr.removeAttribute('aria-busy'); settle(); busy(s, false); ones.forEach(b => busy(seatOf(b), false)); setLens(lensOk); alertLine($('#err-lens'), 'notSaved'); }
 }
 $('#bar').addEventListener('click', e => { const b = e.target.closest('.c-lk'); if (b) chooseLens(b.dataset.l); });
 function arrowStep(e, n, i) { // arrows in reading order (mirrored right to left), Home, End; returns the new index or null
@@ -271,7 +329,7 @@ function choiceRows(items, label, chosen, pick) { // a radio group of rows; the 
   opts.append(seatEl()); return opts;
 }
 function moreSheet(rest, from) {
-  openPop(t('filter').s, [choiceRows(rest.map(s => [s, t('subject_' + s).s]), t('subjects').s, S.subj, s => { pickSubj(s, true); $('#chips .c-chip[aria-pressed="true"]').focus(); })], from);
+  openPop(t('filter').s, [choiceRows(rest.map(s => [s, t('subject_' + s).s]), t('subjects').s, S.subj, s => { pickSubj(s, true); $('#chips .c-chip.more').focus(); })], from);
 }
 
 /* ---- tabs (new in D): text and one travelling seat; arrows move and choose; done = the panel prints ---- */
@@ -366,6 +424,8 @@ $$('main .c-sw').forEach(b => { S[b.dataset.key] = b.getAttribute('aria-checked'
 const qIn = $('#q'), qClr = $('#q-clear'), qHelp = $('#q-h'), qOut = $('#q-out'), qForm = $('#searchForm');
 qIn.oninput = () => { qClr.hidden = !qIn.value; };
 qClr.onclick = () => { qIn.value = ''; qClr.hidden = true; qOut.replaceChildren(); qHelp.textContent = ''; qIn.focus(); };
+/* the skeleton (skeleton.md): rows of three .skel blocks, the region aria-busy, nothing inside announced */
+function skelRows(n) { return h('div', { class: 'c-skel', 'aria-busy': 'true', 'aria-hidden': 'true' }, ...Array.from({ length: n }, () => h('span', {}, h('i', { class: 'skel' }), h('i', { class: 'skel' }), h('i', { class: 'skel' })))); }
 function simpleRow(x) { return h('article', { class: 'c-row' }, h('h3', {}, h('button', { class: 'c-open', type: 'button' }, h('span', { class: 'c-ht', text: x.text, lang: x.lang, dir: P.dirOf(x.lang) }))), h('div', { class: 'c-meta' }, h('span', { text: x.meta }))); }
 function searchHits(q) {
   const ql = q.toLocaleLowerCase();
@@ -374,11 +434,11 @@ function searchHits(q) {
 }
 function searchFailed() {
   const again = h('button', { class: 'c-btn out press', type: 'button', k: ['tryAgain'] }); again.onclick = () => qForm.requestSubmit();
-  qHelp.textContent = ''; qOut.replaceChildren(h('p', { class: 'c-err', role: 'alert', k: ['searchError'] }), again);
+  qHelp.textContent = ''; qOut.replaceChildren(say(h('p', { class: 'c-err', role: 'alert' }), 'searchError'), again);
 }
 qForm.onsubmit = async e => {
   e.preventDefault(); const q = qIn.value.trim(); if (!q || qForm.getAttribute('aria-busy')) return;
-  const s = seatOf($('.c-fld', qForm)); qForm.setAttribute('aria-busy', 'true'); qIn.readOnly = true; busy(s, true); put(qHelp, 'loading');
+  const s = seatOf($('.c-fld', qForm)); qForm.setAttribute('aria-busy', 'true'); qIn.readOnly = true; busy(s, true); put(qHelp, 'loading'); qOut.replaceChildren(skelRows(3));
   try { await net(); done(s); const hits = searchHits(q); qHelp.textContent = hits.length ? '' : t('searchEmpty', { q }).s; qOut.replaceChildren(...hits.map(simpleRow)); }
   catch { busy(s, false); searchFailed(); }
   qForm.removeAttribute('aria-busy'); qIn.readOnly = false;
@@ -387,14 +447,14 @@ qForm.onsubmit = async e => {
 /* ---- the main button (Save): validate on submit, then live; busy in place; done says where the mail goes ---- */
 const emIn = $('#em'), emHelp = $('#em-h'), save = $('#saveBtn');
 let emTried = false;
-function emCheck() { const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emIn.value.trim()); emIn.setAttribute('aria-invalid', String(!ok)); emHelp.setAttribute('role', ok ? 'status' : 'alert'); ok ? (emHelp.textContent = '') : put(emHelp, 'emailBad'); return ok; }
+function emCheck() { const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emIn.value.trim()); emIn.setAttribute('aria-invalid', String(!ok)); emHelp.setAttribute('role', ok ? 'status' : 'alert'); ok ? (emHelp.textContent = '') : say(emHelp, 'emailBad'); return ok; }
 emIn.oninput = () => { if (emTried) emCheck(); };
 function saveBusy(on) { const [l0, l1] = $$('.c-lbl > span', save); l0.classList.toggle('cur', !on); l1.classList.toggle('cur', on); save.toggleAttribute('aria-busy', on); if (on) save.setAttribute('aria-disabled', 'true'); else save.removeAttribute('aria-disabled'); emIn.readOnly = on; busy(seatOf(save), on); }
 $('#emailForm').onsubmit = async e => {
   e.preventDefault(); if (save.getAttribute('aria-disabled') === 'true') return; emTried = true; if (!emCheck()) { emIn.focus(); return; }
   saveBusy(true);
   try { await net(); saveBusy(false); done(seatOf(save)); emHelp.setAttribute('role', 'status'); put(emHelp, 'comeTo', { address: emIn.value.trim() }); }
-  catch { saveBusy(false); emHelp.setAttribute('role', 'alert'); put(emHelp, 'notSaved'); }
+  catch { saveBusy(false); emHelp.setAttribute('role', 'alert'); say(emHelp, 'notSaved'); }
 };
 
 /* ---- Share (outlined): done = the outline becomes the lit rim and the label holds "Link copied" for --t-hold ---- */
@@ -407,7 +467,7 @@ $('#shareBtn').onclick = async () => {
   catch { alertLine($('#err-share'), 'copyFailed'); } // a blocked or missing clipboard says so; never a false "copied"
   b.removeAttribute('aria-disabled');
 };
-$('#iconBtn').onclick = async () => { try { await copyLink(); toast('linkCopied'); } catch { toast('copyFailed'); } };
+$('#iconBtn').onclick = async () => { $('#err-icon').textContent = ''; try { await copyLink(); toast('linkCopied'); } catch { alertLine($('#err-icon'), 'copyFailed'); } };
 
 /* ---- Menu: a sheet under 600, an anchored glass panel from 600; its rows are the destinations and the footer's pages ---- */
 function openMenu(btn) {
@@ -436,7 +496,10 @@ function query(extra) {
 function pinLinks() { // under each heading: one link per state it draws, to its static form
   $$('main .c-el[data-states]').forEach(sec => {
     const list = sec.querySelector(':scope > .c-pins') || sec.querySelector(':scope > h2').insertAdjacentElement('afterend', h('p', { class: 'c-pins', lang: 'en', dir: 'ltr' }));
-    list.replaceChildren(h('span', { text: 'Pin:' }), ...sec.dataset.states.split(' ').map(st => h('a', { href: query(sec.id + ':' + st), 'data-state': st, 'aria-current': Q.pin === sec.id + ':' + st ? 'true' : null, text: st })));
+    list.replaceChildren(h('span', { text: 'Pin:' }), ...drawn(sec.id).map(st => h('a', { href: query(sec.id + ':' + st), 'data-state': st, 'aria-current': Q.pin === sec.id + ':' + st ? 'true' : null, text: st })));
+    const js = sec.querySelector(':scope > .c-js') || list.insertAdjacentElement('afterend', h('p', { class: 'c-js', lang: 'en', dir: 'ltr' }));
+    const r = TABLE[sec.id], pair = r.arrive === r.leave, why = STATES.filter(st => !drawn(sec.id).includes(st) && !(pair && st === 'leave')); // arrive and leave share one line when one reason covers both
+    js.replaceChildren(h('span', { text: 'Not drawn, and why:' }), ...why.map(st => h('span', {}, h('b', { text: pair && st === 'arrive' ? 'arrive, leave' : st }), ' ' + r[st].slice(3))));
   });
 }
 function apply() {
@@ -445,7 +508,7 @@ function apply() {
   $$('.c-ctrls .c-grp').forEach(g => $$('button', g).forEach(b => b.setAttribute('aria-pressed', String(S[g.dataset.k] === b.dataset.v))));
   $('.c-sw[data-k="motion"]').setAttribute('aria-checked', String(S.motion === 'reduce'));
   try { history.replaceState(null, '', query()); } catch { /* a file:// or webview refusal: the page still renders */ }
-  paintText(); renderChips(); renderRows(); scope(); tabPanel(); paintFollow($('#followBtn').dataset.st); pinLinks();
+  paintText(); renderChips(); renderRows(); scope(); tabPanel(); paintFollow($('#followBtn').dataset.st); applyHooks.forEach(f => f()); pinLinks(); fitBar();
   $('#follow-story').textContent = storyName(); $('#follow-story').lang = P.headline(LEAD, S.script).lang;
   document.fonts.ready.then(() => requestAnimationFrame(replaceAll)); requestAnimationFrame(replaceAll); recount();
 }
@@ -485,7 +548,7 @@ function judge(gaps) {
 const freeze = el => (el.closest('.c-grp') || el).classList.add('is-pinned');
 function choose(el) {
   const g = el.parentElement;
-  if (el.matches('.c-dest, .c-opt[href]')) { $$('[aria-current]', g).forEach(x => x.removeAttribute('aria-current')); el.setAttribute('aria-current', 'page'); }
+  if (el.matches('.c-dest, .c-opt[href], .c-lnk')) { $$('[aria-current]', g).forEach(x => x.removeAttribute('aria-current')); el.setAttribute('aria-current', 'page'); }
   else if (el.matches('[role="switch"]')) el.setAttribute('aria-checked', 'true');
   else { const attr = el.matches('[role="tab"]') ? 'aria-selected' : el.matches('[role="radio"]') ? 'aria-checked' : 'aria-pressed'; $$(`:scope > [${attr}]`, g).forEach(x => x.setAttribute(attr, String(x === el))); }
   if (el.matches('.c-lk')) $('#bar').dataset.lens = el.dataset.l;
@@ -494,11 +557,11 @@ function choose(el) {
 function errOf(el, sec) { return document.getElementById(el.getAttribute('aria-describedby') || '') || sec.querySelector('.c-err, .c-help'); }
 const PIN = {
   hover() {}, pressed() {}, focus() {}, // the is-* class alone draws them
-  disabled: el => el.setAttribute('aria-disabled', 'true'),
+  disabled: el => { freeze(el); disable(el, true); },
   selected: el => { freeze(el); choose(el); },
   busy: el => { freeze(el); el.setAttribute('aria-busy', 'true'); busy(seatOf(el), true); },
   done: el => { freeze(el); seatOf(el).setAttribute('data-done', ''); },
-  error: (el, sec) => put(errOf(el, sec), 'notSaved')
+  error: (el, sec) => say(errOf(el, sec), el.dataset.errK || 'notSaved')
 };
 async function freezeMid(el) { // a surface's arrival or leave, held at half its duration (reduced motion: nothing runs, the end state shows)
   await frame(); await frame();
@@ -518,7 +581,6 @@ const panelEl = () => $(anchored.matches ? '#popEl' : '#sheetEl');
 const openFollowPanel = () => { paintFollow('on'); followPanel($('#followBtn')); };
 const menuRow = fn => async () => { kbd = true; $('#popEl').dataset.pinned = '1'; openMenu($('#menuBtn')); await frame(); const el = $$('.c-opt', panelEl())[1]; el.classList.add('is-' + Q.pin.split(':')[1]); fn(el); };
 const PIN_EL = {
-  'main-button': { busy: () => { freeze(save); saveBusy(true); }, done: () => { freeze(save); seatOf(save).setAttribute('data-done', ''); } },
   'outlined-button': { done: () => { freeze($('#shareBtn')); shareDone(true); seatOf($('#shareBtn')).setAttribute('data-done', ''); }, error: () => put($('#err-share'), 'copyFailed') },
   'quiet-icon-control': { selected: el => el.setAttribute('aria-expanded', 'true') },
   'icon-button': { done: () => toast('linkCopied', true) },
@@ -527,8 +589,11 @@ const PIN_EL = {
   tabs: { done: el => { freeze(el); chooseTab(el); } },
   'destination-phone': { busy: el => { freeze(el); choose(el); busy(seatOf(el), true); $('#dests').setAttribute('aria-busy', 'true'); }, done: el => { freeze(el); choose(el); S.dest = el.dataset.d; seatOf(el).setAttribute('data-done', ''); printDest(); } },
   'lens-segment': { busy: el => { freeze(el); choose(el); busy(seatOf(el), true); }, done: el => { freeze(el); choose(el); S.lens = el.dataset.l; seatOf(el).setAttribute('data-done', ''); scope(); }, error: () => put($('#err-lens'), 'notSaved') },
-  'text-field': { busy: el => { freeze(el); busy(seatOf(el), true); put(qHelp, 'loading'); },
-    done: el => { freeze(el); seatOf(el).setAttribute('data-done', ''); qIn.value = DATA.stories[0].label.split(' ')[0]; qClr.hidden = false; qOut.replaceChildren(...searchHits(qIn.value).map(simpleRow)); }, error: () => searchFailed() },
+  'search-field': { busy: el => { freeze(el); busy(seatOf(el), true); put(qHelp, 'loading'); qOut.replaceChildren(skelRows(3)); },
+    done: el => { freeze(el); seatOf(el).setAttribute('data-done', ''); qIn.value = DATA.stories[0].label.split(' ')[0]; qClr.hidden = false; qOut.replaceChildren(...searchHits(qIn.value).map(simpleRow)); }, error: () => { qIn.value = DATA.stories[0].label.split(' ')[0]; searchFailed(); } },
+  'text-field': { busy: () => { freeze(save); emIn.value = 'reader@example.com'; saveBusy(true); put(emHelp, 'saving'); }, done: el => { freeze(el); emIn.value = 'reader@example.com'; seatOf(save).setAttribute('data-done', ''); put(emHelp, 'comeTo', { address: emIn.value }); },
+    error: () => { emIn.value = 'reader@'; emTried = true; emCheck(); } },
+  'main-button': { busy: () => { freeze(save); saveBusy(true); }, done: () => { freeze(save); seatOf(save).setAttribute('data-done', ''); }, disabled: () => { const b = $('#ex-on'); freeze(b); b.classList.add('is-disabled'); disable(b, true); b.scrollIntoView({ block: 'center' }); } },
   'quiet-text-control': { hover: el => { el.hidden = false; }, pressed: el => { el.hidden = false; }, focus: el => { el.hidden = false; } },
   switch: { busy: el => { freeze(el); el.setAttribute('aria-checked', 'true'); busy(seatOf(el), true); put($('.c-st', el.closest('.c-swrow')), 'saving'); }, done: el => { freeze(el); el.setAttribute('aria-checked', 'true'); seatOf(el).setAttribute('data-done', ''); } },
   'story-row': { done: el => markRead(el.closest('.c-row'), 'pinned') },
@@ -543,14 +608,22 @@ function applyPin() {
   if (!pinValid()) return; // not an element or a state: ignored silently
   const [id, state] = Q.pin.split(':');
   const sec = document.getElementById(id);
-  if (!sec || !sec.matches('main .c-el') || !sec.dataset.states.split(' ').includes(state)) return; // a row part 2 has not drawn yet
-  const el = sec.dataset.for ? $(sec.dataset.for) : sec.querySelector('[data-pin]'); if (!el) return;
+  if (!sec || !sec.matches('main .c-el') || !drawn(id).includes(state)) return; // the table says J: nothing to draw
+  const el = PRISM_KIT.pinTarget(sec); if (!el) return;
   el.classList.add('is-' + state);
   ((PIN_EL[id] && PIN_EL[id][state]) || PIN[state])(el, sec);
 }
 
-/* ---- start ---- */
-$$('svg[data-i]').forEach(s => { s.innerHTML = ICONS[s.dataset.i]; });
-dock(); apply(); probe();
-document.fonts.ready.then(() => requestAnimationFrame(() => { replaceAll(); applyPin(); }));
+/* ---- the kit the row and check files use (they load after this file, before the start) ---- */
+const applyHooks = [];
+window.PRISM_KIT = Object.freeze({ $, $$, h, put, t, X, S, Q, IC, icon, ms, wait, frame, net, say, disable, act, actPaint, busy, done, seatOf, seatEl, seatTo, chosenOf, freeze,
+  openSheet, closeSheet, openPop, closePop, toast, surfacePin, panelEl, paintFollow, followPanel, switchRow, wireSwitch, choiceRows, whoSheet, chooseLens, timeOf, langName,
+  skelRows, simpleRow, storyRow, copyLink, pickSubj, setLens, scope, lensSheet, arrowStep, query, capLayers, CAP_AREA, CAP_ONE, NET_MS, PIN, PIN_EL, TABLE, ELEMENTS, STATES, drawn, blurHooks, applyHooks, recount, LENSES, pinTarget: sec => sec.dataset.for ? $(sec.dataset.for) : sec.querySelector('[data-pin]') });
+
+/* ---- start, once every row file has registered ---- */
+document.addEventListener('DOMContentLoaded', () => {
+  $$('svg[data-i]').forEach(s => { s.innerHTML = IC[s.dataset.i]; });
+  dock(); apply(); probe();
+  document.fonts.ready.then(() => requestAnimationFrame(() => { replaceAll(); fitBar(); applyPin(); }));
+});
 }
