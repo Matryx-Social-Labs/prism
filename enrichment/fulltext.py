@@ -470,6 +470,52 @@ async def _with_fetch_quality(
     return text if mode == "on" else today
 
 
+def fetch_client() -> httpx.AsyncClient:
+    """The client an article page is fetched with (retrieve_fulltext, tools/fetch_probe).
+
+    The URL is the feed's. A compromised feed must not be able to make the
+    worker fetch an internal address; the hook checks the first request and
+    every redirect hop (common/imagehash.py)."""
+    return httpx.AsyncClient(
+        timeout=30,
+        follow_redirects=True,
+        headers={"User-Agent": USER_AGENT},
+        event_hooks={"request": [refuse_non_public]}, transport=public_transport(),
+    )
+
+
+async def _extract(page: str, url: str) -> tuple[object | None, str | None]:
+    """trafilatura's document for the page and its text, markup repaired."""
+    doc = await asyncio.to_thread(
+        trafilatura.bare_extraction,
+        page,
+        url=url,
+        include_comments=False,
+        with_metadata=True,
+    )
+    extracted = getattr(doc, "text", None) if doc else None
+    if extracted and _markup_leaked(extracted):
+        # 854 of prajavani's 880 direct-tier articles arrived like this,
+        # while thehindu's 853 on the same path were clean — so this is a
+        # per-site extraction failure, not a general one, and it is worth
+        # repairing rather than accepting.
+        logger.info("fulltext_markup_leaked", url=url, chars=len(extracted))
+        extracted = _demarkup(extracted, url)
+    return doc, extracted
+
+
+async def extract_page(page: str, url: str) -> str:
+    """The text retrieve_fulltext stores from this page for an article whose
+    feed gave no title and no summary: with neither, its guards pass any
+    extraction, so only the page and PRISM_FETCH_QUALITY decide (the JSON-LD
+    path included). Keep in step with retrieve_fulltext."""
+    _, extracted = await _extract(page, url)
+    mode = get_settings().prism_fetch_quality
+    if mode != "off":
+        extracted = await _with_fetch_quality(mode, page, url, None, None, extracted, extracted)
+    return extracted or ""
+
+
 async def retrieve_fulltext(
     url: str | None, body: str | None, title: str | None = None
 ) -> tuple[str, str, str | None, dict | None]:
@@ -486,33 +532,11 @@ async def retrieve_fulltext(
 
     if url:
         try:
-            # The URL is the feed's. A compromised feed must not be able to
-            # make the worker fetch an internal address; the hook checks the
-            # first request and every redirect hop (common/imagehash.py).
-            async with httpx.AsyncClient(
-                timeout=30,
-                follow_redirects=True,
-                headers={"User-Agent": USER_AGENT},
-                event_hooks={"request": [refuse_non_public]}, transport=public_transport(),
-            ) as client:
+            async with fetch_client() as client:
                 response = await client.get(url)
                 response.raise_for_status()
-            doc = await asyncio.to_thread(
-                trafilatura.bare_extraction,
-                response.text,
-                url=url,
-                include_comments=False,
-                with_metadata=True,
-            )
-            extracted = getattr(doc, "text", None) if doc else None
+            doc, extracted = await _extract(response.text, url)
             image = getattr(doc, "image", None) if doc else None
-            if extracted and _markup_leaked(extracted):
-                # 854 of prajavani's 880 direct-tier articles arrived like this,
-                # while thehindu's 853 on the same path were clean — so this is a
-                # per-site extraction failure, not a general one, and it is worth
-                # repairing rather than accepting.
-                logger.info("fulltext_markup_leaked", url=url, chars=len(extracted))
-                extracted = _demarkup(extracted, url)
             candidate = extracted
             share = off_title(title, extracted) if extracted else None
             if share is not None:

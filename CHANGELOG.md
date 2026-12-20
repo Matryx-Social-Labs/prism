@@ -3,6 +3,17 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.232] - 2026-12-20
+
+### Added — a fetch probe that measures a page fetch exactly as production makes it (T-098 unit 1)
+- `python -m tools.fetch_probe <urls.csv | ->` reads `source,url` (plus optional stored fields it passes through)
+  and fetches each page once with the client the worker uses: the same honest user agent, the vetted transport
+  and the non-public-address guard, the same timeout and redirects. No retry, at most 2 requests a host a second
+  (robots.txt included), no database, no model call; one CSV row a URL to stdout (status, final host, bytes,
+  words as production extracts them before the feed-dependent guards, content type, page title, time, the edge
+  headers, robots.txt for our string). It writes nothing to disk.
+- `enrichment/fulltext.py` hands the probe its client (`fetch_client`) and its extraction (`extract_page`):
+  a move, the page fetch and the stored text are unchanged.
 ## [0.0.141.231] - 2026-12-20
 
 ### Changed — /grievance is served from the cache; crawlers rendered it on every hit (T-092)
