@@ -64,12 +64,12 @@ with no photograph) and `fig-d` from 1024, with or without a photograph; its sen
 | state | what it looks like | in D |
 |---|---|---|
 | default | as Anatomy | drawn |
-| hover | does not apply: neither line is a control (a count that opens a sheet is the coverage indicator's) | |
-| pressed | does not apply: not a control | |
-| focus | does not apply: the count is `role="img"` and not focusable; the row's or the headline's ring covers it | |
+| hover | does not apply: neither line is a control (a count that opens a sheet is the coverage indicator's). Inside a story row the row answers, its headline underlining (`--underline`); the lines do not change | the row: [pin](../interaction/prototype.html?pin=story-row:hover) |
+| pressed | does not apply: not a control. Inside a pressed row the lines sit under the row's flood, `--flood-row`, at once and gone on release (`--t-press-min`) | the row: [pin](../interaction/prototype.html?pin=story-row:pressed) |
+| focus | does not apply: the count is `role="img"` and not focusable; the row's or the headline's ring covers it | the row: [pin](../interaction/prototype.html?pin=story-row:focus) |
 | disabled | does not apply: no reading component is ever disabled; a figure not counted is the words "Not counted yet" | drawn on the story (`?stress=1`, the words alone, no dash) |
-| busy | does not apply: the lines arrive with their happening; a list loading is the skeleton | |
-| selected | does not apply | |
+| busy | does not apply: the lines arrive with their happening; a list loading is the skeleton | the skeleton: [pin](../interaction/prototype.html?pin=edition-row:busy) |
+| selected | does not apply: a count is never chosen. In search's pane a chosen row's flood (`--flood-hover`) sits under the lines, which keep their ink | the row: [pin](../interaction/prototype.html?pin=story-row:selected) |
 | empty | a part with no data is left out: no languages data, the sentence prints the outlets alone and the row's meta line the time alone | drawn (the timeline) |
 | error | does not apply on its own: a failed load draws no count, only its error line | |
 

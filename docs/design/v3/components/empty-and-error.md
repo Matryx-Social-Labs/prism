@@ -65,14 +65,14 @@ lens's own lines (`No {Lens} reading today`, `No {Lens} reading here`, `No {Lens
 | state | what it looks like | in D |
 |---|---|---|
 | default | the sentence, or the error line and Try again | drawn (`state=empty`, `state=error`; component sheet: Empty, Error) |
-| hover | does not apply to the words; Try again's hover is button.md's | |
-| pressed | Try again's press is button.md's | |
-| focus | the state never takes focus (its status or alert is announced instead); Try again is a Tab stop in DOM order | drawn |
+| hover | does not apply to the words: they are not a control. Try again takes the outlined button's hover, `--flood-hover`, under a fine pointer only | Try again: [pin](../interaction/prototype.html?pin=outlined-button:hover) |
+| pressed | Try again takes the outlined button's press: `--flood-press` and `--press-scale` on `--t-squash`, held at least `--t-press-min` | [pin](../interaction/prototype.html?pin=outlined-button:pressed) |
+| focus | the state never takes focus (its status or alert is announced instead); Try again is a Tab stop in DOM order, with the ring (`--ring`, `--ring-offset`, `--ring-halo`) | drawn; [pin](../interaction/prototype.html?pin=outlined-button:focus) |
 | disabled | does not apply: no reading component is ever disabled; Try again is never disabled | |
-| busy | after Try again: the button stays in the DOM and turns `aria-busy="true"` and `aria-disabled="true"` in place, keeping focus (button.md); on success the content replaces the state and focus goes to the region's first visible heading (`tabindex="-1"`, the focus ring shown) | drawn (Today focuses the lead's headline, never the hidden `h1`; search its first group heading) |
-| selected | does not apply | |
+| busy | after Try again: the button stays in the DOM and turns `aria-busy="true"` and `aria-disabled="true"` in place, keeping focus, its ring drawn by `--busy-reach` on `--t-busy` (button.md); on success the content replaces the state and focus goes to the region's first visible heading (`tabindex="-1"`, the focus ring shown). Under reduced motion the busy ring is still | drawn (Today focuses the lead's headline, never the hidden `h1`; search its first group heading); [pin](../interaction/prototype.html?pin=outlined-button:busy) |
+| selected | does not apply: nothing in it is chosen | |
 | empty | this is the empty state itself | drawn |
-| error | this is the error state itself; a retry that fails again keeps the same line, and focus stays on Try again | the repeat not drawn |
+| error | this is the error state itself; a retry that fails again keeps the same line, and focus stays on Try again. The repeat is the outlined button's error: the alert line under it, `--ink` words and the info icon at `--fs-2`, `role="alert"` | [pin](../interaction/prototype.html?pin=outlined-button:error) |
 
 ## Sizes per size class
 

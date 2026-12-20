@@ -76,14 +76,14 @@ Only these. A new role is a change to DESIGN.md, not to a page.
 | state | what it looks like | where it exists |
 |---|---|---|
 | default | the role as the table sets it | every page |
-| hover | a headline that is a link underlines (`primitive.stroke.underline`, offset `primitive.stroke.underline-offset`, `currentColor`); a footer link turns ink and underlines; gated to `(hover: hover) and (pointer: fine)` | `a.open:hover`, `.foot-links a:hover` |
-| pressed | text that is a link takes the buttons' tone over its whole target, at once | rows, timeline entries, `.tb`, `.dest` |
-| focus | the ring goes round the link's target, not the glyphs; on a row it is drawn on the row; see Accessibility | every link |
+| hover | a headline that is a link underlines (`--underline`, offset `--underline-offset`, `currentColor`); a footer link turns ink and underlines; gated to `(hover: hover) and (pointer: fine)` | `a.open:hover`, `.foot-links a:hover`; [pin](../interaction/prototype.html?pin=link:hover) |
+| pressed | text that is a link takes the press tone over its whole target, at once: `--flood-press` on a link, `--flood-row` on a row | rows, timeline entries, `.tb`, `.dest`; [pin](../interaction/prototype.html?pin=link:pressed) · [row](../interaction/prototype.html?pin=story-row:pressed) |
+| focus | the ring goes round the link's target, not the glyphs; on a row it is drawn on the row; see Accessibility | every link; [pin](../interaction/prototype.html?pin=link:focus) |
 | disabled | does not apply: text is never disabled; an unavailable control's text is in `button.md` | |
-| busy | the skeleton: `semantic.{theme}.raised-2` blocks cut square (`primitive.radius.record`), one line high, announced | `UI.loading` |
-| selected | a reader's own selection is `semantic.{theme}.ground` on `.ink`; the current item in a list is ink and weight 600 | `::selection`; the rail, search's pressed row |
+| busy | the skeleton: `--raised-2` blocks cut square (`primitive.radius.record`), one line high, announced | `UI.loading`; [pin](../interaction/prototype.html?pin=search-result-row:busy) |
+| selected | a reader's own selection is `semantic.{theme}.ground` on `.ink`; the current item in a list is ink and weight 600, with the lit seat where the prototype draws one | `::selection`; the rail, search's pressed row; [pin](../interaction/prototype.html?pin=link:selected) |
 | empty | one honest sentence; a figure not counted yet prints "Not counted yet" alone, in its place, and keeps its label | `UI.empty`, `UI.figures` |
-| error | one line in the text voice with Try again, `role="alert"`; nothing from the failed load is drawn as if it were true | `UI.error` |
+| error | one line in the text voice with Try again, `role="alert"`; nothing from the failed load is drawn as if it were true | `UI.error`; [pin](../interaction/prototype.html?pin=outlined-button:error) |
 
 ## Sizes per size class
 

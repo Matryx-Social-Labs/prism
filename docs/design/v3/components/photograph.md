@@ -66,12 +66,12 @@ figcaption: an `aria-hidden` figcaption still named the figure in Chromium); the
 | state | what it looks like | in D |
 |---|---|---|
 | default | the picture, filtered, dissolving into the ground; the credit on the ground | drawn |
-| hover | does not apply: a photograph is not a control (the cover's headline link is) | |
-| pressed | does not apply, as hover | |
-| focus | does not apply: never focusable. The headline link's ring beside it carries a ground halo, so the picture is never the ring's neighbour | |
+| hover | does not apply: a photograph is not a control (the cover's headline link is: it underlines, `--underline`, and the picture does not change) | the headline: [pin](../interaction/prototype.html?pin=lead-headline:hover) |
+| pressed | does not apply: a photograph is not a control. A press on the cover's headline floods the headline's block, `--flood-row`, at once, never the picture | the headline: [pin](../interaction/prototype.html?pin=lead-headline:pressed) |
+| focus | does not apply: never focusable. The headline link's ring beside it carries a ground halo (`--ring-halo`), so the picture is never the ring's neighbour | the headline: [pin](../interaction/prototype.html?pin=lead-headline:focus) |
 | disabled | does not apply: a photograph is content, never disabled | |
-| busy | the box keeps its height on the bare ground, transparent: no tone, no blur, not a placeholder. The picture appears when it has loaded, with no fade; nothing moves (layout shift 0) | measured with the file held back 2.5 s |
-| selected | does not apply | |
+| busy | the box keeps its height on the bare ground, transparent: no tone, no blur, not a placeholder. The picture appears when it has loaded, with no fade (decision 21); nothing moves (layout shift 0), so reduced motion has nothing to change | measured with the file held back 2.5 s |
+| selected | does not apply: a photograph is never chosen | |
 | empty | no photograph: the no-photograph form, with no plate, placeholder or gradient, no credit | drawn (`?photo=0`) |
 | error | a failed load: the no-photograph form, the same as never having had one; the credit goes, "{k} of {n}" stays (ruling A1). The cover's headline moves up once: 144 px at 390, 0 at 1440; a record removes the figure and its credit | drawn (`UI.photoFailed`; `d/components-2c.html`, section F) |
 

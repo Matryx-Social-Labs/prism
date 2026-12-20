@@ -463,7 +463,10 @@ are held by other branches. Each decision below comes from comp D (T-082-i unit 
      `--t-press-min`) are not motion and keep their values. Why: d.html left literal scales.
 127. **Floods are tokens.** `--flood-hover` 11% dark, 7% light (d.html's local `--flood`, renamed; `--flood-reader`
      stays Reader's tint). `--flood-press` 18% dark, 12% light, for outlined, quiet, chip, destination and menu choice
-     rows. `--flood-row` 6%, for story rows only, on press and instant.
+     rows. `--flood-row` 6%, for story rows only, on press and instant. *Amended 2026-12-21 (unit 2c):* `--flood-row`
+     is the row flood for every tappable row (story, lead headline, edition, report, timeline, search result,
+     settings), on press and instant. The prototype's table uses it on every row kind (prototype-table.js), and the
+     table wins.
 128. **Seat and drop recipes follow the existing tokens, not d.html's drifts:** `--ease-seat` falls back to
      (0.3, 1.1, 0.4, 1), `component.seat.squash` is 1.04 0.9, the lens drop keeps its 2 px 22% hue glow, and
      `--seat-base` light stays 0. The prototype re-measures every rim and drop arc at 3:1 or more
@@ -504,7 +507,14 @@ Every spec has exactly these sections, in this order. Aim for 120 to 200 lines.
    under Open.
 4. **Variants.** Each variant, when it is used, what differs.
 5. **States.** A table with a row for each of: default, hover, pressed, focus, disabled, busy, selected, empty,
-   error. Every row is filled, or reads "does not apply" with the reason.
+   error (extra rows, such as locked or loading, and extra columns are fine). Every state the reference prototype
+   ([`../interaction/prototype.html`](../interaction/prototype.html)) draws is described with its tokens by CSS
+   name, its motion (duration and easing tokens, and the reduced-motion form) and a link to its static frame,
+   `../interaction/prototype.html?pin=<id>:<state>`. A state not drawn gives the reason in one line: the prototype
+   table's "J:" reason, or "does not apply:" and why. A sheet, dialog, toast or menu also gives arrive and leave.
+   `node docs/design/v3/interaction/specs-check.mjs` enforces it: every spec has the section, the spec that owns a
+   states.md row pins every state the table draws, every pin and `--token` is real, and the section never says
+   "not drawn", "phase 4a" or a bare "does not apply".
 6. **Sizes per size class.** The five classes above. Medium says what phase 3a decided ([`../layouts/shell.md`](../layouts/shell.md)); where 3a did not, it says "Open:" with an owner.
 7. **Content rules and limits.** Maximum lengths (only those DESIGN.md or D fix; never an invented number),
    truncation or wrap, Devanagari, Kannada, Urdu and right to left, the worst cases.
@@ -513,8 +523,9 @@ Every spec has exactly these sections, in this order. Aim for 120 to 200 lines.
 9. **Right and wrong uses.** Three to five of each, concrete.
 10. **Native note.** What differs in the mobile app: the native equivalent of each web technique, platform limits,
     what must be re-measured on a device.
-11. **Open.** Anything undecided, with the phase that settles it. A state not drawn in D reads "not yet drawn in
-    D: gallery, phase 4a". A difference between D and DESIGN.md is listed here.
+11. **Open.** Anything undecided, with the phase that settles it. A state is never left open here as "not drawn":
+    it is drawn in the prototype and pinned in States, or States gives the reason it has none. A difference between
+    D and DESIGN.md is listed here.
 
 ## Rules of writing
 
