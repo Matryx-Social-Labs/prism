@@ -9,15 +9,28 @@ unix sockets and Railway's private network (``*.railway.internal``) are returned
 unchanged, so local development and the test suite behave as before. A host list
 (``a,b`` in the address or ``?host=``) is local only when every host in it is; an
 empty host is whatever libpq's ``PGHOST`` says.
+
+Production also proves who it is (T-026-c): a URL with ``sslmode=verify-full&
+sslrootcert=<CA file>`` verifies the server certificate and host name against our
+own CA. ``python -m tools._tls <url>`` checks that without logging in and exits 1
+when verification fails or the certificate ends within ``WARN_DAYS``.
 """
 
 import argparse
 import os
+import socket
+import ssl
+import struct
+import sys
+import time
 from urllib.parse import parse_qsl, unquote, urlencode, urlsplit
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "db", "postgres"}  # the last two: docker compose
 PRIVATE_NETWORK = ".railway.internal"
 STRICT_MODES = {"require", "verify-ca", "verify-full"}
+WARN_DAYS = 30  # the check fails this long before the server certificate ends
+CHECK_TIMEOUT = 10
+SSL_REQUEST = struct.pack("!ii", 8, 80877103)  # Postgres: "may we speak TLS?", before any login
 
 
 def _with_query(url: str, query: dict) -> str:
@@ -71,14 +84,41 @@ def engine_tls(url: str) -> tuple[str, dict]:
     """(postgresql+asyncpg URL, connect_args) for create_async_engine.
 
     SQLAlchemy's asyncpg dialect passes URL query keys to asyncpg.connect as
-    keyword arguments, which has no ``sslmode`` keyword, so the mode moves to
-    ``connect_args={"ssl": mode}``.
+    keyword arguments, which has no ``sslmode`` or ``sslrootcert`` keyword, so the
+    mode moves to ``connect_args={"ssl": mode}``, and with a root cert to an
+    SSLContext verifying it (the host name too only under verify-full).
     """
     url = require_tls(url)
     query = dict(parse_qsl(urlsplit(url).query))
     mode = query.pop("sslmode", None)
+    root = query.pop("sslrootcert", None)
+    if root and mode in STRICT_MODES:
+        mode = _verifying_context(root, check_hostname=mode == "verify-full")
     out = _with_query("postgresql+asyncpg://" + url.partition("://")[2], query)
     return out, ({"ssl": mode} if mode else {})
+
+
+def _verifying_context(cafile: str, check_hostname: bool) -> ssl.SSLContext:
+    # As asyncpg builds it; not create_default_context, which adds VERIFY_X509_STRICT on 3.13.
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.check_hostname = check_hostname
+    ctx.load_verify_locations(cafile=cafile)
+    return ctx
+
+
+def app_tls(url: str) -> str:
+    """``url`` for the app engine: ``ssl=require`` when not local, ``sslrootcert`` moved to PGSSLROOTCERT.
+
+    The app engine hands every query key to asyncpg.connect, which has no
+    ``sslrootcert`` keyword; for a string ssl mode asyncpg reads PGSSLROOTCERT.
+    """
+    url = require_tls(url, key="ssl")
+    query = dict(parse_qsl(urlsplit(url).query))
+    root = query.pop("sslrootcert", None)
+    if root is None:
+        return url
+    os.environ["PGSSLROOTCERT"] = root
+    return _with_query(url, query)
 
 
 def app_url_requires_tls() -> None:
@@ -92,7 +132,46 @@ def app_url_requires_tls() -> None:
     from common.config import Settings, get_settings
 
     url = Settings().database_url
-    tls = require_tls(url, key="ssl")
+    tls = app_tls(url)
     if tls != url:
         os.environ["DATABASE_URL"] = tls
         get_settings.cache_clear()
+
+
+def _verdict(not_after: str, cafile: str, now: float) -> tuple[bool, str]:
+    """(enough days left, the line to print) for a certificate's ``notAfter``."""
+    end = ssl.cert_time_to_seconds(not_after)
+    days = int((end - now) // 86400)
+    until = time.strftime("%Y-%m-%d", time.gmtime(end))
+    line = f"server certificate verified against {os.path.basename(cafile)}, valid until {until} ({days} days)"
+    return (
+        days >= WARN_DAYS,
+        line if days >= WARN_DAYS else f"{line}: fewer than {WARN_DAYS} days left, renew it",
+    )
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Check the server's certificate over the SSLRequest handshake; never logs in. Never echoes the URL."""
+    parts = urlsplit((argv if argv is not None else sys.argv[1:])[0])
+    cafile = dict(parse_qsl(parts.query)).get("sslrootcert") or os.environ.get("PGSSLROOTCERT")
+    if not cafile:
+        sys.exit("no sslrootcert in the URL and PGSSLROOTCERT is unset")
+    host = parts.hostname
+    try:
+        with socket.create_connection((host, parts.port or 5432), timeout=CHECK_TIMEOUT) as sock:
+            sock.sendall(SSL_REQUEST)
+            if sock.recv(1) != b"S":
+                sys.exit("the server declined TLS")
+            ctx = _verifying_context(cafile, check_hostname=True)
+            with ctx.wrap_socket(sock, server_hostname=host) as tls:
+                not_after = tls.getpeercert()["notAfter"]
+    except (OSError, ValueError) as e:  # ssl.SSLError is an OSError
+        sys.exit(f"TLS check failed: {type(e).__name__}: {e}")
+    ok, line = _verdict(not_after, cafile, time.time())
+    if not ok:
+        sys.exit(line)
+    print(line)
+
+
+if __name__ == "__main__":
+    main()
