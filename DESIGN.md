@@ -76,15 +76,15 @@ cool or saturated colour on a screen.
 |---|---|---|---|
 | `ground` | `#0B0A09` | `#F3F2EF` | the page |
 | `raised` | `#171614` | `#FBFAF8` | a field |
-| `raised-2` | `#1E1C1A` | `#FFFFFF` | a sheet, a toast, a skeleton |
+| `raised-2` | `#1E1C1A` | `#FFFFFF` | a sheet's body, a skeleton, the lip's foot |
 | `ink` | `#EEEBE5` | `#161513` | headlines, figures, controls, the main action's fill, the focus ring |
 | `ink-2` | `#ADA8A0` | `#56534D` | labels, the languages, secondary words |
 | `ink-3` | `#8F8B84` | `#67645E` | facts, whose headline, times |
 | `hair` | ink at 12% | ink at 12% | a hairline: separates rows that have no count column; carries no state |
 | `scrim` | black at 66% | ink at 43% | behind an open sheet (light: the least that sets the sheet's white face at 3:1 against the dimmed page) |
-| `glass.fill` | `#181614` at 72% | `#FBFAF8` at 72% | the lens bar, over its blurred, tone-mapped backdrop (Material) |
-| `glass.solid` | `#1E1C1A` | `#FFFFFF` | the bar where there is no blur |
-| `on-glass` · `on-glass-2` | `#EEEBE5` · `#CBC6BE` | `#161513` · `#4A4741` | a name on the bar: chosen Reader · resting |
+| `glass.fill` | `#181614` at 72% | `#FBFAF8` at 72% | the band and the masthead from 1024, over their blurred, tone-mapped backdrop (Material) |
+| `glass.solid` | `#1E1C1A` | `#FFFFFF` | every glass surface's static form (Material) |
+| `on-glass` · `on-glass-2` | `#EEEBE5` · `#CBC6BE` | `#161513` · `#4A4741` | words on a glass surface: chosen Reader · resting |
 
 **The lenses.** Three values per lens per theme (`semantic.dark.lens.markets.hue`, `.rim`, `.on`, and so on):
 the **hue** (the pane's fill, the count, the name, the brief's rule; text-safe on the grounds), the **rim** (the
@@ -312,12 +312,12 @@ No cards: no fill behind a row, no box around a record. The capsule is a control
 
 ## Elevation and layering
 
-Elevation is lightness: `ground`, then `raised` (a field), then `raised-2` (a sheet, a toast, a skeleton). The
-only shadows are the bar's own under the glass (`semantic.dark.drop`, `semantic.light.drop`) and the drop's
-contact line on the bar. An open sheet has `scrim` behind it.
+Elevation is lightness: `ground`, then `raised` (a field), then `raised-2` (a sheet's body, a skeleton). The
+only shadows are `semantic.dark.drop` and `semantic.light.drop` under the floating glass surfaces (Material) and the
+drop's contact line on the bar. An open sheet has `scrim` behind it.
 
-Stacking, low to high (`primitive.z.*`): `seat`, `lens-key` and `brief-layer`, `masthead`, `dock` (the floating
-bar), `toast` (above the bar), `skip-link`.
+Stacking, low to high (`primitive.z.*`): `seat`, `lens-key` and `brief-layer`, `masthead`, `dock` (the band), `toast`
+(above the band), `skip-link`.
 
 ## Lines
 
@@ -371,9 +371,8 @@ Every line is solid. The audit's count of kinds of line (audit limit 7: at most 
   on the headline link inside it, so the ring never lands on the row's own words.
 - **A task sheet's actions** stand at least `primitive.space.2` (8) below its scrolling body, so a row scrolled to
   the body's edge, ring and halo, never touches the first action.
-- **The floating bar floats over content at rest.** The page's end padding clears the last row, and focus is never
-  under the bar: the page's `scroll-padding-block-end` is the floating bar's height (`component.lens-key.height`
-  plus twice `component.bar.padding` plus its two hairlines) plus its offset from the foot (16 px or the safe-area
+- **The band floats over content at rest** (under 1024; Material). The page's end padding clears the last row, and
+  focus is never under it: the page's `scroll-padding-block-end` is the band's measured height plus its offset from the foot (16 px or the safe-area
   inset, whichever is larger), so a focused control scrolls clear of it (WCAG 2.4.11).
 - **An underline means pressable words in a line**, whether they go somewhere or open something
   (`aria-haspopup` says which): a way on (`.more-link`), a count that opens (the story's figures), Clear, and a
@@ -385,48 +384,111 @@ Every line is solid. The audit's count of kinds of line (audit limit 7: at most 
 
 ## Material
 
-**The lens bar is the only glass** (`component.bar`). One capsule: Reader, then each lens in the order the API
-returns them (`/api/v1/lenses`). Each segment is `component.lens-key.width` × `component.lens-key.height`
-(at least 112 wide, growing with its name, by 46 high; at least 80 wide under 375 px), inside a `component.bar.padding` (5) glass rim. The glass is `glass.fill` over a
-backdrop blurred by `primitive.blur.glass`, saturated by `component.bar.saturate` and tone-mapped by
-`semantic.dark.glass-tone` and `semantic.light.glass-tone`: darkened in dark, lifted and flattened in light. It has
-a hairline rim, an inset top light and a faint sheen. The solid form, reduced transparency, more contrast and
-forced colours use no backdrop filter at all.
+**The rule of D** (comp D; decisions 116–130 in [`components/README.md`](docs/design/v3/components/README.md); drawn in
+[`interaction/prototype.html`](docs/design/v3/interaction/prototype.html) with its `.css` and `.js`). Glass goes on a
+surface that floats over content that moves or lies behind it. A control in the reading flow, on flat ground, is never
+glass: it is solid and carries the lit seat, glass drawn and not sampled (0 blurred layers). Glass thins as a surface
+grows: one that can pass 25% of the screen is glass only at its lip. Solid is the default CSS; glass is added on top.
 
-- **Names on glass hold 4.5:1.** Every name on the bar, resting and chosen, in every slot, holds at least 4.5:1
-  over a pure black and a pure white backdrop in both themes. The fill and the tone map are the tokens that achieve
-  it: the tone map keeps a backdrop's shape and hue and clamps its extremes, so the glass still shows what is
-  behind it. `tokens-check.mjs` applies the tone to black and white, composites the fill over the result, and fails
-  when a name falls under 4.5 plus the margin the drop's lit rim takes off in pixels; the pixel measurement confirms
-  it (phase 2a: worst 5.31 dark, 5.05 light). That margin holds only for the rim it was measured with
-  (`component.seat.rim-width`, the lens rims, `clear.rim`): when one changes, the check prints a reminder and the
-  pixels are measured again.
-- **Where it sits.** On a phone and at medium it floats at the foot over the content, at most the screen less 12 px a
-  side; the page's end padding clears the last row, and focus is never under it (Lines). On a screen under 480 px
-  high it is not pinned at all: under 1024 it takes its compact form on the masthead's first line. From 1024 it docks at the end of the masthead, at most
-  `component.bar.max-width-desktop` (404) wide.
-- **The compact form, by fit.** When the lens names do not fit the bar (a set too long for the width, a long
-  translated name, 200% text), the bar becomes one full-width control in the same capsule: the chosen lens's shape
-  and name, and a disclosure icon at the end, with no drop. It opens a sheet of plain rows that is the same radio
-  group. Fit decides, never a breakpoint, and the bar never scrolls sideways.
-- **What must be behind it is content**, rows or a photograph: over flat black, glass is grey mud. Content
-  passing behind the floating bar is the material working, not a defect, and no fade, band or scrim is added
-  behind it. The bar never hides the control that has focus (spec 05, rule 5).
-- **The panes** are flat cut pieces of coloured glass in the lens's shape, `component.pane.size` (22): the hue
-  at `semantic.dark.alpha.pane` (0.38; light 0.20), a 1 px rim at `component.pane.rim-opacity`, one soft
-  diagonal highlight. No sphere, no specular and no glow on a pane.
-- **The chosen lens is a drop** (construction C; the founder kept it, D-24): one seat the size of the segment,
-  clear glass lying on the bar, lit from the top left in every theme and direction (`semantic.dark.seat`,
-  `semantic.light.seat`). Its rim (`component.seat.rim-width`) is lit hottest at the lower-right cap, never a
-  uniform stroke; its one specular stays top left right to left. Under it the pane magnifies to
-  `component.pane.magnify` and its fill rises by `component.pane.chosen-fill-rise`. Reader's drop is clear with
-  an ink rim. The layers are the "SEAM (chosen state)" block of D's `tokens.css` and system.md §6.
-- **Fallbacks, in order:** solid (`glass.solid`) by default; glass only where `backdrop-filter` is supported;
-  solid again under `prefers-reduced-transparency: reduce`. The drop is drawn, not sampled, so it is unchanged
-  in both.
-- **Glass is forbidden everywhere else:** sheets, toasts, fields (the search field included), the masthead,
-  rows, the photograph and its credit. Never decorative glass. In the app the bar is iOS 26's glass effect;
-  where there is no system glass it is the solid bar, which is the design there and not a fallback.
+**Per surface.** Of the 14 kinds, 7 are glass and 7 are solid with the lit seat.
+
+| surface | material | live layers, full · lean |
+|---|---|---|
+| lens bar | under 1024 the top row of **the band**: one glass plate (`glass.fill`) holding the lens bar over the five, a `glass.rim` hairline between, no fill or blur of their own. From 1024 docked at the masthead's end, at most `component.bar.max-width-desktop` (`component.lens-key.width` 5.75rem at 1024–1279), as a **well**: sheen and top light, no fill, no blur | the band: 1 · 1 |
+| the five destinations | under 1024 the band's second row; from 1024 in the masthead. Current is the ink seat (no hue) and `on-glass`; resting `on-glass-2` | 0 of their own |
+| masthead | under 1024 the ground, not sticky (nothing passes behind it). From 1024 a sticky glass plate (`glass.fill`), a bottom hairline, no shadow; `min-height` 88, `padding-top` 24, `top` −24: the stuck strip is 64 px | 1 · 1 from 1024 |
+| sheet (under 1024) | a **lip**: the top `component.sheet.lip-height` (grabber, title, Close) is live glass, filled `linear-gradient(180deg, glass.lip-top, glass.surface lip-stop, raised-2)` (decision 125); the body is opaque `raised-2`; at most `component.sheet.max-height` | 1 · 1 |
+| dialog (from 1024) | the same two layers, centred, `component.sheet.width`, at most `min(component.sheet.max-height-centred-cap, max-height-centred)` | 1 · 1 |
+| toast | glass whole: `glass.surface`, `primitive.radius.toast`, `on-glass`; 12 px above the band, from 1024 bottom start, 28 px up | 1 · 0 |
+| menu, anchored panel (from 600; not modal, no scrim) | glass whole: `glass.surface`, `primitive.radius.sheet` (decision 124), at most `component.sheet.anchor-width` × 320, from its trigger | 1 · 0 |
+| chips | solid; resting edge `primitive.stroke.outline` in `ink-3` (decision 122); chosen is the seat, 600, edge off | 0 |
+| buttons: main, outlined, quiet, icon | solid: filled ink; an outline in ink; words; a 44 px target with a flood disc. On glass they take `on-glass`, `on-glass-2` and still do not blur | 0 |
+| Follow | solid outlined; Following: the outline becomes the lit rim, with the check and the word, the body clear (decision 116) | 0 |
+| tabs | solid text; one seat travels, weight 600 | 0 |
+| text field | solid `raised`, a 1 px `ink-3` edge; opaque inside a glass surface too | 0 |
+| switch | solid track; the knob is the seat | 0 |
+| story rows | no surface: no fill, card or seat | 0 |
+
+**The static form** is the designed solid: `glass.solid`, a 1 px `glass.rim`, the top light `glass.top`, the sheen
+`glass.sheen` and `drop`; everything but the sampling, so silhouette, rim and seat are the same in every tier (the
+masthead's is `ground` and its hairline; the lip's `raised-2` with rim and top light). **It is opaque, always**: a fill
+under alpha 1 with no blur behind it shows sharp page text through the surface's words. Live glass sits inside
+`@supports (backdrop-filter)`.
+
+**One blur**, `primitive.blur.glass` (12 px), with `component.bar.saturate` and the tone map (`semantic.dark.glass-tone`,
+`semantic.light.glass-tone`: darkened in dark, lifted and flattened in light), never animated (decision 119). **Words on
+glass hold 4.5:1** over pure black and pure white in both themes: `tokens-check.mjs` tones black and white, composites the
+fill and fails a name under 4.5 plus the margin the drop's rim takes off in pixels (phase 2a: worst 5.31 dark, 5.05
+light); a changed rim token means measuring the pixels again (`?under=black|white|rows`). What is behind glass is content,
+rows or a photograph, with no fade or scrim added; it is never shown over a stand-in photograph.
+
+**Tiers.** `data-glass="full|lean|solid"` on `<html>`, set by an inline script before first paint. Full: every glass
+surface may be live, within the caps. Lean: the band or the masthead, and a modal lip; toast and menu static. Solid: 0
+layers. The gate, in code and not a token:
+
+```js
+const ua = navigator.userAgent, apple = /\b(iPhone|iPad|iPod|Macintosh)\b/.test(ua);
+const mem = navigator.deviceMemory ?? (/Android/.test(ua) ? 4 : 8);   // Chromium only; Android without it (Firefox) counts as 4
+const weak = !apple && (navigator.connection?.saveData === true || mem <= 4);
+tier = allowlisted(?glass) || stored('prism.glass') || (weak ? 'lean' : 'full');
+```
+
+- **Memory only, no cores.** ₹8–10k Android phones are 4 GB and mostly 8 cores, so "few cores and little memory" misses
+  them; "few cores or little memory" catches every iPhone (Safari reports 4). A wrong guess costs little: lean keeps the band.
+- **The Apple guard.** On an iPhone, iPad or Mac (iPadOS reports "Macintosh") neither the guess nor the probe runs: full
+  unless the reader's own settings say otherwise.
+- **The frame probe** (never on Apple: Low Power Mode halves the frame rate). In the first 1 s of the first real scroll,
+  a median frame over 24 ms steps one tier down (full to lean, lean to solid), stored in `localStorage` (`prism.glass`);
+  never up in the session.
+
+**Caps** (rules and code, not tokens). Live layers: under 1024 at most 2 in full, 1 in lean; from 1024 at most 3 in
+full, 1 in lean. Live area at most 25% of the screen; no one live surface over 15%. Priority: the modal lip, then the
+band or masthead, then the menu, then the toast; the loser is static from its first frame. An open modal
+(`html.modal-open`) makes toast and menu static at once, band and masthead once its scrim has arrived (lean: at once)
+until it starts leaving; under 1024 an open menu (`html.pop-open`) makes the toast static. Swaps are instant.
+
+**Reader settings** sit above every tier, in CSS, at 0 layers: reduced transparency makes every surface static; more
+contrast gives every surface a `ground` fill and a 1 px `ink` border and sets `rim-lo` to 100%; forced colours is
+`Canvas` with a 1 px `CanvasText` border, no shadow or gradient, and a state's seat a 2 px `Highlight` outline (Colour).
+
+**The lit seat** makes the controls one family. Every chosen, current, on and done state is one seat per group (the
+lens bar, the five, chips, tabs, choice rows, Follow, a switch's knob) that travels to the chosen item: the drop at
+control scale, no hue. Its body is ink at `flood-hover` with light pooled at the lower right, an inset shade
+(`seat.shade`), a contact line (`seat.contact`) and one specular (`seat.spec`) top left in both directions. Its rim is
+`component.seat.control-rim-width` (2 px) ink, hottest at the lower right, weakest at `rim-lo` (64% dark, 62% light;
+decision 128): the 2 px edge Lines asks of a chosen item. Following's hover lifts the weakest arc to
+`component.seat.rim-hover` (100%). The main button and a field keep only its busy ring. **The lens drop** is the seat in the lens hue (construction
+C, D-24): `component.seat.rim-width`, `semantic.*.seat` (`seat.base` 0 in light), a 2 px hue glow at 22%; under it the
+pane magnifies to `component.pane.magnify` and rises by `component.pane.chosen-fill-rise`; Reader's drop is clear, ink-rimmed.
+
+- **No rim stop is mixed with `transparent`:** each is an opaque mix of the hue (or ink) and the solid colour under it
+  (`glass.solid` on glass; `ground`, `raised`, `raised-2` elsewhere). On glass every stop is at most 0.19 in luminance
+  in light and at least 0.26 in dark, so 3:1 holds on any backdrop. Light: hot cap (118–125°) `lens.*.hue`, unlit arcs
+  `lens.*.on`, Reader's cap ink 60% with white. Dark: hot cap `lens.*.rim`, weakest arc hue 80% with `glass.solid`.
+- **A seat that marks a state is never below opacity 1**, at rest, in travel or busy. An outlined edge on glass is
+  opaque `on-glass-2`; focus on glass is the ink ring with a `glass.solid` halo. The gradients are D's `tokens.css`
+  ("SEAM (chosen state)", system.md §6); drawn, not sampled, the seat is the same in every tier.
+
+**The lens bar** is one capsule: Reader, then each lens in the API's order (`/api/v1/lenses`); segments
+`component.lens-key.width` × `component.lens-key.height` (at least 112 by 46; 80 wide under 375 px) inside
+`component.bar.padding`, corners `primitive.radius.bar`. Under 1024 the band floats at the foot, at most the screen less
+12 px a side, `primitive.space.4` or the safe-area inset up; under 480 px high nothing pins. **By fit**, never a
+breakpoint, a set that does not fit becomes the compact form: one full-width control with the chosen shape and name and a
+disclosure icon, no drop, opening a sheet of rows that is the same radio group; the bar never scrolls. **The panes** are
+flat cut glass in the lens's shape, `component.pane.size`, the hue at `semantic.dark.alpha.pane` (light 0.20), a 1 px
+rim at `component.pane.rim-opacity`, one diagonal highlight; no sphere, specular or glow.
+
+**Never, and why more glass would hurt:** glass on a reading-flow control (chips, buttons, Follow, tabs, fields, the
+switch, rows: grey tint over flat ground; they take the seat), on the phone masthead (a permanent layer and 64 px), on
+the photograph or its credit (the photo unit's rule: from 600, static glass from a pre-blurred copy, 0 layers, judged
+over a real photograph), on a whole sheet (up to 86% of a phone blurred for under 5% of the page's contrast: hence the
+lip); a floating desktop lens bar or a second bar at the foot; `backdrop-filter` inside one that has it or on a
+control; a blurred scrim, a full-screen blur, `will-change: backdrop-filter`; a 3:1 edge or 4.5:1 text that depends on
+the backdrop; hue outside the drop, colour fringes or refraction maps (the glass refracts content and draws nothing);
+cores in the gate, or the gate or probe on Apple.
+
+**Open (S5).** On a real ₹8–10k Android phone lean's median scroll frame under the band must be at most 24 ms; if not,
+`mem <= 4` opens solid and nothing else changes. The app: [`interaction/native.md`](docs/design/v3/interaction/native.md).
 
 ## Iconography
 
@@ -453,33 +515,75 @@ The mark (its triangle and its band) belongs to the wordmark alone.
 
 ## Motion
 
-Transitions wherever a second input can arrive, so it retargets the first. **Every duration is a token and is 0 under
-`prefers-reduced-motion: reduce`**, which makes every change instant; nothing in the product transitions on an
-untokened duration.
+Transitions wherever a second input can arrive, so it retargets the first. **Every duration is a token.** The drawn
+reference is [`interaction/prototype.html`](docs/design/v3/interaction/prototype.html) (`?pin=` freezes a state,
+`?motion=reduce` emulates reduced motion); `interaction/states.md` says in one line why a state does not apply.
+
+**The six states, per family** (D-33). Tones run on `primitive.duration.fade` · `primitive.easing.out`; a press gives in
+`primitive.duration.squash` and returns in `primitive.duration.press`. Floods are ink into transparent: `flood-hover`
+(11% dark, 7% light), `flood-press` (18%, 12%), `component.press.row-flood` (6%) (decision 127).
+
+| family | hover | pressed | focus | selected · current · on | busy | done · changed |
+|---|---|---|---|---|---|---|
+| main button | `component.press.main-hover` | `component.press.main-pressed`, `component.press.scale` | the ring and halo (Lines) | none: never a choice | a `ground` ring inside its edge toward `component.seat.busy-reach`; the word changes in place | the ring closes, rests, goes |
+| outlined, quiet, icon, text control | `flood-hover` (a disc on the icon); an underline `ink-3` to `currentColor` | `flood-press`, `component.press.scale`; an opener keeps `flood-press` while open | the ring (round on the icon) | an outlined toggle: the outline becomes the lit rim | the seat's ring | it closes; a changed word (Share's "Link copied") stays `primitive.duration.hold` |
+| Follow | `flood-hover`; Following: no flood, the weakest arc to `component.seat.rim-hover` | `component.press.scale`; no flood on Following (decision 116) | the ring | Following: the lit rim `component.seat.control-rim-width`, the check, the word; body clear | the ring, "Following…" | Following stays; the toast says it once |
+| chips | `flood-hover`, words `ink` | `flood-press`, no scale, words `ink` (decision 117) | the ring | the seat travels; 600; edge off | none: filters loaded rows | the count in the polite status |
+| tabs | `flood-hover` | `flood-press`, words `ink` | the ring | the seat travels; 600 | none | none |
+| destinations | `flood-hover`, word `on-glass` | `flood-press`, `component.press.scale`; the current one's seat to `component.seat.squash` | the ring, inset in the band | the ink seat travels | the seat's ring while the page loads | it closes as the page prints |
+| lens bar | name `on-glass`, `flood-hover`, pane `component.pane.hover-fill-rise` | not chosen: `flood-press` at once, pane to `component.lens-key.pressed-pane-scale`; chosen: drop to `component.seat.squash` | the ring inside the segment | the drop travels (below) | the drop's ring while the reading is written | it closes; the count re-inks |
+| choice and menu rows | `flood-hover` | `flood-press` | the ring on the row | the seat; 600; the check (multiple: a seat per chosen row) | the group `aria-busy` | the sheet closes after `primitive.duration.seat` |
+| text field | edge `primitive.stroke.outline` `ink-2` | none: it focuses | the ring and its halo (`primitive.stroke.ring`, `.ring-halo`) round the field; no 2 px ink edge | none | the ring round its edge | it closes; the status says it |
+| switch | track edge `ink`; on: `flood-press` | knob to `component.press.knob-squash` | the ring | knob travels 32 px (mirrored), track `flood-hover` and 2 px ink, the word On | the knob's ring, "Saving…" | On or Off stays |
+| rows: story, result, report, settings, link | headline underline; a settings row `flood-hover` | `component.press.row-flood`, instant, no scale; a link `flood-press` | the ring on the row, not its words | a selected result (Lines) | the skeleton | "Read" on an opened row |
+
+- **Busy and done.** `aria-busy` and `aria-disabled` are set and a second press is ignored. The ring runs once over
+  `primitive.duration.busy` and rests where it stopped if the work outlasts it; done closes it over
+  `primitive.duration.fade`, rests that plus a third of `primitive.duration.hold`, then goes, and a polite status present
+  from load says the result once. A failure drains it, puts the control back and says so in a `role="alert"` line. Busy
+  never loops: no sweep, ray, shimmer or spinner (D-28). **Disabled** is a button only (Numbers): no fill, an `ink-3`
+  edge, the word `ink-2`, no press, the reason in words.
+- **Press is painted on pointerdown, on the control itself**, never on a surface or a blur: the first changed pixel
+  within 100 ms on touch, held at least `primitive.duration.press-min`; no tap highlight, `touch-action: manipulation`.
+- **Hover** is gated to `(hover: hover) and (pointer: fine)` and is a different tone from press; a tap leaves no hover
+  behind and nothing means something only on hover.
+- **The seat** moves by `transform` only, never faded: it travels on `primitive.duration.seat` · `primitive.easing.seat`
+  and first lights from `component.seat.entry-scale` on `primitive.duration.magnify`. A keyboard choice (arrows, Home,
+  End, Enter) or an arrow-key step is instant, with no travel or stretch.
+
+| surface | arrives | leaves |
+|---|---|---|
+| sheet, under 1024 | slides up `component.sheet.shift` over `primitive.duration.sheet` · `primitive.easing.drawer`, the scrim on the same clock; its lip live while it rises | slides down over `primitive.duration.sheet-out` · `primitive.easing.out`; never a fade |
+| dialog, from 1024 | fades over `primitive.duration.fade`, no slide; lip and body fade as two siblings | fades over `primitive.duration.fade-out` |
+| toast | fades, rises `component.toast.shift` over `primitive.duration.toast-in`; stays `primitive.duration.toast` (clock stopped while the tab is hidden), one at a time | over `primitive.duration.toast-out` |
+| menu, anchored panel | fades, grows from `component.sheet.anchor-from`, moves `component.sheet.anchor-shift`, origin at its trigger, over `primitive.duration.fade`; by keyboard at once | over `primitive.duration.fade-out` |
+
+**Motion of glass.** The blur radius never animates. Opacity, filter, mask and clip-path never animate on an
+**ancestor** of a glass element (it becomes the backdrop root: the blur samples nothing and pops in when the fade ends);
+fade the glass element itself; an ancestor's transform is safe. No `width` or `height` animates. Glass and static swap
+instantly, never crossfaded.
+
+**Reduced motion** (decision 126): every duration 0, every scale 1 (`component.press.scale`, `component.seat.squash`,
+`component.press.knob-squash`, `component.lens-key.pressed-pane-scale`, `component.sheet.anchor-from`,
+`component.seat.entry-scale`), no translate (`component.toast.shift`, `component.sheet.shift`,
+`component.sheet.anchor-shift` 0): surfaces and seats appear in place, a busy ring stands at its reach. Reading times
+(`primitive.duration.hold`, `.toast`, `.press-min`) keep their values. The tokens carry the overrides.
+
+**The lens bar and the reading.**
 
 | motion | purpose | duration · easing | reduced motion |
 |---|---|---|---|
-| the drop travels to the chosen lens | continuity: the choice moves, a second tap retargets it | `primitive.duration.seat` (346 ms on the spring, 380 fallback) · `primitive.easing.seat`, no overshoot | placed at once |
-| the drop stretches on its way, volume kept | the travel reads as liquid | `primitive.duration.seat` | none |
-| its hue and rim arrive, from 30% of the travel | the colour lands with the drop | `primitive.duration.hue` · CSS `ease-out` (the keyword, not `primitive.easing.out`) | instant |
-| the chosen name lights, from 35% of the travel | | `primitive.duration.hue` · CSS `ease-out` | instant |
+| the drop travels to the chosen lens, stretching on its way, volume kept | continuity: the choice moves, a second tap retargets it; the travel reads as liquid | `primitive.duration.seat` (346 ms on the spring, 380 fallback) · `primitive.easing.seat`, no overshoot | placed at once |
+| its hue and rim arrive from 30% of the travel, the chosen name lights from 35% | the colour lands with the drop | `primitive.duration.hue` · CSS `ease-out` (the keyword, not `primitive.easing.out`) | instant |
 | the pane under it magnifies | | `primitive.duration.magnify` · `primitive.easing.magnify` | instant |
-| a press on the chosen segment (the drop squashes) or on another (its pane shrinks) | press feedback | `primitive.duration.squash` · `primitive.easing.out` | none |
-| a press on a button or a chip | press feedback, to `component.press.scale` | `primitive.duration.press` · `primitive.easing.out` | colour only |
-| a press on a link, a destination, a row | the buttons' tone over the target | instant | the same |
 | the scope line's words change | a crossfade of words in one place | `primitive.duration.scope` · `primitive.easing.out` | instant |
 | the count re-inks in the lens hue | | `primitive.duration.ink` · `primitive.easing.out` | instant |
 | "{Lens} reading" appears | | `primitive.duration.lens-read` · `primitive.easing.out` | instant |
-| the brief's new reading | a mask reveal spreading from the chosen pane, confined to the brief's cell, so the layout never moves | `primitive.duration.diffuse` · `primitive.easing.diffuse`, edge `component.brief.diffuse-edge` | instant swap |
-| a sheet | slides in from the foot, leaves the same way; a modal sheet from 1024 fades in, no slide | `primitive.duration.sheet` · `primitive.easing.drawer`; from 1024 `primitive.duration.fade` · `primitive.easing.out` | instant |
-| a toast | fades and moves `component.toast.shift`; leaves faster than it comes | `primitive.duration.toast-in`, `toast-out` · `primitive.easing.out` | instant |
+| the brief's new reading | a mask reveal from the chosen pane, confined to the brief's cell, so the layout never moves | `primitive.duration.diffuse` · `primitive.easing.diffuse`, edge `component.brief.diffuse-edge` | instant swap |
 | a step in the edition's sequence | the next happening slides `primitive.space.6` (28 px) in from its side and fades up | `primitive.duration.step` · `primitive.easing.out` | instant |
-| the End; search's detail pane printing a result; the bar's names and panes on hover | fade | `primitive.duration.fade` · `primitive.easing.out` (the bar's names and panes: CSS `ease`) | instant |
+| the End; search's detail pane printing a result | fade | `primitive.duration.fade` · `primitive.easing.out` | instant |
 
-- A keyboard choice in the bar (arrows, Home, End, Enter) and an arrow-key step are instant, with no stretch:
-  a repeated key wants an answer.
-- Hover is gated to `(hover: hover) and (pointer: fine)`; a tap never leaves a hover state behind.
-- Nothing loops, nothing shimmers, nothing advances by itself.
+Nothing loops, nothing shimmers, nothing advances by itself.
 
 ## Lens behaviour
 
@@ -521,13 +625,15 @@ page scrolls sideways, the components sheet included (sweep after3: 1,224 loads,
 | class | width | margin | the shell |
 |---|---|---|---|
 | compact | under 600 | `component.shell.gutter` (20) | the phone; under 375 the five sit closer and the bar's segments narrow |
-| medium | 600 to 1023 | `component.shell.margin-medium` (40) | one masthead row, the bar floating at the foot; every column at the masthead's start edge |
-| expanded | 1024 to 1279 | `component.shell.page-x` (72) | the 88 masthead with the bar docked; the rail |
+| medium | 600 to 1023 | `component.shell.margin-medium` (40) | one masthead row, the band floating at the foot; every column at the masthead's start edge |
+| expanded | 1024 to 1279 | `component.shell.page-x` (72) | the 88 glass masthead with the bar docked as a well; the rail |
 | large | 1280 to 1535 | 72 | as expanded; the detail pane; the scope on one line |
 | xlarge | from 1536 | `max(72, (w − 1600) / 2 + 72)` | as large inside `component.shell.max-width` (1600) |
 
 The edges are `component.shell.breakpoint.*` (600, 1024, 1280, 1536, and `two-track` 47.5rem), held in the JSON only:
-a custom property cannot sit in a query.
+a custom property cannot sit in a query. Under 1024 the five ride in the band with the lens bar (Material, decision 118;
+the phone masthead row waits on the founder's answer to 20261220-203214); where a line below puts them in a masthead
+row, the band wins.
 
 - **Compact.** A masthead row of at least `component.shell.masthead-height` (48; `min-height`, never a fixed height).
   On a page that lists the day: the wordmark, the day or the lens's scope (it may wrap to two lines; "reads {k} of
@@ -538,7 +644,7 @@ a custom property cannot sit in a query.
 - **Medium.** One masthead row on every page, at least `component.shell.masthead-height-medium` (3.5rem): the
   wordmark, the day or the scope, and the five as words; no Menu, no navigation rail, no bottom tab bar. The five
   never break inside the group; the whole group may move to a second line (fit decides; at 600 wide with 200% text in Kannada the group takes two rows on today, record, search and you: Open: phase 4b). A record or a story carries
-  the five and keeps the top bar (a `div`: the masthead is the page's one banner). The lens bar floats at the foot;
+  the five and keeps the top bar (a `div`: the masthead is the page's one banner). The band floats at the foot;
   its Tab stop is the phone's, after the five, by design. Prose at most `component.shell.column`, lists and grids
   across the margins, and every column at the masthead's start edge, never centred; from two-track (47.5rem) a record's
   reading stands beside "Who reported it" at 1.6 : 1, a story's now beside then, and Today's photograph beside the
@@ -547,13 +653,13 @@ a custom property cannot sit in a query.
 - **Under 480 px high, at any width under 1024,** nothing pins: the dock is gone, the compact bar sits on the masthead's
   first line (the five take the second line before it does) and Today's headline comes before its photograph.
 - **From 1024:** a `component.shell.masthead-height-desktop` (88) masthead holding the wordmark with the day or the
-  scope, the five and the bar docked at the end. A rail of `component.shell.rail` (264) where a page has a list of its
+  scope, the five and the bar docked at the end, on a sticky glass plate (Material). A rail of `component.shell.rail` (264) where a page has a list of its
   own; "rail" alone always means that list rail. To 1535 Today's photograph fades to a quarter under the masthead
   (`component.photo.dissolve-under-masthead`), so the five over it hold 4.5:1; on Today's single-story view the
   photograph starts below the top bar, so Share is never under it.
 - **From 1024, a modal sheet is centred** over the dimmed page (a task sheet, or any other sheet that opens there), all
-  corners `primitive.radius.sheet`, at most `component.sheet.width` wide and `min(85vh,
-  component.sheet.max-height-centred)` (720) tall; under 1024 it rises from the foot. The size class is a media
+  corners `primitive.radius.sheet`, at most `component.sheet.width` wide and `min(component.sheet.max-height-centred-cap,
+  component.sheet.max-height-centred)` (80dvh, 720) tall, with a glass lip over an opaque body (Material); under 1024 it rises from the foot. The size class is a media
   query, not the page's container: a modal is in the top layer. A task sheet whose actions dismiss it (Not now,
   Cancel) has no Close of its own; focus starts on its title. Spec 02's panel from Following stays anchored and
   non-modal from 600.
@@ -591,8 +697,8 @@ The audit's limits (§6.1) bind every screen:
   sticky in its own track and covers nothing (the story's rail) is not a pinned bar. A pinned bar that would pass 128 px sheds what it can: the language step's actions at 200% text keep
   only the main action pinned and `Skip for now` ends the list; a bar still past 128 px is unpinned and ends its
   list. While audio plays on a phone's story page, Now playing takes the action bar's place (Ask returns when it
-  stops), so it is never a third bar (`components/audio-player.md`). The audit asked for opaque bars; the lens bar is glass by the founder's ruling (D-24), and text
-  over it is measured (system.md §3).
+  stops), so it is never a third bar (`components/audio-player.md`). The audit asked for opaque bars; the floating surfaces are glass (D-24; Material), and
+  text over them is measured (system.md §3).
 
 The aims (audit §6.2) and the orchestrator's ruling 7 (at most 6 sizes and 9 styles on a first screen; Today at
 390 at 38 pieces of text or fewer) are scored for every screen. Where D stands (scores.md, 390 × 844): Today 37
@@ -710,8 +816,8 @@ T-046's words.
   words, in one place, are the only crossfade. Never two headlines at once, never a scan line.
 - Lens-coloured fog or washes; glossy beads; a glowing, spherical or specular pane; a lens hue on prose; an
   accent, primary or semantic hue; one colour for "a reading" as such.
-- Cards, a fill behind a row, shadows other than the bar's (the focus ring's ground halo is not a shadow: Lines),
-  and glass anywhere but the lens bar.
+- Cards, a fill behind a row, shadows other than the floating surfaces' `drop` (the focus ring's ground halo is not a
+  shadow: Lines), and glass on anything in the reading flow (Material).
 - A row that scrolls sideways: the lens bar and the five never scroll; what does not fit takes the compact form
   or moves behind Menu.
 - Eyebrows, hero-metric tiles, a mono costume on prose, a dash used as decoration.

@@ -426,6 +426,59 @@ Phase 3a, the layout system (rulings P1 to P12 and R1 to R9, 2026-12-14; [`../la
     `component.photo.dissolve-under-masthead`). Why: AA is a fixed rule; the five over the photograph were at p5 1.19
     (worst of 21, 1024 dark). This changes the chosen desktop by the least that passes (worst now 4.87); filed as a request to the founder (see the task file's Result — phase 3a).
 
+Interaction, T-082-i unit 2b (orchestrator, 2026-12-20, from comp D; [`../interaction/README.md`](../interaction/README.md),
+[`../interaction/prototype.html`](../interaction/prototype.html), DESIGN.md Material and Motion). Numbers 99 to 115
+are held by other branches. Each decision below comes from comp D (T-082-i unit 2b).
+
+116. **Following is the lit rim, and the body stays clear.** The outline becomes the lit rim (2 px `--seat-rim-c`,
+     hottest at the lower right), with the check and the word `Following`; no flood at rest, hover or press, so
+     `follow-control.md`'s "no fill" holds. Hover strengthens the rim's weakest arc to full; press scales the control
+     by `--press-scale`. Busy is the ring out to `--busy-reach`, with `aria-busy`. Why: D's Follow flooded on hover
+     and press; that contradicted the spec. Drawn in the [prototype](../interaction/prototype.html) (`follow`).
+117. **A pressed chip's words are set to `ink`**, 4.5:1 at any pixel density. Holds from unit 2a.
+118. **No floating band from 1024.** The lens bar docks at the end of the sticky glass masthead as a well (sheen and
+     top light, no fill, no blur); the masthead is `min-height 88px`, `padding-top 24px`, `top -24px`, so the stuck
+     strip is 64 px. Under 1024 the band (lens bar and the five destinations, one plate) floats at the foot; the
+     phone masthead is ground and does not stick. Why: the band at the foot sat over the side column between 1024
+     and 1255. Pending the founder's answer to 20261220-203214, which can change the phone masthead row only.
+119. **One blur radius, 12 px (`--blur`), never animated.** Holds.
+120. **Glass is the seven floating surfaces:** the band (under 1024), the desktop masthead, the sheet lip and the
+     dialog lip (64 px, graded to an opaque body), the toast, and the menu or anchored panel. Everything in the
+     reading flow is solid with the lit seat. The tier (`data-glass="full|lean|solid"`) is set before first paint by
+     the memory-only gate, never on Apple; a frame probe (first real scroll, 1 s, median over 24 ms) steps one tier
+     down, is stored in `localStorage`, never steps up in the session and never runs on Apple. Caps: live layers at
+     most 2 under 1024 and 3 from 1024 in full, 1 in lean; live area at most 25% of the viewport; no one live surface
+     over 15%. Priority: modal lip, then band or masthead, then popover, then toast; the loser is drawn static from
+     its first frame, and the static form is always opaque. Reader settings (reduced transparency, more contrast,
+     forced colours) override every tier. The caps and the gate are DESIGN.md rules and code, not tokens.
+121. **The prototype links `../directions/d/tokens.css`** (d.html copied a subset) and keeps the Google Fonts link
+     like every D page. Holds.
+122. **A resting chip's edge is `--outline` (1.5 px)**, like Follow's, so no arc antialiases below 3:1 at DPR 1
+     (closes N3).
+123. **`:lang(ur) .chip` has `padding-block-start: 0.15em`** (closes N4), checked in a real browser at 1024.
+124. **The menu and anchored panel radius is `--r-sheet` (16 px).** d.html drew 31 px.
+125. **The light lip keeps d.html's measured grade:** white at .6 on top, then `--surface-glass`, a 70% stop, then
+     opaque `--raised-2` (the critic's accepted fix B1). Lip height and stops become tokens, not drifts.
+126. **Reduced motion sets every duration to 0 and every scale to 1** (`--seat-squash`, `--knob-squash`,
+     `--pane-press`, `--anchor-from`, `--press-scale`, the popover's from-scale), and removes every translate
+     (`--toast-shift`, `--sheet-shift`, the popover shift 0). Why: d.html left literal scales.
+127. **Floods are tokens.** `--flood-hover` 11% dark, 7% light (d.html's local `--flood`, renamed; `--flood-reader`
+     stays Reader's tint). `--flood-press` 18% dark, 12% light, for outlined, quiet, chip, destination and menu choice
+     rows. `--flood-row` 6%, for story rows only, on press and instant.
+128. **Seat and drop recipes follow the existing tokens, not d.html's drifts:** `--ease-seat` falls back to
+     (0.3, 1.1, 0.4, 1), `component.seat.squash` is 1.04 0.9, the lens drop keeps its 2 px 22% hue glow, and
+     `--seat-base` light stays 0. The prototype re-measures every rim and drop arc at 3:1 or more
+     (`?under=black|white|rows`). One exception: `--rim-lo` in dark is 64% (measured, luminance at least .26 on dark
+     glass); in light it stays 62%.
+129. **Sheet height:** under 600 the sheet is `max-height: 86dvh`; the centred dialog keeps
+     `--sheet-max-h-centred` 720px, capped at 80dvh. The dvh values become tokens beside it.
+130. **Parked tokens:** keep `--t-busy`, `--t-hold` (= d.html's HOLD_MS), `--flood-press`, `--busy-reach`,
+     `--seat-from`, `--t-toast`, `--t-press-min`, `--main-hover`, `--knob-squash`, `--pane-*`, `--anchor-from` and
+     `--seat-rim-c` (Follow's lit rim and the control seat rim, 2 px). Drop `--busy-rim-a` (D never dims a state
+     seat) and `--drop-lo` (the drop's arcs are fixed mixes). `NET_MS` stays a labelled simulation constant, not
+     design. Tabs and the icon button have no element in d.html; the prototype draws them from the family rules
+     (tabs: text and one travelling seat, weight 600; icon button: 44 px target, flood disc, press tone and scale).
+
 ## Size classes
 
 DESIGN.md names the classes (spec 05: width alone decides) and what D has built inside them; the whole system is

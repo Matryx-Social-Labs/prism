@@ -1,6 +1,6 @@
 # Interaction states: the controls family (T-082-i, units 1 and 2a)
 
-Unit 1 drew three comps (A, B, C) and picked C. Unit 2a (D-39) replaces that pick with a synthesis, D; see "D — the synthesis" below. Unit 1: three comps of the same controls, the same composition and the same real copy, a critic's measured report, and the choice. Open `index.html` (one link, phone and desktop). The comps are in `comps/`; the inventory of what the specs lack is `states.md`.
+Unit 1 drew three comps (A, B, C) of the same controls, the same composition and the same real copy, with a critic's measured report, and picked C. Unit 2a (D-39) replaces that pick with a synthesis, D; see "D — the synthesis" below. Open `index.html` (one link, phone and desktop). The comps are in `comps/`; the inventory of what the specs lack is `states.md`.
 
 ## The three directions
 
@@ -81,7 +81,7 @@ Open `comps/d.html`; `index.html` lists it first and shows C and D side by side.
 
 ### Why
 
-The founder (D-39), on unit 1's three comps: "I want more glass surfaces like in B too - please utilize the best designs from all and adapt accordingly and advise on the best thing to persure and if any directions from other options look neat adapt them with the recommended option if needed, so make sure the advisor is smart and adapts accoridngly and makes smart and well informed decisions for performance, design, visual appearance etc". "Glass on one band only" (C's rule) stopped being the rule. A Fable advisor decided per surface, with B's two faults to be solved, not accepted.
+The founder (D-39), on unit 1's three comps, asked for more glass surfaces as in B, the best of all three adapted, and a well-informed advisor's call on performance and appearance (decision D-39 has the words). "Glass on one band only" (C's rule) stopped being the rule. A Fable advisor decided per surface, with B's two faults to be solved, not accepted.
 
 The rule of D: glass goes on every surface that floats over content that moves or lies behind it. A control in the reading flow on flat ground is never glass; it carries the lit seat (glass drawn, not sampled, 0 blur layers). A surface that can pass 25% of the viewport is glass only at its lip. Solid is the default CSS; glass is added on top. The advisor counts 14 surface kinds: 7 glass (lens bar, five destinations, desktop masthead, sheet, dialog, toast, menu; under 1024 the lens bar and the destinations share the one band plate) and 7 solid with the lit seat (chips, buttons, Follow, tabs, text field, switch, story rows). The table below merges rows that share a treatment. Tabs are not drawn in `d.html`: v3 has none, and the subject chips do that job. C had 1 glass surface, B had 6.
 
@@ -135,7 +135,7 @@ Cores are out of the rule: with AND (the comps) it misses 4 GB, 8-core budget An
 
 Fixed: B1 the Urdu and Hindi sheet title clipping ("کس نے رپورٹ کیا" read as "لس نے…"); B2 lens bar hover and press (it changed 0.34 and 0.9 of 255); B3 forced-colours outlines for chips, outlined buttons, fields and the switch track; S1 hover on an On switch; S2 hover on a chosen or current item; S3 the "✓ Read" reflow at 390; S4 the two outlined buttons' ink. The light sheet lip is more transparent at its top (0.6 white, opaque at its foot). Four NICE items were also taken: N1 the band's bottom-row focus ring, N2 the panel's corner radius, N5 the Menu button's open state, N6 the report rows' build cost. The numbers above are the critic's, from before the fix round; the designer re-checked each fixed item and the blur counts (unchanged in every scene) in headless Chromium.
 
-Review round (code review, ponytail review, unslop audit): Unfollow still works after the row is filtered away; `?glass=` is written only after the reader picks a tier, so a copied link never pins one; the sheet and the panel keep separate openers, so no trigger stays "expanded"; the readout is debounced; the two daily-edition switches have unique ids and stay in sync; the error line drops its diamond marker (the Health lens's shape); the dialog's shadow fades with its content; Follow's accessible name is localized; the seat's easing fallback no longer overshoots; transitions use the page's easing token; the switch's On and Off are at DESIGN.md's 13 px floor (type step 1).
+Review round (code review, ponytail review, unslop audit): Unfollow still works after the row is filtered away; `?glass=` is written only after the reader picks a tier, so a copied link never pins one; the sheet and the panel keep separate openers, so no trigger stays "expanded"; the readout is debounced; the two daily-edition switches have unique ids and stay in sync; the error line drops its diamond marker (the Health lens's shape); the dialog's shadow fades with its content; Follow's accessible name is localized; the seat's easing fallback no longer overshoots; transitions use the page's easing token; the switch's On and Off are 13 px (`--fs-1`).
 
 Left open:
 
@@ -155,6 +155,28 @@ Left open:
 - The toast pausing on hover or focus, 200% text zoom with the compact lens bar, and Kannada.
 - Chip press text at 1× DPR needs a look on a 1× screen.
 
-## Next: units 2b and 2c, built on D
+## Unit 2b — the write-back on D
 
-2b: tokens for the seat, rim, press and the glass tiers; DESIGN.md motion and material sections; native (app) notes; and `prototype.html`. 2c: the States tables of the 31 component specs (every M and W cell in `states.md`).
+Written back, in one pass from D:
+
+- **Tokens:** the seat, rim, press, flood, busy and glass-tier tokens (`design/tokens.json` and
+  `../directions/d/tokens.css`); decisions 116–130 in [`../components/README.md`](../components/README.md).
+- **DESIGN.md:** the Material and Motion sections now describe D (seven glass surfaces, the tier gate and caps, the six
+  states, arrive and leave).
+- **native.md:** the app's notes for the seat, the tiers and the frame probe.
+- **`prototype.html`** (with `prototype.css`, `prototype.js`, `prototype-rows.js`, `prototype-table.js`,
+  `prototype-checks.js`): every element row of `states.md` (44) with every state it draws, live and pinned, on D's tokens.
+  Parameters: `theme` (dark, light), `glass` (full, lean, solid), `under` (rows, black, white), `script` (en, hi, ur,
+  kn), `motion` (reduce) and `pin=<id>:<state>`, which draws that state statically on the element's control. Anything
+  else in the address is ignored. It prints five self-checks, each one PASS or FAIL line on the page and in the
+  console: (a) every `states.md` element has a block and its heading; (b) every pin has a block state, a target and a
+  painter; (c) the tier gate on spoofed devices; (d) `backdrop-filter` only on the glass surfaces; (e) live blur within
+  the caps for the tier and width. Its token table is drawn from the same structure.
+
+Open:
+
+- S5 on a real phone at ₹8–10k: draw cost sat at the advisor's bar (1.72 and 1.73 against at most 1.7) on a proxy.
+- The frame probe's threshold (median frame over 24 ms in the first second of scrolling) on a device.
+- Unit 2c: the States tables of the 31 component specs (every M and W cell in `states.md`).
+
+## Next: unit 2c (the 31 specs' States tables)
