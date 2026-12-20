@@ -3,6 +3,16 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.234] - 2026-12-20
+
+### Added — a kNN latency study: can search's gist nearest-neighbour step answer inside production's memory? (T-037 phase 3e-2a)
+- `tools/knn_latency_bench.py` copies the gist vectors and the join's four tables out of production through the
+  read-only role (keyset chunks under the 5 s cap), builds each index option in a local, memory-capped Postgres
+  container at production's versions (PostgreSQL 18, pgvector 0.8.5, shared_buffers 128 MB) and times 3e-1's kNN
+  statement against it: every article (vector, halfvec), every article in a side table with an inline halfvec, or one
+  vector per record. The memory sweep (the index's share at 2.0, 1.5, 1.0 and 0.5 GB) is the curve a later memory
+  limit is read against. Measurement only: no route, model or migration changes, and nothing reaches readers.
+
 ## [0.0.141.233] - 2026-12-20
 
 ### Added — a runbook for the production database's own certificate and TLS demanded; the tools verify it (T-026-c)
