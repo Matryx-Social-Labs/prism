@@ -71,7 +71,7 @@ until it has one.
 
 **Compact form.** One full-width control, at least `primitive.size.target` high: the chosen lens's shape and name at
 the start and a disclosure icon at the end. It has no drop, because nothing in it is chosen against a sibling. d.html
-never draws it, so its place in the band or the docked masthead is not settled; the prototype's `lens-bar-compact`
+never draws it, so its place in the band or the docked masthead is decided by the screen layouts of T-082 phase 4, and T-041 builds the control as the prototype draws it; the prototype's `lens-bar-compact`
 block rests it on the page ground with a 1.5 px `ink-3` outline and `ink` words (prototype.css `.c-lk1.solo`). It opens a sheet ([`sheet.md`](sheet.md), choice variant) of plain rows that is the same
 radio group: no capsule inside the sheet, each row the shape's column then the name's column (Reader's shape column
 empty, so every name starts on one line), the chosen row marked by the lit seat (decision 128), weight 600, the check and

@@ -162,4 +162,3 @@ Wrong:
 - The words "Filter" and "{n} more" are not from a spec; D's string table notes "Filter" was understood by 1 reader
   of 12 (T-046). Exclusive single-choice chips with `aria-pressed` are arguably a radio group: recheck with a screen
   reader (phase 4a).
-- The All-alone empty case: not yet drawn in D: gallery, phase 4a.
