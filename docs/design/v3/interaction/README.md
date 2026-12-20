@@ -135,7 +135,7 @@ Cores are out of the rule: with AND (the comps) it misses 4 GB, 8-core budget An
 
 Fixed: B1 the Urdu and Hindi sheet title clipping ("کس نے رپورٹ کیا" read as "لس نے…"); B2 lens bar hover and press (it changed 0.34 and 0.9 of 255); B3 forced-colours outlines for chips, outlined buttons, fields and the switch track; S1 hover on an On switch; S2 hover on a chosen or current item; S3 the "✓ Read" reflow at 390; S4 the two outlined buttons' ink. The light sheet lip is more transparent at its top (0.6 white, opaque at its foot). Four NICE items were also taken: N1 the band's bottom-row focus ring, N2 the panel's corner radius, N5 the Menu button's open state, N6 the report rows' build cost. The numbers above are the critic's, from before the fix round; the designer re-checked each fixed item and the blur counts (unchanged in every scene) in headless Chromium.
 
-Review round (code review, ponytail review, unslop audit): Unfollow still works after the row is filtered away; `?glass=` is written only after the reader picks a tier, so a copied link never pins one; the sheet and the panel keep separate openers, so no trigger stays "expanded"; the readout is debounced; the two daily-edition switches have unique ids and stay in sync; the error line drops its diamond marker (the Health lens's shape); the dialog's shadow fades with its content; Follow's accessible name is localized; the seat's easing fallback no longer overshoots; transitions use the page's easing token; the switch's On and Off are at the 13 px floor.
+Review round (code review, ponytail review, unslop audit): Unfollow still works after the row is filtered away; `?glass=` is written only after the reader picks a tier, so a copied link never pins one; the sheet and the panel keep separate openers, so no trigger stays "expanded"; the readout is debounced; the two daily-edition switches have unique ids and stay in sync; the error line drops its diamond marker (the Health lens's shape); the dialog's shadow fades with its content; Follow's accessible name is localized; the seat's easing fallback no longer overshoots; transitions use the page's easing token; the switch's On and Off are at DESIGN.md's 13 px floor (type step 1).
 
 Left open:
 
@@ -155,6 +155,6 @@ Left open:
 - The toast pausing on hover or focus, 200% text zoom with the compact lens bar, and Kannada.
 - Chip press text at 1× DPR needs a look on a 1× screen.
 
-## Next: unit 2
+## Next: units 2b and 2c, built on D
 
-Tokens for the seat, rim and press; DESIGN.md motion and material sections; the States tables of the 31 component specs (every M and W cell in `states.md`); native (app) notes; and `prototype.html`.
+2b: tokens for the seat, rim, press and the glass tiers; DESIGN.md motion and material sections; native (app) notes; and `prototype.html`. 2c: the States tables of the 31 component specs (every M and W cell in `states.md`).
