@@ -13,6 +13,7 @@ import { REPORT_IMAGES } from "@/lib/images";
 import { headlineLang, textAttrs } from "@/lib/languages";
 import { followRel } from "@/lib/seo";
 import type { TodayLayout, TodaySection } from "@/lib/today";
+import { ForwardArrow } from "@/components/icons";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -85,7 +86,7 @@ function Section({ s, primaryLang, lastOpened }: { s: TodaySection; primaryLang:
         title={s.title}
         count={s.total}
         sub={more > 0 && !open ? `most reported first · ${s.items.length} of ${s.total}` : "most reported first"}
-        right={s.href ? <Link href={s.href} className="p-link whitespace-nowrap text-[13.5px]">All {s.title} →</Link> : undefined}
+        right={s.href ? <Link href={s.href} className="p-link whitespace-nowrap text-[13.5px]">All {s.title} <ForwardArrow /></Link> : undefined}
       />
       <ol className="p-print grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {shown.map((it) => (
@@ -131,7 +132,7 @@ export function TodayDesk({ layout, developing, primaryLang, lastOpened }: { lay
                 <ol className="grid gap-2.5">
                   {developing.slice(0, 3).map((st) => <StoryTile key={st.slug} s={st} />)}
                 </ol>
-                <Link href="/trending" className="p-link justify-self-start text-[13.5px]">All developing stories →</Link>
+                <Link href="/trending" className="p-link justify-self-start text-[13.5px]">All developing stories <ForwardArrow /></Link>
               </section>
             )}
           </div>

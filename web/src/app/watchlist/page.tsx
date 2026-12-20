@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { Masthead } from "@/components/Masthead";
 import { SectionHead } from "@/components/SectionHead";
-import { Close } from "@/components/icons";
+import { Close, ForwardArrow } from "@/components/icons";
 import { Alert, EmptyState, SelectField, TextField } from "@/components/ui";
 import { SignalRow, SubjectChip, splitFollows, tickerHref, type FollowedSubject } from "@/components/accounts/signals";
 import { TickerChip } from "@/components/tabs/Markets";
@@ -107,7 +107,7 @@ function WatchlistInner() {
           <h1 className={TITLE} style={{ letterSpacing: "var(--track-display)" }}>Watchlist</h1>
           <div className="flex flex-wrap items-baseline gap-x-2.5">
             {ready && <span className="p-count">{followed} FOLLOWED</span>}
-            <Link href="/pulse" className="p-link inline-flex min-h-11 items-center text-[13.5px]">Market Pulse →</Link>
+            <Link href="/pulse" className="p-link inline-flex min-h-11 items-center gap-1 text-[13.5px]">Market Pulse <ForwardArrow /></Link>
           </div>
         </div>
 
@@ -303,7 +303,7 @@ function SignedOut() {
           </p>
           <Link href="/signin?next=/watchlist" className="p-btn p-btn--primary p-btn--lg p-btn--block sm:w-auto sm:justify-self-start">Sign in to follow</Link>
           <p style={{ font: "400 13px/1.5 var(--font-read)", color: "var(--ink-3)" }}>
-            Market Pulse is free without an account. <Link href="/pulse" className="p-link">Open Market Pulse →</Link>
+            Market Pulse is free without an account. <Link href="/pulse" className="p-link">Open Market Pulse <ForwardArrow /></Link>
           </p>
         </section>
       </div>

@@ -11,6 +11,7 @@ import { bySubject, dayRevalidate, dayStrip, istToday, longDay, parseDay } from 
 import { istTime } from "@/lib/dateline";
 import { NOT_INDEXED, breadcrumbLd, collectionPageLd, feedListItems, jsonLd, robotsUnless, social } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
+import { ForwardArrow, BackArrow } from "@/components/icons";
 
 // One IST day's record (audit 02, P1-2): the records Prism first saw that day
 // from two or more outlets, by subject, most outlets first; the rest counted,
@@ -131,7 +132,7 @@ export default async function ArchiveDayPage({ params }: Params) {
                   title={g.name}
                   count={g.items.length}
                   sub={g.items.length > 1 ? "most outlets first" : undefined}
-                  right={g.href ? <Link href={g.href} className="p-link whitespace-nowrap text-[13.5px]">All {g.name} →</Link> : undefined}
+                  right={g.href ? <Link href={g.href} className="p-link whitespace-nowrap text-[13.5px]">All {g.name} <ForwardArrow /></Link> : undefined}
                 />
                 <ol className="p-print grid grid-cols-[minmax(0,1fr)] gap-3">
                   {g.items.map((item) => (
@@ -141,12 +142,12 @@ export default async function ArchiveDayPage({ params }: Params) {
               </section>
             ))}
             <nav aria-label="Other days" className="flex flex-wrap justify-between gap-3 border-t pt-4" style={{ borderColor: "var(--line)" }}>
-              {day.prev ? <Link href={`/feed/${day.prev}`} className="p-link">← {longDay(day.prev)}</Link> : <span />}
+              {day.prev ? <Link href={`/feed/${day.prev}`} className="p-link"><BackArrow /> {longDay(day.prev)}</Link> : <span />}
               <Link href="/archive" className="p-link">Every day</Link>
               {day.next ? (
-                <Link href={`/feed/${day.next}`} className="p-link">{longDay(day.next)} →</Link>
+                <Link href={`/feed/${day.next}`} className="p-link">{longDay(day.next)} <ForwardArrow /></Link>
               ) : day.next_is_today ? (
-                <Link href="/feed" className="p-link">Today&rsquo;s stories →</Link>
+                <Link href="/feed" className="p-link">Today&rsquo;s stories <ForwardArrow /></Link>
               ) : (
                 <span />
               )}

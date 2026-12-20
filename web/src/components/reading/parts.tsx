@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Ago } from "@/components/Ago";
-import { ChevronDown } from "@/components/icons";
+import { ChevronDown, ForwardArrow } from "@/components/icons";
 import { StatusPill } from "@/components/StatusPill";
 import type { TrendingStory } from "@/lib/api";
 import { arcHref, spanDays } from "@/lib/arc";
@@ -115,7 +115,7 @@ export function DevelopingRail({ stories, title }: { stories: TrendingStory[]; t
           );
         })}
       </ol>
-      <Link href="/trending" className="p-link mt-2.5 inline-block text-[13.5px]">All developing stories →</Link>
+      <Link href="/trending" className="p-link mt-2.5 inline-block text-[13.5px]">All developing stories <ForwardArrow /></Link>
     </section>
   );
 }

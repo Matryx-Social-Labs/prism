@@ -8,6 +8,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { Ago } from "@/components/Ago";
 import { headlineLang, textAttrs } from "@/lib/languages";
 import { followRel } from "@/lib/seo";
+import { ForwardArrow } from "@/components/icons";
 
 // One outlet of each origin: the key's colours only. Nothing here prints a count.
 const KEY: OutletRef[] = (["national", "intl", "regional"] as const).map((origin, i) => ({ slug: origin, publisher: origin, name: "", code: "", origin, language: i === 2 ? "hi" : "en" }));
@@ -41,7 +42,7 @@ export function TodayAside({ developing }: { developing: TrendingStory[] }) {
               </li>
             ))}
           </ol>
-          <Link href="/trending" className="p-link mt-2.5 inline-block text-[13.5px]">All developing stories →</Link>
+          <Link href="/trending" className="p-link mt-2.5 inline-block text-[13.5px]">All developing stories <ForwardArrow /></Link>
         </section>
       )}
       <section aria-labelledby="how-to-read" className="grid gap-2.5 p-4" style={{ background: "var(--sunken)" }}>

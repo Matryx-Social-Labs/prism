@@ -19,6 +19,10 @@
   "<svg aria-hidden=\"true\" fill=\"none\" height=\"14\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"14\"><path d=\"M7 17L17 7M9 7h8v8\"></path></svg>",
   "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M7 17L17 7M9 7h8v8\"></path></svg>"
  ],
+ "BackArrow": [
+  "<svg aria-hidden=\"true\" class=\"inline shrink-0 align-middle [&:dir(rtl)]:-scale-x-100\" fill=\"none\" height=\"14\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"14\"><path d=\"M19 12H5M11 6l-6 6 6 6\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"inline shrink-0 align-middle [&:dir(rtl)]:-scale-x-100\" fill=\"none\" height=\"14\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"14\"><path d=\"M19 12H5M11 6l-6 6 6 6\"></path></svg>"
+ ],
  "BellIcon": [
   "<svg aria-hidden=\"true\" fill=\"none\" height=\"18\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"18\"><path d=\"M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z\"></path><path d=\"M10 21a2 2 0 0 0 4 0\"></path></svg>",
   "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z\"></path><path d=\"M10 21a2 2 0 0 0 4 0\"></path></svg>"
@@ -46,6 +50,10 @@
  "Dash": [
   "<svg aria-hidden=\"true\" fill=\"none\" height=\"12\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"12\"><path d=\"M5 12h14\"></path></svg>",
   "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M5 12h14\"></path></svg>"
+ ],
+ "ForwardArrow": [
+  "<svg aria-hidden=\"true\" class=\"inline shrink-0 align-middle [&:dir(rtl)]:-scale-x-100\" fill=\"none\" height=\"14\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"14\"><path d=\"M5 12h14M13 6l6 6-6 6\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"inline shrink-0 align-middle [&:dir(rtl)]:-scale-x-100\" fill=\"none\" height=\"14\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"14\"><path d=\"M5 12h14M13 6l6 6-6 6\"></path></svg>"
  ],
  "Headphones": [
   "<svg aria-hidden=\"true\" fill=\"none\" height=\"16\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"16\"><path d=\"M4 14v-2a8 8 0 0 1 16 0v2\"></path><path d=\"M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z\"></path></svg>",

@@ -31,6 +31,10 @@ export const Plus = icon("plus");
 export const Lock = icon("lock");
 export const ArrowRight = icon("arrow-right");
 export const ArrowLeft = icon("arrow-left");
+// The arrow after/before a link label: preflight makes svg a block, so it sits inline; in a right-to-left run (:dir follows the nearest dir, auto included) it faces the reading direction.
+const INLINE_ARROW = "inline shrink-0 align-middle [&:dir(rtl)]:-scale-x-100";
+export const ForwardArrow = () => <ArrowRight size={14} className={INLINE_ARROW} />;
+export const BackArrow = () => <ArrowLeft size={14} className={INLINE_ARROW} />;
 export const SunIcon = icon("sun");
 export const MoonIcon = icon("moon");
 export const ArrowUpRight = icon("arrow-up-right");

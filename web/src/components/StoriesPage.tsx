@@ -17,6 +17,7 @@ import { navFilter, navItem, sectorGroup } from "@/lib/sectors";
 import { followRel } from "@/lib/seo";
 import { useScrollRestore } from "@/lib/useScrollRestore";
 import { useStateName } from "@/lib/useStateName";
+import { ForwardArrow } from "@/components/icons";
 
 /**
  * Stories: what is developing over days (the URL stays /trending). Design
@@ -136,7 +137,7 @@ export function StoriesPage({ initial = null }: { initial?: TrendingStory[] | nu
           ) : stories.length === 0 ? (
             <EmptyState
               title={subject ? `No developing ${subject} stories right now` : "No developing stories right now"}
-              action={subject ? <button type="button" onClick={() => setGroup(null)} className="p-link inline-flex min-h-11 items-center">All subjects →</button> : undefined}
+              action={subject ? <button type="button" onClick={() => setGroup(null)} className="p-link inline-flex min-h-11 items-center gap-1">All subjects <ForwardArrow /></button> : undefined}
             >
               A story appears here once two or more outlets have reported it across two or more records.
             </EmptyState>

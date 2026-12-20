@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import type { StripDay } from "@/lib/archive";
+import { ForwardArrow } from "@/components/icons";
 
 /**
  * Today, yesterday and the days before (lib/archive.dayStrip) as the system's
@@ -39,7 +40,7 @@ export function DayStrip({ days }: { days: StripDay[] }) {
         ),
       )}
       <Link href="/archive" prefetch={false} className="sc-days__all">
-        All days →
+        <span>All days <ForwardArrow /></span>
       </Link>
     </nav>
   );

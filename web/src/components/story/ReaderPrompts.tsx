@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { Close } from "@/components/icons";
+import { Close, ForwardArrow } from "@/components/icons";
 import { send } from "@/lib/analytics";
 import { isShareMarker } from "@/lib/attribution";
 import { RETURNING_COOKIE } from "@/lib/returning";
@@ -65,7 +65,7 @@ export function ArrivalNote({ className = "" }: { className?: string }) {
     <div role="note" className={`p-alert p-alert--info items-center py-1.5 pr-1 ${className}`}>
       <p className="flex-1" style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>
         Prism keeps one story per news event from the outlets it reads, with every quote checked against its article.{" "}
-        <Link href="/feed" className="p-link whitespace-nowrap">Today →</Link>
+        <Link href="/feed" className="p-link whitespace-nowrap">Today <ForwardArrow /></Link>
       </p>
       <button type="button" onClick={close} aria-label="Close this note" className="inline-flex h-11 w-11 flex-none items-center justify-center" style={{ color: "var(--ink-3)" }}>
         <Close />

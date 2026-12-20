@@ -6,6 +6,7 @@ import { BackBar } from "@/components/ui";
 import { grievanceHref } from "@/lib/grievance";
 import { CONTACT_EMAIL, GRIEVANCE_OFFICER } from "@/lib/legal";
 import { social } from "@/lib/seo";
+import { ForwardArrow } from "@/components/icons";
 
 // For the outlets Prism reads (.context/marketing/05 §3.2, 06 §2.18): what it
 // takes from a report, what it sends back, and how to have something corrected
@@ -116,7 +117,7 @@ export default function ForPublishersPage() {
           <p className="max-w-[60ch]" style={para}>
             Every outlet Prism reads is public, by origin and language, with when each was last read. Every count on a story is out of it.
           </p>
-          <p style={{ font: "var(--t-body-s)" }}><Link href="/sources" className="p-link">The outlets Prism reads →</Link></p>
+          <p style={{ font: "var(--t-body-s)" }}><Link href="/sources" className="p-link">The outlets Prism reads <ForwardArrow /></Link></p>
         </section>
       </div>
     </>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { REFUSALS } from "@/components/HowItWorks";
-import { ArrowDown } from "@/components/icons";
+import { ArrowDown, ForwardArrow } from "@/components/icons";
 import { PageTitle } from "@/components/reading/parts";
 import { SectionHead } from "@/components/SectionHead";
 import { BackBar } from "@/components/ui";
@@ -101,7 +101,7 @@ export default async function PressPage() {
           <ol className="grid list-decimal gap-2 pl-5" style={para}>
             {HOW.map((line) => <li key={line}>{line}</li>)}
           </ol>
-          <p style={{ font: "var(--t-body-s)" }}><Link href="/about" className="p-link">One real story, followed step by step →</Link></p>
+          <p style={{ font: "var(--t-body-s)" }}><Link href="/about" className="p-link">One real story, followed step by step <ForwardArrow /></Link></p>
         </section>
 
         <section aria-labelledby="rules" className="grid gap-3">
@@ -109,7 +109,7 @@ export default async function PressPage() {
           <ul className="grid gap-1.5" style={para}>
             {REFUSALS.map(([rule]) => <li key={rule}>{rule}</li>)}
           </ul>
-          <p style={{ font: "var(--t-body-s)" }}><Link href="/about#refuses" className="p-link">Each rule, and why →</Link></p>
+          <p style={{ font: "var(--t-body-s)" }}><Link href="/about#refuses" className="p-link">Each rule, and why <ForwardArrow /></Link></p>
         </section>
 
         <section aria-labelledby="who" className="grid gap-3">
@@ -118,7 +118,7 @@ export default async function PressPage() {
             Prism is published by {LEGAL_ENTITY}, {LEGAL_CITY}. {LEGAL_PARTNER} builds and runs it as its technology partner. Prism does not report:
             the journalism on a story is the outlets&rsquo;, and every story names them.
           </p>
-          <p style={{ font: "var(--t-body-s)" }}><Link href="/about#accountability" className="p-link">Who writes a story, and how to correct it →</Link></p>
+          <p style={{ font: "var(--t-body-s)" }}><Link href="/about#accountability" className="p-link">Who writes a story, and how to correct it <ForwardArrow /></Link></p>
         </section>
 
         <section aria-labelledby="contact" className="grid gap-3">

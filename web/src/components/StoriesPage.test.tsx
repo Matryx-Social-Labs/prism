@@ -198,7 +198,7 @@ describe("Stories — an empty subject", () => {
     fetchTrending.mockResolvedValue([]);
     await userEvent.click(screen.getByRole("button", { name: /Sports/ }));
     expect(await screen.findByText("No developing Sports stories right now")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "All subjects →" }));
+    await userEvent.click(screen.getByRole("button", { name: "All subjects" }));
     await waitFor(() => expect(lastQuery()).toMatchObject({ sector: null }));
   });
 });

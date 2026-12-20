@@ -322,7 +322,7 @@ describe("FrontPage — has a professional read", () => {
 describe("FrontPage — activation nudges (monetisation audit 04)", () => {
   it("invites a reader with no subjects to For you, and never on a subject page (P2-2)", async () => {
     render(<FrontPage />);
-    expect(await screen.findByRole("link", { name: "For you · pick subjects →" })).toHaveAttribute("href", "/you");
+    expect(await screen.findByRole("link", { name: "For you · pick subjects" })).toHaveAttribute("href", "/you");
     cleanup();
     loadProfile.mockReturnValue({ state: "IN-KA", interests: ["sports"], languages: ["en"] });
     render(<FrontPage />);

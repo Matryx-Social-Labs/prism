@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Close } from "@/components/icons";
+import { Close, ForwardArrow } from "@/components/icons";
 import type { AskCitation, AskLimit, AskStructure } from "@/lib/api";
 import type { FormEvent, KeyboardEvent, RefObject } from "react";
 
@@ -91,9 +91,9 @@ export function LimitNote({ limit, next, onUpgrade }: { limit: AskLimit; next: s
   const action = "font-semibold";
   const plusLink = (label: string, o: UpgradeAsk) =>
     onUpgrade ? (
-      <button type="button" onClick={() => onUpgrade(o)} className={action} style={{ color: "var(--accent)" }}>{label}</button>
+      <button type="button" onClick={() => onUpgrade(o)} className={action} style={{ color: "var(--accent)" }}>{label} <ForwardArrow /></button>
     ) : (
-      <Link href="/plus" className={action} style={{ color: "var(--accent)" }}>{label}</Link>
+      <Link href="/plus" className={action} style={{ color: "var(--accent)" }}>{label} <ForwardArrow /></Link>
     );
   let body: React.ReactNode;
   if (limit.retry_after_s) body = <span>One question at a time — try again in a minute.</span>;
@@ -101,21 +101,21 @@ export function LimitNote({ limit, next, onUpgrade }: { limit: AskLimit; next: s
     body = (
       <>
         <span>The day’s budget for free questions is spent. Back at 5:30 am IST{limit.plus_helps ? " —" : "."}</span>
-        {limit.plus_helps && plusLink("Plus stays on →", { reason: "ask-rest" })}
+        {limit.plus_helps && plusLink("Plus stays on", { reason: "ask-rest" })}
       </>
     );
   } else if (limit.signin_helps) {
     body = (
       <>
         <span>That was your last free question here —</span>
-        <Link href={`/signin?next=${encodeURIComponent(next)}`} className={action} style={{ color: "var(--accent)" }}>Sign in for 10 a day →</Link>
+        <Link href={`/signin?next=${encodeURIComponent(next)}`} className={action} style={{ color: "var(--accent)" }}>Sign in for 10 a day <ForwardArrow /></Link>
       </>
     );
   } else {
     body = (
       <>
         <span>You have asked {limit.used ?? limit.limit} of {limit.limit} questions today{limit.plus_helps ? " —" : "."}</span>
-        {limit.plus_helps && plusLink("Plus is 100 a day →", { reason: "ask-limit", used: limit.used, limit: limit.limit })}
+        {limit.plus_helps && plusLink("Plus is 100 a day", { reason: "ask-limit", used: limit.used, limit: limit.limit })}
       </>
     );
   }

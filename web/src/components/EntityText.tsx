@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { useAsk } from "@/components/AskContext";
-import { ArrowDown } from "@/components/icons";
+import { ArrowDown, ForwardArrow } from "@/components/icons";
 import type { EntityOut, SpeakerClaims } from "@/lib/api";
 import { entityKind, entityHref, entityRel, markEntities, type Segment } from "@/lib/entities";
 import { saidCount } from "@/lib/quotes";
@@ -142,7 +142,7 @@ export function EntityMark({ label, entity, claims = [] }: { label: string; enti
             </button>
           )}
           <Link href={href} rel={rel} className="font-semibold" style={{ color: "var(--ink-2)" }}>
-            All stories about {entity.name} →
+            All stories about {entity.name} <ForwardArrow />
           </Link>
         </span>
       )}

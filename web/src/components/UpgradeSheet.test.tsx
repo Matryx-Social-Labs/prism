@@ -27,7 +27,7 @@ describe("UpgradeSheet", () => {
     expect(screen.getByText("10 of 10 today")).toBeInTheDocument();
     const cta = await screen.findByRole("link", { name: "Sign in to get Plus" });
     expect(cta).toHaveAttribute("href", "/signin?next=%2Fplus%3Ffrom%3Dask-limit");
-    expect(screen.getByRole("link", { name: "All plans →" })).toHaveAttribute("href", "/plus?from=ask-limit");
+    expect(screen.getByRole("link", { name: "All plans" })).toHaveAttribute("href", "/plus?from=ask-limit");
   });
 
   it("a signed-in reader pays in place and is told they are on Plus", async () => {
@@ -58,11 +58,11 @@ describe("UpgradeSheet", () => {
     render(<AskPanel eventId="e1" sourceCount={3} suggestedQuestions={[]} open onOpenChange={() => {}} launcher={false} />);
     await userEvent.type(screen.getByPlaceholderText(/ask anything/i), "why?{Enter}");
     act(() => cb!.onError("question limit reached", { status: 429, used: 10, limit: 10, plus_helps: true }));
-    await userEvent.click(await screen.findByRole("button", { name: "Plus is 100 a day →" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Plus is 100 a day" }));
     expect(screen.getByRole("dialog", { name: "Ask more of this story" })).toBeInTheDocument();
     expect(screen.getByText("10 of 10 today")).toBeInTheDocument();
     // /plus, and sign-in through it, bring the reader back to this story (audit 2026-09-29, P1-3).
-    expect(screen.getByRole("link", { name: "All plans →" })).toHaveAttribute("href", "/plus?from=ask-limit&next=%2Fstory%2Fe1");
+    expect(screen.getByRole("link", { name: "All plans" })).toHaveAttribute("href", "/plus?from=ask-limit&next=%2Fstory%2Fe1");
   });
 
   // COMPLIANCE-INDIA N7: what renews, how often and at what price is said
@@ -83,7 +83,7 @@ describe("UpgradeSheet", () => {
   // door carries the story the reader was on.
   it("at the lens wall leads with the lens, keeps the way back to the story, and says the lens is open", async () => {
     const stranger = render(<UpgradeSheet open onClose={() => {}} reason="lens-limit" used={10} limit={10} lensName="Markets" back="/story/e1" />);
-    expect(screen.getByRole("link", { name: "All plans →" })).toHaveAttribute("href", "/plus?from=lens-limit&next=%2Fstory%2Fe1");
+    expect(screen.getByRole("link", { name: "All plans" })).toHaveAttribute("href", "/plus?from=lens-limit&next=%2Fstory%2Fe1");
     expect(await screen.findByRole("link", { name: "Sign in to get Plus" })).toHaveAttribute(
       "href", `/signin?next=${encodeURIComponent("/plus?from=lens-limit&next=%2Fstory%2Fe1")}`);
     stranger.unmount();
