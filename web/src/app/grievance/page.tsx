@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { GrievanceForm } from "@/components/GrievanceForm";
 import { PageTitle } from "@/components/reading/parts";
 import { SectionHead } from "@/components/SectionHead";
 import { Alert, BackBar } from "@/components/ui";
-import { fetchGrievanceReport, recordPath, type GrievanceMonth } from "@/lib/grievance";
+import { nullAtBuild } from "@/lib/build";
+import { fetchGrievanceReport, type GrievanceMonth } from "@/lib/grievance";
 import { GRIEVANCE_ADDRESS, GRIEVANCE_OFFICER, LEGAL_ENTITY } from "@/lib/legal";
 import { social } from "@/lib/seo";
+import { PrefilledForm } from "./PrefilledForm";
 
 // The IT Rules' grievance page (Part III, R10–R11, R18(3), R19; docs/COMPLIANCE-INDIA.md
 // N1–N3): who the officer is and how to reach them, the two clocks, the form,
@@ -20,12 +23,14 @@ export const metadata: Metadata = {
   ...social(title, description, "/grievance"),
 };
 
-type Query = { kind?: string | string[]; record?: string | string[] };
-const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+// Prerendered at the monthly count's clock (fetchGrievanceReport); the form's prefill is read in the browser.
+// Reading the query here rendered the page on every request, a tenth of the web's function runs (T-092).
+export const revalidate = 300;
+
 const monthName = (ym: string) => new Date(`${ym}-15T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
 
-export default async function GrievancePage({ searchParams }: { searchParams: Promise<Query> }) {
-  const [q, report] = await Promise.all([searchParams, fetchGrievanceReport()]);
+export default async function GrievancePage() {
+  const report = await fetchGrievanceReport().catch(nullAtBuild);
   const officer: [string, React.ReactNode][] = [
     ["Name", GRIEVANCE_OFFICER.name],
     ["Designation", GRIEVANCE_OFFICER.designation],
@@ -75,7 +80,9 @@ export default async function GrievancePage({ searchParams }: { searchParams: Pr
 
         <section id="complain" aria-labelledby="complain-title" className="grid scroll-mt-24 gap-3">
           <SectionHead id="complain-title" title="Make a complaint" />
-          <GrievanceForm initialKind={first(q.kind)} initialRecord={recordPath(first(q.record))} />
+          <Suspense fallback={<GrievanceForm />}>
+            <PrefilledForm />
+          </Suspense>
         </section>
 
         <section aria-labelledby="report" className="grid gap-2">

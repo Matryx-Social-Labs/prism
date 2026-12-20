@@ -53,10 +53,11 @@ describe("the grievance client", () => {
     await expect(fetchGrievanceReport()).resolves.toEqual(report);
     expect([sent!.url, sent!.method, sent!.cache, nextOf(sent!)]).toEqual([`${API_URL}/api/v1/grievances/report`, "GET", "default", { revalidate: 300 }]);
 
+    // A failed count throws, so a refresh fails and the cache keeps the last good page (the page catches at build only).
     vi.stubGlobal("fetch", answer(500, { detail: "down" }));
-    await expect(fetchGrievanceReport()).resolves.toBeNull();
+    await expect(fetchGrievanceReport()).rejects.toThrow("500");
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
-    await expect(fetchGrievanceReport()).resolves.toBeNull();
+    await expect(fetchGrievanceReport()).rejects.toThrow("offline");
   });
 
   it("tells search and answer engines who the Grievance Officer is (Organization JSON-LD)", () => {

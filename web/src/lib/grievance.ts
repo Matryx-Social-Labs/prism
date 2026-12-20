@@ -34,13 +34,11 @@ export type GrievanceMonth = Schema<"GrievanceMonth">;
 /** months: newest first, every month since `since`. */
 export type GrievanceReport = Schema<"GrievanceReport">;
 
-export async function fetchGrievanceReport(): Promise<GrievanceReport | null> {
-  try {
-    const { data } = await api.GET("/api/v1/grievances/report", { next: { revalidate: 300 } });
-    return data ?? null;
-  } catch {
-    return null;
-  }
+/** Throws on any failure: /grievance is prerendered, so a failed refresh must keep the last good count (lib/build). */
+export async function fetchGrievanceReport(): Promise<GrievanceReport> {
+  const { data, response } = await api.GET("/api/v1/grievances/report", { next: { revalidate: 300 } });
+  if (!response.ok || !data) throw new Error(`/api/v1/grievances/report failed: ${response.status}`);
+  return data;
 }
 
 export interface GrievanceInput {

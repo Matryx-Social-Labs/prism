@@ -3,7 +3,7 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
-## [0.0.141.229] - 2026-12-20
+## [0.0.141.233] - 2026-12-20
 
 ### Added — a runbook for the production database's own certificate and TLS demanded; the tools verify it (T-026-c)
 - `docs/DEPLOYMENT.md` §2.5: a founder-only runbook, all admin SQL with reloads and no restart. It makes a CA and a
@@ -16,6 +16,28 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   works on SQLAlchemy engines too. `python -m tools._tls <url>` checks the server's identity against the CA
   without logging in, prints the certificate's end date and days left, and exits 1 under 30 days.
 - Nothing changes in production until the founder runs the runbook.
+
+## [0.0.141.232] - 2026-12-20
+
+### Added — a fetch probe that measures a page fetch exactly as production makes it (T-098 unit 1)
+- `python -m tools.fetch_probe <urls.csv | ->` reads `source,url` (plus optional stored fields it passes through)
+  and fetches each page once with the client the worker uses: the same honest user agent, the vetted transport
+  and the non-public-address guard, the same timeout and redirects. No retry, at most 2 requests a host a second
+  (robots.txt included), no database, no model call; one CSV row a URL to stdout (status, final host, bytes,
+  words as production extracts them before the feed-dependent guards, content type, page title, time, the edge
+  headers, robots.txt for our string). It writes nothing to disk.
+- `enrichment/fulltext.py` hands the probe its client (`fetch_client`) and its extraction (`extract_page`):
+  a move, the page fetch and the stored text are unchanged.
+## [0.0.141.231] - 2026-12-20
+
+### Changed — /grievance is served from the cache; crawlers rendered it on every hit (T-092)
+- The page read its query (`?kind=`, `?record=`, the prefill a record's "Something wrong?" link carries) on the
+  server, so every hit was a function render: a tenth of the web's renders in a sample of 4,000, mostly proxy
+  networks that ignore robots.txt. It is now prerendered at the monthly count's 300 s clock, and the form reads the
+  query in the browser (`app/grievance/PrefilledForm.tsx`, inside Suspense; the page's HTML holds the empty form).
+- The monthly count's fetch now throws on a failed reply, so a failed refresh keeps the last good page; only a
+  build with no API prints "cannot be reached" (`lib/build` `nullAtBuild`, as the state and archive pages do).
+- `check:cache` expects `/grievance` at 300 s.
 
 ## [0.0.141.227] - 2026-12-20
 
