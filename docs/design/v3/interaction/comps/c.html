@@ -361,7 +361,7 @@ dialog.anch.in { opacity: 1; scale: 1; }
   .mast .dest { flex-direction: row; min-height: var(--target); padding: 0 var(--s-4); font-size: var(--fs-2); color: var(--ink-2); }
   .mast .dest[aria-current="page"] { color: var(--ink); }
   .mast .dest svg { display: none; }
-  .band { inset-inline: 0; width: fit-content; max-width: none; bottom: var(--s-6); }
+  .band { inset-inline: auto var(--gutter); margin: 0; width: fit-content; max-width: none; bottom: var(--s-6); } /* off the feed column, over the aside's empty foot: no chip or last headline under it */
   main { display: grid; grid-template-columns: minmax(0, var(--column)) minmax(0, 360px); gap: var(--s-9); max-width: none; padding-bottom: calc(var(--s-9) + var(--lk-h) + var(--s-6)); }
   .toast { inset-inline: var(--gutter) auto; bottom: calc(var(--s-6) + var(--lk-h) + 2 * var(--bar-pad) + 2px + var(--s-3)); margin: 0; }
   .aside { display: grid; align-content: start; gap: var(--s-3); position: sticky; top: calc(5.5rem + var(--s-6)); }
@@ -385,7 +385,7 @@ dialog.anch.in { opacity: 1; scale: 1; }
   <div>
     <h1>C — the pick</h1>
     <p class="idea">Every selected, current, on, busy and done state is the lens bar's lit clear seat at control scale, with no hue, travelling like the drop; blur is spent once, on the one band that floats over the feed.</p>
-    <p class="idea">From A: the lens bar floating as glass at 1440, the drop's rim hottest at the lower right, the masthead's press tone, Urdu at weight 400 and leading 1.9. From B: the weak-device gate (memory or cores 4 and under, or Save-Data, start solid). Toast, sheets and masthead stay solid.</p>
+    <p class="idea">From A: the lens bar floating as glass at 1440, the drop's rim hottest at the lower right, the masthead's press tone, Urdu at weight 400 and leading 1.9. From B: the weak-device gate (Save-Data, or memory and cores both 4 and under, start solid). Toast, sheets and masthead stay solid.</p>
     <p class="idea" style="font-size:var(--fs-1)">Records from a fixture of 4 December 2026 — test content, not live.</p>
   </div>
   <div class="ctrls" lang="en" dir="ltr">
@@ -491,7 +491,7 @@ const NET_MS = 700, HOLD_MS = 1500, TOAST_MS = 5000, PRESS_MIN_MS = 100;
 /* ---- state: the allowlisted query parameters, validated; nothing from the URL is ever written into the DOM ---- */
 const ALLOW = { theme: ['dark', 'light'], lang: ['en', 'hi', 'ur'], motion: ['full', 'reduce'], glass: ['on', 'solid'] };
 const S = { theme: 'dark', lang: 'en', motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'full',
-  glass: (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) || navigator.connection?.saveData ? 'solid' : 'on', // from B: a coarse weak-device gate, solid first
+  glass: navigator.connection?.saveData || (navigator.deviceMemory <= 4 && navigator.hardwareConcurrency <= 4) ? 'solid' : 'on', // weak = Save-Data, or ≤4 GB AND ≤4 cores; deviceMemory is Chromium-only because Safari caps cores at 4/8 (WebKit 233381), so iPhones stay glass
   fail: false, dest: 'today', subj: 'all', extra: null, lens: 'reader', followed: false, alerts: false, read: new Set(), sw: { daily: true, stories: false } };
 const qs = new URLSearchParams(location.search);
 for (const k in ALLOW) { const v = qs.get(k); if (ALLOW[k].includes(v)) S[k] = v; }

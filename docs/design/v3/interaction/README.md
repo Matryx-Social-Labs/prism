@@ -58,7 +58,10 @@ after the revision: masthead destinations show a pressed frame at 1440 within ab
 right, its weakest arc 3.15–3.33 in light and 3.55 in dark; one blur layer at 1440 (the floating lens bar), 0 in
 solid; Urdu has no element above weight 400 and no leading under 1.9; Follow carries `aria-busy` while busy; a
 device with 4 cores or fewer starts solid. Left for unit 2: the chip press text at 1x pixel density, and a lit
-"Following" seat that contradicts `components/follow-control.md` ("no fill"), which unit 2 settles in the spec.
+"Following" seat that contradicts `components/follow-control.md` ("no fill"), which unit 2 settles in the spec. Also for unit 2: between 1024 and 1255 px wide the floating band can sit over the
+side column's own controls part-way down the scroll (the page's end padding and "focus is never under the bar"
+must hold at every width). The weak-device gate goes solid only on Save-Data, or when `deviceMemory` ≤ 4 and
+cores ≤ 4 together (Safari reports no `deviceMemory` and 4 or 8 cores, so an iPhone opens with glass).
 
 The moving marker technique (one measured element that travels to the current item and follows keyboard focus)
 was studied from https://21st.dev/@themeocean/components/floating-glassmorphic-navbar-with-morphing-pill-indicator

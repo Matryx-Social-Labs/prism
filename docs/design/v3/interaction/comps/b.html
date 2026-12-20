@@ -1018,8 +1018,8 @@ $('#knobs').addEventListener('click', e => {
 });
 (function init() {
   const q = new URLSearchParams(location.search), pick = k => ALLOW[k].includes(q.get(k)) ? q.get(k) : null;
-  // Lean is the weak-device path (craft.md §4): ≤4 GB, ≤4 cores or Save-Data, read once at load
-  const weak = (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) || navigator.connection?.saveData;
+  // Lean is the weak-device path (craft.md §4): Save-Data, or ≤4 GB AND ≤4 cores, read once at load; deviceMemory is Chromium-only because Safari caps cores at 4/8 (WebKit 233381), so iPhones stay full
+  const weak = navigator.connection?.saveData || (navigator.deviceMemory <= 4 && navigator.hardwareConcurrency <= 4);
   S.glass = pick('glass') || (weak ? 'lean' : 'full'); root.dataset.glass = S.glass;
   S.motion = pick('motion') || (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'full'); root.dataset.motion = S.motion;
   S.lang = pick('lang') || 'en';
