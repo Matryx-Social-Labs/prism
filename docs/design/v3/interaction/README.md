@@ -1,6 +1,6 @@
-# Interaction states: the controls family (T-082-i, unit 1)
+# Interaction states: the controls family (T-082-i, units 1 and 2a)
 
-Three comps of the same controls, the same composition and the same real copy, a critic's measured report, and the choice. Open `index.html` (one link, phone and desktop). The comps are in `comps/`; the inventory of what the specs lack is `states.md`.
+Unit 1 drew three comps (A, B, C) and picked C. Unit 2a (D-39) replaces that pick with a synthesis, D; see "D — the synthesis" below. Unit 1: three comps of the same controls, the same composition and the same real copy, a critic's measured report, and the choice. Open `index.html` (one link, phone and desktop). The comps are in `comps/`; the inventory of what the specs lack is `states.md`.
 
 ## The three directions
 
@@ -34,7 +34,7 @@ Every action answered within 100 ms in all three (slowest 61 ms). All three are 
 2. **B**: the strongest "one family" read, but 3–4 blur layers against a budget of 1, glass shown over a gradient stand-in, glass on the toast and masthead against the Material rules, and a light drop edge under 3:1.
 3. **A**: the cleanest system and the cheapest glass, but flat ink controls under one glass bar repeat the "only the lens bar is new" picture D-33 objected to.
 
-## The choice: C is the base
+## The choice in unit 1: C is the base (replaced by D, below)
 
 An independent advisor's reason: the weak-device gate turns blur off on many cheap phones, and only C's seat still holds the family when everything is solid.
 
@@ -52,7 +52,7 @@ Fixes to C before the founder sees it, in order:
 5. The switch seat is placed with `:dir(rtl)`; Urdu weight 400.
 6. `aria-busy` on Follow while busy.
 
-C revision (2026-12-20, after the advisor): `comps/c.html` is now "C — the pick", with the six fixes above. Measured
+C revision (2026-12-20, after the advisor): `comps/c.html` is now "C — unit 1's pick", with the six fixes above. Measured
 after the revision: masthead destinations show a pressed frame at 1440 within about 63 ms (text on it 5.40 dark,
 5.32 light, scale 0.97); the seat animates `transform` and `opacity` only; the drop rim is hottest at the lower
 right, its weakest arc 3.15–3.33 in light and 3.55 in dark; one blur layer at 1440 (the floating lens bar), 0 in
@@ -74,6 +74,78 @@ Notes:
 - The 21st.dev page URL above stays: the design-lane rule (TOOLS.md §0 rule 5) requires naming the page a rebuilt technique came from, and no code from it is here.
 
 The question for the founder: "With the glass band switched on, then off, do these controls read as one family with the lens bar, or do you want glass itself on more surfaces, as in B?"
+
+## D — the synthesis (unit 2a, 2026-12-20)
+
+Open `comps/d.html`; `index.html` lists it first and shows C and D side by side. D is the pick; C was unit 1's.
+
+### Why
+
+The founder (D-39), on unit 1's three comps: "I want more glass surfaces like in B too - please utilize the best designs from all and adapt accordingly and advise on the best thing to persure and if any directions from other options look neat adapt them with the recommended option if needed, so make sure the advisor is smart and adapts accoridngly and makes smart and well informed decisions for performance, design, visual appearance etc". "Glass on one band only" (C's rule) stopped being the rule. A Fable advisor decided per surface, with B's two faults to be solved, not accepted.
+
+The rule of D: glass goes on every surface that floats over content that moves or lies behind it. A control in the reading flow on flat ground is never glass; it carries the lit seat (glass drawn, not sampled, 0 blur layers). A surface that can pass 25% of the viewport is glass only at its lip. Solid is the default CSS; glass is added on top. Of 14 surface kinds, 7 are glass and 7 are solid with the lit seat. C had 1 glass surface, B had 6.
+
+### Per surface (advisor)
+
+| Surface | Glass or solid | Live layers full / lean | Static form |
+|---|---|---|---|
+| Band (under 1024): lens bar row + five destinations | Glass, one plate (13.2% of the phone) | 1 / 1 | Opaque `--glass-solid` plate with rim, top light, sheen, drop shadow |
+| Lens bar | No surface of its own: in the band; from 1024 a well in the masthead | 0 | The band's or masthead's |
+| Five destinations | No surface of their own: in the band or masthead; ink seat on the current one | 0 | Same seat on the static plate |
+| Masthead | Under 1024: none, not sticky. From 1024: sticky glass (7.1% strip) | 1 / 1 (from 1024) | `--ground` fill and a bottom hairline |
+| Sheet (under 1024) | Glass lip (top 64 px, 7.6%), opaque body | 1 / 1 | Opaque lip |
+| Dialog (1024 and up) | Same two layers, centred, lip 2.6% | 1 / 1 | As the sheet |
+| Toast | Glass, whole (5.3%) | 1 / 0 | Static form, same pill |
+| Menu / anchored panel (600 and up) | Glass, whole | 1 / 0 | Static form |
+| Chips, buttons, Follow, tabs, switch | Solid with the lit seat | 0 | Unchanged |
+| Text field | Solid `--raised`, opaque even inside glass | 0 | Unchanged |
+| Story rows | No surface; underline on hover, 6% tone on press | 0 | Unchanged |
+
+### Blur budget and tier gate
+
+One radius, 12 px, never animated. Live layers: under 1024 at most 2 (full), 1 (lean); from 1024 at most 3 (full), 1 (lean). Live blurred area at most 25% of the viewport at any moment; no single live surface above 15%. When a surface would break the cap, priority is: modal lip, then band or masthead, then popover, then toast; the loser is drawn in its static form from its first frame. The static form is always opaque (a fill below alpha 1 with no blur shows sharp text behind it).
+
+Tier is `data-glass="full|lean|solid"` on `<html>`, set by an inline script before first paint:
+
+```js
+const ua = navigator.userAgent, apple = /\b(iPhone|iPad|iPod|Macintosh)\b/.test(ua);
+const mem = navigator.deviceMemory ?? (/Android/.test(ua) ? 4 : 8);
+const weak = !apple && (navigator.connection?.saveData === true || mem <= 4);
+tier = allowlisted(?glass) || stored('prism.glass') || (weak ? 'lean' : 'full');
+```
+
+Cores are out of the rule: with AND (the comps) it misses 4 GB, 8-core budget Android phones; with OR it would put every iPhone (4 cores reported) on solid. Apple devices are exempt (iPadOS reports "Macintosh", so Macs too). In the product build a frame probe steps down one tier if the median frame in the first second of scrolling is above 24 ms (not on Apple); `d.html` simulates this with the Full, Lean and Solid chips. Reader settings sit above every tier: reduced transparency makes every surface static (0 layers); more contrast gives `--ground` plus a 1 px `--ink` border, 0 layers; forced colours gives `Canvas` plus a 1 px `CanvasText` outline, 0 layers.
+
+### B's two faults
+
+- (a) Blur cost on a cheap Android phone: a 4 GB / 8-core Android now opens in lean (1 live layer, C's measured state); full itself is 1 steady layer on the phone, not 3 (one band plate, 12 px not 18, the tall sheet blurs 7.6% instead of up to 86%); the probe steps a wrong guess down.
+- (b) Chosen-lens edge under 3:1 in light: rim stops were mixed with `transparent`, so their colour followed the backdrop and the drop faded in travel. Now every stop is an opaque mix of the hue and the surface's own solid colour, with luminance limits on glass (light theme every stop at most 0.19, dark theme at least 0.26), and a seat that marks a state is never below opacity 1.
+
+### The critic's measurements (Chromium headless, own harness, real screenshot pixels)
+
+- Worst text contrast: 4.98 (chosen lens name in hue, light, full tier, black backdrop, 1440), across 1,448 cells; 0 below 4.5.
+- Weakest rim arc of 12 (30° each): dark 3.44 (Cyber, in travel, white backdrop, 1440); light 3.48 (Markets, busy or in travel, black backdrop, 1440, DPR 3). 414 cells, all at least 3.0.
+- Slowest answer at 4× CPU throttle: 58 ms (the 52-cell run peaked at 59 ms, menu row hover); 0 over 100 ms.
+- Frames at 4× throttle, 390 scroll with the band up: p50 16.7, p95 16.8 ms, 0 frames over 33 ms. Draw proxy (`--disable-gpu`, 6× CPU): full 1.72 / 1.82 ms p50 / p95, lean 1.73, solid 0.58.
+- Blur layers per scene match the advisor's table in all 39 scenes: phone reading 1 (13.2%); toast up 2 (full) or 1 (lean); sheet open 1 (7.6%); desktop reading 1 (7.1%); desktop popover plus toast 3 (15.6%); dialog open 1 (2.6%); 0 under reduced transparency, more contrast and forced colours.
+- 0 console errors across about 400 page loads. Verdict before the fix round: fix first, 3 blocking, 5 should, 6 nice; 33 of 40 on the heuristics.
+- On the phone at rest D is pixel for pixel C's band. The extra glass shows when a sheet, the menu or a toast is open, or at 1440.
+
+### Fix round
+
+Fixed: B1 the Urdu and Hindi sheet title clipping ("کس نے رپورٹ کیا" read as "لس نے…"); B2 lens bar hover and press (it changed 0.34 and 0.9 of 255); B3 forced-colours outlines for chips, outlined buttons, fields and the switch track; S1 hover on an On switch; S2 hover on a chosen or current item; S3 the "✓ Read" reflow at 390; S4 the two outlined buttons' ink. The light sheet lip is more transparent at its top. Not re-measured in this README: the numbers above are the critic's, from before the fix round.
+
+Left open:
+
+- S5: draw cost sits at the advisor's bar, not under it (full 1.72, lean 1.73 against at most 1.7). No code change; it is a device test.
+- The real-device test of lean: on a real budget Android phone, lean's median frame while scrolling under the band must be at most 24 ms. If not, the default for `mem <= 4` becomes `solid` and nothing else in D changes.
+- The six NICE items (band focus ring on its bottom row, panel corner radius, chip hairline at DPR 1, Nastaliq chip padding, Menu button open state, report-row build frame) were not in the fix round.
+
+### Open questions
+
+- Does the founder, seeing D on his phone at rest, judge it "C again"? Show D with the note that sheets, menu, toast and desktop width carry the extra glass.
+- Glass over a lead photograph is not in D (no real photograph can ship in the public repo; it would be a publisher's picture; glass that scrolls re-blurs every frame). Rule for the photo unit: from 600 only, static glass from a pre-blurred copy, judged over a real photograph.
+- Unit 2 still owes the tokens (`primitive.blur.glass` 18 to 12), DESIGN.md's material section (it forbids glass elsewhere) and the component specs.
 
 ## Not measured
 
