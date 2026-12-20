@@ -250,6 +250,12 @@ export const tokens = {
         0.4,
         1
       ],
+      "hue": [
+        0,
+        0,
+        0.58,
+        1
+      ],
       "magnify": [
         0.34,
         1.3,
@@ -527,7 +533,9 @@ export const tokens = {
       "squash": "1.04 0.9",
       "control-rim-width": 2,
       "entry-scale": 0.92,
-      "busy-reach": "88%"
+      "busy-reach": "88%",
+      "rim-hover": "100%",
+      "lag": 0.35
     },
     "row": {
       "figure-column": 64,

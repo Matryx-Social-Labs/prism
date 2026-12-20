@@ -2,7 +2,8 @@
    the same line to the console: console.info for a pass, console.error for a fail, so a headless run counts failures as
    errors. (a) ELEMENTS = the element rows of states.md, a block and a verbatim heading for each; (b) every pin in the
    table has a block state, a target and a painter; (c) the gate's spoofed devices; (d) backdrop-filter only on the
-   glass surfaces; (e) live blur within the caps for this tier and width. Loaded last; declares no global. */
+   glass surfaces; (e) live blur within the caps for this tier and width; (f) ?motion=reduce restates tokens.css's
+   reduced-motion values exactly. Loaded last; declares no global. */
 'use strict';
 {
 const K = window.PRISM_KIT, { $, $$, h, TABLE, ELEMENTS, STATES, drawn, PIN, PIN_EL } = K, root = document.documentElement;
@@ -130,11 +131,30 @@ function measure() {
   const where = `${root.dataset.glass}, ${innerWidth} px${reader() ? ', a reader setting' : ''}`;
   report('e', ok, `${live.length} live of ${cap} allowed · ${r1(area)}% of ${K.CAP_AREA}% · largest ${r1(one)}% of ${K.CAP_ONE}% (${where})`);
 }
+/* ---- (f) prototype.css's html[data-motion="reduce"] block = tokens.css's prefers-reduced-motion block, name for name ---- */
+function declared(test) { // every custom property set by a style rule that test() accepts, across the page's sheets
+  const out = {};
+  const walk = (rules, inRm) => [...rules].forEach(r => {
+    const rm = inRm || (r.media && /prefers-reduced-motion/.test(r.media.mediaText));
+    if (r.cssRules) walk(r.cssRules, rm);
+    if (r.style && test(r, rm)) [...r.style].filter(n => n.startsWith('--')).forEach(n => { out[n] = r.style.getPropertyValue(n).trim(); });
+  });
+  [...document.styleSheets].forEach(sh => { try { walk(sh.cssRules, false); } catch { out['unreadable ' + sh.href] = '?'; } });
+  return out;
+}
+function checkF() {
+  const tok = declared((r, rm) => rm && /\/tokens\.css/.test(r.parentStyleSheet.href || ''));
+  const pro = declared(r => r.selectorText === 'html[data-motion="reduce"]');
+  const names = [...new Set([...Object.keys(tok), ...Object.keys(pro)])].sort();
+  const bad = names.filter(n => tok[n] !== pro[n]).map(n => `${n}: tokens.css ${tok[n] ?? 'none'}, prototype ${pro[n] ?? 'none'}`);
+  if (!Object.keys(tok).length) bad.push("tokens.css's reduced-motion block was not found");
+  report('f', !bad.length, bad.length ? bad.slice(0, 3).join('; ') : `?motion=reduce restates all ${names.length} reduced-motion values of tokens.css, the same`);
+}
 K.blurHooks.push(() => { clearTimeout(measureT); measureT = setTimeout(measure, 60); }); // after every count, once things settle
 
 document.addEventListener('DOMContentLoaded', () => {
-  ['a', 'b', 'c', 'd', 'e'].forEach(id => $('#selfcheck').append(h('span', { 'data-c': id, text: `Self-check ${id}: running` }))); // printed in order, whichever ends first
-  renderTable(); checkB(); checkC(); // (b) before a ?pin= repaints a block (a filtered list, a skeleton) and its target goes
+  ['a', 'b', 'c', 'd', 'e', 'f'].forEach(id => $('#selfcheck').append(h('span', { 'data-c': id, text: `Self-check ${id}: running` }))); // printed in order, whichever ends first
+  renderTable(); checkB(); checkC(); checkF(); // (b) before a ?pin= repaints a block (a filtered list, a skeleton) and its target goes
   document.fonts.ready.then(() => requestAnimationFrame(() => requestAnimationFrame(() => { checkA(); measure(); })));
 });
 }

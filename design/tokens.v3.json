@@ -174,6 +174,7 @@
       "drawer": { "$value": [0.32, 0.72, 0, 1], "$extensions": { "prism": { "css-var": "--ease-drawer" } } },
       "diffuse": { "$value": [0.25, 0.6, 0.2, 1], "$extensions": { "prism": { "css-var": "--ease-diffuse" } } },
       "seat": { "$value": [0.3, 1.1, 0.4, 1], "$description": "The drop's travel: a critically damped spring (k 420, c 36, mass 1, no overshoot) written as CSS linear(), which DTCG cannot type; $value is the cubic-bezier fallback, the spring is overrides.linear.", "$extensions": { "prism": { "css-var": "--ease-seat", "overrides": { "linear": "linear(0, 0.0621, 0.1808, 0.3182, 0.4526, 0.5732, 0.6754, 0.7586, 0.8243, 0.8747, 0.9126, 0.9404, 0.9604, 0.9745, 0.9842, 0.9907, 0.9950, 0.9977, 0.9993, 1.0002, 1.0006, 1)" } } } },
+      "hue": { "$value": [0, 0, 0.58, 1], "$description": "A colour change: the seat's hue and rim, a chosen lens's name. The curve of CSS's ease-out keyword, named so no rule writes it.", "$extensions": { "prism": { "css-var": "--ease-hue" } } },
       "magnify": { "$value": [0.34, 1.3, 0.5, 1], "$description": "The pane's magnify: a spring (k 760, c 36, 5.5% overshoot) as linear() in overrides.linear; $value is the cubic-bezier fallback.", "$extensions": { "prism": { "css-var": "--ease-magnify", "overrides": { "linear": "linear(0, 0.1113, 0.3162, 0.5362, 0.7276, 0.8726, 0.9693, 1.0248, 1.0497, 1.0545, 1.0480, 1.0367, 1.0247, 1.0144, 1.0066, 1.0015, 0.9985, 0.9972, 0.9970, 0.9974, 0.9980, 0.9987, 0.9992, 0.9997, 0.9999, 1)" } } } }
     },
     "z": {
@@ -427,7 +428,7 @@
       "size": { "$type": "dimension", "$value": { "value": 22, "unit": "px" }, "$extensions": { "prism": { "css-var": "--pane" } } },
       "size-small": { "$type": "dimension", "$value": { "value": 14, "unit": "px" }, "$extensions": { "prism": { "css-var": "--pane-s" } } },
       "size-brief": { "$type": "dimension", "$value": { "value": 18, "unit": "px" }, "$description": "Beside a lens's label on its brief.", "$extensions": { "prism": { "css-var": "--pane-b" } } },
-      "rim-opacity": { "$type": "number", "$value": 0.85, "$description": "The rim at rest in the bar; full when chosen or hovered." },
+      "rim-opacity": { "$type": "number", "$value": 0.85, "$description": "The rim at rest in the bar; full when chosen or hovered.", "$extensions": { "prism": { "css-var": "--pane-rim-a" } } },
       "magnify": { "$type": "number", "$value": 1.12, "$description": "The pane under the drop.", "$extensions": { "prism": { "css-var": "--pane-mag" } } },
       "chosen-fill-rise": { "$type": "number", "$value": 0.12, "$description": "Added to the pane's fill opacity under the drop (Reader stays clear).", "$extensions": { "prism": { "css-var": "--pane-rise" } } },
       "hover-fill-rise": { "$type": "number", "$value": 0.1, "$description": "Added to the pane's fill opacity on hover.", "$extensions": { "prism": { "css-var": "--pane-hover-rise" } } }
@@ -441,7 +442,9 @@
       "squash": { "$description": "A press on the chosen item (segment, chip, destination, row): the seat's scale(x y), which no DTCG type holds; 1 under reduced motion.", "$value": "1.04 0.9", "$extensions": { "prism": { "css": "1.04 0.9", "css-var": "--seat-squash", "overrides": { "reduced-motion": "1" } } } },
       "control-rim-width": { "$type": "dimension", "$value": { "value": 2, "unit": "px" }, "$description": "The seat at control scale (every chosen, current, on and done state: chips, destinations, choice rows, the switch's knob) and Following, whose outline becomes this lit rim (decision 116): its rim band. The lens drop keeps rim-width, which the glass contrast floor was measured with.", "$extensions": { "prism": { "css-var": "--seat-rim-c" } } },
       "entry-scale": { "$type": "number", "$value": 0.92, "$description": "The seat's scale before it first lights (opacity 0), growing to 1 as it seats; 1 under reduced motion.", "$extensions": { "prism": { "css-var": "--seat-from", "overrides": { "reduced-motion": "1" } } } },
-      "busy-reach": { "$description": "Busy: how far round the fill runs (a percentage of the ring, which DTCG cannot type); done closes it to 100%.", "$value": "88%", "$extensions": { "prism": { "css": "88%", "css-var": "--busy-reach" } } }
+      "busy-reach": { "$description": "Busy: how far round the fill runs (a percentage of the ring, which DTCG cannot type); done closes it to 100%.", "$value": "88%", "$extensions": { "prism": { "css": "88%", "css-var": "--busy-reach" } } },
+      "rim-hover": { "$description": "Hover on Following: the lit rim's weakest arc taken to this (it replaces semantic.<theme>.rim-lo on the hovered control), so the whole rim shows the unmixed rim colour (decision 116); a color-mix() percentage, both themes; 100% under more contrast.", "$value": "100%", "$extensions": { "prism": { "css": "100%", "css-var": "--rim-hover", "overrides": { "contrast-more": "100%" } } } },
+      "lag": { "$type": "number", "$value": 0.35, "$description": "The share of the seat's travel (duration.seat) that a chosen lens's name colour and its pane's magnify wait before they start, so they land as the drop arrives (a calc() factor).", "$extensions": { "prism": { "css-var": "--seat-lag" } } }
     },
     "row": {
       "figure-column": { "$type": "dimension", "$value": { "value": 4, "unit": "rem" }, "$description": "The least width of a list's count column (64 px at 16): the column is shared by every row of the list and grows to its widest figure plus space.3.", "$extensions": { "prism": { "css-var": "--ri-col" } } },

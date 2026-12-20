@@ -63,6 +63,7 @@ const preset = { theme: { extend: {
     "ease-drawer": "var(--ease-drawer)",
     "ease-diffuse": "var(--ease-diffuse)",
     "ease-seat": "var(--ease-seat)",
+    "ease-hue": "var(--ease-hue)",
     "ease-magnify": "var(--ease-magnify)"
   },
   "zIndex": {
