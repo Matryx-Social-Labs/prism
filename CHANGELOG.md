@@ -3,6 +3,20 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.242] - 2026-12-20
+
+### Added — every control answers every action: three clickable comps of the controls family and the pick (T-082-i unit 1)
+- `docs/design/v3/interaction/states.md`: every interactive element in the 31 v3 component specs against the six
+  states (hover, pressed, focus, selected, busy, done) and arrive/leave, each cell drawn, written only, missing or
+  justified. Hover is the weakest state: 7 of 44 elements drawn.
+- `docs/design/v3/interaction/comps/{a,b,c}.html`: three self-contained clickable comps of the same controls
+  (buttons, Follow, the five destinations, chips, a field, a switch, the lens bar, sheet, dialog, toast, rows, menu),
+  dark and light, 390 to 1440, Hindi and Urdu, reduced motion. A keeps glass on the lens bar only; B carries the
+  bar's glass to every control over content; C makes the family one through the bar's seat, with one blur layer.
+- C is the pick (independent critic, then the advisor), revised with A's drop rim, desktop floating bar, masthead
+  press and Urdu rules; `index.html` is the one link; `README.md` holds the measured comparison and the choice.
+- Docs only: nothing in the product, the build or CI reads these files.
+
 ## [0.0.141.241] - 2026-12-20
 
 ### Changed — the icon set is data the web and the app share, and four text glyphs are icons now (T-043)
