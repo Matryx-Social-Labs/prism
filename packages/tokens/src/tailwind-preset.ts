@@ -50,7 +50,9 @@ const preset = { theme: { extend: {
     "t-toast-in": "var(--t-toast-in)",
     "t-toast-out": "var(--t-toast-out)",
     "t-fade": "var(--t-fade)",
-    "t-step": "var(--t-step)"
+    "t-step": "var(--t-step)",
+    "t-busy": "var(--t-busy)",
+    "t-hold": "var(--t-hold)"
   },
   "transitionTimingFunction": {
     "ease-out": "var(--ease-out)",

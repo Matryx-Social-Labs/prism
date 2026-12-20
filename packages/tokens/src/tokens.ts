@@ -201,7 +201,7 @@ export const tokens = {
       "icon-small": 16
     },
     "blur": {
-      "glass": 18
+      "glass": 12
     },
     "duration": {
       "press": 120,
@@ -217,7 +217,9 @@ export const tokens = {
       "toast-in": 400,
       "toast-out": 200,
       "fade": 160,
-      "step": 240
+      "step": 240,
+      "busy": 2400,
+      "hold": 1500
     },
     "easing": {
       "out": [
@@ -353,6 +355,10 @@ export const tokens = {
         "spread": 0
       },
       "flood-reader": "11%",
+      "flood-hover": "11%",
+      "flood-press": "18%",
+      "rim-lo": "55%",
+      "drop-lo": "54%",
       "seat": {
         "shade": "#0000006B",
         "contact": "#00000099",
@@ -430,6 +436,10 @@ export const tokens = {
         "spread": 0
       },
       "flood-reader": "7%",
+      "flood-hover": "7%",
+      "flood-press": "12%",
+      "rim-lo": "62%",
+      "drop-lo": "66%",
       "seat": {
         "shade": "#28221C17",
         "contact": "#1615134D",
@@ -464,7 +474,7 @@ export const tokens = {
       "radius": 28,
       "padding": 5,
       "max-width-desktop": 404,
-      "blur": 18,
+      "blur": 12,
       "saturate": 1.5
     },
     "lens-key": {
@@ -506,7 +516,11 @@ export const tokens = {
           1
         ]
       },
-      "squash": "1.04 0.9"
+      "squash": "1.04 0.9",
+      "control-rim-width": 2,
+      "entry-scale": 0.92,
+      "busy-reach": "88%",
+      "busy-rim-opacity": 0.35
     },
     "row": {
       "figure-column": 64,
