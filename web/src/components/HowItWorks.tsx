@@ -11,6 +11,7 @@ import { FREE_LINE, StatusColumns } from "@/components/StatusGrid";
 import { LensFlip } from "@/components/landing/LensFlip";
 import { LiveLead, outletsOf } from "@/components/landing/parts";
 import { fetchEvent, fetchFeed, fetchQuestions, type EventDetail, type FeedItem, type OutletRef } from "@/lib/api";
+import { nullAtBuild } from "@/lib/build";
 import { coverageText, languageNames, languagesOf, publishers } from "@/lib/coverage";
 import { CONTACT_EMAIL, LEGAL_ENTITY } from "@/lib/legal";
 import { showcaseQuote } from "@/lib/quotes";
@@ -29,7 +30,7 @@ import { Ago } from "@/components/Ago";
  * in as they are reached (Reveal), and reduced motion shows them.
  */
 // The /about clock (app/about/page.tsx): Next re-renders a route at its shortest fetch revalidate.
-const HOUR = 3600;
+export const HOUR = 3600;
 const STEPS = [
   { id: "reports", n: "01", label: "Reports come in" },
   { id: "record", n: "02", label: "One story" },
@@ -97,8 +98,10 @@ type Example = { row: FeedItem; event: EventDetail; outlets: OutletRef[] };
 
 /** The story that shows the most: many outlets, a verified quote, a brief. Falls back gracefully. */
 async function pickExample(): Promise<Example | null> {
+  // A failed feed throws so the hour's cache keeps the last good page; a build with no API prints the fallback.
+  const feed = await fetchFeed({ limit: 60, scope: "all" }, HOUR).catch(nullAtBuild);
   try {
-    const rows = (await fetchFeed({ limit: 60, scope: "all" }, HOUR)).filter((r) => r.sector !== "cybersecurity");
+    const rows = (feed ?? []).filter((r) => r.sector !== "cybersecurity");
     const ranked = [...rows].sort((a, b) => (b.source_count ?? 0) - (a.source_count ?? 0)).slice(0, 8);
     const events = (await Promise.all(ranked.map((r) => fetchEvent(r.id, HOUR).catch(() => null)))).filter((e): e is EventDetail => e !== null);
     const score = (e: EventDetail) => (e.sources.length >= 3 ? 4 : 0) + ((e.claims ?? []).some((c) => c.role) ? 3 : (e.claims ?? []).length > 0 ? 2 : 0) + (usableBrief(e) ? 1 : 0);

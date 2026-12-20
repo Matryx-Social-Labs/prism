@@ -14,6 +14,7 @@ describe("robots", () => {
   it("refuses Exa the private pages, entity stubs and quote pages", () => {
     const disallow = list(group("ExaSearchBot")?.disallow);
     expect(disallow).toEqual(expect.arrayContaining([...list(group("*")?.disallow), "/entity/", "/story/*/quote/"]));
+    expect(group("ExaSearchBot")?.allow).toBe("/");
   });
 
   it("refuses Exa's image crawler everything", () => {
