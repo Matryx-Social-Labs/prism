@@ -2,7 +2,7 @@
    could reach a row only through the base's .lit, and no hub row carries a lens's field yet (ruling 8). */
 
 /* ---- The header: the name in the record voice (decision 58's page heading), one facts line, Follow where it fits ---- */
-.hub-h { display: flex; flex-direction: column; gap: var(--s-2); padding-top: var(--s-4); }
+.hub-h { display: flex; flex-direction: column; gap: var(--s-2); padding-top: var(--s-1); } /* R2: the list a screen higher at 390 */
 .hub-t, .hub-fl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-3); }
 .hub-t > .head { flex: 1 1 0; min-width: 0; max-width: max-content; overflow-wrap: break-word; hyphens: auto; }
 .hub-h .head:lang(en) { font-size: var(--fs-7); line-height: 1.08; }
@@ -11,16 +11,28 @@
 .hub-role, .hub-desks { font: var(--w-text) var(--fs-small)/var(--lh-b, 1.45) var(--f-text); color: var(--ink-2); max-width: var(--column); }
 .hub-say { color: var(--ink-2); }
 .hub-fl [data-follow], .hub-t [data-follow] { flex: none; }
+.hub-t > [data-follow] { align-self: flex-start; } /* beside the name's first line */
+.hub-h:has(.hub-t > [data-follow]) { padding-top: var(--s-2); } /* Follow on the h1's line (and a day's pager from 47.5rem): 8 px clear of the top bar's controls */
+/* a facts link's target overflows its line by (target - line) / 2: that much more room to a control above or beside it.
+   The row takes the facts' font, so 1lh is the facts' line */
+.hub-fl { font: var(--w-text) var(--fs-meta)/var(--lh-b, 1.45) var(--f-text); }
+.hub-fl:has(.hub-pad) { row-gap: calc(var(--s-2) + max(0px, (var(--target) - 1lh) / 2)); }
+.hub-t + .hub-fl:has(.hub-pad) { margin-top: max(0px, (var(--target) - 1lh) / 2); }
+.hub--state:has(.hub-fl > [data-follow]) > .hub-lead { margin-top: calc(var(--s-2) + (var(--target) - 1em) / 2); } /* the desks link's padding (.hub-pad) */
 
 /* a link inside a sentence: the one underline; its 44 px is padding drawn round the words, so the line sets at its own
-   height (B). In the facts line a link's line is the target's height, 8 px between wrapped lines (story.css's span) */
+   height (B). In the facts line the same padding with an equal negative margin (R3), 8 px between wrapped lines */
 .hub-a { color: var(--ink); text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); }
 .hub-pad { padding-block: calc((var(--target) - 1em) / 2); }
-.hub-facts .hub-pad { display: inline-block; padding-block: 0; line-height: var(--target); }
-.hub-facts:has(.hub-pad) .dp { line-height: var(--target); margin-block: var(--s-1); } /* the dots centred on the target's line */
-.hub-facts .dots { padding-block: var(--s-1); margin-block: calc(-1 * var(--s-1)); } /* the dots clip: room for a link's focus ring */
+.hub-facts .hub-pad { display: inline-block; padding-block: calc((var(--target) - 1lh) / 2); margin-block: calc((1lh - var(--target)) / 2); }
+.hub-facts:has(.hub-pad) .dl { display: flex; flex-wrap: wrap; row-gap: calc(var(--target) - 1lh + var(--s-2)); }
+/* the dots clip: room round them for a link's whole target and its focus ring with the halo (R13), given back by margin */
+.hub-facts .dots { --rr: calc(var(--ring-offset) + var(--ring) + var(--ring-halo)); padding: max(var(--rr), (var(--target) - 1lh) / 2) var(--rr);
+  margin: calc(-1 * max(var(--rr), (var(--target) - 1lh) / 2)) calc(-1 * var(--rr)); }
+/* comp D's link rules (prototype.css .c-lnk): hover the full underline, press the flood a step past it, the ring's corners */
+.hub :is(.hub-a, .hub-la, .hub-pl, .hub-subs a, .hub-from a):is(:active, .is-pressed) { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); border-radius: var(--r-control); }
 .hub [lang="en"] .fig { margin-inline: 0; } /* an English line in an Urdu page sets its figures as English does */
-@media (hover: hover) and (pointer: fine) { .hub-a:hover, .hub-la:hover .hub-n, .hub-pl:hover .hub-pn { text-decoration-color: currentColor; } }
+@media (hover: hover) and (pointer: fine) { .hub-a:hover, .hub-la:hover .hub-n, .hub-pl:hover .hub-pn, .hub-subs a:hover { text-decoration-color: currentColor; } }
 
 /* a line of links (sub-topics): each a 44 px box, 8 apart; the whole links that fit, then "{n} more" (ui-hub.js) */
 .hub-subs ul { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); }
@@ -29,7 +41,7 @@
 .hub-mb { min-width: var(--target); color: var(--ink-2); }
 
 /* ---- Sections: the 2 px rule with its name, the sub-line, rows ---- */
-.hub-main, .hub-lead { margin-top: var(--s-5); }
+.hub-main { margin-top: var(--s-3); } .hub-lead { margin-top: var(--s-2); } /* R2 */
 .hub-side { margin-top: var(--s-7); }
 .hub-main > .hub-sec:first-child { margin-top: 0; }
 .hub-sec { margin-top: var(--s-7); scroll-margin-top: var(--s-4); }
@@ -37,15 +49,15 @@
 .hub .ri[hidden] { display: none; }
 .hub-sec > .more-link, .hub-more { margin-top: var(--s-3); }
 .hub-main > .state:first-child, .hub-main > .msg:first-child { margin-top: var(--s-4); }
-.hub-main > .msg + .vh + .hub-say, .hub-main > .state + .msg { margin-top: var(--s-3); }
+.hub-main > .msg + .hub-say, .hub-main > .state + .msg, .hub-main.msg > .state + .hub-say { margin-top: var(--s-3); }
 .hub-load { margin-top: var(--s-6); }
-.hub .msg > .btn { margin-top: var(--s-3); }
+.hub .msg > .c-btn { margin-top: var(--s-3); }
 /* a section's head: the rule on the head and its sub-line, which rides at the head's end (A) so the first row starts a
    line higher; the sector's one chip row under them */
 .hub-shc { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-1) var(--s-3); padding-top: var(--s-3); border-top: var(--rule) solid var(--ink); }
 .hub-shc > .sh { border-top: 0; padding-top: 0; }
 .hub-shc > .sec-l { margin-top: 0; }
-.hub-shc > .chips { flex-basis: 100%; margin-top: var(--s-2); }
+.hub-shc > .c-chips { flex-basis: 100%; margin-top: var(--s-2); }
 
 /* What {name} said: quote.md's form (no card), 40 apart; under each, the record it came from */
 .hub-qs > li { margin-top: var(--s-7); }
@@ -70,16 +82,21 @@
 .hub-pn { font: var(--w-mid) var(--fs-row)/1.26 var(--f-record); color: var(--ink); }
 .hub-pc { display: grid; justify-items: end; font: var(--w-text) var(--fs-small)/1.35 var(--f-text); color: var(--ink-2); }
 
-/* a day: previous · Every day · next, under the facts on a phone (on the date's line from 47.5rem), again at the foot */
-.hub-pager { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-5); }
-.hub-pg { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--target); min-width: var(--target); color: var(--ink); font: var(--w-text) var(--fs-ui)/1.3 var(--f-text);
-  text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); }
+/* a day: previous · Every day · next, under the facts on a phone (on the date's line from 47.5rem), again at the foot.
+   Each is comp D's link (.c-lnk: its padding, hover, press); the first gives its padding back so the words keep the edge */
+.hub-pager { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+.hub-pager > .c-lnk:first-child { margin-inline-start: calc(-1 * var(--s-2)); }
+.hub-pg { gap: var(--s-2); min-width: var(--target); font: var(--w-text) var(--fs-ui)/1.3 var(--f-text); }
 .hub-pg .i { width: var(--icon-s); height: var(--icon-s); flex: none; }
 .hub-pg .i--on { transform: scaleX(-1); } .hub-pg .i--on:dir(rtl) { transform: none; }
-@media (hover: hover) and (pointer: fine) { .hub-pg:hover { text-decoration-color: currentColor; } }
 .hub-pager--foot { margin-top: var(--s-8); padding-top: var(--s-3); border-top: var(--hairline) solid var(--hair); }
 .hub--day .hub-t { display: contents; }
-.hub--day .hub-h > .hub-pager { order: 1; }
+.hub--day .hub-t > .hub-pager { order: 1; } /* under the facts (R7: the pager is .hub-t's child) */
+/* a day's date on one line at 390 (R8) */
+@container page (width < 47.5rem) { .hub--day .hub-h .head.hub-long:lang(en) { font-size: var(--fs-5); line-height: 1.15; } }
+/* a state: the desks after the list in the DOM (D-3), placed under the header by the grid at every width */
+.hub--state { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
+.hub--state > .hub-lead { grid-row: 2; }
 .hub-idx { display: none; } /* a phone's index is the groups' own heads */
 
 /* ---- From 47.5rem: the list in the 1.6 track, the rest beside it (at least the rail wide); the header spans both.
@@ -87,10 +104,11 @@
 @container page (min-width: 47.5rem) {
   .hub-t, .hub-fl { justify-content: flex-start; } /* Follow beside what it follows, not a screen away (critique §4) */
   .hub-h .head.hub-long:lang(en) { font-size: var(--fs-7); line-height: 1.08; }
+  .hub-shc > .c-chips { flex-basis: auto; margin-top: 0; } /* on the section-head line (R3) */
   .hub--two { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(var(--rail), 1fr); grid-template-rows: auto auto minmax(0, 1fr); column-gap: var(--s-6); align-items: start; }
   .hub--two > .hub-h { grid-column: 1 / -1; }
   .hub--two > .hub-main { grid-column: 1; grid-row: 2 / -1; }
-  .hub--two > .hub-lead { grid-column: 2; grid-row: 2; padding-top: var(--s-3); border-top: var(--rule) solid var(--ink); }
+  .hub--two > .hub-lead { grid-column: 2; grid-row: 2; margin-top: var(--s-3); } /* no section rule: the sentence has no section name (R10) */
   .hub--two > .hub-side { grid-column: 2; grid-row: 2 / -1; margin-top: var(--s-5); }
   .hub--two > .hub-lead ~ .hub-side { grid-row: 3; margin-top: var(--s-7); }
   .hub-side > .hub-sec:first-child { margin-top: 0; }
@@ -99,9 +117,9 @@
   .hub-idx { display: block; }
   /* one track (a sector, a subject, the state index, an entity with nothing beside): search's column, the rest margin */
   .hub:not(.hub--two) > :is(.hub-main, .hub-h) { max-width: var(--col-search); }
-  .hub--day .hub-h { display: grid; grid-template-columns: minmax(0, max-content) auto; justify-content: start; column-gap: var(--s-7); align-items: center; }
+  .hub--day .hub-h { padding-top: var(--s-2); display: grid; grid-template-columns: minmax(0, max-content) auto; justify-content: start; column-gap: var(--s-7); align-items: center; }
   .hub--day .hub-h > :not(h1, .hub-pager) { grid-column: 1 / -1; }
-  .hub--day .hub-h > .hub-pager { order: 0; }
+  .hub--day .hub-t > .hub-pager { order: 0; }
 }
 @container page (min-width: 1024px) {
   .hub--two { column-gap: var(--s-8); }

@@ -24,11 +24,13 @@
   var S = {
     backStates: 'Back to States', backArchive: 'Back to Archive',
     asPut: 'As the reports put it: {role}', stories: '{n} {n:story|stories}', quotes: '{n} {n:quote|quotes}', reported: '{n} reported',
-    newest: 'newest first', newestK: 'newest first · the latest {k}', older: 'Older stories',
+    newest: 'newest first', older: 'Older stories',
+    updated: 'last updated first', updatedK: 'last updated first · the latest {k}', // the order the API sorts by (last_updated_at), not the time a row prints (R4)
+    scopeK: '{k} of the latest {n}', scopeNone: 'None of the latest {n} stories is in {scope}',
     said: 'What {name} said', kOfN: '{k} of {n}', fromLatest: 'from the latest {w} stories', from: 'From {title}',
     entEmpty: 'No story names {name} yet', entEmpty2: 'A story joins this page when a report on it names {name}.',
     subs: 'Subtopics', scope: 'Scope', national: 'National', world: 'World', secEmpty: 'No {name} stories today', subEmpty: 'No stories in {name} yet',
-    stMulti: '{n} {n:story|stories} from two or more outlets', lastDays: 'last {d} days',
+    backParent: 'Back to {name}', stMulti: '{n} {n:story|stories} from two or more outlets', lastDays: 'last {d} days',
     desks: '{n} {n:outlet|outlets} with a desk in {name}', noDesk: 'No outlet Prism reads has a desk in {name} yet; its stories come from national and other outlets.',
     multiH: 'Reported by two or more outlets', multiSub: 'the newest {k} · most outlets first', oneSub: 'the newest {k} of {n} in the latest {m} placed here',
     subjects: 'Subjects', quotedIn: 'Quoted in {name} stories', quotedNote: 'Word for word, in the newest {w} stories from two or more outlets.',
@@ -40,18 +42,21 @@
     notReading: 'Prism was not reading on this day, so nothing on it was counted.', partRead: 'Prism read from {a} to {b} IST on this day, not all of it.',
     dayEmpty: 'No story first seen on this day is from two or more outlets',
     everyDay: 'Every day', todays: 'Today\'s stories', mostFirst: 'most outlets first',
-    topK: 'the {k} with most outlets of {n}', showRest: 'Show the other {n}', allN: 'all {n}, most outlets first', bySubject: 'By subject',
-    error: '{name}\'s stories could not load'
+    topK: 'the {k} with most outlets of {n}', showRest: 'Show the other {n}', restOf: ' {group} stories', prevDay: 'Previous day: ', nextDay: 'Next day: ', allN: 'all {n}, most outlets first', bySubject: 'By subject',
+    error: '{name}\'s stories could not load', errorWhy: 'Not counted yet. Try again in a minute.' // the state hub's live lines (web state/[slug])
   };
   var OPEN = { backStates: 'live BackBar says "States"', backArchive: 'live BackBar says "Archive" (critique fix 9)', subs: 'sub-topics nav name',
     scope: 'scope chips group name', multiSub: 'live sub-line less "of {n}" (one count a screenful)', subjects: 'state subjects section',
     topK: 'a day group, k of n (ruling 3)', showRest: 'a day group\'s in-place reveal', allN: 'a day group, revealed', bySubject: 'day second track',
-    error: 'the state hub\'s live line, used for every kind' };
+    error: 'the state hub\'s live line, used for every kind', errorWhy: 'the state hub\'s live second line, used for every kind',
+    updated: 'the list\'s real order (R4)', updatedK: 'the list\'s real order (R4)', scopeK: 'a scope chip\'s count (R5)', scopeNone: 'a scope with no rows (R5)',
+    backParent: 'a subject\'s parent, off the facts line (R6)', restOf: 'the reveal names its group (R15)', prevDay: 'the pager\'s name (R16)', nextDay: 'the pager\'s name (R16)' };
   function fill(key, v) {
     return S[key].replace(/\{(\w+):([^|}]*)\|([^}]*)\}/g, function (_, k, one, other) { return v[k] === 1 ? one : other; })
       .replace(/\{(\w+)\}/g, function (_, k) { return typeof v[k] === 'number' ? P.count(v[k]) : v[k]; });
   }
-  function attrs(key) { return (EN ? '' : ' lang="en" dir="ltr"') + (OPEN[key] ? ' data-open-string="' + esc(OPEN[key]) + '"' : ''); }
+  function open(key) { return OPEN[key] ? ' data-open-string="' + esc(OPEN[key]) + '"' : ''; }
+  function attrs(key) { return (EN ? '' : ' lang="en" dir="ltr"') + open(key); }
   // a sentence: names escaped, counts as figures in the line's own voice (README 28); html: values that are markup
   function w(key, v, html) {
     var s = figs(fill(key, Object.assign({}, v, html ? Object.keys(html).reduce(function (o, k) { o[k] = '\u0001' + k + '\u0001'; return o; }, {}) : {})));
@@ -73,7 +78,7 @@
     return UI.row(it, { href: '#' }).replace('<p class="whose"></p>', '').replace('<li class="ri row"', '<li class="ri row" data-scope="' + scopes(r) + '"' + (hidden ? ' hidden' : ''))
       .replace(/(<span class="ri-c" role="img" aria-label=")[^"]*/, '$1' + esc(P.count(r.n) + ' ' + t('figOutlets', { n: r.n })));
   }
-  function rows(list, show) { return '<ol class="rows">' + list.map(function (r, i) { return row(r, show != null && i >= show); }).join('') + '</ol>'; }
+  function rows(list, show) { return '<ol class="rows" role="list">' + list.map(function (r, i) { return row(r, show != null && i >= show); }).join('') + '</ol>'; }
 
   // ---- Sections: a name over the 2 px rule, its count where the line has no other, the sub-line says the order ----
   function head(hid, name, n, sub, after) {
@@ -84,18 +89,27 @@
     return '<section class="hub-sec" id="' + id + '" aria-labelledby="' + id + '-h">' + head(id + '-h', name, n, sub, after) + body + '</section>';
   }
   function testLine() { return UI.state(t('testContent')); }
-  function msg(key, v) { var x = words(key, v); return '<p class="body msg"' + attrs(key) + '>' + esc(x) + '</p>' + UI.status(esc(x), 'vh', 'status', attrs(key)); }
+  function msg(key, v) { return UI.status(esc(words(key, v)), 'body msg', 'status', attrs(key)); } // seen and said once (R17)
+  // comp D's controls (hub-controls.css): the seat that lights, runs busy and closes on done (paintSeat)
+  var SEAT = '<span class="c-seat"><b class="c-fill"></b></span>';
+  function dButton(html) { return html.replace('class="btn"', 'class="c-btn out press"').replace(/<\/button>$/, SEAT + '</button>'); }
+  // Follow (follow-control.md): D's outlined control, the check beside Following, Following = the lit rim (decision
+  // 116); ui.js keeps its words, aria and the shared panel
+  function follow(name) {
+    return dButton(UI.follow(name, Q.get('follow') === 'on' ? 'followingState' : 'follow', true)).replace('class="fw"', 'class="fw c-lbl"')
+      .replace(/(data-w="followingState"[^>]*>)/, '$1' + icon('check', 'i--s'));
+  }
 
   // ---- The header: the name (h1, the record voice), one facts line, Follow where it fits (placeFollow) ----
   var LONG = 40; // critique §4: a name past about 40 characters sets one step down
   function header(o) { // o: {name (text), lang, follow (the name Follow completes), lines (markup under the h1), facts (parts), after}
-    var f = o.follow ? UI.follow(o.follow, Q.get('follow') === 'on' ? 'followingState' : 'follow', true) : '';
+    var f = o.follow ? follow(o.follow) : '';
     var fl = o.facts ? '<div class="hub-fl"><p class="facts hub-facts">' + (o.facts.length ? dots(o.facts) : '') + '</p>' + f + '</div>' : '';
     return '<header class="hub-h"><div class="hub-t"><h1 class="head' + (o.name.length > LONG || KIND === 'day' ? ' hub-long' : '') + '"' + (o.lang ? la(o.lang) : '') + '>' +
       (o.nameHtml || esc(o.name)) + '</h1>' + (fl ? '' : f) + (o.pager || '') + '</div>' + (o.lines || '') + fl + (o.after || '') + '</header>';
   }
   function subLinks(names) { // a line of links that keeps one line: the whole links that fit, then "{n} more" (fitLinks)
-    return '<nav class="hub-subs" aria-label="' + esc(S.subs) + '"' + attrs('subs') + '><ul>' + names.map(function (n) { return '<li>' + link('<span' + attrs() + '>' + esc(n) + '</span>') + '</li>'; }).join('') +
+    return '<nav class="hub-subs" aria-label="' + esc(S.subs) + '"' + open('subs') + '><ul role="list">' + names.map(function (n) { return '<li>' + link('<span' + attrs() + '>' + esc(n) + '</span>') + '</li>'; }).join('') +
       '<li class="hub-mli" hidden><button type="button" class="linkish hub-mb"></button></li></ul></nav>';
   }
 
@@ -109,12 +123,12 @@
     var facts = empty ? [] : [w('stories', { n: E.count })].concat(E.quotes ? [go(w('quotes', { n: E.quotes })), go(w('reported', { n: E.reported }))] : []);
     var top = header({ name: E.name, lang: 'en', follow: E.name, lines: E.role ? '<p class="hub-role">' + w('asPut', { role: E.role }) + '</p>' : '', facts: facts });
     if (empty) return top + '<div class="hub-main">' + testLine() + msg('entEmpty', { name: E.name }) + '<p class="body hub-say"' + attrs() + '>' + esc(words('entEmpty2', { name: E.name })) + '</p></div>';
-    var k = E.rows.length, sub = k < E.count ? w('newestK', { k: k }) : k > 1 ? w('newest') : '';
+    var k = E.rows.length, sub = k < E.count ? w('updatedK', { k: k }) : k > 1 ? w('updated') : '';
     var main = '<div class="hub-main">' + section('list', esc(t('reports')), null, sub, rows(E.rows) + (E.next ? UI.moreLink(w('older'), '#') : '')) + '</div>';
     if (!E.said.length) return top + main;
     var total = E.quotes + E.reported, n = E.said.length;
     var saidSub = [n < total ? w('kOfN', { k: n, n: total }) : '', n > 1 ? w('newest') : '', E.window < E.count ? w('fromLatest', { w: E.window }) : ''].filter(Boolean);
-    var qs = '<ol class="hub-qs">' + E.said.map(function (q) {
+    var qs = '<ol class="hub-qs" role="list">' + E.said.map(function (q) {
       var x = { text: shaped(q.text), lang: q.lang, outlet: q.outlet, publishedAt: q.at }; // the section names the speaker, so no quote repeats him
       return '<li>' + (q.speech === 'reported' ? UI.said(x) : UI.quote(x)) + '<p class="hub-from">' + link(w('from', { title: q.event })) + '</p></li>';
     }).join('') + '</ol>';
@@ -122,15 +136,18 @@
   }
 
   // ---- Sector and subject: one track; the sub-topics are links, the scope the one chip row on the list's head ----
-  function chips() {
-    var K = H.state.karnataka;
-    return UI.chips([['national', S.national], ['world', S.world], [K.code, K.name]], 'all', S.scope)
-      .replace(/(data-subject="(national|world|IN-KA)"[^>]*>)([^<]*)</g, '$1<span' + attrs() + '>$3</span><').replace('class="chips"', 'class="chips hub-scope"' + attrs('scope'))
-      .replace('data-subject="IN-KA"', 'data-subject="IN-KA" data-open-string="the reader\'s state: Karnataka drawn"');
+  function chips() { // D's chips: chosen = the lit seat; lang and dir on an English label alone, never the row (R12)
+    var K = H.state.karnataka, chip = function (v, label, en) {
+      return '<button type="button" class="c-chip press" data-subject="' + v + '" aria-pressed="' + (v === 'all') + '"' + (v === K.code ? ' data-open-string="the reader\'s state: Karnataka drawn"' : '') + '>' +
+        (en ? '<span' + attrs() + '>' + esc(label) + '</span>' : esc(label)) + '</button>';
+    };
+    return '<div class="c-chips c-grp hub-scope" role="group" aria-label="' + esc(S.scope) + '"' + open('scope') + '>' + chip('all', t('all')) + chip('national', S.national, 1) +
+      chip('world', S.world, 1) + chip(K.code, K.name, 1) + '<span class="c-seat"></span></div>';
   }
   function listOf(list, empty, emptyKey, name) {
     if (empty) return '<div class="hub-main">' + testLine() + msg(emptyKey, { name: name }) + '</div>';
-    return '<div class="hub-main">' + section('list', esc(t('reports')), null, w('newestK', { k: list.length }), rows(list), KIND === 'sector' ? chips() : '') + '</div>';
+    var sec = section('list', esc(t('reports')), null, w('updatedK', { k: list.length }), rows(list), KIND === 'sector' ? chips() : '');
+    return '<div class="hub-main">' + (KIND === 'sector' ? sec.replace('<p class="sec-l">', '<p class="sec-l" role="status">') : sec) + '</div>'; // a chip's count is said (R5)
   }
   function sector(empty) {
     var list = P.params.lang === 'en' ? H.sector.en : H.sector[P.params.lang].filter(function (r) { return r.sector === 'politics'; }); // a language's feed, this subject's rows
@@ -140,26 +157,27 @@
   }
   function subject(empty) {
     var X = H.subject;
-    return header({ name: X.label, lang: 'en', follow: X.label, facts: X.ancestors.map(function (a) { return link('<span' + attrs() + '>' + esc(a) + '</span>', '#', 'hub-a hub-pad'); })
-      .concat(empty ? [] : [w('stories', { n: X.n })]), after: subLinks(X.children) }) + listOf(X.rows, empty, 'subEmpty', X.label);
+    // R6: the parent leaves the facts line for the back link (BACK), so the count is not read as the parent's and no
+    // link's target crowds the sub-topic links under it (count first, its link's target sat 5 px into theirs)
+    return header({ name: X.label, lang: 'en', follow: X.label, facts: empty ? [] : [w('stories', { n: X.n })], after: subLinks(X.children) }) + listOf(X.rows, empty, 'subEmpty', X.label);
   }
 
   // ---- A state: what was reported in this place, by how many outlets; desks, subjects and speakers beside ----
   function state(X, empty) {
-    var desks = X.desks.length ? link(w('desks', { n: X.desks.length, name: X.name }), '#', 'hub-a hub-pad') + ': <span lang="en" dir="ltr">' + esc(X.desks.join(' · ')) + '.</span>'
+    var desks = X.desks.length ? '<span' + attrs() + '>' + link(figs(fill('desks', { n: X.desks.length, name: X.name })), '#', 'hub-a hub-pad') + ': ' + esc(X.desks.join(' · ')) + '.</span>' // one run, so an RTL page keeps its order (R1)
       : w('noDesk', { name: X.name });
     var multi = empty ? testLine() + msg('stEmpty', { name: X.name, days: X.days }) : rows(X.rows);
     var one = X.code === 'IN-KA' && !empty ? section('one', esc(t('oneSource')), null, w('oneSub', { k: Math.min(20, H.oneSource.rows.length), n: H.oneSource.rows.length, m: H.oneSource.of }),
       rows(H.oneSource.rows.slice(0, 20))) : '';
     var subj = X.subjects.slice().sort(function (a, b) { return b.count - a.count; }); // their counts sum to the header's: the list heads print none
-    var side = section('subjects', w('subjects'), null, '', '<ul class="hub-l">' + subj.map(function (s) {
+    var side = section('subjects', w('subjects'), null, '', '<ul class="hub-l" role="list">' + subj.map(function (s) {
       return '<li>' + link('<span class="hub-n">' + esc(P.subject(s.root)) + '</span>' + (empty ? '' : '<span class="facts">' + w('stories', { n: s.count }) + '</span>'), '#', 'hub-la') + '</li>';
-    }).join('') + '</ul>') + (X.speakers.length ? section('quoted', w('quotedIn', { name: X.name }), null, '', '<ul class="hub-l">' + X.speakers.map(function (s) {
+    }).join('') + '</ul>') + (X.speakers.length ? section('quoted', w('quotedIn', { name: X.name }), null, '', '<ul class="hub-l" role="list">' + X.speakers.map(function (s) {
       return '<li>' + link('<span class="hub-n" lang="en" dir="ltr">' + esc(s.name) + '</span><span class="facts">' + w('stories', { n: s.n }) + '</span>', '#', 'hub-la') + '</li>';
     }).join('') + '</ul><p class="sec-l">' + w('quotedNote', { w: X.speakersWindow }) + '</p>') : '');
     return header({ name: X.name, lang: 'en', follow: X.name, facts: (empty ? [] : [w('stMulti', { n: X.multi })]).concat(w('lastDays', { d: X.days })) }) +
-      '<p class="hub-lead hub-desks">' + desks + '</p>' +
       '<div class="hub-main">' + section('list', w('multiH'), null, empty ? '' : w('multiSub', { k: X.rows.length }), multi) + one + '</div>' +
+      '<p class="hub-lead hub-desks">' + desks + '</p>' + // after the list in the DOM, placed by the grid (D-3)
       '<div class="hub-side hub-stick">' + side + '</div>';
   }
 
@@ -172,7 +190,7 @@
       return '<li><a class="hub-pl" href="' + href + '"' + (s.indexable ? '' : ' rel="nofollow"') + '><span class="hub-pn" lang="en" dir="ltr">' + esc(s.name) + '</span>' +
         '<span class="hub-pc">' + w('stories', { n: s.multi_outlet }) + (s.indexable ? '' : '<span class="facts">' + w('underFloor', { floor: X.floor, days: X.window_days }) + '</span>') + '</span></a></li>';
     };
-    var group = function (id, key, list) { return section(id, w(key), list.length, '', '<ul class="hub-pls">' + list.map(place).join('') + '</ul>'); };
+    var group = function (id, key, list) { return section(id, w(key), list.length, '', '<ul class="hub-pls" role="list">' + list.map(place).join('') + '</ul>'); };
     return header({ name: S.statesH1, nameHtml: w('statesH1'), lines: '<p class="body hub-say">' + w('statesBody', { days: X.window_days }, { link: link(esc(S.fullList), '#', 'hub-a hub-pad') }) + '</p>' }) +
       '<div class="hub-main">' + group('states', 'statesH', X.states.filter(function (s) { return UT.indexOf(s.code) < 0; })) +
       group('uts', 'utH', X.states.filter(function (s) { return UT.indexOf(s.code) >= 0; })) + '</div>';
@@ -183,9 +201,11 @@
   var GROUP = 5; // ruling 3: five rows a group, the rest revealed in place
   function longDay(d) { var p = d.split('-').map(Number); return new Intl.DateTimeFormat('en', { weekday: 'long', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z')) + ' ' + p[2] + ' ' + MONTHS[p[1] - 1] + ' ' + p[0]; } // core/archive.ts longDay, its weekday first
   function pager(D, foot) {
-    var day = function (d) { return '<span' + attrs() + '>' + esc(P.day(d + 'T12:00:00+05:30', 'en')) + '</span>'; };
-    var parts = [D.prev ? '<a class="hub-pg" href="#">' + icon('back', 'i--flip') + day(D.prev) + '</a>' : '', '<a class="hub-pg" href="#">' + w('everyDay') + '</a>',
-      D.next || D.nextIsToday ? '<a class="hub-pg" href="#">' + (D.nextIsToday ? w('todays') : day(D.next)) + icon('back', 'i--on') + '</a>' : ''].join('');
+    var day = function (d, key) { // named "Previous day: Sat 12 Dec 2026" (R16): the prefix and the year visually hidden
+      return '<span' + attrs() + '><span class="vh"' + open(key) + '>' + esc(S[key]) + '</span>' + esc(P.day(d + 'T12:00:00+05:30', 'en')) + '<span class="vh"> ' + d.slice(0, 4) + '</span></span>';
+    };
+    var parts = [D.prev ? '<a class="hub-pg c-lnk" href="#">' + icon('back', 'i--flip') + day(D.prev, 'prevDay') + '</a>' : '', '<a class="hub-pg c-lnk" href="#">' + w('everyDay') + '</a>',
+      D.next || D.nextIsToday ? '<a class="hub-pg c-lnk" href="#">' + (D.nextIsToday ? w('todays') : day(D.next, 'nextDay')) + icon('back', 'i--on') + '</a>' : ''].join('');
     return foot ? '<nav class="hub-pager hub-pager--foot" aria-label="' + esc(S.everyDay) + '"' + attrs() + '>' + parts + '</nav>' : '<p class="hub-pager">' + parts + '</p>';
   }
   function day(D) {
@@ -197,9 +217,10 @@
     var groups = keys.map(function (k) {
       var list = g[k].slice().sort(function (a, b) { return b.n - a.n; }), n = list.length;
       var sub = n > GROUP ? w('topK', { k: GROUP, n: n }) : n > 1 ? w('mostFirst') : '';
-      return section('g-' + k, esc(P.subject(k)), null, sub, rows(list, GROUP) + (n > GROUP ? '<p class="hub-more"><button type="button" class="btn" data-reveal>' + w('showRest', { n: n - GROUP }) + '</button></p>' : ''));
+      var rest = '<span class="vh">' + w('restOf', {}, { group: '<span' + la(P.params.lang) + '>' + esc(P.subject(k)) + '</span>' }) + '</span>'; // names its group (R15)
+      return section('g-' + k, esc(P.subject(k)), null, sub, rows(list, GROUP) + (n > GROUP ? '<p class="hub-more"><button type="button" class="c-btn out press" data-reveal>' + w('showRest', { n: n - GROUP }) + rest + '</button></p>' : ''));
     }).join('');
-    var idx = '<nav class="hub-side hub-stick hub-idx" aria-labelledby="by-h">' + head('by-h', w('bySubject'), null, '') + '<ul class="hub-l">' +
+    var idx = '<nav class="hub-side hub-stick hub-idx" aria-labelledby="by-h">' + head('by-h', w('bySubject'), null, '') + '<ul class="hub-l" role="list">' +
       keys.map(function (k) { return '<li>' + link('<span class="hub-n">' + esc(P.subject(k)) + '</span>', '#g-' + k, 'hub-la') + '</li>'; }).join('') + '</ul></nav>';
     return header({ name: longDay(D.date), lang: 'en', facts: D.read ? [w('dMulti', { n: D.multi }), w('dSingle', { n: D.single }), w('dLangs', { n: D.languages })] : null,
       after: note, pager: pager(D, false) }) +
@@ -207,17 +228,17 @@
   }
 
   // ---- The page ----
-  var BACK = { state: ['backStates', 'hub.html' + UI.keep({ kind: 'states' })], day: ['backArchive', '#'] };
+  var BACK = { state: ['backStates', 'hub.html' + UI.keep({ kind: 'states' })], day: ['backArchive', '#'], subject: ['backParent', '#', { name: esc(H.subject.ancestors.slice(-1)[0]) }] };
   function nameOf() { // the header an error keeps: the hub's own name
     return { entity: (H.entity[CASE] || H.entity.modi).name, sector: P.subject('politics'), subject: H.subject.label, state: (CASE === 'thin' ? H.state.sikkim : H.state.karnataka).name,
       states: S.statesH1, day: longDay(H.day.full.date) }[KIND];
   }
   function body(s) {
-    if (s === 'loading') return UI.loadingSay() + '<div class="hub-load">' + UI.loading(3) + '</div>';
+    var n = nameOf(), top = header({ name: n, lang: KIND === 'sector' ? null : 'en' }); // loading and error keep the h1: the name is known (R17)
+    if (s === 'loading') return top + UI.loadingSay() + '<div class="hub-load">' + UI.loading(3) + '</div>';
     if (s === 'error') {
-      var n = nameOf();
-      return header({ name: n, lang: KIND === 'sector' ? null : 'en' }) + '<div class="hub-main msg">' + UI.status(esc(words('error', { name: n })), 'state', 'alert', attrs('error')) +
-        UI.button(t('tryAgain'), { attrs: ' data-retry' }) + '</div>';
+      return top + '<div class="hub-main msg">' + UI.status(esc(words('error', { name: n })), 'state', 'alert', attrs('error')) +
+        '<p class="body hub-say"' + attrs('errorWhy') + '>' + esc(S.errorWhy) + '</p>' + dButton(UI.button(t('tryAgain'), { attrs: ' data-retry' })) + '</div>'; // R11
     }
     var empty = s === 'empty';
     return {
@@ -230,11 +251,12 @@
     main.innerHTML = '<article class="hub hub--' + KIND + '">' + body(s) + '</article>';
     var a = main.firstChild;
     if (a.querySelector(':scope > .hub-side')) a.classList.add('hub--two');
+    a.classList.toggle('hover-fine', matchMedia('(hover: hover) and (pointer: fine)').matches); // prototype.css's hover gate (html.hover-fine there)
   }
   UI.hub = function (root) {
     var b = BACK[KIND];
     root.innerHTML = UI.page({ kind: 'record', back: 'backToday', pos: '<span></span>', main: '' });
-    if (b) root.querySelector('.tbar .tb').outerHTML = '<a class="tb" href="' + esc(b[1]) + '">' + icon('back', 'i--flip') + w(b[0]) + '</a>';
+    if (b) root.querySelector('.tbar .tb').outerHTML = '<a class="tb" href="' + esc(b[1]) + '">' + icon('back', 'i--flip') + w(b[0], b[2]) + '</a>';
     root.querySelector('.shell-grid').classList.add('no-detail');
     var main = root.querySelector('main');
     draw(main, P.params.state);
@@ -252,18 +274,50 @@
     UI.fit(root);
     var wd = 0;
     refit(root);
+    new MutationObserver(function (ms) { ms.forEach(function (m) { if (m.target.matches('main .c-btn')) paintSeat(m.target); }); })
+      .observe(main, { subtree: true, attributes: true, attributeFilter: ['aria-busy', 'data-on'] });
+    main.querySelectorAll('.c-btn[data-follow]').forEach(paintSeat);
     new ResizeObserver(function () { if (root.clientWidth !== wd) { wd = root.clientWidth; refit(root); } }).observe(root);
     if (document.fonts) document.fonts.addEventListener('loadingdone', function () { refit(root); });
   };
-  function refit(root) { placeFollow(root); fitLinks(root); }
+  function refit(root) { placeFollow(root); fitLinks(root); root.querySelectorAll('main .c-grp').forEach(function (g) { seatTo(g, g.querySelector('[aria-pressed="true"]'), true); }); }
+
+  // ---- comp D's seat (prototype.js seatRead/seatWrite/seatSettle): measured, so RTL and any script hold; FLIP, transform only ----
+  function seatTo(g, item, instant) {
+    var s = g.querySelector(':scope > .c-seat'), r = item.getBoundingClientRect(), gr = g.getBoundingClientRect();
+    var o = instant || !s.classList.contains('on') ? null : s.getBoundingClientRect();
+    s.classList.add('now');
+    s.style.width = r.width + 'px'; s.style.height = r.height + 'px'; s.style.translate = (r.left - gr.left) + 'px ' + (r.top - gr.top) + 'px';
+    s.style.transform = o ? 'translate(' + (o.left + o.width / 2 - r.left - r.width / 2) + 'px, ' + (o.top + o.height / 2 - r.top - r.height / 2) + 'px) scale(' + o.width / r.width + ', ' + o.height / r.height + ')' : '';
+    s.getBoundingClientRect();
+    s.classList.remove('now'); s.style.transform = ''; s.classList.add('on');
+  }
+  // ui.js sets a button's words and aria (followSet, retry); this mirrors them onto D's seat: Following lit (the rim),
+  // the ring running while aria-busy, closing on done (Following reached) and then resting (prototype.js paintFollow, done)
+  var ST = { follow: 'off', followBusy: 'busyOn', followingState: 'on', unfollowBusy: 'busyOff' };
+  function paintSeat(b) {
+    var s = b.querySelector(':scope > .c-seat'), busy = b.getAttribute('aria-busy') === 'true', w = b.querySelector('.fw > .on'), was = b.dataset.st;
+    if (w) { b.dataset.st = ST[w.dataset.w]; s.classList.toggle('on', b.dataset.st !== 'off'); }
+    s.toggleAttribute('data-busy', busy);
+    if (was === 'busyOn' && b.dataset.st === 'on') {
+      var ms = function (k) { return parseFloat(getComputedStyle(b).getPropertyValue(k)) || 0; };
+      s.setAttribute('data-done', '');
+      setTimeout(function () { s.removeAttribute('data-done'); }, ms('--t-fade') + ms('--t-hold') / 3);
+    }
+  }
 
   // the hub's own presses, before ui.js's: a scope chip, "{n} more" on a line of links, a day group's reveal
   function onClick(e) {
-    var c = e.target.closest('.hub-scope .chip[data-subject]'), m = e.target.closest('.hub-mb'), r = e.target.closest('[data-reveal]');
+    var c = e.target.closest('.hub-scope .c-chip[data-subject]'), m = e.target.closest('.hub-mb'), r = e.target.closest('[data-reveal]');
     if (c) { // shortcut: filters the 60 rows by their regions; the API's scope call (live FrontPage) replaces it
       e.stopPropagation();
-      c.parentNode.querySelectorAll('.chip[data-subject]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === c)); });
-      c.closest('.hub-sec').querySelectorAll('.ri[data-scope]').forEach(function (x) { x.hidden = c.dataset.subject !== 'all' && x.dataset.scope.split(' ').indexOf(c.dataset.subject) < 0; });
+      if (c.getAttribute('aria-pressed') === 'true') return;
+      c.parentNode.querySelectorAll('.c-chip[data-subject]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === c)); });
+      seatTo(c.parentNode, c, e.detail === 0); // a keyboard choice is instant (DESIGN.md Motion)
+      var sec = c.closest('.hub-sec'), all = sec.querySelectorAll('.ri[data-scope]'), k = 0, v = c.dataset.subject;
+      all.forEach(function (x) { x.hidden = v !== 'all' && x.dataset.scope.split(' ').indexOf(v) < 0; k += x.hidden ? 0 : 1; });
+      // the sub-line says what the chip left, as the reveal does, and its status role says it once (R5)
+      sec.querySelector('.sec-l').innerHTML = v === 'all' ? w('updatedK', { k: all.length }) : k ? w('scopeK', { k: k, n: all.length }) : w('scopeNone', { n: all.length, scope: esc(c.textContent) });
     } else if (m) {
       var ul = m.closest('ul'), first = ul.querySelector('li[hidden]:not(.hub-mli) a');
       ul.setAttribute('data-wrap', '');
@@ -277,14 +331,13 @@
       hid[0].querySelector('a.open').focus();
     }
   }
-  // Follow (critique §4): under 47.5rem on the h1's line when the name keeps its lines beside it, else at the end of
-  // the facts line; from 47.5rem at the end of the facts line. Never a line of its own while either holds it
+  // Follow (critique §4, R3, R9): on the h1's line at every width when the name keeps its lines beside it, else at the end
+  // of the facts line. Never a line of its own while either holds it; its place in the DOM is where it is seen (R17)
   function placeFollow(root) {
     var f = root.querySelector('main [data-follow]'), t1 = root.querySelector('.hub-t'), fl = root.querySelector('.hub-fl'), h1 = t1 && t1.querySelector('h1');
     if (!f || !fl || root.querySelector('main dialog[open]')) return;
     fl.appendChild(f);
-    var rem = parseFloat(getComputedStyle(document.documentElement).fontSize), h0 = h1.offsetHeight;
-    if (root.querySelector('.shell').clientWidth >= 47.5 * rem) return;
+    var h0 = h1.offsetHeight;
     t1.appendChild(f);
     if (h1.offsetHeight > h0 + 1 || f.offsetTop >= h1.offsetTop + h1.offsetHeight - 1) fl.appendChild(f);
   }
