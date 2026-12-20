@@ -180,4 +180,33 @@ Open:
 - The frame probe's threshold (median frame over 24 ms in the first second of scrolling) on a device.
 - Unit 2c: the States tables of the 31 component specs (every M and W cell in `states.md`).
 
-## Next: unit 2c (the 31 specs' States tables)
+## Unit 2c — the States tables of the 32 component specs
+
+Every spec's States table now says what the prototype draws: tokens, motion, reduced-motion and forced-colours forms,
+a `?pin=` link per drawn state, and a reason for each state not drawn. `states.md` is regenerated from the prototype's
+table with an `id` column. The prototype changed where it disagreed with a spec: a copied link confirms in place, the
+Following press answers under reduced motion and forced colours, the copy matches the specs, the audio clip's Try
+again is its own button, and the drop highlight is one rule in `d/tokens.css`.
+
+Check: `node docs/design/v3/interaction/specs-check.mjs` (every table row against the prototype's table by id, every
+pin, every reason). Its self-test is `node docs/design/v3/interaction/specs-check.selftest.mjs`. Both run in
+`npm run check:tokens` in CI.
+
+Rulings a reader of the specs needs:
+
+- R1: a copied link confirms in place, never in a toast. R2: tabs' done prints the panel. R3: every press is answered,
+  also under reduced motion. R4: prototype strings with no spec copy are marked "prototype copy, no spec string yet".
+- R6: where spec and prototype differ, DESIGN.md decides; if it is silent, the prototype wins. R7: a selected search
+  row takes `--flood-hover` (measured), and DESIGN.md changed to say so.
+- S1–S2: the coverage count's hover pill and the chosen chip, tab and link's seat body are named. S3: the compact lens
+  bar's resting look is stated as drawn. S4: DESIGN.md's tabs and icon-only rows are "drawn only to settle states
+  (decision 130)". S5–S6: the "Link copied" row is centred; a copy is done, not selected.
+- A1–A3: Following's press has a forced-colours answer; navigation, toast, search, share-card and follow-control state
+  their forced-colours form; the toast has a solid reduced-transparency fallback.
+
+Reviews run on the unit (the unit's review files): critic 0 blocking, 6 should-fix, all fixed; code review 0 high, 2
+medium, fixed; ponytail review 3 fixed; accessibility 0 high, 2 medium, fixed; 21st check 0 errors, 0 warnings;
+unslop 0 high or medium.
+
+Open: language-picker's loading row and Saving… placement, and the sheet's skeleton tone, stay as Open items in their
+specs.
