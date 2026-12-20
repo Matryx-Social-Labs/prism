@@ -30,7 +30,7 @@ const TEXT = 4.5, NON_TEXT = 3;
 // semantic.*.clear.rim, as GLASS_RIMS). When those change, re-measure the pixels (measure.md "Fix round", m1-tone) and update both;
 // the report prints a reminder until they agree.
 const GLASS_TEXT = 5.3;
-const GLASS_RIMS = '1.25px #FFE2EB #F3BB8E #B4F3C8 #9DF9FF #8FC9F6 #E0D4FF #D63D85 #914F01 #00921C #006F75 #0181C6 #7D4DBE #FFFFFF9E #16151380';
+const GLASS_RIMS = '2px #FFE2EB #F3BB8E #B4F3C8 #9DF9FF #8FC9F6 #E0D4FF #D63D85 #914F01 #00921C #006F75 #0181C6 #7D4DBE #FFFFFF9E #16151380';
 
 // ---- 1. tokens.css: custom properties per block ----
 const SCOPES = [
