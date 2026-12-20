@@ -53,8 +53,6 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
     var(--seat-r) 118deg, color-mix(in oklab, var(--seat-h) 88%, var(--sbg)) 160deg, color-mix(in oklab, var(--seat-h) var(--rim-lo), var(--sbg)) 250deg,
     color-mix(in oklab, var(--seat-h) min(100%, calc(var(--rim-lo) + 5%)), var(--sbg)) 360deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
-.c-seat::before { content: ""; position: absolute; left: 13px; top: 6px; width: 6px; height: 2px; border-radius: 50%; rotate: -16deg; opacity: 0.6;
-  background: radial-gradient(closest-side, var(--seat-spec), rgb(255 255 255 / 0.4) 45%, transparent); }
 /* busy: a ring runs once just inside the full rim toward --busy-reach; done closes it, then it rests; a failure drains it */
 .c-fill { position: absolute; inset: var(--seat-rim-c); border-radius: inherit; padding: var(--seat-rim-c); opacity: 0;
   background: conic-gradient(var(--fc, var(--ink)) var(--p), transparent 0);
