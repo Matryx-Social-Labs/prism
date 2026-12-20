@@ -69,12 +69,12 @@ export const lensShapes = {
 
 /**
  * "Not counted yet, never zero" as an SVG pattern: a ground tile crossed by one
- * rule, turned 45°. Colours are the CSS variables the admin charts read.
+ * rule, turned 45°. Colours are token names (the web reads them as var(--name)).
  */
 export const hatch = {
   size: 8,
   rotate: 45,
-  ground: "var(--viz-uncounted)",
-  rule: "var(--line-strong)",
+  ground: "viz-uncounted",
+  rule: "line-strong",
   ruleWidth: 1,
 } as const;

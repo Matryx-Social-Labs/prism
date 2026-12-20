@@ -145,7 +145,7 @@ export default async function StateHubRoute({ params }: { params: Promise<{ slug
           <>
             <nav aria-label="Breadcrumb">
               <ol className="flex flex-wrap items-center gap-1.5" style={{ font: "500 13.5px/1.3 var(--font-read)", color: "var(--ink-3)" }}>
-                <li className="flex items-center gap-1.5"><Link href="/state" className="p-link">States</Link><ChevronRight size={13} /></li>
+                <li className="flex items-center gap-1.5"><Link href="/state" className="p-link">States</Link><ChevronRight size={9} className="translate-y-px" /></li>
                 <li aria-current="page">{hub.name}</li>
               </ol>
             </nav>

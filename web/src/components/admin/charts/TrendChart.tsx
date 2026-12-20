@@ -35,8 +35,8 @@ export const useHatchId = () => `hatch${useId().replace(/:/g, "")}`;
 export const hatchDefs = (id: string) => (
   <defs>
     <pattern id={id} width={hatch.size} height={hatch.size} patternUnits="userSpaceOnUse" patternTransform={`rotate(${hatch.rotate})`}>
-      <rect width={hatch.size} height={hatch.size} fill={hatch.ground} />
-      <line x1="0" y1="0" x2="0" y2={hatch.size} stroke={hatch.rule} strokeWidth={hatch.ruleWidth} />
+      <rect width={hatch.size} height={hatch.size} fill={`var(--${hatch.ground})`} />
+      <line x1="0" y1="0" x2="0" y2={hatch.size} stroke={`var(--${hatch.rule})`} strokeWidth={hatch.ruleWidth} />
     </pattern>
   </defs>
 );

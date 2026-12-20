@@ -128,7 +128,7 @@ export function EntityMark({ label, entity, claims = [] }: { label: string; enti
           </span>
           {said && (
             <a href="#said" className="font-semibold" style={{ color: "var(--accent)" }} onClick={() => setOpen(false)}>
-              {saidCount(said.claims)} on this story <ArrowDown size={13} className="inline align-[-1px]" />
+              {saidCount(said.claims)} on this story <ArrowDown size={16} className="inline align-[-3px]" />
             </a>
           )}
           {ask && (

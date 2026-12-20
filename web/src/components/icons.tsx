@@ -2,13 +2,12 @@
 // Text glyphs (↗ ▲ ▼ ↳ ▾) render in whatever face the fallback stack finds and
 // read as costume; these read as the same ink at every size. The paths live in
 // @prism/icons, so the app draws the same set; each export here keeps its name.
-import { icons, type IconName } from "@prism/icons/icons";
+import { icons, type IconDef, type IconName } from "@prism/icons/icons";
 
 type P = { size?: number; className?: string };
 
 const icon = (name: IconName) => {
-  const { size: preset, strokeWidth, nodes, ...def } = icons[name];
-  const filled = "filled" in def;
+  const { size: preset, strokeWidth, nodes, filled }: IconDef = icons[name];
   const Icon = ({ size = preset, className }: P) => (
     <svg
       width={size} height={size} viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke={filled ? "none" : "currentColor"}

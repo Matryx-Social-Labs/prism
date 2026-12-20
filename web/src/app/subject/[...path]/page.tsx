@@ -120,7 +120,7 @@ export default async function SubjectPageRoute({ params }: { params: Promise<{ p
                     {ancestors.map((a) => (
                       <li key={a.path} className="flex items-center gap-1.5">
                         <Link href={href(a.path)} className="p-link">{a.label}</Link>
-                        <ChevronRight size={13} />
+                        <ChevronRight size={9} className="translate-y-px" />
                       </li>
                     ))}
                     <li aria-current="page">{node.label}</li>

@@ -67,7 +67,7 @@ export function FollowSignals({ tickers, sector }: { tickers: string[]; sector: 
                 : { borderColor: "var(--line-strong)", color: "var(--ink-muted)" }
             }
           >
-            {on ? <Check size={11} /> : <Plus size={11} />}
+            {on ? <Check size={10} /> : <Plus size={8} />}
             {s.label}
           </button>
         );
