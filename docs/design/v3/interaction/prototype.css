@@ -266,10 +266,9 @@ main { padding: var(--s-6) var(--gutter) calc(var(--band-h, 0px) + var(--s-9)); 
 .c-fld { position: relative; isolation: isolate; display: flex; align-items: center; gap: var(--s-2); min-height: 48px; padding-inline: var(--s-4) var(--s-2);
   border-radius: var(--r-field); background: var(--raised); box-shadow: inset 0 0 0 var(--hairline) var(--ink-3); transition: box-shadow var(--t-fade) var(--ease-out); --sbg: var(--raised); }
 .c-fld:not(:focus-within):is(.hover-fine :hover, .is-hover) { box-shadow: inset 0 0 0 var(--outline) var(--ink-2); }
-.c-fld:focus-within { box-shadow: inset 0 0 0 var(--rule) var(--ink); }
 .c-fld :is(input, select):focus-visible { outline: none; box-shadow: none; }
 .c-fld:is(:has(:is(input, select):focus-visible), .is-focus) { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-field);
-  box-shadow: inset 0 0 0 var(--rule) var(--ink), 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--halo); }
+  box-shadow: inset 0 0 0 var(--hairline) var(--ink-3), 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--halo); } /* the ring, as every control; the 2 px ink edge is chosen/current only (DESIGN.md Lines) */
 .c-fld input { flex: 1; width: 0; min-width: 0; min-height: var(--target); border: 0; background: none; outline: none; font-size: var(--fs-3); appearance: none; -webkit-appearance: none; }
 [dir="rtl"] .c-fld input[type="email"] { text-align: end; }
 .c-fld input::placeholder { color: var(--ink-3); }

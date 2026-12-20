@@ -13,7 +13,7 @@ window.PROTO_TABLE = (() => {
   const BUSY = '--busy-reach · --t-busy · --t-fade', DONE = '--t-fade · --t-hold', PRINT = '--t-fade (prints)';
   const DIS = '--outline edge in --ink-3 · word --ink-2 · no fill, no press · reason line (aria-describedby)';
   const ERR = 'alert line: --ink words + info icon · --fs-2 · role="alert"';
-  const FLD = '--outline edge to --ink-2', FFOC = '--rule edge to --ink · --ring · --ring-offset · --ring-halo · --r-field';
+  const FLD = '--outline edge to --ink-2', FFOC = '--ring · --ring-offset · --ring-halo · --r-field (the edge stays the hairline)';
   const SHEET_IN = '--t-sheet · --ease-drawer · --sheet-shift · --lip-h (<1024); --t-fade (≥1024)', SHEET_OUT = '--t-sheet-out (<1024); --t-fade-out (≥1024)';
   const POP_IN = '--t-fade · --anchor-from · --anchor-shift (≥600; instant by keyboard)', POP_OUT = '--t-fade-out (≥600)';
   /* the reasons, shared */
