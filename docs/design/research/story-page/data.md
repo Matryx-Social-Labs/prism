@@ -2,7 +2,8 @@
 
 Read from production Postgres on 2026-12-20, read-only (`default_transaction_read_only`, 5 s statement timeout), in
 three passes: 15:10:13 to 15:10:25, 15:11:28 to 15:11:38 and 15:33:28 to 15:33:36 UTC. 27 aggregate statements; 24
-answered (none slower than 2.2 s) and 3 are marked "not measured" below. Each window was announced and closed by `prog note`. Only counts are kept here: no row, no
+answered (none slower than 2.2 s); 3 did not (two lacked permission, one passed the 5 s limit) and are marked "not
+measured" below. Each window was announced and closed by `prog note`. Only counts are kept here: no row, no
 story name, no address.
 
 ## What is counted
