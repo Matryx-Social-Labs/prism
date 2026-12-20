@@ -3,6 +3,17 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.231] - 2026-12-20
+
+### Changed — /grievance is served from the cache; crawlers rendered it on every hit (T-092)
+- The page read its query (`?kind=`, `?record=`, the prefill a record's "Something wrong?" link carries) on the
+  server, so every hit was a function render: a tenth of the web's renders in a sample of 4,000, mostly proxy
+  networks that ignore robots.txt. It is now prerendered at the monthly count's 300 s clock, and the form reads the
+  query in the browser (`app/grievance/PrefilledForm.tsx`, inside Suspense; the page's HTML holds the empty form).
+- The monthly count's fetch now throws on a failed reply, so a failed refresh keeps the last good page; only a
+  build with no API prints "cannot be reached" (`lib/build` `nullAtBuild`, as the state and archive pages do).
+- `check:cache` expects `/grievance` at 300 s.
+
 ## [0.0.141.227] - 2026-12-20
 
 ### Changed — enrichment stores an article's first chunk only, and Ask embeds the reports per question (T-091 phase 3)
