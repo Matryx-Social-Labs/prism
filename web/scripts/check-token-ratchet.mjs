@@ -6,8 +6,9 @@
 // Reader code: src/**/*.{ts,tsx} except tests, the founders' /admin and the labellers' /label. The patterns are
 // deliberately plain (they count strings, not meaning), so a count is comparable from one commit to the next.
 
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const BASELINE = "scripts/token-ratchet.json";
 const SKIP = /(\.test\.tsx?$|^src\/app\/(admin|label)\/|^src\/components\/(admin|label)\/)/;
@@ -34,7 +35,8 @@ export function count(sources) {
 const SAMPLE = ['p-[13px] mt-[2px] -mx-[4px] px-4 w-[300px]', 'color: "#fff", background: `x`, fill: "#00ff00aa" #main-content #abc-def', "padding: 12px 0.5px 2pxx"];
 const EXPECT = { "raw px": 6, "hex colour": 2, "arbitrary spacing": 3, "inline colour style": 3 };
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// A hand-built file:// URL never matches a path with spaces or a symlink, and the check would pass having run nothing.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const got = count(SAMPLE);
   if (JSON.stringify(got) !== JSON.stringify(EXPECT)) {
     console.error("check-token-ratchet: the patterns no longer count the sample as expected", got);
