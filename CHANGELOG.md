@@ -3,6 +3,19 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.247] - 2026-12-20
+
+### Added — the story page's research and brief (T-083-a, D-40)
+- `docs/design/research/story-page/`: `findings.md` (seven products' story or topic pages read signed out on
+  2026-12-20, yes / no / partly on six questions, what was not read, and how far the founder's claim holds on that
+  evidence), `patterns.md` (timelines, open-in-place entries, a pane beside the line, the jump by date, the "new
+  since" marker and restoring the reader's place, from other kinds of product), `data.md` (production counts:
+  developments per story, reports and languages per development, how long stories run) and `brief.md` (the page's
+  purpose, its hero, the seven things a reader must be able to do with the evidence for and against the current
+  design, and the open choices for the advisor). No comp is drawn; T-083 draws.
+- Nothing from another product or from 21st.dev is in the repository: no screenshot, no copied text. Docs only:
+  nothing on the live site changes.
+
 ## [0.0.141.246] - 2026-12-20
 
 ### Changed — PRODUCT.md says what a story is on Prism (T-083-a, D-40)
