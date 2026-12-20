@@ -108,8 +108,12 @@ async def test_whole_story_ask_reads_story_events_only(renamed, monkeypatch):
     async def _q(_text):
         return [0.01] * get_settings().prism_embed_dim
 
+    async def _texts(texts):
+        return [await _q(t) for t in texts]
+
     monkeypatch.setattr(rag, "session_scope", _same_session)
     monkeypatch.setattr(rag, "embed_query", _q)
+    monkeypatch.setattr(rag, "embed_texts", _texts)
 
     chunks, _, _ = await rag.retrieve_grounding(ev_a, "q", story_wide=True)
 

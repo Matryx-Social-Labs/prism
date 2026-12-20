@@ -79,7 +79,11 @@ def _flat_query(monkeypatch):
     async def _q(_text):
         return [0.01] * dim
 
+    async def _texts(texts):
+        return [[0.01] * dim for _ in texts]
+
     monkeypatch.setattr(rag, "embed_query", _q)
+    monkeypatch.setattr(rag, "embed_texts", _texts)
 
 
 async def test_free_reads_the_event_and_plus_reads_the_story(story):
