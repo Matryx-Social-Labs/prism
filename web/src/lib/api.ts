@@ -647,13 +647,13 @@ export function authHeaders(token?: string | null): Record<string, string> {
 /** A record's id as the API types it (uuid.UUID): anything else it answers 422. */
 export const EVENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function fetchEvent(id: string): Promise<EventDetail> {
+export async function fetchEvent(id: string, revalidate = 60): Promise<EventDetail> {
   // Not a uuid is no such record (a 404), not an outage: the API's 422 made /story/<slug> a 500.
   if (!EVENT_ID.test(id)) throw new NotFound(`event ${id}`);
   const { data, response } = await api.GET("/api/v1/events/{event_id}", {
     params: { path: { event_id: id } },
     // The record is public and the same for every reader (T-033); paid lenses come from fetchBrief.
-    next: { revalidate: 60 },
+    next: { revalidate },
   });
   if (response.status === 404) throw new NotFound(`event ${id}`);
   // An empty 2xx is an outage too: never hand a page `undefined` as a record.
@@ -667,6 +667,7 @@ export async function fetchQuestions(
   id: string,
   lens?: string,
   token?: string | null,
+  revalidate = 300,
 ): Promise<string[]> {
   const { data, response } = await api.GET("/api/v1/events/{event_id}/questions", {
     params: { path: { event_id: id }, query: { lens: lens || undefined } },
@@ -675,7 +676,7 @@ export async function fetchQuestions(
     // gets the free copy — and that answer is never shared. Without a token the
     // questions are the same for everyone, and caching them is what lets /about
     // (HowItWorks) be cached instead of rendered per request.
-    ...(token ? { cache: "no-store" as const } : { next: { revalidate: 300 } }),
+    ...(token ? { cache: "no-store" as const } : { next: { revalidate } }),
     headers: authHeaders(token),
     credentials: "include",
   });

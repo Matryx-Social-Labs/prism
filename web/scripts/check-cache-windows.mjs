@@ -15,7 +15,8 @@ const EXPECTED = {
   "/feed": 60,
   "/sector/politics": 60,
   "/trending": 120,
-  "/about": 60,
+  // An hour: its live example may be an hour old (ruled 2026-12-20, T-092); its record fetches carry the same clock.
+  "/about": 3600,
   "/sources": 300,
   "/corrections": 300,
   "/sitemap.xml": 3600,

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type { EventDetail, FeedItem } from "@/lib/api";
 
@@ -19,7 +19,8 @@ vi.mock("@/lib/lenses", () => ({
   ],
 }));
 
-import { HowItWorks } from "@/components/HowItWorks";
+import { revalidate } from "@/app/about/page";
+import { HOUR, HowItWorks } from "@/components/HowItWorks";
 
 const outlet = (p: string) => ({ slug: p, publisher: p, name: p, code: p.toUpperCase(), origin: "national", language: "en", domain: null });
 const row = { id: "ex", title: "The council widens the road", sector: "politics", source_count: 3, last_updated_at: "2026-09-24T00:00:00Z", regions: [], outlets: [outlet("th"), outlet("ht"), outlet("mint")] } as unknown as FeedItem;
@@ -39,6 +40,7 @@ beforeEach(() => {
   fetchFeed.mockReset().mockResolvedValue([row]);
   fetchQuestions.mockReset().mockResolvedValue([]);
 });
+afterEach(() => vi.unstubAllEnvs());
 
 describe("HowItWorks — the example's brief", () => {
   it("prints no brief and no lens demo when the brief rates tone, and keeps the rest of the page", async () => {
@@ -75,5 +77,54 @@ describe("HowItWorks — the example's brief", () => {
     render(await HowItWorks());
     expect(screen.getAllByText("The council voted to widen the road.").length).toBeGreaterThan(0);
     expect(screen.queryByText(/neutral in tone/)).toBeNull();
+  });
+});
+
+// Next re-renders /about at its shortest fetch clock, and `next build` has no API, so
+// check-cache-windows sees only the feed's: the record and question fetches are held here (T-092).
+describe("HowItWorks — every fetch on /about's hour", () => {
+  it("asks the feed, the records and the questions for an hour's cache", async () => {
+    fetchEvent.mockReset().mockResolvedValue(record("The council voted to widen the road.", []));
+    render(await HowItWorks());
+    expect(fetchFeed).toHaveBeenCalledWith(expect.anything(), 3600);
+    expect(fetchEvent).toHaveBeenCalledWith("ex", 3600);
+    expect(fetchQuestions).toHaveBeenCalledWith("ex", undefined, null, 3600);
+  });
+});
+
+// At 3600 s a refresh that cached "no example" would print it for an hour (T-092 review).
+describe("HowItWorks — a failed feed", () => {
+  it("fails a refresh whose feed failed, so the cache keeps the last good /about", async () => {
+    fetchFeed.mockReset().mockRejectedValue(new Error("feed failed: 503"));
+    await expect(HowItWorks()).rejects.toThrow("503");
+  });
+
+  it("prints the fallback when a build has no API", async () => {
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    fetchFeed.mockReset().mockRejectedValue(new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } }));
+    render(await HowItWorks());
+    expect(screen.getByText("A live row is not available in the current window.")).toBeInTheDocument();
+  });
+
+  it("fails a refresh whose every record failed, so the cache keeps the last good /about", async () => {
+    fetchEvent.mockReset().mockRejectedValue(new Error("event failed: 503"));
+    await expect(HowItWorks()).rejects.toThrow("no record");
+  });
+
+  it("prints the fallback when every record fails during a build", async () => {
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    fetchEvent.mockReset().mockRejectedValue(new Error("event failed: 503"));
+    render(await HowItWorks());
+    expect(screen.getByText("A live row is not available in the current window.")).toBeInTheDocument();
+  });
+
+  it("prints the fallback for an empty feed", async () => {
+    fetchFeed.mockReset().mockResolvedValue([]);
+    render(await HowItWorks());
+    expect(screen.getByText("A live row is not available in the current window.")).toBeInTheDocument();
+  });
+
+  it("keeps the page's literal clock equal to the hour its fetches use", () => {
+    expect(revalidate).toBe(HOUR);
   });
 });

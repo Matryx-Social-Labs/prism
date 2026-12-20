@@ -39,7 +39,10 @@ beforeEach(() => {
   fetchEvent.mockReset();
   fetchQuestions.mockReset().mockResolvedValue(["What led to this?"]);
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
 describe("/about — how Prism works, on one live story", () => {
   it("follows the story that shows the most: many reports, a quote with a role, a brief", async () => {
@@ -80,8 +83,10 @@ describe("/about — how Prism works, on one live story", () => {
     expect(screen.getByRole("link", { name: "Story poll" })).toBeInTheDocument();
   });
 
-  it("still explains every step when the record is unreachable, and says so", async () => {
-    fetchFeed.mockRejectedValue(new Error("offline"));
+  // Outside a build a failed feed fails the refresh instead (HowItWorks.test.tsx), so the cache keeps the last good page.
+  it("still explains every step when a build has no API, and says so", async () => {
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    fetchFeed.mockRejectedValue(new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } }));
     render(await AboutPage());
     expect(screen.getByText(/Today’s stories cannot be loaded right now/)).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 2 }).length).toBeGreaterThanOrEqual(8);

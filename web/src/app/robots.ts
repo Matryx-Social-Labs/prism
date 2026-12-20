@@ -13,7 +13,8 @@ import { SITE_URL } from "@/lib/site";
 // their TRAINING crawlers (search and user fetches have their own agents), so
 // the first list, which called them citing, broke the rule it was written for.
 // A citing crawler stays in "*" rather than a named group: a named group
-// replaces the "*" rules, and PRIVATE would have to be repeated in each. User-specific pages are not crawlable (nothing to
+// replaces the "*" rules, and PRIVATE would have to be repeated in each. Exa is
+// the one exception (below). User-specific pages are not crawlable (nothing to
 // index, and they need auth anyway); internal search results and the
 // labelling tool are not pages. "/label" (no trailing slash) covers the
 // labeller workspace and every batch under it — "/label/" left the workspace
@@ -39,6 +40,14 @@ export default function robots(): MetadataRoute.Robots {
       // signed-in email, so it belongs alongside its siblings here.
       { userAgent: "*", allow: "/", disallow: PRIVATE },
       ...[...TRAINING_CRAWLERS, ...SEO_TOOL_CRAWLERS].map((userAgent) => ({ userAgent, disallow: "/" })),
+      // ExaSearchBot (Exa, an answer engine that cites) and ExaSearchBot-Images were 51% of
+      // Vercel renders and 47% of origin bytes (request-log sample of 4,000 rows,
+      // 2026-12-19/20): entity pages, quote pages, entity share images and story pages. A cited
+      // answer lands on a story, so Exa keeps story and trending pages; entity stubs, quote
+      // pages and share images are refused (T-092, 2026-12-20).
+      // Images first: a matcher that takes the first group whose name is a substring would give it ExaSearchBot's.
+      { userAgent: "ExaSearchBot-Images", disallow: "/" },
+      { userAgent: "ExaSearchBot", allow: "/", disallow: [...PRIVATE, "/entity/", "/story/*/quote/"] },
     ],
     sitemap: [`${SITE_URL}/sitemap.xml`, `${SITE_URL}/news-sitemap.xml`, `${SITE_URL}/records-sitemap.xml`, `${SITE_URL}/entities-sitemap.xml`],
     host: SITE_URL,
