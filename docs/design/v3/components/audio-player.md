@@ -54,7 +54,7 @@ DOM: `d/ui-2d2-audio.js` (`pods`, `clipRow`, `transcript`, `failed`, `npBar`, `r
 | clip list | `ul` named `Podcast clips`; a hairline between clips; each clip `primitive.space.3` block padding |
 | clip row | a grid of art, text, play: art `primitive.size.target` square (44), corners `primitive.radius.record`; the show (`semantic.role.ui`, 600, `ink`); the facts line: publisher · published time (mono, the one provenance time) · length `m:ss` (text voice); the episode title (`semantic.role.meta`, `ink-2`, at most two lines) |
 | monogram | every show in D: the show's initials at the art's size, a hairline square, `ink-2`, 600. D loads no image from an outside server (decision 81); the product keeps `ClipShow.art_url` |
-| play | button.md's outlined control with the play or pause icon and its word, no `aria-pressed` (decision 77); at the row's end, vertically centred |
+| play | button.md's outlined control with the play or pause icon and its word, no `aria-pressed` (decision 77); playing, its outline becomes the lit rim (States); at the row's end, vertically centred |
 | transcript | the active clip, open in place under its row: `Transcript {from}–{to}` (`.facts`); the words in the text voice at `semantic.role.body`: not yet said `ink-3`, said `ink-2`, the word now `ink` (an ink step only: no weight, no hue, no box), changed instantly with no fade (decision 79); at most `component.clip.transcript-max` (150) tall, then it scrolls itself to keep the word a third down; while it overflows it is a `region` named `Transcript` with `tabindex="0"`, and it stops following the word once the reader scrolls it (wheel, touch or keys), following again on the next play. An open row shows the episode title whole |
 | progress | a `primitive.stroke.rule` line in `hair` filled with `ink` (`aria-hidden`), then `{m:ss} of {m:ss}` (`.facts`, tabular figures); both `dir="ltr"` |
 | ways on | `Keep listening` (quiet `.linkish`) while playing before the clip's end, `Playing on` past it; `Full episode` with the leave-site arrow, new tab |
@@ -84,18 +84,27 @@ DOM: `d/ui-2d2-audio.js` (`pods`, `clipRow`, `transcript`, `failed`, `npBar`, `r
 
 ## States
 
-| state | rule | in D |
+Drawn in the reference prototype ([`../interaction/prototype.html`](../interaction/prototype.html), block
+`audio-player`: the play control's states only, because the public data holds no clip; the rows, transcript and bar
+are D's `record.html?f=1`). Play is an outlined control; the bar's controls are quiet controls with icon
+([`button.md`](button.md)). Tones run on `--t-fade` · `--ease-out`; a press gives in `--t-squash` and is held at
+least `--t-press-min`. Reduced motion: every duration 0 and every scale 1, so the lit rim is placed at once and the
+busy ring stands at its reach; the lit word changes instantly in every mode (decision 79).
+
+| state | rule | prototype |
 |---|---|---|
-| default | the first clip open in place with its transcript (none lit) and `Full episode`, the other rows closed; play reads `Play`; no bar; Ask in the action bar on a phone | drawn |
-| hover | play and the bar's controls answer on the press only; `Full episode` and `Keep listening` take the underline set's `currentColor`, gated to a fine pointer | in CSS; frozen on the board |
-| pressed | `component.press.scale` on a button; the quiet controls by colour | drawn |
-| focus | the ring and halo on the control | drawn |
-| disabled | does not exist: `Next clip` is left out on the last clip, never disabled; where the browser cannot speak, `Listen` is left out | each board cell says why |
-| busy | buffering: `Loading…` on the play control and in its name, `aria-busy` (Open: string for T-046). A buffering that never ends becomes the failed state after a time limit: a spec rule for the product; D draws no limit and fixes no value | drawn (`clip=buffer`) |
-| selected | playing: the name and word `Pause`, the transcript open with the word lit | drawn (`play=0&at=41`) |
+| default | the first clip open in place with its transcript (none lit) and `Full episode`, the other rows closed; play reads `Play`; no bar; Ask in the action bar on a phone | the `audio-player` block; D's `record.html?f=1` |
+| hover | gated to `(hover: hover) and (pointer: fine)`: play and the bar's controls take `--flood-hover`; `Full episode` and `Keep listening` take the underline set's `currentColor` (`--underline`, `--underline-offset`). Playing, play takes no flood: its rim stays | [hover](../interaction/prototype.html?pin=audio-player:hover) |
+| pressed | play and the bar's controls: `--flood-press` and `--press-scale` over `--t-squash` | [pressed](../interaction/prototype.html?pin=audio-player:pressed) |
+| focus | the `--ring` ink ring and its `--ring-halo` halo on the control, on the ground and on the bar | [focus](../interaction/prototype.html?pin=audio-player:focus) |
+| disabled | does not exist: `Next clip` is left out on the last clip, never disabled; where the browser cannot speak, `Listen` is left out | D's board cells say why |
+| busy | buffering: `Loading…` on the play control and in its name, `aria-busy`, the ring out to `--busy-reach` over `--t-busy` (Open: string for T-046). A buffering that never ends becomes the failed state after a time limit: a spec rule for the product; D draws no limit and fixes no value | [busy](../interaction/prototype.html?pin=audio-player:busy); D's `clip=buffer` |
+| selected | playing: the outline becomes the lit rim (`--seat-rim-c`, weakest arc `--rim-lo`, lighting from `--seat-from` over `--t-magnify`, on `--t-seat` · `--ease-seat`), the icon and word `Pause` and the name with it, no fill; the transcript open with the word lit; never `aria-pressed` (decision 77) | [selected](../interaction/prototype.html?pin=audio-player:selected); D's `play=0&at=41` |
 | empty | no clips: the section is left out (live StoryView); no brief: no `Listen` | stated |
-| error | `This clip did not load.` in the row and in the section's alert, `Try again`, `Full episode` (Open: string for T-046); speech that stops returns to `Listen` | drawn (`clip=fail`) |
-| ended | the last clip played: the row closes, the bar goes and Ask returns, `The last clip has ended.` in the ended line and the status (Open: string for T-046); focus moves to the clip's play control | drawn (`clip=ended`, without `play`: `play` wins and plays) |
+| error | `This clip did not load.` in the row and in the section's `role="alert"` (`--ink` words with the info icon, `--fs-2`), `Try again`, `Full episode` (Open: string for T-046); the control returns to `Play`; speech that stops returns to `Listen` | [error](../interaction/prototype.html?pin=audio-player:error); D's `clip=fail` |
+| ended (done) | the last clip played: the row closes, the bar goes and Ask returns, `The last clip has ended.` prints in the ended line (`--t-fade`) and the status says it (Open: string for T-046); focus moves to the clip's play control | [done](../interaction/prototype.html?pin=audio-player:done); D's `clip=ended` (without `play`: `play` wins and plays) |
+
+Arrive and leave do not apply to play: it sits in its row. Now playing shows and goes with the audio, in place.
 
 ## Sizes per size class
 

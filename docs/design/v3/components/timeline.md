@@ -67,17 +67,26 @@ DOM: `section.unf` (its `h2.sh`) > `.tl` > [`h3.tl-day`] + `ol.tl-l` (under a da
 
 ## States
 
-| state | what it looks like | in D |
+Drawn in the reference prototype ([`../interaction/prototype.html`](../interaction/prototype.html), block
+`timeline-item`: two items, then "Older developments", which appends the next two). An item presses as a story row
+(a tone, instant, no scale); "Older developments" presses as an outlined button. Every press is held at least
+`--t-press-min`. Reduced motion: every duration 0 and every scale 1, so older items print at once and the busy ring
+stands at its reach.
+
+| state | what it looks like | prototype |
 |---|---|---|
-| default | node, time, headline, whose line, count, on the line | drawn (story; component sheet: Timeline) |
-| hover | the headline underlines, gated to `(hover: hover) and (pointer: fine)` | in CSS; not drawn |
-| pressed | the buttons' tone over the item at once (ink at 6%, no token, Open 1) | in CSS; not drawn |
-| focus | DESIGN.md: the ring and its halo on the item, never on its words. D draws the ring on the headline link (Open 2) | drawn on the link |
+| default | node, time, headline, whose line, count, on the line | the `timeline-item` block; D's story and component sheet (Timeline) |
+| hover | gated to `(hover: hover) and (pointer: fine)`: the headline underlines (`--underline`, `--underline-offset`, `currentColor`); "Older developments" takes `--flood-hover` ([`button.md`](button.md)) | [hover](../interaction/prototype.html?pin=timeline-item:hover) |
+| pressed | the item: `--flood-row` over it, instant; the button: `--flood-press` and `--press-scale` over `--t-squash` | [pressed](../interaction/prototype.html?pin=timeline-item:pressed) |
+| focus | the `--ring` ink ring and its `--ring-halo` halo round the item, never on its words (DESIGN.md Lines); the button's ring on the button | [focus](../interaction/prototype.html?pin=timeline-item:focus) |
 | disabled | does not apply: no reading component is ever disabled; "Older developments", if ever unavailable, is left out | |
-| busy | the timeline's own load: the skeleton in its place, the header drawn as soon as the story arrives (story.md; [`skeleton.md`](skeleton.md)); "Older developments" busy on itself (`aria-busy`, button.md) | not drawn |
+| busy | "Older developments" busy on itself: `aria-busy`, its ring out to `--busy-reach` over `--t-busy`, a second press ignored. The timeline's own first load is the skeleton in its place, the header drawn as soon as the story arrives (story.md; [`skeleton.md`](skeleton.md)) | [busy](../interaction/prototype.html?pin=timeline-item:busy) |
 | selected | does not apply: an item is never chosen; a lens's mark is not a selection | |
+| done | the older items print under the last one shown (`--t-fade`) and focus moves to the first of them; the button goes when nothing older is left | [done](../interaction/prototype.html?pin=timeline-item:done) |
 | empty | does not apply: a running story always has a development (spec 06); a day with no item gets no header | |
-| error | the timeline's own load failed: one line with Try again in its place ([`empty-and-error.md`](empty-and-error.md)); "Older developments" failing is said in words beside it | not drawn |
+| error | "Older developments" failing: the button returns and the `role="alert"` line beside it says so (`--ink` words with the info icon, `--fs-2`). The timeline's own load failing: one line with Try again in its place ([`empty-and-error.md`](empty-and-error.md)) | [error](../interaction/prototype.html?pin=timeline-item:error) |
+
+Arrive and leave do not apply: the timeline sits in the page.
 
 From spec 02, for a followed story read before: each unseen item carries the word `New`, and between the last unseen
 and the first seen item a divider labelled `You read up to here` with the day and time of the last read. Not yet drawn
@@ -119,7 +128,7 @@ in D (Open 4).
   words say one source or many. Measured on the story: 3 day headers, 13 `h4`, 3 `h3`, 3 named lists
   ([phase-2b.md](../measurements/phase-2b.md) §9).
 - **Keyboard.** Each headline is a Tab stop in order, then "Older developments". Loading older items moves focus to
-  the first new item (not drawn in D).
+  the first new item ([done](../interaction/prototype.html?pin=timeline-item:done)).
 - **Targets and gaps.** Every headline target is 44 px tall at every width; 66 px to the nearest other target
   ([phase-2b.md](../measurements/phase-2b.md) §2). The day header is not a target.
 - **Focus not obscured (2.4.11).** `scroll-padding-block-end` keeps a focused headline clear of the floating bar.
@@ -159,11 +168,13 @@ Wrong:
 ## Open
 
 1. **No token** for the 136 px day gutter, the 920 px maximum width, the item's 14 px padding, the node's 3 px drop,
-   the headline's 11 px target padding, the day header's 1.3 leading or the 6% press tone. Phase 4a, with T-084
+   the headline's 11 px target padding, or the day header's 1.3 leading. Phase 4a, with T-084
    (DESIGN.md Open items names the node).
-2. **D differs from DESIGN.md:** the focus ring is drawn on the headline link, not on the item. Phase 4a.
+2. ~~D differs from DESIGN.md~~: closed in T-082-i unit 2c. D drew the focus ring on the headline link; the reference
+   prototype draws it round the item, as DESIGN.md says, and the build follows it.
 3. **D's clock** under a day header is cut from the time string; for a day more than six days back that string is a
    date, so the cut prints part of it. The build takes the clock from the timestamp. Phase 4a.
-4. Spec 02's `New` and `You read up to here`, the timeline's loading and error, "Older developments" loading and
-   failing, and the filled node in forced colours (a fill is dropped there): not yet drawn in D: gallery, phase 4a.
+4. Spec 02's `New` and `You read up to here`, the timeline's own loading and error, and the filled node in forced
+   colours (a fill is dropped there): not yet drawn in D: gallery, phase 4a. "Older developments" loading, done and
+   failing are drawn in the reference prototype (States).
 5. "Older developments" is D's string, not a spec's; spec 02 loads a page of 30 (T-007). Final words: T-046.

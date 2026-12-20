@@ -59,20 +59,26 @@ references' bar disappears on both: a bar would put a proportion in hue where a 
 
 ## States
 
-| state | what it looks like | in D |
+Drawn in the reference prototype ([`../interaction/prototype.html`](../interaction/prototype.html), block
+`coverage-count`: the first story row's count, a quiet text control that opens Who reported it, as the span's counts
+on a story do). Tones run on `--t-fade` · `--ease-out`; a press is a tone with no scale, instant, held at least
+`--t-press-min`. Reduced motion: every duration 0 and no translate, so the sheet appears in place.
+
+| state | what it looks like | prototype |
 |---|---|---|
-| default | the share or the sentence, the languages, the split, the reports | drawn (Today, record, story) |
-| hover | the span's counts: the underlined unit turns ink; a section head that is a link underlines its name; gated to a fine pointer | in CSS |
-| pressed | the span's counts: the ink tone at 11% over the target, instant (DESIGN.md Motion) | in CSS, no token (Open) |
-| focus | the 2 px ink ring and its ground halo on the span's count or the link | drawn |
-| disabled | does not apply: no reading component is ever disabled. A figure not counted is "Not counted yet" and is not a control; it is not a disabled button (phase-2b §8) | drawn (`story.html?stress=1`) |
+| default | the share or the sentence, the languages, the split, the reports; the span's counts in `ink-2`, their unit underlined in `--ink-3` | the `coverage-count` block; D's Today, record and story |
+| hover | gated to `(hover: hover) and (pointer: fine)`: the span's counts turn `--ink` and their underline (`--underline`, `--underline-offset`) `currentColor`; a section head that is a link underlines its name | [hover](../interaction/prototype.html?pin=coverage-count:hover) |
+| pressed | the span's counts: the ink tone at `--flood-press` over the target, instant, no scale, held at least `--t-press-min` | [pressed](../interaction/prototype.html?pin=coverage-count:pressed) |
+| focus | the `--ring` ink ring, offset `--ring-offset`, with its `--ring-halo` ground halo, on the span's count or the link | [focus](../interaction/prototype.html?pin=coverage-count:focus) |
+| disabled | does not apply: no reading component is ever disabled. A figure not counted is "Not counted yet" and is not a control; it is not a disabled button (phase-2b §8) | D's `story.html?stress=1` |
 | busy | does not apply: the count comes with its happening; the record's sections hold their places while it loads | |
 | selected | does not apply: nothing in the indicator is chosen | |
-| empty | k = 1: "One source so far" in words with its ring; no languages data: the sentence prints the outlets alone | drawn (`record.html?one=1`, the timeline) |
+| done | the press opens Who reported it ([`sheet.md`](sheet.md)): under 1024 the sheet slides up `--sheet-shift` over `--t-sheet` · `--ease-drawer`, its `--lip-h` lip live; from 1024 it fades in over `--t-fade`. The count itself does not change; focus returns to it when the sheet closes | [done](../interaction/prototype.html?pin=coverage-count:done) |
+| empty | k = 1: "One source so far" in words with its ring; no languages data: the sentence prints the outlets alone | D's `record.html?one=1`, the timeline |
 | error | does not apply on its own: the count fails with its happening, whose error line says so; nothing from a failed load is drawn as if true | |
 
-"One source versus many" is a state told in words and the ring mark: the ring mark and the ring node beside the
-words; the filled node for many. Never hue alone (DESIGN.md Fixed truths).
+Arrive and leave do not apply: the count sits in the page; the sheet it opens arrives and leaves as
+[`sheet.md`](sheet.md) says.
 
 ## Sizes per size class
 
@@ -152,10 +158,9 @@ Wrong:
 ## Open
 
 - The final strings of both forms, "Not counted yet" and "One source so far" in every language (T-046).
-- The span count's pressed tone (11%) has no token (phase 4a).
 - "Written by software from the {k} reports below" points at reports not on screen on the desktop cover and the
   open happening (review L9); "below" goes to T-046.
 - An outlet name's language: the data does not carry it, so D marks Latin names `lang="en"`; whose lines carry
   none (a11y M3; the language from T-038's document).
-- Not yet drawn in D: gallery, phase 4a: hover and pressed on the span's counts, the record's loading and error
-  forms, the ring mark under forced colours.
+- Not yet drawn in D: gallery, phase 4a: the record's loading and error forms, the ring mark under forced colours.
+  Hover and pressed on the span's counts are drawn in the reference prototype (States).

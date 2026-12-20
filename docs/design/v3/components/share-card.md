@@ -48,7 +48,7 @@ top bar since phase 3a: the record, the story and Today's single-story view and 
 |---|---|
 | Share | button.md's quiet control with icon in the top bar (`.tb`): the share icon (never mirrored) and `Share` |
 | status line | `span.share-st` `role="status"`, in the bar from load, empty; on every page with a top bar (record, story, Today's single-story view and End) it hangs under the bar at its inline end (`position: absolute; top: 100%`), so it moves the page 0 px; `semantic.role.small`, `ink-2`; `Link copied` in the page's language. It clears the first heading: at 320 with 200% text by 20 / 16 / 9 px (en / hi / ur; `.rc-top`'s top padding is at least 1.75rem), at 390 and 768 by 11 / 8 / 5 |
-| failure | a `role="alert"` span inside the line, `ink`, weight 600: `Could not copy the link` (Open: string for T-046) |
+| failure | a `role="alert"` line of its own under Share, from load, empty (Open 8), `ink`, with the info icon: `Could not copy the link` (Open: string for T-046) |
 | card | `.cd`: `component.card.pad` (64) margin, the theme's `ground`, `ink`; no rule, no frame, no photograph |
 | headline | the record voice, `component.card.head` (88) at 1200 × 630, fitted down by 2 px to `component.card.head-min` (40); leading 1.06 in Latin, the script's headline leading otherwise (`--lh-head-in`, `--lh-head-ur`), `text-wrap: balance`; Urdu 400, aligned by `match-parent` |
 | quote | the headline's place: the words verbatim in curly marks, italic in Latin only, the opening mark hung |
@@ -76,18 +76,26 @@ Cards in this phase (R9): record, quote, story and brand. Entity, state and day 
 
 ## States
 
-| state | rule | in D |
+Drawn in the reference prototype ([`../interaction/prototype.html`](../interaction/prototype.html), block
+`share-quiet`: Share, a quiet control with icon, its status line beside it and its alert line under it). Tones run on
+`--t-fade` · `--ease-out`; a press gives in `--t-squash` and is held at least `--t-press-min`. Reduced motion: every
+scale 1; `--t-hold` is a reading time and keeps its value.
+
+| state | rule | prototype |
 |---|---|---|
-| default | Share idle; the line empty | drawn |
-| hover | the quiet control's own, gated to a fine pointer | in CSS; frozen on the board |
-| pressed | the quiet control's own | drawn |
-| focus | the ring and halo on Share | drawn |
-| disabled | does not exist: Share is always available | board cell says why |
-| busy | does not exist: the copy is instant; the system sheet is the platform's (R8) | board cell says why |
-| selected | after a copy: `Link copied` in the status line; the next press anywhere clears it | drawn (`share=copied`) |
+| default | Share idle; the line empty | the `share-quiet` block |
+| hover | the quiet control's own, gated to `(hover: hover) and (pointer: fine)`: `--flood-hover` | [hover](../interaction/prototype.html?pin=share-quiet:hover) |
+| pressed | the quiet control's own: `--flood-press` and `--press-scale` over `--t-squash` | [pressed](../interaction/prototype.html?pin=share-quiet:pressed) |
+| focus | the `--ring` ink ring and its `--ring-halo` halo on Share | [focus](../interaction/prototype.html?pin=share-quiet:focus) |
+| disabled | does not exist: Share is always available | |
+| busy | does not exist: the copy is instant; the system sheet is the platform's (R8) | |
+| selected | after a copy: the check and `Link copied` in the status line beside Share, held `--t-hold`, then the line empties; Share's own word never changes | [selected](../interaction/prototype.html?pin=share-quiet:selected) |
+| done | as selected: the line is the copy's whole result; with a system sheet, the sheet is | [done](../interaction/prototype.html?pin=share-quiet:done) |
 | empty | does not exist for the control; a card with no headline is not made | stated |
-| error | the copy refused or no clipboard: `Could not copy the link` in a `role="alert"` (Open 2); dismissing the system sheet shows nothing | drawn (`share=fail`) |
-| card fitted | the headline steps down to fit; a quote that cannot fit whole falls back to card a | drawn (`qx`) |
+| error | the copy refused or no clipboard: `Could not copy the link` in the `role="alert"` line under Share (`--ink` words with the info icon, `--fs-2`; Open 2); dismissing the system sheet shows nothing | [error](../interaction/prototype.html?pin=share-quiet:error) |
+| card fitted | the headline steps down to fit; a quote that cannot fit whole falls back to card a | D's `qx` |
+
+Arrive and leave do not apply: Share sits in the top bar.
 
 ## Sizes per size class
 
@@ -181,9 +189,10 @@ right-to-left chat.
    actions row holds Ask alone; the End's "Share edition" is removed). Pressing Share (copied and failed) at 320 with
    200% text, 390, 768, 1440 and Urdu at 390 moved the `h1` and the document 0 px in 50 of 50 loads
    (`measurements/phase-3a.md`).
-8. **Open: the failure is still an alert inside the status** (a11y L18: a live region inside a live region may be read
-   twice or not at all). Phase 3a moved the line but kept one line with the alert written into it; the fix (two
-   persistent lines, status and alert) is not built. Checked in the phase 4a screen-reader pass.
+8. **Open: the failure was an alert inside the status** (a11y L18: a live region inside a live region may be read
+   twice or not at all). Phase 3a moved the line but kept one line with the alert written into it. The reference
+   prototype draws the fix, two persistent lines (the status beside Share, the alert under it); D's pages are not
+   rebuilt with it. Checked in the phase 4a screen-reader pass.
 9. ~~The status line's language~~: closed by the build. The line's words are translated (`shared/lib.js`
    `linkCopied`, `ui.js` `copyFailed`, in English, Hindi, Kannada and Urdu), so the line is in the page's own language
    and needs no `lang` of its own.

@@ -68,19 +68,26 @@ one-outlet row has no `span.ri-c` at all.
 
 ## States
 
-| state | what it looks like | in D |
-|---|---|---|
-| default | as Anatomy | drawn (Today, the chart, the End's recap, search) |
-| hover | the headline underlines (`primitive.stroke.underline`, offset `primitive.stroke.underline-offset`, `currentColor`); nothing else changes; gated to `(hover: hover) and (pointer: fine)` | in CSS |
-| pressed | the ink tone over the whole row, instant (DESIGN.md Motion: a press on a row) | in CSS at ink 6%, no token (Open) |
-| focus | the 2 px ink ring and its ground halo on the row, not on the link (`.ri:has(a.open:focus-visible)`) | drawn |
-| disabled | does not apply: no reading component is ever disabled; a row that cannot open is not drawn (DESIGN.md Numbers) | |
-| busy | does not apply: rows arrive with their list; while it loads the list is the skeleton | |
-| selected | search with the pane on (from 1280) only: the pressed flood (`semantic.{theme}.flood-reader`) and the 2 px ink edge at the row's inline start (DESIGN.md Lines; ink on ground 16.63 · 16.30); `aria-current="true"` on the row's link, never on the `li` | drawn (`.found.is-sel`, phase-2b §9) |
-| empty | a list with no rows draws no rows: Today prints "No edition today." and no edition list | drawn (`?state=empty`) |
-| error | a failed load draws no rows, only its error line and Try again | drawn (`?state=error`) |
+Drawn in the reference prototype ([`../interaction/prototype.html`](../interaction/prototype.html), block
+`story-row`: Today's rows; the first row's count is the live coverage count, [`coverage-indicator.md`](coverage-indicator.md)).
+A row has no surface of its own: its press is a tone with no scale, instant, held at least `--t-press-min`. Reduced
+motion: every duration 0, so the Read mark and the selected row appear at once.
 
-"Read" and the lens mark are not states of the row's box; they are words on it.
+| state | what it looks like | prototype |
+|---|---|---|
+| default | as Anatomy | the `story-row` block; D's Today, chart, End recap and search |
+| hover | gated to `(hover: hover) and (pointer: fine)`: the headline underlines (`--underline`, offset `--underline-offset`, `currentColor`); nothing else changes | [hover](../interaction/prototype.html?pin=story-row:hover) |
+| pressed | the ink tone at `--flood-row` over the whole row, instant, no scale, held at least `--t-press-min` (decision 127); the platform's tap flash is off | [pressed](../interaction/prototype.html?pin=story-row:pressed) |
+| focus | the `--ring` ink ring, offset `--ring-offset`, corners `--r-ring`, with its `--ring-halo` ground halo, round the row, not the link (`.ri:has(a.open:focus-visible)`) | [focus](../interaction/prototype.html?pin=story-row:focus) |
+| disabled | does not apply: no reading component is ever disabled (README 20); a row that cannot open is left out (DESIGN.md Numbers) | |
+| busy | does not apply: rows arrive with their list; while it loads the list is the skeleton ([`skeleton.md`](skeleton.md)) | |
+| selected | search with the pane on (from 1280) only: `--flood-hover` over the row and an inset `--rule` ink edge round it (ink on ground 16.63 · 16.30); `aria-current="true"` on the row's link, never on the `li` | [selected](../interaction/prototype.html?pin=story-row:selected) |
+| done | a row opened in this visit: the check and "Read" print on it (`--t-fade`) and stay for the visit | [done](../interaction/prototype.html?pin=story-row:done) |
+| empty | a list with no rows draws no rows: Today prints "No edition today." and no edition list | D's `?state=empty` |
+| error | does not apply on its own: the row fails with its list; a failed load draws no rows, only its error line and Try again ([`empty-and-error.md`](empty-and-error.md)) | D's `?state=error` |
+
+Arrive and leave do not apply: a row sits in the page. The lens mark is not a state of the row's box; it is words on
+it.
 
 ## Sizes per size class
 
@@ -174,5 +181,7 @@ Wrong:
 - The noun the edition counts its items by ("stories 2 to {n}") while a story runs over days (T-046).
 - The link's name is the headline alone, so a list of links cannot tell a read row from an unread one (a11y L2):
   whether "Read" joins the name is phase 4a's.
-- No token: the row's 6 px bottom padding and facts gap, the pressed tone (6%), the lens mark's 6 px gap (phase 4a).
-- Hover, pressed, the lens mark's forced-colours and more-contrast forms: not yet drawn in D: gallery, phase 4a.
+- No token: the row's 6 px bottom padding and facts gap, the lens mark's 6 px gap (phase 4a). The pressed tone is
+  `--flood-row` (decision 127).
+- The lens mark's forced-colours and more-contrast forms: not yet drawn in D: gallery, phase 4a. Hover and pressed
+  are drawn in the reference prototype (States).

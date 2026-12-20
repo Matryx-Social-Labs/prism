@@ -72,17 +72,25 @@ DOM order (ui.js `UI.cover`): `article.cv` > `figure.cv-img` (`img`, no figcapti
 
 ## States
 
-| state | what it looks like | in D |
+Drawn in the reference prototype ([`../interaction/prototype.html`](../interaction/prototype.html), block
+`lead-headline`: the lead's headline link and its whose line, the story row's family at the cover's size). Its press
+is the row's tone, instant, with no scale, held at least `--t-press-min`. Reduced motion changes nothing here: the
+headline does not move.
+
+| state | what it looks like | prototype |
 |---|---|---|
-| default | as Anatomy | drawn (`today.html`, `?photo=0`, `?view=seq`) |
-| hover | the headline underlines (`primitive.stroke.underline`, offset `primitive.stroke.underline-offset`, `currentColor`), gated to a fine pointer; nothing else changes | in CSS |
-| pressed | the ink tone over the headline link, instant (DESIGN.md Motion: a press on a link) | not drawn |
-| focus | the 2 px ink ring round the headline block (`.cv-t a.open` is a block), with its ground halo, so whatever lies under it (the photograph) is never the ring's neighbour | drawn |
-| disabled | does not apply: no reading component is ever disabled; what is missing is left out | |
+| default | as Anatomy | the `lead-headline` block; D's `today.html`, `?photo=0`, `?view=seq` |
+| hover | gated to `(hover: hover) and (pointer: fine)`: the headline underlines (`--underline`, offset `--underline-offset`, `currentColor`); nothing else changes | [hover](../interaction/prototype.html?pin=lead-headline:hover) |
+| pressed | the ink tone at `--flood-row` over the headline block, instant, no scale, held at least `--t-press-min` (as a story row, decision 127) | [pressed](../interaction/prototype.html?pin=lead-headline:pressed) |
+| focus | the `--ring` ink ring round the headline block (`.cv-t a.open` is a block), offset `--ring-offset`, with its `--ring-halo` ground halo, so whatever lies under it (the photograph) is never the ring's neighbour | [focus](../interaction/prototype.html?pin=lead-headline:focus) |
+| disabled | does not apply: no reading component is ever disabled (README 20); what is missing is left out | |
 | busy | does not apply: the cover arrives with the edition; a photograph still loading shows the ground, then appears with no fade | |
-| selected | does not apply: the cover is never a choice among others; in search's pane the chosen result is marked on its row | |
-| empty | no lead is drawn when the edition is empty ("No edition today.", see [`edition-item.md`](edition-item.md)); each missing part is left out: no photograph, the bare form; no quote, nothing | drawn (`?state=empty`, `?photo=0`) |
-| error | a failed edition draws no cover, only its error line and Try again; a failed photograph becomes the bare form, without its credit | drawn (`?state=error`; the failed photograph on `d/components-2c.html`, section F) |
+| selected | does not apply: a headline is opened, never chosen; in search's pane the chosen result is marked on its row | |
+| done | does not apply: the headline navigates; the page it opens is the result | |
+| empty | no lead is drawn when the edition is empty ("No edition today.", see [`edition-item.md`](edition-item.md)); each missing part is left out: no photograph, the bare form; no quote, nothing | D's `?state=empty`, `?photo=0` |
+| error | does not apply on its own: the headline fails with its edition. A failed edition draws no cover, only its error line and Try again; a failed photograph becomes the bare form, without its credit | D's `?state=error`; the failed photograph on `d/components-2c.html`, section F |
+
+Arrive and leave do not apply: the cover sits in the page.
 
 ## Sizes per size class
 
@@ -169,5 +177,4 @@ Wrong:
 - D's data carries no publisher captions, so every `alt` in D is the credit; the caption comes from T-038's document.
 - The lead's story line (`Part of · {story} · {d} developments`) is on spec 01's items; the cover prints it only
   in the sequence (T-051).
-- Hover and pressed: not yet drawn in D: gallery, phase 4a.
 - The light photograph at desktop still bleaches (review M13): closed in 3a from 1280 (F1), see [`photograph.md`](photograph.md).
