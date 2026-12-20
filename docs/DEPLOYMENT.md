@@ -559,7 +559,9 @@ ignore::RuntimeWarning -m tools._tls "$PROD_RO_DATABASE_URL"`: it prints `server
 against prod-db-ca.crt, valid until <date> (<n> days)` and exits 1 under 30 days or on a failed
 verification. Way back: `ALTER SYSTEM SET` the two settings to the previous directory (the listing
 above), or on the first run to the snakeoil pair (the State block's first two lines), then `SELECT
-pg_reload_conf();`. Old directories stay for this.
+pg_reload_conf();`. Old directories stay for this. After a way back to the snakeoil pair, also move
+`~/prism-program/secrets/prod-db-ca.crt` aside and re-run `create_ro_role.py`, or every shell that
+sourced `prod-ro.env` fails closed.
 
 **4. Demand TLS.** 4a backs `pg_hba.conf` up byte for byte, once (CSV with control characters as
 delimiter and quote leaves tabs and backslashes alone; rehearsed). `COPY` to a file needs an absolute
@@ -632,7 +634,8 @@ SELECT md5(pg_read_file('pg_hba.conf')) = md5(pg_read_file('pg_hba.conf.before-T
 ```
 **If the server does not start after a restart** (a bad `ssl_*` value in `postgresql.auto.conf` or a
 broken `pg_hba.conf`; Railway can restart it on its own; no shell). Command-line settings beat both
-files: set the Postgres service's start command, temporarily, to `postgres -c
+files: write down the service's current custom start command (if any) so it can be put back, then set
+it, temporarily, to `postgres -c
 ssl_cert_file=/etc/ssl/certs/ssl-cert-snakeoil.pem -c ssl_key_file=/etc/ssl/private/ssl-cert-snakeoil.key
 -c hba_file=/var/lib/postgresql/data/pgdata/pg_hba.conf.before-T-026-c`, redeploy, and as the admin
 `ALTER SYSTEM SET` the two settings to a directory from step 2's listing; `SELECT name, setting,
@@ -662,7 +665,9 @@ whatever `data_directory_mode` says); it holds no secret.
 `tools/_tls.py`: a non-local host gets `sslmode=require` in place of `disable`, `allow` or `prefer`;
 `verify-ca`/`verify-full` and a URL's `sslrootcert` are kept. With `PGSSLROOTCERT` set, every non-local
 URL is raised to `verify-full` instead, admin URLs included: an admin tool in a shell that sourced
-`prod-ro.env` (or exported `PGSSLROOTCERT`) verifies too. Tools on the app's engine (`common/db.py`)
+`prod-ro.env` (or exported `PGSSLROOTCERT`) verifies too. So does ANY other non-local database such a
+tool reaches (another service's Postgres over its proxy): it is checked against our CA and fails, so
+unset `PGSSLROOTCERT` for those. Tools on the app's engine (`common/db.py`)
 get the same rule from `tools/__init__.py`. asyncpg's `require` is mandatory: no TLS is an error
 ("rejected SSL upgrade"), never plaintext. Local (left alone): `localhost`, `127.0.0.1`, `::1`, `db`,
 `postgres`, unix sockets, `*.railway.internal`. `create_ro_role.py` writes `secrets/prod-ro.env`: with

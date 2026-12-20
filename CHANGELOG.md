@@ -3,6 +3,20 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.229] - 2026-12-20
+
+### Added — a runbook for the production database's own certificate and TLS demanded; the tools verify it (T-026-c)
+- `docs/DEPLOYMENT.md` §2.5: a founder-only runbook, all admin SQL with reloads and no restart. It makes a CA and a
+  server certificate on the server (the key never leaves the volume, the CA key is deleted), points the server at
+  them, and turns every non-loopback `pg_hba.conf` rule into `hostssl` from a byte-for-byte backup. Each step has
+  its checks and its way back, plus renewal and a start-command escape if the server will not start. All of it was
+  rehearsed on a local `pgvector/pgvector:pg18` container, ways back, renewal and restarts included. The escape's
+  Railway half was not rehearsed.
+- The tools raise a non-local URL to `verify-full` when `PGSSLROOTCERT` is set, and a URL's `sslrootcert` now
+  works on SQLAlchemy engines too. `python -m tools._tls <url>` checks the server's identity against the CA
+  without logging in, prints the certificate's end date and days left, and exits 1 under 30 days.
+- Nothing changes in production until the founder runs the runbook.
+
 ## [0.0.141.227] - 2026-12-20
 
 ### Changed — enrichment stores an article's first chunk only, and Ask embeds the reports per question (T-091 phase 3)
