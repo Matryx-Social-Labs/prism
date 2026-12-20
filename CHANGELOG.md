@@ -3,6 +3,19 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.245] - 2026-12-20
+
+### Added — comp D: the controls family with more glass, decided surface by surface (T-082-i unit 2a)
+- `docs/design/v3/interaction/comps/d.html`: the synthesis the founder asked for (D-39, "more glass surfaces like in
+  B"). Glass on the surfaces that float over content: the lens bar and the phone's five destinations as one band, the
+  desktop masthead (the lens bar docks in it from 1024), the menu, the toast, and the sheet and dialog as a glass lip
+  over an opaque body. Chips, buttons, Follow, the field, the switch and rows stay solid and carry comp C's lit seat.
+- One blur radius (12 px), a live-layer budget per screen (phone at most 2, desktop at most 3, one on the lean tier),
+  and three tiers (full, lean, solid) chosen before first paint: lean when not Apple and Save-Data or device memory
+  of 4 GB or less. Every surface has a designed solid form. The chosen lens's edge holds 3:1 on any backdrop.
+- `interaction/index.html` opens on D, with C and D side by side; `interaction/README.md` records the advisor's
+  per-surface table and the critic's measurements. Docs only: nothing on the live site changes.
+
 ## [0.0.141.244] - 2026-12-20
 
 ### Changed — the sign-in page in plain words, and its last text arrows become icons (T-046)

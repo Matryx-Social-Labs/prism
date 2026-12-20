@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
-<title>Controls family — three comps and the pick</title>
+<title>Controls family — four comps and the pick</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,6 +27,11 @@ ul{list-style:none;margin:0;padding:0}
 .links a b{display:block;font-weight:600;font-size:1.1875rem}
 .links a span{display:block;color:var(--ink-2);font-size:.9375rem;line-height:1.5}
 .links li:first-child a{border-width:2px;border-color:var(--ink)}
+.cmp{display:grid;grid-template-columns:1fr;gap:1.5rem;justify-items:center}
+.cmp figure{margin:0;max-width:100%}
+.cmp figcaption{font-weight:600;margin-bottom:.5rem}
+.cmp iframe{display:block;width:390px;max-width:100%;height:844px;border:1px solid var(--rule);border-radius:8px;background:var(--ground)}
+@media (min-width:880px){main{max-width:60rem}.cmp{grid-template-columns:repeat(2,390px);justify-content:center;align-items:start}}
 a:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 @media (hover:hover) and (pointer:fine){.links a:hover{background:var(--ground)}}
 .links a:active{background:var(--ground)}
@@ -36,27 +41,36 @@ a:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 </head>
 <body>
 <main>
-<h1>Controls family — three comps and the pick</h1>
-<p class="sub">Task T-082-i, unit 1. Each comp draws the same controls, the same screens and the same copy. They differ in how the controls are made.</p>
+<h1>Controls family — four comps and the pick</h1>
+<p class="sub">Task T-082-i, units 1 and 2a. Each comp draws the same controls, the same screens and the same copy. They differ in how the controls are made.</p>
 
 <h2>The question</h2>
-<p class="q">With the glass band switched on, then off, do these controls read as one family with the lens bar, or do you want glass itself on more surfaces, as in B?</p>
+<p class="q">In D, with glass on every surface that floats (the band, the desktop masthead, the sheet's lip, the toast and the menu) and the lit seat on every control, do the controls read as one family with the lens bar, in Full and in Solid?</p>
 
 <h2>Open</h2>
 <ul class="links">
-<li><a href="comps/c.html"><b>C — the pick</b><span>One family through the seat: every selected, current, on, busy and done state is the lens bar's lit clear seat at control scale; blur is spent once, on one floating band.</span></a></li>
+<li><a href="comps/d.html"><b>D — the pick (synthesis)</b><span>C's lit seat on every control, plus glass on every surface that floats over moving content (band, desktop masthead, sheet lip, toast, menu), with a solid form for weak devices.</span></a></li>
+<li><a href="comps/c.html"><b>C — unit 1's pick</b><span>One family through the seat: every selected, current, on, busy and done state is the lens bar's lit clear seat at control scale; blur is spent once, on one floating band.</span></a></li>
 <li><a href="comps/a.html"><b>A — D as it is, with full feedback</b><span>Glass stays on the lens bar alone; every other control is solid ink and answers in one motion and tone vocabulary.</span></a></li>
 <li><a href="comps/b.html"><b>B — the lens bar's material, carried to the controls</b><span>Glass wherever a control floats over content, and the lens bar's drop travels to every chosen state.</span></a></li>
 </ul>
+
+<h2>C | D side by side</h2>
+<div class="cmp">
+<figure><figcaption>C — unit 1's pick</figcaption><iframe src="comps/c.html" title="Comp C" loading="lazy"></iframe></figure>
+<figure><figcaption>D — the pick</figcaption><iframe src="comps/d.html" title="Comp D" loading="lazy"></iframe></figure>
+</div>
+<p class="sub">On the phone at rest D looks like C. D's extra glass shows when you open a sheet, the menu or a toast, or at desktop width.</p>
 
 <h2>What to try</h2>
 <ul class="try">
 <li>Press and hold a button, a chip and a destination; the answer comes at once.</li>
 <li>Hover with a mouse (desktop only; a phone has no hover).</li>
 <li>Tab through the page with a keyboard; the ring follows.</li>
-<li>Switch Follow on a story: it shows Saving, then Following, and the toast undoes it.</li>
+<li>Follow a story: it shows "Following…", then Following and a toast; press it again for its panel, where Unfollow undoes it.</li>
 <li>Turn on "fail the next action", then Follow, to see the error answer.</li>
-<li>Switch the glass band on and off, and look at the lens bar and the controls each time.</li>
+<li>Switch Glass off and on, and try the Full, Lean (weak device) and Solid tiers; the readout counts the blurred layers.</li>
+<li>Put a black or a white block under the glass to see each surface over the worst backdrop.</li>
 <li>Switch dark and light.</li>
 <li>Switch to Urdu (a draft, right to left) and watch the seat travel.</li>
 </ul>
