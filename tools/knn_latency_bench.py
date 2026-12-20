@@ -121,6 +121,37 @@ def verdict(embed_p50_ms: float, knn_p50_ms: float, factor: float, disk_read_byt
     return not failed, failed
 
 
+def recall_at_10(lists: dict[str, list[str]], ref: dict[str, list[str]]) -> float:
+    """Mean over the reference queries (an empty reference is skipped) of |top 10 & reference| / |reference|."""
+    return statistics.mean(len(set(lists[q][:10]) & set(ref[q])) / len(ref[q]) for q in ref if ref[q])
+
+
+def full_reference(results: list[dict]) -> float:
+    """FULL's recall at SHARE-2.0, ef 100: the bar the recall clause compares against (never a +T row)."""
+    found = [p["recall"] for r in results if r["option"] == "FULL" and r["scenario"] == "SHARE-2.0"
+             for p in r["passes"] if p["ef"] == 100]
+    if not found:
+        raise SystemExit("report needs FULL measured at SHARE-2.0, ef 100")
+    return found[-1]
+
+
+def mark(scenario: str, ok: bool, why: list[str]) -> str:
+    """The verdict column: the rule's on SHARE-2.0, labelled post hoc on SHARE-2.0+T, blank elsewhere."""
+    if not scenario.startswith("SHARE-2.0"):
+        return ""
+    text = "PASS" if ok else "fail: " + "; ".join(why)
+    return text + " (post hoc, information only)" if scenario.endswith("+T") else text
+
+
+def runs(tables: bool) -> list[tuple[str, float | None, int]]:
+    """(scenario, share, ef) per fresh run: COLD once, then WARM and every share at each ef; with tables, only
+    the post hoc +T runs (the option's table prewarmed too)."""
+    if tables:
+        return [(f"SHARE-{g}+T", g, ef) for ef in (100, 40) for g in (2.0, 1.0)]
+    return [("COLD", None, 100), *((s, g, ef) for ef in EFS
+                                   for s, g in [("WARM", None), *((f"SHARE-{g}", g) for g in SHARES)])]
+
+
 # ---------------------------------------------------------------- connections, files, docker
 
 async def _prod() -> asyncpg.Connection:
@@ -453,12 +484,11 @@ async def _pass(conn: asyncpg.Connection, sql: str, gold: list, ef: int) -> dict
         walls.append((time.perf_counter() - t0) * 1000)
         lists[qid] = [r["id"] for r in rows]
     disk1, stat1 = _disk_read_bytes(), await _statio(conn)
-    ref = _load("exact.json")
-    recall = [len(set(lists[q][:10]) & set(ref[q])) / len(ref[q]) for q in ref if ref[q]]
+    recall = recall_at_10(lists, _load("exact.json"))
     return {"ef": ef, "p50_ms": statistics.median(walls), "p95_ms": nearest_rank(walls, 0.95),
             "disk_read_bytes": None if disk0 is None or disk1 is None else disk1 - disk0,
             "statio": {k: stat1[k] - stat0.get(k, 0) for k in stat1 if stat1[k] - stat0.get(k, 0)},
-            "recall": statistics.mean(recall), "records_median": statistics.median(len(v) for v in lists.values())}
+            "recall": recall, "records_median": statistics.median(len(v) for v in lists.values())}
 
 
 async def _explain_buffers(conn: asyncpg.Connection, sql: str, gold: list) -> dict[str, float]:
@@ -516,10 +546,12 @@ async def _scenario(option: str, scenario: str, share: float | None, ef: int) ->
                 await _fetch(conn, sql, np.array(vec, dtype=np.float32), ef)
             out["passes"] = [await _pass(conn, sql, gold, ef)]
         fresh = await _local()
-        t0 = time.perf_counter()
-        await _fetch(fresh, sql, gold[0][1], 100)
-        out["new_connection_first_ms"] = (time.perf_counter() - t0) * 1000
-        await fresh.close()
+        try:
+            t0 = time.perf_counter()
+            await _fetch(fresh, sql, gold[0][1], 100)
+            out["new_connection_first_ms"] = (time.perf_counter() - t0) * 1000
+        finally:
+            await fresh.close()
         out["memory_peak_bytes"] = int(_cgroup("memory.peak"))
         return out
     finally:
@@ -527,27 +559,24 @@ async def _scenario(option: str, scenario: str, share: float | None, ef: int) ->
 
 
 async def measure(options: list[str], tables: bool = False) -> None:
-    for option in options:
-        runs = [("COLD", None, 100), *((s, g, ef) for ef in EFS
-                                       for s, g in [("WARM", None), *((f"SHARE-{g}", g) for g in SHARES)])]
-        if tables:  # post hoc (plan 3e-2a's rule prewarms the index only): what prewarming the table would buy
-            runs = [(f"SHARE-{g}+T", g, ef) for ef in (100, 40) for g in (2.0, 1.0)]
-        for scenario, share, ef in runs:
-            result = await _scenario(option, scenario, share, ef)
-            with (OUT / "results.jsonl").open("a") as f:
-                f.write(json.dumps(result) + "\n")
-            best = min(result["passes"], key=lambda p: p["p50_ms"])
-            print(f"{option:9} {scenario:9} p50 {best['p50_ms']:7.1f} ms (ef {best['ef']}) "
-                  f"disk {best['disk_read_bytes']} recall {best['recall']:.3f}", flush=True)
-    _docker("update", "--memory", str(WARM_CAP), "--memory-swap", str(WARM_CAP), CONTAINER)
+    try:
+        for option in options:
+            for scenario, share, ef in runs(tables):
+                result = await _scenario(option, scenario, share, ef)
+                with (OUT / "results.jsonl").open("a") as f:
+                    f.write(json.dumps(result) + "\n")
+                p = result["passes"][0]
+                print(f"{option:9} {scenario:9} p50 {p['p50_ms']:7.1f} ms (ef {p['ef']}) "
+                      f"disk {p['disk_read_bytes']} recall {p['recall']:.3f}", flush=True)
+    finally:  # never leave the container under a share's cap
+        _docker("update", "--memory", str(WARM_CAP), "--memory-swap", str(WARM_CAP), CONTAINER)
 
 
 def report() -> None:
     factor = cpu_factor(_load("calib-prod.json"), _load("calib-local.json"))
     emb = _load("embed.json")
     results = [json.loads(line) for line in (OUT / "results.jsonl").read_text().splitlines()]
-    full_ref = next(p["recall"] for r in results if r["option"] == "FULL" and r["scenario"] == "SHARE-2.0"
-                    for p in r["passes"] if p["ef"] == 100)
+    full_ref = full_reference(results)
     print(f"CPU factor {factor:.2f} · embed p50 {emb['p50_ms']:.1f} ms (this Mac) · FULL recall@ef100 {full_ref:.3f}")
     print("option    scenario  ef   p50 ms  x factor  p95 ms  disk MB  recall  verdict")
     for r in results:
@@ -555,10 +584,8 @@ def report() -> None:
             ok, why = verdict(emb["p50_ms"], p["p50_ms"], factor, p["disk_read_bytes"], p["recall"], full_ref,
                               r["option"].startswith("RECORD"))
             disk = "?" if p["disk_read_bytes"] is None else f"{p['disk_read_bytes'] / MIB:.1f}"
-            mark = ("PASS" if ok else "fail: " + "; ".join(why)) if r["scenario"].startswith("SHARE-2.0") else ""
-            mark += " (post hoc, information only)" if mark and r["scenario"].endswith("+T") else ""
             print(f"{r['option']:9} {r['scenario']:9} {p['ef']:3} {p['p50_ms']:7.1f} {p['p50_ms'] * factor:8.1f} "
-                  f"{p['p95_ms']:7.1f} {disk:>7} {p['recall']:6.3f}  {mark}")
+                  f"{p['p95_ms']:7.1f} {disk:>7} {p['recall']:6.3f}  {mark(r['scenario'], ok, why)}")
 
 
 def main() -> None:
