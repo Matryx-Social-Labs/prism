@@ -71,7 +71,7 @@ with no photograph) and `fig-d` from 1024, with or without a photograph; its sen
 | busy | does not apply: the lines arrive with their happening; a list loading is the skeleton | the skeleton: [pin](../interaction/prototype.html?pin=edition-row:busy) |
 | selected | does not apply: a count is never chosen. In search's pane a chosen row's flood (`--flood-hover`) sits under the lines, which keep their ink | the row: [pin](../interaction/prototype.html?pin=story-row:selected) |
 | empty | a part with no data is left out: no languages data, the sentence prints the outlets alone and the row's meta line the time alone | drawn (the timeline) |
-| error | does not apply on its own: a failed load draws no count, only its error line | |
+| error | does not apply — on its own: a failed load draws no count, only its error line | |
 
 ## Sizes per size class
 

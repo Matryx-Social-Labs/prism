@@ -84,7 +84,7 @@ motion: every duration 0, so the Read mark and the selected row appear at once.
 | selected | search with the pane on (from 1280) only: `--flood-hover` over the row and the `--rule` ink edge at its inline start (mirrored in Urdu; DESIGN.md Lines; ink on ground 16.63 · 16.30); `aria-current="true"` on the row's link, never on the `li` | [selected](../interaction/prototype.html?pin=story-row:selected) |
 | done | a row opened in this visit: the check and "Read" print on it (`--t-fade`) and stay for the visit | [done](../interaction/prototype.html?pin=story-row:done) |
 | empty | a list with no rows draws no rows: Today prints "No edition today." and no edition list | D's `?state=empty` |
-| error | does not apply on its own: the row fails with its list; a failed load draws no rows, only its error line and Try again ([`empty-and-error.md`](empty-and-error.md)) | D's `?state=error` |
+| error | does not apply — on its own: the row fails with its list; a failed load draws no rows, only its error line and Try again ([`empty-and-error.md`](empty-and-error.md)) | D's `?state=error` |
 
 Arrive and leave do not apply: a row sits in the page. The lens mark is not a state of the row's box; it is words on
 it.

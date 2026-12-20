@@ -84,7 +84,7 @@ a press is instant and held at least `--t-press-min`. Reduced motion changes not
 | focus | the `--ring` ink ring and its `--ring-halo` ground halo, never clipped; on a row, round the row | [focus](../interaction/prototype.html?pin=link:focus) |
 | disabled | does not apply: a link that cannot go anywhere is set as plain words, never as a link; "Not counted yet" is words, not a control (DESIGN.md Numbers) | |
 | busy | does not apply: a link navigates; the page it opens shows its own loading. A count that opens a sheet opens it at once | |
-| selected | the current page in a list of links: `aria-current="page"` and the ink seat (`--seat-rim-c` rim, weakest arc `--rim-lo`, moving on `--t-seat` · `--ease-seat`), no hue; in search's pane the selected result's link takes `aria-current="true"` | [selected](../interaction/prototype.html?pin=link:selected) |
+| selected | the current page in a list of links: `aria-current="page"` and the lit seat (decision 128): body `--flood-hover` under the `--seat-rim-c` rim, no hue; in search's pane the selected result's link takes `aria-current="true"` | [selected](../interaction/prototype.html?pin=link:selected) |
 | done | does not apply: a link that navigates has no done; the next page is the result | |
 | empty | does not apply: a link always has words | |
 | error | does not apply: a failed navigation is the page's error, not the link's | |

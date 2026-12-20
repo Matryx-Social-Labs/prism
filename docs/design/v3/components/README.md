@@ -471,7 +471,11 @@ are held by other branches. Each decision below comes from comp D (T-082-i unit 
      (0.3, 1.1, 0.4, 1), `component.seat.squash` is 1.04 0.9, the lens drop keeps its 2 px 22% hue glow, and
      `--seat-base` light stays 0. The prototype re-measures every rim and drop arc at 3:1 or more
      (`?under=black|white|rows`). One exception: `--rim-lo` in dark is 64% (measured, luminance at least .26 on dark
-     glass); in light it stays 62%.
+     glass); in light it stays 62%. *The recipe the specs cite (unit 2c):* **the lit seat** is a `--flood-hover` body
+     under a 2 px `--seat-rim-c` ink rim, hottest at the lower right and weakest at `--rim-lo`, no hue; it travels on
+     `--t-seat` · `--ease-seat` and first lights from `--seat-from` over `--t-magnify`; by keyboard and under reduced
+     motion it moves at once (126). **The lit rim** is that rim on an outlined toggle (Follow, Play); its body stays
+     clear (116).
 129. **Sheet height:** under 600 the sheet is `max-height: 86dvh`; the centred dialog keeps
      `--sheet-max-h-centred` 720px, capped at 80dvh. The dvh values become tokens beside it.
 130. **Parked tokens:** keep `--t-busy`, `--t-hold` (= d.html's HOLD_MS), `--flood-press`, `--busy-reach`,

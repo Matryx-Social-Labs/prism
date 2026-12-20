@@ -48,8 +48,9 @@ const ticked = grp => $$('.c-opt[aria-checked="true"]', grp);
    for --t-hold, in place, never a toast; a refusal says so ---- */
 function copied(st, on) { st.textContent = ''; if (on) put(st, 'linkCopied').prepend(icon('check', true)); }
 function copyIn(b, st, err) {
-  b.onclick = async () => { err.textContent = ''; try { await K.copyLink(); copied(st, true); await wait(ms('--t-hold')); copied(st, false); } catch { say(err, 'copyFailed'); } };
-  return { selected: () => copied(st, true), done: () => copied(st, true), error: () => say(err, 'copyFailed') };
+  let hold; // a second copy restarts the hold, so the first copy's timer cannot clear the second's line
+  b.onclick = async () => { err.textContent = ''; try { await K.copyLink(); copied(st, true); clearTimeout(hold); hold = setTimeout(() => copied(st, false), ms('--t-hold')); } catch { say(err, 'copyFailed'); } };
+  return { done: () => copied(st, true), error: () => say(err, 'copyFailed') };
 }
 PIN_EL['share-quiet'] = copyIn($('#shareQ'), $('#shareQ-st'), $('#err-shareq'));
 PIN_EL['icon-button'] = copyIn($('#iconBtn'), $('#iconBtn-st'), $('#err-icon'));

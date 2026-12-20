@@ -3,20 +3,23 @@
 // (interaction/prototype-table.js, window.PROTO_TABLE). Zero dependencies.
 //   node docs/design/v3/interaction/specs-check.mjs [v3-dir]     exit 0 prints "ok" · 1 with one stderr line per error
 // [v3-dir] defaults to this file's docs/design/v3; it must hold components/, interaction/states.md,
-// interaction/prototype-table.js and directions/d/tokens.css (so a test can run it on a copy).
+// interaction/prototype-table.js, interaction/prototype.html and .js, and directions/d/tokens.css (so a test can run it
+// on a copy: specs-check.selftest.mjs does).
 // The rules, each error's tag:
 //   states    every components/*.md but README.md has a `## States` section (to the next `## ` heading)
 //   pin       for each states.md row, its primary spec (the first .md its spec cell names) cites `?pin=<id>:<state>`
 //             in that section for every state the table draws for that id (a cell not starting "J:")
 //   pin-valid every `?pin=` anywhere in a spec names a table id, a table column, and a cell that is not "J:"
 //   token     every `--name` written in a States section is a custom property of directions/d/tokens.css
-//   banned    a States section never says "not drawn", "phase 4a", "in CSS; not drawn" or "gallery, phase"; nor
-//             "does not apply" unless the same table row gives its reason: in some cell of the row the phrase is
-//             followed by a ":", ";", "—", "–" or "because" and then words ("does not apply on its own: …" passes; a
-//             row whose only "does not apply" stands alone, or ends ", as default", fails)
-//   states-md states.md has one element row per table id (by an `id` column if it has one, else in the table's order),
-//             no M or W cell, and its count table equals the cells it counts (a cell counts by its first letter; "—"
-//             is not counted; a state column's count row is the one named by the column's first word)
+//   banned    a States section never says "not drawn", "phase 4a", "in CSS; not drawn" or "gallery, phase"; and
+//             every "does not apply" is followed at once (one space allowed) by ":", "—" or "–" and then words
+//             ("does not apply: it is instant" passes; "does not apply", "…, as default", "… on its own: x" fail)
+//   states-md states.md's element table has an `id` column naming each table id exactly once (any order); a cell is
+//             D exactly when the table draws one of its column's states ("selected / current" → selected,
+//             "arrive / leave" → arrive or leave) and any ?pin= in it is that id and one of those states; no M or W
+//             cell; and its count table equals the cells it counts (a cell counts by its first letter; "—" is not
+//             counted; a state column's count row is the one named by the column's first word)
+//   anchor    every table id is a block id (id="<id>") in interaction/prototype.html or prototype.js
 // Does NOT check which columns or rows a spec's table has: extra rows (locked, loading) and two tables are fine.
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -29,7 +32,7 @@ const errors = [];
 const fail = (file, line, rule, msg) => errors.push(`${relative(process.cwd(), join(ROOT, file))}:${line} ${rule} ${msg}`);
 
 const sandbox = { window: {} };
-vm.runInNewContext(read('interaction/prototype-table.js'), sandbox);
+vm.runInNewContext(read('interaction/prototype-table.js'), sandbox, { timeout: 2000 });
 const { COLS, rows: TABLE } = sandbox.window.PROTO_TABLE;
 const IDS = Object.keys(TABLE);
 const isJ = (cell) => String(cell).startsWith('J:');
@@ -59,8 +62,7 @@ for (const [f, lines] of Object.entries(section)) {
       if (!PROPS.has(name)) fail(`components/${f}`, n, 'token', `${name} is not a custom property in directions/d/tokens.css`);
     const low = text.toLowerCase();
     for (const b of BANNED) if (low.includes(b)) fail(`components/${f}`, n, 'banned', `"${b}"`);
-    if (low.includes('does not apply') && !low.split('|').some((cell) => /does not apply[^:;—–]*?(?:[:;—–]|\bbecause\b)\s*\w/.test(cell)))
-      fail(`components/${f}`, n, 'banned', '"does not apply" with no reason in the same row');
+    if (/does not apply(?! ?[:—–] *\w)/.test(low)) fail(`components/${f}`, n, 'banned', '"does not apply" not followed by ":", "—" or "–" and its reason');
   }
 }
 
@@ -70,15 +72,21 @@ const cellsOf = (l) => l.split('|').slice(1, -1).map((c) => c.trim());
 const head = md.findIndex((l) => l.startsWith('| element |'));
 if (head < 0) fail(MD, 1, 'states-md', 'no "| element |" table');
 else {
-  const cols = cellsOf(md[head]), idCol = cols.indexOf('id'), specCol = cols.indexOf('spec');
+  const cols = cellsOf(md[head]), idCol = cols.indexOf('id'), specCol = cols.indexOf('spec'), seen = new Set();
+  if (idCol < 0) fail(MD, head + 1, 'states-md', 'the element table has no `id` column');
   const stateCols = cols.map((c, i) => [c, i]).filter(([c]) => !['element', 'spec', 'id'].includes(c));
   const tally = Object.fromEntries(stateCols.map(([c]) => [c, { D: 0, W: 0, M: 0, J: 0 }]));
   let k = 0;
   for (let i = head + 2; i < md.length && md[i].startsWith('|'); i++, k++) {
-    const cells = cellsOf(md[i]), id = idCol >= 0 ? cells[idCol] : IDS[k];
-    if (!TABLE[id]) { fail(MD, i + 1, 'states-md', `row ${k + 1} (${cells[0]}): no table id ${id ?? '(past the table\'s 44)'}`); continue; }
+    const cells = cellsOf(md[i]), id = cells[idCol];
+    if (!TABLE[id]) { fail(MD, i + 1, 'states-md', `row ${k + 1} (${cells[0]}): no table id ${id}`); continue; }
+    if (seen.has(id)) fail(MD, i + 1, 'states-md', `${id}: a second row`);
+    seen.add(id);
     for (const [c, j] of stateCols) {
-      const cell = cells[j] ?? '', code = cell.replace(/^\*+/, '')[0];
+      const cell = cells[j] ?? '', code = cell.replace(/^\*+/, '')[0], keys = c.split(' / ').filter((s) => COLS.includes(s));
+      if (keys.some((s) => !isJ(TABLE[id][s])) !== (code === 'D')) fail(MD, i + 1, 'states-md', `${id} ${c}: "${code}", the table ${code === 'D' ? 'draws none of' : 'draws'} ${keys.join(' / ')}`);
+      for (const [, pid, st] of cell.matchAll(/\?pin=([\w-]+):([\w-]+)/g))
+        if (pid !== id || !keys.includes(st)) fail(MD, i + 1, 'states-md', `${id} ${c}: cites ?pin=${pid}:${st}`);
       if (/(?<![\w'’-])[MW](?![\w'’-])/.test(cell)) fail(MD, i + 1, 'states-md', `${id} ${c}: an M or W cell ("${cell.slice(0, 40)}")`);
       if (code in tally[c]) tally[c][code]++;
       else if (cell !== '—') fail(MD, i + 1, 'states-md', `${id} ${c}: no D, W, M, J or — code`);
@@ -90,7 +98,7 @@ else {
     for (const st of COLS) if (!isJ(TABLE[id][st]) && !cited.has(`${id}:${st}`))
       fail(`components/${spec}`, section[spec][0][0], 'pin', `cites no ?pin=${id}:${st} (states.md:${i + 1})`);
   }
-  if (k !== IDS.length) fail(MD, head + 1, 'states-md', `${k} element rows, the table has ${IDS.length} ids`);
+  for (const id of IDS) if (!seen.has(id)) fail(MD, head + 1, 'states-md', `no row for table id ${id}`);
   // the count table: | state | drawn | written only | missing | justified | total |
   const ch = md.findIndex((l) => l.startsWith('| state |'));
   const elems = md.findIndex((l) => /^Elements: \d+/.test(l));
@@ -108,6 +116,10 @@ else {
     }
   }
 }
+
+// ---- every table id is a block of the prototype ----
+const SRC = read('interaction/prototype.html') + read('interaction/prototype.js');
+for (const id of IDS) if (!SRC.includes(`id="${id}"`)) fail('interaction/prototype.html', 1, 'anchor', `no block id="${id}" (prototype.html or prototype.js)`);
 
 if (errors.length) { for (const e of errors) console.error(e); console.error(`${errors.length} errors`); process.exit(1); }
 console.log('ok');

@@ -397,6 +397,7 @@ dialog.c-pop.now { transition: none; } /* opened by keyboard: instant */
 :is(.c-q, .c-lk1) > .c-seat::after, :is(.c-q, .c-lk1) > .c-seat::before { display: none; }
 .c-el.is-focus, .c-el.is-done { outline: none; box-shadow: none; } /* a block that is its own pin target never takes the ring */
 .c-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.c-acts:has(> .c-q + .c-st) { align-items: center; } /* "Link copied" sits on the 44 px control's centre line (Share quiet, icon button) */
 .c-skel { display: grid; gap: var(--s-5); padding-block: var(--s-4); }
 .c-skel > span { display: grid; } .c-skel .skel:nth-child(1) { width: 92%; height: 1.4em; } .c-skel .skel:nth-child(2) { width: 64%; height: 1.4em; margin-top: 6px; } .c-skel .skel:nth-child(3) { width: 40%; margin-top: 12px; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

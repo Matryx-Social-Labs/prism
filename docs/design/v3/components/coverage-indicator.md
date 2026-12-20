@@ -67,7 +67,7 @@ on a story do). Tones run on `--t-fade` · `--ease-out`; a press is a tone with 
 | state | what it looks like | prototype |
 |---|---|---|
 | default | the share or the sentence, the languages, the split, the reports; the span's counts in `ink-2`, their unit underlined in `--ink-3` | the `coverage-count` block; D's Today, record and story |
-| hover | gated to `(hover: hover) and (pointer: fine)`: the span's counts turn `--ink` and their underline (`--underline`, `--underline-offset`) `currentColor`; a section head that is a link underlines its name | [hover](../interaction/prototype.html?pin=coverage-count:hover) |
+| hover | gated to `(hover: hover) and (pointer: fine)`: the span takes a `--flood-hover` pill (the quiet text control's hover) and its counts turn `--ink` and their underline (`--underline`, `--underline-offset`) `currentColor`; a section head that is a link underlines its name | [hover](../interaction/prototype.html?pin=coverage-count:hover) |
 | pressed | the span's counts: the ink tone at `--flood-press` over the target, instant, no scale, held at least `--t-press-min` | [pressed](../interaction/prototype.html?pin=coverage-count:pressed) |
 | focus | the `--ring` ink ring, offset `--ring-offset`, with its `--ring-halo` ground halo, on the span's count or the link | [focus](../interaction/prototype.html?pin=coverage-count:focus) |
 | disabled | does not apply: no reading component is ever disabled. A figure not counted is "Not counted yet" and is not a control; it is not a disabled button (phase-2b §8) | D's `story.html?stress=1` |
@@ -75,7 +75,7 @@ on a story do). Tones run on `--t-fade` · `--ease-out`; a press is a tone with 
 | selected | does not apply: nothing in the indicator is chosen | |
 | done | the press opens Who reported it ([`sheet.md`](sheet.md)): under 1024 the sheet slides up `--sheet-shift` over `--t-sheet` · `--ease-drawer`, its `--lip-h` lip live; from 1024 it fades in over `--t-fade`. The count itself does not change; focus returns to it when the sheet closes | [done](../interaction/prototype.html?pin=coverage-count:done) |
 | empty | k = 1: "One source so far" in words with its ring; no languages data: the sentence prints the outlets alone | D's `record.html?one=1`, the timeline |
-| error | does not apply on its own: the count fails with its happening, whose error line says so; nothing from a failed load is drawn as if true | |
+| error | does not apply — on its own: the count fails with its happening, whose error line says so; nothing from a failed load is drawn as if true | |
 
 Arrive and leave do not apply: the count sits in the page; the sheet it opens arrives and leaves as
 [`sheet.md`](sheet.md) says.

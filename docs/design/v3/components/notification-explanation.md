@@ -91,7 +91,7 @@ decision 126). A pin opens the reference prototype held in that state.
 | disabled | `Turn on` with both kinds off: `aria-disabled`, its `--outline` edge in `--ink-3`, the word in `--ink-2`, no fill and no press, described by `Choose at least one, or Not now.` under it; nothing else is ever disabled | [disabled](../interaction/prototype.html?pin=explanation-actions:disabled) |
 | busy | `Turn on` reads `Turning on…`, `Send by email` reads `Sending…`, `aria-busy` and `aria-disabled`, the fill kept; its busy ring runs toward `--busy-reach` over `--t-busy`, once; closing the sheet (Escape) cancels it: nothing is granted, the action reads as before | [busy](../interaction/prototype.html?pin=explanation-actions:busy) |
 | done | the ring closes over `--t-fade` and goes; the status line says `Alerts are on.`, printed over `--t-fade` (the granted row below) | [done](../interaction/prototype.html?pin=explanation-actions:done) |
-| selected | a chosen kind: the lit seat (its `--seat-rim-c` ink rim, weakest at `--rim-lo`, first lighting from `--seat-from` over `--t-magnify`), `--ink`, 600 and the check; a seat per chosen kind | [selected](../interaction/prototype.html?pin=explanation-actions:selected) |
+| selected | a chosen kind: the lit seat (decision 128), `--ink`, 600 and the check; a seat per chosen kind | [selected](../interaction/prototype.html?pin=explanation-actions:selected) |
 | empty | does not exist: the sheet always holds the two kinds | the table has no empty column; the reason is here |
 | error | the email field: `Enter a valid email address.` under it, `aria-invalid`, focus to the field, nothing sent (form-inputs.md); could not save: `That did not save. Try again.` above the actions, the info icon then the words in `--ink` at `--fs-2`, the kinds kept (spec 03) | [could not save](../interaction/prototype.html?pin=explanation-actions:error), [the email field](../interaction/prototype.html?pin=text-field:error) |
 | granted | the sheet closes; the offer's place (or `/you` · Notifications) says `Alerts are on.` in its status line; focus to the story's Follow, or on `/you` to the opener | [done](../interaction/prototype.html?pin=explanation-actions:done) |
@@ -184,9 +184,11 @@ with no second screen.
    edited.
 2. **Blocked's actions**: see "Differs from spec 03" below.
 3. **R5 from Following's panel** (the panel closes, then the sheet opens) is not built here: the story page's
-   panel is phase 2c's; T-083 wires it (Open: T-083), the gallery (phase 4a) draws it.
-4. **Not drawn**: `Alerts are on for this story.` (permission already granted) and the end block's opener (spec 01):
-   gallery, phase 4a. The save error above the actions is drawn in the reference prototype (`explanation-actions`, error).
+   panel is phase 2c's; T-083 wires it (Open: T-083).
+4. **What the prototype draws** (`explanation-actions`): the done line `Alerts are on.`
+   ([done](../interaction/prototype.html?pin=explanation-actions:done)) and the save error above the actions
+   ([error](../interaction/prototype.html?pin=explanation-actions:error)). `Alerts are on for this story.` (permission
+   already granted) and the end block's opener (spec 01) are not in it (Open: T-083).
 5. **Open: string for T-046**: `/you`'s cannot-notify lines (`… by email`; spec 03 gives fragments only), `{zone}`
    (R12), the app's button to system settings; the status line when a story turned On also turns `Stories you
    follow` On (spec 03 rule 8 gives none; D reuses `Alerts are on.`).

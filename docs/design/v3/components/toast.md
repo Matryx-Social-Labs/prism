@@ -71,7 +71,7 @@ no toast with a title.
 |---|---|---|
 | default | shown: glass, check, words; above the band (from 1024 at the bottom start). Live glass (`--surface-glass` over the blurred backdrop) in the full tier only, and only while no modal is open and, under 1024, no menu; otherwise its static form, opaque: `--glass-solid`, a `--hairline` `--glass-rim`, `--glass-top`, `--glass-sheen`. Under more contrast `--ground` with an `--ink` hairline. Words and check in `--on-glass` in every tier | Follow or Unfollow succeeds |
 | hover | does not apply: the toast holds no control and takes no pointer (`pointer-events: none`), so nothing under it is blocked | |
-| pressed | does not apply, as hover: it takes no pointer | |
+| pressed | does not apply — as hover: it takes no pointer | |
 | focus | does not apply: the toast never takes focus; focus stays on the control that acted | |
 | disabled | does not apply: it is not a control, so nothing in it can be used | |
 | busy | does not apply: a toast reports a finished action; an action in progress is busy on its own control (Follow's "Following…", `aria-busy`) | |

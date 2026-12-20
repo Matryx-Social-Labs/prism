@@ -66,7 +66,7 @@ travels on `--t-seat` · `--ease-seat`, and a choice by arrow key, or any choice
 | focus | the `--ring` ink ring, offset `--ring-offset`, with its `--ring-halo` ground halo | [focus](../interaction/prototype.html?pin=tabs:focus) |
 | disabled | does not apply: a tab is never unavailable | |
 | busy | does not apply: the panel is already loaded | |
-| selected | the one seat travels to the chosen tab (`--seat-rim-c` rim, weakest arc `--rim-lo`, lighting from `--seat-from` over `--t-magnify`), no hue; the word `--ink` at 600; `aria-selected="true"` | [selected](../interaction/prototype.html?pin=tabs:selected) |
+| selected | the one lit seat (decision 128) travels to the chosen tab: body `--flood-hover` under the `--seat-rim-c` rim, no hue; the word `--ink` at 600; `aria-selected="true"` | [selected](../interaction/prototype.html?pin=tabs:selected) |
 | done | the chosen tab's panel prints (`--t-fade`) | [done](../interaction/prototype.html?pin=tabs:done) |
 | empty | does not apply: a tab always carries its word | |
 | error | does not apply: its panel comes with the page, so a failed load is the page's error | |

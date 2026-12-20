@@ -70,7 +70,7 @@ the tone alone.
 | focus | the `--ring` ink ring, round, offset `--ring-offset`, with its `--ring-halo` ground halo | [focus](../interaction/prototype.html?pin=icon-button:focus) |
 | disabled | does not apply: Share is always available | |
 | busy | does not apply: the copy is instant | |
-| selected | does not apply: an action has no chosen state | |
+| selected | does not apply: a copy is done, not chosen — see done | |
 | done | with no word to change, its status line beside it (`role="status"`, present from load, empty) says "Link copied" with the check for `--t-hold`, then empties: in place, never a toast ([`toast.md`](toast.md), [`share-card.md`](share-card.md)) | [done](../interaction/prototype.html?pin=icon-button:done) |
 | empty | does not apply: the control always carries its icon and its name | |
 | error | a refused copy: one line under it, "Could not copy the link", `--ink` words with the info icon at `--fs-2`, `role="alert"`, in place, never a toast | [error](../interaction/prototype.html?pin=icon-button:error) |

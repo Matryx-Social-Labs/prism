@@ -88,7 +88,7 @@ headline does not move.
 | selected | does not apply: a headline is opened, never chosen; in search's pane the chosen result is marked on its row | |
 | done | does not apply: the headline navigates; the page it opens is the result | |
 | empty | no lead is drawn when the edition is empty ("No edition today.", see [`edition-item.md`](edition-item.md)); each missing part is left out: no photograph, the bare form; no quote, nothing | D's `?state=empty`, `?photo=0` |
-| error | does not apply on its own: the headline fails with its edition. A failed edition draws no cover, only its error line and Try again; a failed photograph becomes the bare form, without its credit | D's `?state=error`; the failed photograph on `d/components-2c.html`, section F |
+| error | does not apply — on its own: the headline fails with its edition. A failed edition draws no cover, only its error line and Try again; a failed photograph becomes the bare form, without its credit | D's `?state=error`; the failed photograph on `d/components-2c.html`, section F |
 
 Arrive and leave do not apply: the cover sits in the page.
 

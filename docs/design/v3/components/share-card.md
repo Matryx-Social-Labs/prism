@@ -89,8 +89,8 @@ scale 1; `--t-hold` is a reading time and keeps its value.
 | focus | the `--ring` ink ring and its `--ring-halo` halo on Share | [focus](../interaction/prototype.html?pin=share-quiet:focus) |
 | disabled | does not exist: Share is always available | |
 | busy | does not exist: the copy is instant; the system sheet is the platform's (R8) | |
-| selected | after a copy: the check and `Link copied` in the status line beside Share, held `--t-hold`, then the line empties; Share's own word never changes | [selected](../interaction/prototype.html?pin=share-quiet:selected) |
-| done | as selected: the line is the copy's whole result; with a system sheet, the sheet is | [done](../interaction/prototype.html?pin=share-quiet:done) |
+| selected | does not apply: a copy is done, not chosen — see done | |
+| done | after a copy: the check and `Link copied` in the status line beside Share, held `--t-hold`, then the line empties; Share's own word never changes; the line is the copy's whole result, and with a system sheet the sheet is | [done](../interaction/prototype.html?pin=share-quiet:done) |
 | empty | does not exist for the control; a card with no headline is not made | stated |
 | error | the copy refused or no clipboard: `Could not copy the link` in the `role="alert"` line under Share (`--ink` words with the info icon, `--fs-2`; Open 2); dismissing the system sheet shows nothing | [error](../interaction/prototype.html?pin=share-quiet:error) |
 | card fitted | the headline steps down to fit; a quote that cannot fit whole falls back to card a | D's `qx` |

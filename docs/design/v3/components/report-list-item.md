@@ -80,7 +80,7 @@ with no scale, instant, held at least `--t-press-min`. Reduced motion changes no
 | selected | does not apply: a report is opened, never chosen | |
 | done | does not apply: the row opens the publisher's page, and that page is the result | |
 | empty | does not apply: a record has at least one report; at k = 1 the list holds one row | D's one-outlet record (k = 1) |
-| error | does not apply on its own: the list fails with its record, whose error line says so | |
+| error | does not apply — on its own: the list fails with its record, whose error line says so | |
 
 Arrive and leave do not apply: a row sits in the page.
 

@@ -335,12 +335,12 @@ Every line is solid. The audit's count of kinds of line (audit limit 7: at most 
 - **The current or chosen item** among controls (the current destination, the rail's current item, the chosen row
   of a sheet, a chosen chip) carries a 2 px ink edge in every language, besides its ink and weight. Never tone or
   weight alone (Urdu holds every weight at 400), and never a side stripe: the 2 px rule keeps its one meaning.
-  A selected result in a list of rows (search's, with the pane on) takes the pressed flood and the 2 px ink edge
+  A selected result in a list of rows (search's, with the pane on) takes `flood-hover` and the 2 px ink edge
   at its inline start (ink on ground 16.63 dark, 16.30 light), and `aria-current="true"` on its link, never on the
   `li`.
 - The timeline line is drawn only under one story's developments. A list of unrelated items is rows.
-- A control's edge is not a line: a button's 1.5 px outline (`primitive.stroke.outline`), a chip's and a
-  field's hairline in `ink-3` (the search field's included: a control's boundary needs 3:1, and `ink-3` gives it
+- A control's edge is not a line: a button's and a chip's 1.5 px outline (`primitive.stroke.outline`, the chip's
+  in `ink-3`, decision 122), a field's hairline in `ink-3` (the search field's included: a control's boundary needs 3:1, and `ink-3` gives it
   on the ground and on the field's raised fill, rows of the contrast table), and the 2 px ink edge of a chosen or
   current item.
 - **The 2 px ink edge means chosen or current, and nothing else: never an error.** A field in error keeps its
@@ -527,14 +527,14 @@ reference is [`interaction/prototype.html`](docs/design/v3/interaction/prototype
 | family | hover | pressed | focus | selected · current · on | busy | done · changed |
 |---|---|---|---|---|---|---|
 | main button | `component.press.main-hover` | `component.press.main-pressed`, `component.press.scale` | the ring and halo (Lines) | none: never a choice | a `ground` ring inside its edge toward `component.seat.busy-reach`; the word changes in place | the ring closes, rests, goes |
-| outlined, quiet, icon, text control | `flood-hover` (a disc on the icon); an underline `ink-3` to `currentColor` | `flood-press`, `component.press.scale`; an opener keeps `flood-press` while open | the ring (round on the icon) | an outlined toggle: the outline becomes the lit rim | the seat's ring | it closes; a changed word (Share's "Link copied") stays `primitive.duration.hold` |
-| Follow | `flood-hover`; Following: no flood, the weakest arc to `component.seat.rim-hover` | `component.press.scale`; no flood on Following (decision 116) | the ring | Following: the lit rim `component.seat.control-rim-width`, the check, the word; body clear | the ring, "Following…" | Following stays; the toast says it once |
+| outlined, quiet, icon (drawn only to settle states, decision 130, not a product control), text control | `flood-hover` (a disc on the icon); an underline `ink-3` to `currentColor` | `flood-press`, `component.press.scale`; an opener keeps `flood-press` while open | the ring (round on the icon) | an outlined toggle: the outline becomes the lit rim | the seat's ring | it closes; a changed word (Share's "Link copied") stays `primitive.duration.hold` |
+| Follow | `flood-hover`; Following: no flood, the weakest arc to `component.seat.rim-hover` | Follow `flood-press`, `component.press.scale`; no flood on Following (decision 116) | the ring | Following: the lit rim `component.seat.control-rim-width`, the check, the word; body clear | the ring, "Following…" | Following stays; the toast says it once |
 | chips | `flood-hover`, words `ink` | `flood-press`, no scale, words `ink` (decision 117) | the ring | the seat travels; 600; edge off | none: filters loaded rows | the count in the polite status |
-| tabs | `flood-hover` | `flood-press`, words `ink` | the ring | the seat travels; 600 | none | the panel prints over `primitive.duration.fade` |
+| tabs (drawn only to settle states, decision 130, not product controls) | `flood-hover` | `flood-press`, words `ink` | the ring | the seat travels; 600 | none | the panel prints over `primitive.duration.fade` |
 | destinations | `flood-hover`, word `on-glass` | `flood-press`, `component.press.scale`; the current one's seat to `component.seat.squash` | the ring, inset in the band | the ink seat travels | the seat's ring while the page loads | it closes as the page prints |
 | lens bar | name `on-glass`, `flood-hover`, pane `component.pane.hover-fill-rise` | not chosen: `flood-press` at once, pane to `component.lens-key.pressed-pane-scale`; chosen: drop to `component.seat.squash` | the ring inside the segment | the drop travels (below) | the drop's ring while the reading is written | it closes; the count re-inks |
 | choice and menu rows | `flood-hover` | `flood-press` | the ring on the row | the seat; 600; the check (multiple: a seat per chosen row) | the group `aria-busy` | the sheet closes after `primitive.duration.seat` |
-| text field | edge `primitive.stroke.outline` `ink-2` | none: it focuses | the ring and its halo (`primitive.stroke.ring`, `.ring-halo`) round the field; no 2 px ink edge | none | the ring round its edge | it closes; the status says it |
+| text field | edge `primitive.stroke.outline` `ink-2` | none: it focuses | the ring and its halo (`primitive.stroke.ring`, `.ring-halo`) round the field; no 2 px ink edge | none | "Saving…" in its status; the field `readonly` | it closes; the status says it |
 | switch | track edge `ink`; on: `flood-press` | knob to `component.press.knob-squash` | the ring | knob travels 32 px (mirrored), track `flood-hover` and 2 px ink, the word On | the knob's ring, "Saving…" | On or Off stays |
 | rows: story, result, report, settings, link | headline underline; a settings row `flood-hover` | `component.press.row-flood`, instant, no scale; a link `flood-press` | the ring on the row, not its words | a selected result (Lines) | the skeleton | "Read" on an opened row |
 

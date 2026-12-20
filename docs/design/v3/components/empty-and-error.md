@@ -65,7 +65,7 @@ lens's own lines (`No {Lens} reading today`, `No {Lens} reading here`, `No {Lens
 | state | what it looks like | in D |
 |---|---|---|
 | default | the sentence, or the error line and Try again | drawn (`state=empty`, `state=error`; component sheet: Empty, Error) |
-| hover | does not apply to the words: they are not a control. Try again takes the outlined button's hover, `--flood-hover`, under a fine pointer only | Try again: [pin](../interaction/prototype.html?pin=outlined-button:hover) |
+| hover | does not apply — to the words: they are not a control. Try again takes the outlined button's hover, `--flood-hover`, under a fine pointer only | Try again: [pin](../interaction/prototype.html?pin=outlined-button:hover) |
 | pressed | Try again takes the outlined button's press: `--flood-press` and `--press-scale` on `--t-squash`, held at least `--t-press-min` | [pin](../interaction/prototype.html?pin=outlined-button:pressed) |
 | focus | the state never takes focus (its status or alert is announced instead); Try again is a Tab stop in DOM order, with the ring (`--ring`, `--ring-offset`, `--ring-halo`) | drawn; [pin](../interaction/prototype.html?pin=outlined-button:focus) |
 | disabled | does not apply: no reading component is ever disabled; Try again is never disabled | |
