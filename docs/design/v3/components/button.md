@@ -38,17 +38,19 @@ the hover flood; nothing else changes.
 | main fill · its word | `semantic.{theme}.ink` · `semantic.{theme}.ground` |
 | word | `primitive.fontFamily.text`, `semantic.role.ui`, `primitive.fontWeight.strong`; leading the control leading (1.3), the script's own under `:lang()`, never a fixed 1 |
 | icon (optional, before the word) | an interface icon from the line set at `primitive.size.icon` (`icon-small` 16), stroke `primitive.stroke.icon`, gap `primitive.space.2` |
-| hover flood | ink mixed at `semantic.{theme}.flood-reader` |
-| press | `component.press.scale`, `primitive.duration.press`, `primitive.easing.out` |
-| pressed flood (outlined) | ink mixed at 11% in both themes in D: no token (Open) |
-| pressed fill (main) | `semantic.{theme}.ink-2`, edge `ink-2` |
+| hover flood (outlined, quiet) | ink mixed at `flood-hover` (`--flood-hover`, 11% dark, 7% light; decision 127) |
+| hover fill (main) | ink at `component.press.main-hover` (`--main-hover`) over the ground |
+| press | `component.press.scale`, gives in `primitive.duration.squash`, returns in `primitive.duration.press`, held at least `primitive.duration.press-min` |
+| pressed flood (outlined, quiet) | ink mixed at `flood-press` (`--flood-press`, 18% dark, 12% light; decision 127) |
+| pressed fill (main) | ink at `component.press.main-pressed` (`--main-press`) |
+| on (a toggle) | the outline becomes the lit rim, `component.seat.control-rim-width` (`--seat-rim-c`, 2 px); the body stays clear (decision 116) |
 | unavailable | edge `semantic.{theme}.ink-3`, word `semantic.{theme}.ink-2`, no fill |
 | row of buttons | gap `primitive.space.2` between lines, `primitive.space.3` between buttons |
 
 ## Variants
 
 - **Main** (`.btn--main`): filled ink. One per screen at most: Next and End at the foot of a happening, Ask on a
-  record. It has no hover flood.
+  record. Its hover lightens the fill (`--main-hover`); it takes no flood.
 - **Outlined** (`.btn`): every other action. Follow, Share, the End's follow prompt, Try again.
 - **Toggle**: an outlined button whose word says the state: Follow, then "Following". Pressing "Following" opens
   what opens from it (spec 02): the alerts switch and Unfollow ([`follow-control.md`](follow-control.md)). D's
@@ -59,8 +61,9 @@ the hover flood; nothing else changes.
 - **Quiet control with icon** (`.tb`): the icon and its word, no edge and no fill, for the top bar's way back, Share
   and Menu ([`navigation.md`](navigation.md)). Gap and inline padding `primitive.space.2`, at least
   `primitive.size.target` either way; the word in the text voice at `semantic.role.ui`, `primitive.fontWeight.text`,
-  `ink`; the top bar's side padding is `component.shell.topbar-padding`. No hover flood; pressed, the 11% ink tone
-  over the target in the shape `primitive.radius.control`, instant; focus, the ring and its halo. It is what this
+  `ink`; the top bar's side padding is `component.shell.topbar-padding`. Hover, the `flood-hover` flood; pressed,
+  the `flood-press` tone over the target in the shape `primitive.radius.control` and the press scale; an opener
+  (Menu) keeps `flood-press` while its panel is open; focus, the ring and its halo. It is what this
   system has in place of an icon button ([`icon-button.md`](icon-button.md)).
 - **Quiet text control** (`.linkish`): an underlined word with no edge, for an action inside a line or a field
   (Clear). It keeps the 44 px target.
@@ -68,17 +71,26 @@ the hover flood; nothing else changes.
 
 ## States
 
-| state | what it looks like | in D |
+Drawn in the reference prototype ([`../interaction/prototype.html`](../interaction/prototype.html)): the main button
+is its Save, outlined its Share today's edition and Try again, the quiet control with icon its Menu, the quiet text
+control its Clear. Tones run on `--t-fade` · `--ease-out`; a press gives in `--t-squash`, returns in `--t-press` and
+is held at least `--t-press-min`. Reduced motion: every duration 0 and `--press-scale` 1, so a press is colour only;
+`--t-hold` and `--t-press-min` are reading times and keep their values.
+
+| state | what it looks like | prototype |
 |---|---|---|
-| default | as Anatomy | drawn (sheet: Main · secondary) |
-| hover | outlined and quiet only: the ink flood at `flood-reader`; gated to `(hover: hover) and (pointer: fine)`; the main button has none | in CSS; not drawn on the sheet |
-| pressed | shrinks to `component.press.scale` while held; outlined takes the 11% flood, main turns `ink-2`; under reduced motion colour only | drawn (sheet: Pressed) |
-| focus | the 2 px ink ring, offset 2 px, corners `primitive.radius.ring`, with its ground halo (`primitive.stroke.ring-halo`) outside it | drawn, ring and halo (sheet: Focus) |
-| disabled | `aria-disabled="true"`: edge ink-3, word ink-2, no fill, no press; it stays focusable and its reason is visible text beside it, joined by `aria-describedby` | drawn (sheet: Unavailable, with its reason) |
-| busy | the word becomes the verb in progress ("Following…"), `aria-busy="true"`, the same box; no spinner | drawn (sheet: Busy) |
-| selected | a toggle that is on: its word says so ("Following"); the edge stays ink, with no fill or tone; a toast may confirm, since the word already shows the news in place; pressing it opens its panel ([`follow-control.md`](follow-control.md)) | drawn (`components-2c.html` C) |
+| default | as Anatomy | the blocks above |
+| hover | gated to `(hover: hover) and (pointer: fine)`. Main: the fill eases to ink at `--main-hover` over `--ground`, never the flood. Outlined and quiet with icon: the ink flood at `--flood-hover` over the target. Quiet text: its underline turns from `--ink-3` to `currentColor` (`--underline`, `--underline-offset`) | [main](../interaction/prototype.html?pin=main-button:hover) · [outlined](../interaction/prototype.html?pin=outlined-button:hover) · [quiet icon](../interaction/prototype.html?pin=quiet-icon-control:hover) · [quiet text](../interaction/prototype.html?pin=quiet-text-control:hover) |
+| pressed | main: the fill to ink at `--main-press` and the scale to `--press-scale`; outlined and both quiet controls: the ink flood at `--flood-press` and `--press-scale` | [main](../interaction/prototype.html?pin=main-button:pressed) · [outlined](../interaction/prototype.html?pin=outlined-button:pressed) · [quiet icon](../interaction/prototype.html?pin=quiet-icon-control:pressed) · [quiet text](../interaction/prototype.html?pin=quiet-text-control:pressed) |
+| focus | the `--ring` ink ring, offset `--ring-offset`, corners `--r-ring`, with its `--ring-halo` ground halo outside it | [main](../interaction/prototype.html?pin=main-button:focus) · [outlined](../interaction/prototype.html?pin=outlined-button:focus) · [quiet icon](../interaction/prototype.html?pin=quiet-icon-control:focus) · [quiet text](../interaction/prototype.html?pin=quiet-text-control:focus) |
+| disabled | main: `aria-disabled="true"`, the edge `--outline` in `--ink-3`, the word `--ink-2`, no fill, no press; it stays focusable and its reason is visible text under it, joined by `aria-describedby` (drawn on Turn on). Outlined: does not apply — on its own: Share is always available, and an outlined verb is `aria-disabled` only while busy. Quiet with icon: does not apply: Menu and Back are never unavailable. Quiet text: does not apply: Clear is left out while the field is empty | [main](../interaction/prototype.html?pin=main-button:disabled) |
+| busy | the word becomes the verb in progress ("Saving…", "Following…"), `aria-busy="true"`, the same box, a second press ignored; a ring runs once toward `--busy-reach` over `--t-busy` and rests where it stopped if the work outlasts it (main: in `--ground` inside its edge; outlined: the seat's ring; quiet text: round its target). No spinner, nothing loops; under reduced motion the ring stands at its reach. Quiet with icon: does not apply: it acts at once: it opens or navigates | [main](../interaction/prototype.html?pin=main-button:busy) · [outlined](../interaction/prototype.html?pin=outlined-button:busy) · [quiet text](../interaction/prototype.html?pin=quiet-text-control:busy) |
+| selected | outlined, a toggle that is on: the outline becomes the lit rim (decision 128); the body stays clear and the word says the state; Follow is the one toggle ([`follow-control.md`](follow-control.md)). Quiet with icon, an opener: `--flood-press` held while its panel is open (`aria-expanded="true"`). Main and quiet text: does not apply: each is an action, never a choice | [outlined](../interaction/prototype.html?pin=outlined-button:selected) · [quiet icon](../interaction/prototype.html?pin=quiet-icon-control:selected) |
+| done | main: the ring closes over `--t-fade`, rests, then goes (`--t-hold`). Outlined: the same, and a changed word stays `--t-hold` (Share's check and "Link copied", the rim lit). Quiet text: Clear empties the field and focus is back in it. Quiet with icon: does not apply: an opening has no result of its own, the panel is it | [main](../interaction/prototype.html?pin=main-button:done) · [outlined](../interaction/prototype.html?pin=outlined-button:done) · [quiet text](../interaction/prototype.html?pin=quiet-text-control:done) |
 | empty | does not apply: a button always carries its word | |
-| error | the button returns to its previous word and state, and one line beside it says what failed, with `role="alert"` | not drawn in D |
+| error | main and outlined: the button returns to its earlier word and state, and one line under it says what failed: `--ink` words with the info icon at `--fs-2`, `role="alert"`, never a toast. Quiet with icon and quiet text: does not apply: each acts on the device and nothing goes out to fail | [main](../interaction/prototype.html?pin=main-button:error) · [outlined](../interaction/prototype.html?pin=outlined-button:error) |
+
+Arrive and leave do not apply: a button sits in the page; it is not a surface.
 
 ## Sizes per size class
 
@@ -125,7 +137,8 @@ The word's size is rem, so the button grows with the reader's text size; its hei
 - **Reflow and text (1.4.10, 1.4.12).** At 320 css px a row of buttons wraps; at 200% text and with text spacing
   overridden a long word wraps inside its button, which grows (its height is a minimum). Text spacing is not
   measured yet.
-- **Contrast** (dark · light): main word, ground on ink 16.63 · 16.30; main pressed, ground on ink-2 8.37 · 6.85;
+- **Contrast** (dark · light): main word, ground on ink 16.63 · 16.30; main pressed, ground on ink-2 8.37 · 6.85
+  (measured on D's `ink-2` fill; on `--main-press` not re-measured, Open);
   outlined word and edge, ink on ground 16.63 · 16.30; unavailable word, ink-2 on ground 8.37 · 6.85, its edge ink-3
   on ground 5.83 · 5.27 (non-text, 3:1 required); ink on the hover flood 13.35 · 13.99 ([phase-2a.md](../measurements/phase-2a.md) §3, the same
   flood on a chip).
@@ -135,7 +148,7 @@ The word's size is rem, so the button grows with the reader's text size; its hei
 
 Right:
 - Next at the foot of a happening, filled; Previous beside it, outlined.
-- Follow outlined at the end of a story's span line, turning to "Following" when pressed.
+- Follow outlined at the end of a story's span line, turning to "Following" when pressed, its outline the lit rim.
 - Share today's edition unavailable before the edition is ready, with "Today's edition is not ready yet." beside it.
 - Try again, outlined, under one line that says the load failed.
 - Clear as a quiet text control inside the search field.
@@ -157,13 +170,12 @@ Wrong:
   text beside the button and is its accessibility hint.
 - **Targets.** 44 pt on iOS, 48 dp on Android (the platform's own minimum).
 - **Re-measure on a device:** the label at the largest Dynamic Type size (it must wrap, never clip); the press
-  feel at 120 ms; the ink-2 pressed fill on OLED black.
+  feel at 120 ms; the `--main-press` pressed fill on OLED black.
 
 ## Open
 
-- **D differs from the token set:** the outlined button's pressed flood is a literal 11% in both themes, where the
-  hover flood is `flood-reader` (11% dark, 7% light). Tokenise it, and measure ink on the light 11% flood (phase 4a).
+- The floods are tokens now (decision 127: `--flood-hover`, `--flood-press`). Ink on the light `--flood-press` (12%)
+  and ground on `--main-press` are not measured yet (phase 4a).
 - DESIGN.md lists the disabled state as undecided (Open items, phase 2b); this spec takes D's form (focusable,
   `aria-disabled`, reason beside it) for the founder to confirm in 2b.
-- Hover, selected (a toggle that is on) and error: not yet drawn in D: gallery, phase 4a.
 - Button word lengths are not fixed until T-046 sets the strings.

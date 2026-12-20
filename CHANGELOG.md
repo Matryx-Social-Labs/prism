@@ -3,6 +3,20 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.250] - 2026-12-21
+
+### Added — the 32 component specs' States tables say what the reference prototype draws (T-082-i unit 2c)
+- Every spec's States table now matches the prototype: the tokens, the motion, the reduced-motion and forced-colours
+  forms, a `?pin=` link for each drawn state, and a reason for each state the control does not draw.
+- The follow control settles decision 116: the lit rim, never a fill. Decision 127 is amended: the row flood is on
+  every tappable row. `states.md` is regenerated from the prototype's table, with an `id` column.
+- `docs/design/v3/interaction/specs-check.mjs` and its self-test check the specs against the prototype; `npm run
+  check:tokens` runs both in CI.
+- Prototype: a copied link confirms in place (no toast), Following's press answers under reduced motion and forced
+  colours, the copy matches the specs, the audio clip's Try again is its own button, and the drop highlight is one rule
+  in `d/tokens.css`.
+- Docs only: nothing on the live site changes.
+
 ## [0.0.141.249] - 2026-12-21
 
 ### Added — the story page in v3: three comps of the reports laid out in time (T-083-b unit 1, D-40)
@@ -151,6 +165,7 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   third faster warm. Text of tabs or newlines only no longer takes a slot.
 - `tools/eval_ask.py` builds the judge's sources after the answer, in the scope the answer used.
 - No migration, no flag, no API or web change.
+
 ## [0.0.141.237] - 2026-12-20
 
 ### Changed — Exa's crawler keeps the story pages and is refused the rest; /about refreshes hourly (T-092)
@@ -179,6 +194,7 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   colour styles (494) in reader code, whose counts may only fall, plus `docs/design/v3/tokens-check.mjs`.
 - Fixed during review: the `prefers-contrast: more` override now reaches a light-themed `<html>`.
 - No migration, no flag, no API change.
+
 ## [0.0.141.234] - 2026-12-20
 
 ### Added — a kNN latency study: can search's gist nearest-neighbour step answer inside production's memory? (T-037 phase 3e-2a)
@@ -214,6 +230,7 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   headers, robots.txt for our string). It writes nothing to disk.
 - `enrichment/fulltext.py` hands the probe its client (`fetch_client`) and its extraction (`extract_page`):
   a move, the page fetch and the stored text are unchanged.
+
 ## [0.0.141.231] - 2026-12-20
 
 ### Changed — /grievance is served from the cache; crawlers rendered it on every hit (T-092)
@@ -507,6 +524,7 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 - The Iran exclusion pattern is now matched on whole words (it used to drop titles containing "clashes"). That
   also changes `tools/audit_stories.py`'s counts.
 - No page yet (phase 6), no migration, no flag, no model call.
+
 ## [0.0.141.209] - 2026-12-17
 
 ### Fixed — the photo fingerprint no longer rests on a call Pillow is removing (T-093-b)
@@ -647,6 +665,7 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   revisions and uvicorn exits, so the deployment fails its healthcheck and the previous one keeps serving.
   A database ahead of the code (an older container restarting) starts with an `api_schema_ahead` warning.
 - Never bring a previous deployment back across a migration (docs/DEPLOYMENT.md §2.3b).
+
 ## [0.0.141.196] - 2026-12-17
 
 ### Changed — the overlap that makes an article a copy is 0.7, set from labelled pairs (T-014, phase 1b)
@@ -776,6 +795,7 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   "Railway-provided variables"; present on the API and the worker). While it is set the process is a deploy:
   both start-up checks apply and the interactive docs stay closed. Nothing local sets it (CI, `make check`,
   compose and the workspace set-up were read). `railway run` on a laptop does set it, so that counts as a deploy too.
+
 ## [0.0.141.186] - 2026-12-15
 
 ### Fixed — the two worker and API statements still cancelled at 30 s (T-096-i phase 2)
@@ -823,6 +843,7 @@ running) and logs how long each took. Measured on a local copy of production's r
 top 10 for 100 of 100 judged queries, p95 505 ms → 14 ms. Bulk tools that move links (entity fold, record merge,
 repair) now also write these rows: run them while the pipeline is quiet, as now.
 Undo: `alembic downgrade -1` drops the triggers, the three functions and the table; nothing else is touched.
+
 ## [0.0.141.183] - 2026-12-15
 
 ### Fixed — a model call that times out leaves the message pending instead of dead-lettering it (T-096-j)
@@ -948,6 +969,7 @@ Merged only after the nightly backup, which holds the table, was confirmed.
 - Three limits are written down: an image without those two files stops the server at start (so TLS is
   switched off before an image change); the server offers TLS but does not demand it, so the clients enforce
   it; and `require` encrypts without proving who the server is. T-026-c closes the last two.
+
 ## [0.0.141.175] - 2026-12-14
 
 ### Changed — the search bench has its baseline, and reads the encrypted read-only address (T-037)
@@ -975,6 +997,7 @@ Tools only; nothing served changes.
   paired n=20, +0.020, lower bound −0.019. The event analysis writes 738 → 516 output tokens a call.
 - Until production's Langfuse `lens-brief` prompt is synced, the call still passes an empty
   `perspectives`, so the old prompt never reaches the model with its placeholder in it.
+
 ## [0.0.141.172] - 2026-12-14
 
 ### Changed — every setting is read in one place, and what the API serves has its own switches (T-003)
@@ -1034,6 +1057,7 @@ Lock and two root overrides (`package-lock.json`, `package.json`); `web/package.
   asks for 1.x and no 1.x release has the fix). The three suites run the same tests as before.
 - Still open, all moderate and all tooling: vitest and @vitest/mocker (fixed only in vitest 4),
   minimatch under typescript-eslint, postcss-selector-parser.
+
 ## [0.0.141.167] - 2026-12-14
 
 ### Added — Sign in with Apple for the phone app (T-034 phase 3)
@@ -1068,6 +1092,7 @@ Lock and two root overrides (`package-lock.json`, `package.json`); `web/package.
 - Not scored yet, measured: the story layer (the labelled story pairs are July and August events; judge-built
   stories start on 1 October) and the record verifier against human labels (no labelled pair has a stored
   verdict). Both need labels drawn from October onwards. Nothing in production changes.
+
 ## [0.0.141.165] - 2026-12-14
 
 ### Fixed — the Python lock clears the critical and high advisories (T-093 phase 1)
@@ -1137,6 +1162,7 @@ packages, all 6 critical and all 27 high among them.
 - Migration `d5f3de745023` adds two columns to `auth_tokens`: the code's keyed hash and the guess count.
 - `tools/signin_with_code.py` signs in with the code against a local API as the phone app would, reading
   the code from the API's console-email log.
+
 ## [0.0.141.160] - 2026-12-14
 
 ### Fixed — the API and the worker no longer start off a laptop with the console email provider (T-034-c)
@@ -1855,6 +1881,7 @@ Words only: no layout, element, address or page title changed. The words come fr
 - **`design/tokens.v3.json` and the token check:** tokens for the new components and the photograph masks; the
   check now also guards the sheet against the scrim and refuses a literal mask in a page's CSS.
 - Documents and static reference files only: nothing in the product reads them.
+
 ## [0.0.141.92] - 2026-12-12
 
 ### Fixed — a test run leaves `sources` and `users` as it found them (T-034-d)
@@ -1890,6 +1917,7 @@ Words only: no layout, element, address or page title changed. The words come fr
 - **Measurements are in the repo** (`docs/design/v3/measurements/phase-2a.md`, `phase-2b.md`), and the token
   check also fails on a literal line-height inside an Urdu rule (293 tokens, all contrast pairs pass).
 - No reader-facing change: documents and reference files only; the live site is unchanged.
+
 ## [0.0.141.89] - 2026-12-12
 
 ### Fixed — the collector connects to the address the guard vetted (T-015-b)
@@ -1906,6 +1934,7 @@ Words only: no layout, element, address or page title changed. The words come fr
 - **Environment proxies are no longer used** by these fetches: a proxy would look the host up itself. None is
   configured.
 - **No migration.**
+
 ## [0.0.141.87] - 2026-12-12
 
 ### Added — every source's last seven days at /admin/sources, and adding or pausing one without a deploy (T-015 phase 2)
@@ -1932,6 +1961,7 @@ Words only: no layout, element, address or page title changed. The words come fr
   name, a scoped IPv6 address).
 - **No migration.** The counters read existing tables: measured on production, seven days take under half a
   second, so no index was added; the query has a 10-second limit.
+
 ## [0.0.141.86] - 2026-12-12
 
 ### Fixed — a record's ETag holds for as long as the record does (T-033-b)
@@ -1962,6 +1992,7 @@ Words only: no layout, element, address or page title changed. The words come fr
 - **Not changed:** stored addresses, ingestion, the policy itself, the web. A photo whose host fails on https
   fails to load as a blocked one did. Settled archive day pages are cached for 7 days and keep the old
   addresses until they are rebuilt. X account pictures are not covered (that tier is not served).
+
 ## [0.0.141.83] - 2026-12-12
 
 ### Changed — the feeds live in the `sources` table, not in code (T-015 phase 1)
@@ -1983,6 +2014,7 @@ Words only: no layout, element, address or page title changed. The words come fr
   lookup now runs off the event loop for every fetcher that uses it.
 - **Rollback:** `alembic downgrade c6d9e7b01c93` from the new image before the old image is deployed. A
   downgrade followed by an upgrade resets every source to the seed.
+
 ## [0.0.141.79] - 2026-12-12
 
 ### Fixed — the feed, subject, entity, entity-sitemap and search queries pick their rows on the listing (T-096-b phase 2)
@@ -2029,6 +2061,7 @@ Words only: no layout, element, address or page title changed. The words come fr
   API answers; the old one serves until then. Safe to run again after a failure.
 - **Not in this release:** the feed, subject, entity, sitemap and search queries (phase 2 reads the same
   table); publisher photos on plain http (phase 3).
+
 ## [0.0.141.76] - 2026-12-12
 
 ### Fixed — the record candidate search no longer scans 20,000 rows to find nothing; a refused feed is reported once (T-096-c)
@@ -2295,6 +2328,7 @@ Words only: no layout, element, address or page title changed. The words come fr
 - Every open finding from D's review and QA is either closed by a rule in `DESIGN.md` or assigned to a later
   phase (`docs/design/v3/directions/d/review.md`, `qa.md`).
 - No reader-facing change: documents and reference files only.
+
 ## [0.0.141.47] - 2026-12-10
 
 ### Changed — the labeller's internal routes have their own file (T-032 phase 5b)
@@ -2509,6 +2543,7 @@ Words only: no layout, element, address or page title changed. The words come fr
 - **The sitemap's "API down" test captures the error it provokes** and checks that it was logged, so the
   CI Test step no longer shows `sitemap: the story list failed Error: api down` with a stack on a green run.
 - Test only: no page, route or reply changes.
+
 ## [0.0.141.29] - 2026-12-10
 
 ### Added — the attach labels tool can measure what the embedding and entity proposers add (T-010 phase 3)
@@ -2598,6 +2633,7 @@ Words only: no layout, element, address or page title changed. The words come fr
   inherit an old clock. The outage alert now starts ten minutes into an outage.
 - No setting, model call or API response changes. A topic that is not in an outage pays one extra Redis read
   per message.
+
 ## [0.0.141.20] - 2026-12-10
 
 ### Changed — the Stories list reads counts and photos stored on the story row (T-007-b)
@@ -2626,6 +2662,7 @@ Words only: no layout, element, address or page title changed. The words come fr
 - **A pair is never bought twice.** Stored verdicts are reused on every pass, and a pair whose judge call
   failed twice is not asked again until the worker restarts. The judge budget is $1 a pass.
 - This is the safety net the faster record matching (the rest of T-010) needs running first.
+
 ## [0.0.141.17] - 2026-12-10
 
 ### Changed — the three design directions checked against collected references (static pages; no reader-facing change)
@@ -3009,6 +3046,7 @@ Words only: no layout, element, address or page title changed. The words come fr
 ### Not yet
 - Tokens and cost per language before and after, and the labelled articles for identifier and figure
   precision, need live model calls; they are phase 2 of T-012. Leave the flag off until then.
+
 ## [0.0.140.7] - 2026-12-04
 
 ### Changed — six more rule modules move into `packages/core` (no reader-facing change)
@@ -3330,6 +3368,7 @@ Words only: no layout, element, address or page title changed. The words come fr
 - `web/src/components/reading/boundary.test.ts`: a server component may render what a `"use client"`
   module exports but not call it. Neither the build nor a jsdom render catches that; a production build
   of this change did.
+
 ## [0.0.137.7] - 2026-12-04
 
 ### Changed — the admin's visit numbers count readers; automated traffic is counted apart
@@ -3407,6 +3446,7 @@ Words only: no layout, element, address or page title changed. The words come fr
 
 Nothing a reader sees changes and no flag default changes. The worker timeout is the change most able to
 surprise in production; `PRISM_WORKER_STATEMENT_TIMEOUT=0` on the worker switches it off.
+
 ## [0.0.137.5] - 2026-11-25
 
 ### Added — the design audit the redesign starts from (documents only; no reader-facing change)
@@ -4991,6 +5031,7 @@ admin approval, language gating, a 90% test per task kind, payment later.
   hole: 621 event pairs whose two Prism English headlines score >= 0.55, 915 events
   (5.6%), topped by byte-identical headlines. The quote fix lands first because
   merging multiplies mixed-language cards roughly tenfold.
+
 ## [0.0.89.0] - 2026-09-22
 
 ### Added

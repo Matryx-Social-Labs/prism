@@ -77,19 +77,25 @@ DOM (`d/ui-2d.js` `explSheet`, `kinds`, `explActs`, `blockedSheet`, `emailSheet`
 
 ## States
 
-| state | rule | in D |
+The kinds and the actions sit in place; the task sheet's arrival and leave are [`sheet.md`](sheet.md)'s and
+[`dialog.md`](dialog.md)'s. Hover answers only under `(hover: hover) and (pointer: fine)`; press answers on touch.
+Reduced motion sets every duration to 0 and every scale to 1 and keeps `--t-hold` and `--t-press-min` (README
+decision 126). A pin opens the reference prototype held in that state.
+
+| state | rule | prototype |
 |---|---|---|
-| default | as above | drawn |
-| hover | the kinds' rows and the buttons take their own (form-inputs.md, button.md) | in CSS |
-| pressed | the same; a button shrinks to `component.press.scale` while held | drawn |
-| focus | on the title when the sheet opens (its ring only from the keyboard); the ring and halo on a row or a button | drawn |
-| disabled | `Turn on` with both kinds off: `aria-disabled`, described by `Choose at least one, or Not now.` under it; nothing else is ever disabled | drawn (`sheet=bothoff`) |
-| busy | `Turn on` reads `Turning on…`, `Send by email` reads `Sending…`, `aria-busy` and `aria-disabled`, the fill kept; closing the sheet (Escape) cancels it: nothing is granted, the action reads as before | drawn (`sheet=busy`) |
-| selected | a chosen kind: the 2 px edge, `ink`, 600 and the check; both chosen share one edge | drawn |
-| empty | does not exist: the sheet always holds the two kinds | |
-| error | the email field: `Enter a valid email address.` under it, `aria-invalid`, focus to the field, nothing sent; could not save: `That did not save. Try again.` above the actions, the kinds kept (spec 03) | the field drawn (`err=1`); the save error not yet drawn in D: gallery, phase 4a |
-| granted | the sheet closes; the offer's place (or `/you` · Notifications) says `Alerts are on.` in its status line; focus to the story's Follow, or on `/you` to the opener | drawn (`offer=done`, and after `Turn on`) |
-| dismissed at the system prompt | the sheet returns to its default with the kinds as set; nothing is said (spec 03) | not drawn (D has no system prompt) |
+| default | as above | the block `explanation-actions` |
+| hover | `--flood-hover` over a kind's row or a button, at once (form-inputs.md, button.md) | [hover](../interaction/prototype.html?pin=explanation-actions:hover) |
+| pressed | `--flood-press` over a row or a button, at once, held at least `--t-press-min`; a button also shrinks to `--press-scale` over `--t-squash` while held | [pressed](../interaction/prototype.html?pin=explanation-actions:pressed) |
+| focus | on the title when the sheet opens (its ring only from the keyboard); the ring and halo (`--ring`, `--ring-offset`, `--ring-halo`) on a row or a button | [focus](../interaction/prototype.html?pin=explanation-actions:focus) |
+| disabled | `Turn on` with both kinds off: `aria-disabled`, its `--outline` edge in `--ink-3`, the word in `--ink-2`, no fill and no press, described by `Choose at least one, or Not now.` under it; nothing else is ever disabled | [disabled](../interaction/prototype.html?pin=explanation-actions:disabled) |
+| busy | `Turn on` reads `Turning on…`, `Send by email` reads `Sending…`, `aria-busy` and `aria-disabled`, the fill kept; its busy ring runs toward `--busy-reach` over `--t-busy`, once; closing the sheet (Escape) cancels it: nothing is granted, the action reads as before | [busy](../interaction/prototype.html?pin=explanation-actions:busy) |
+| done | the ring closes over `--t-fade` and goes; the status line says `Alerts are on.`, printed over `--t-fade` (the granted row below) | [done](../interaction/prototype.html?pin=explanation-actions:done) |
+| selected | a chosen kind: the lit seat (decision 128), `--ink`, 600 and the check; a seat per chosen kind | [selected](../interaction/prototype.html?pin=explanation-actions:selected) |
+| empty | does not exist: the sheet always holds the two kinds | the table has no empty column; the reason is here |
+| error | the email field: `Enter a valid email address.` under it, `aria-invalid`, focus to the field, nothing sent (form-inputs.md); could not save: `That did not save. Try again.` above the actions, the info icon then the words in `--ink` at `--fs-2`, the kinds kept (spec 03) | [could not save](../interaction/prototype.html?pin=explanation-actions:error), [the email field](../interaction/prototype.html?pin=text-field:error) |
+| granted | the sheet closes; the offer's place (or `/you` · Notifications) says `Alerts are on.` in its status line; focus to the story's Follow, or on `/you` to the opener | [done](../interaction/prototype.html?pin=explanation-actions:done) |
+| dismissed at the system prompt | the sheet returns to its default with the kinds as set; nothing is said (spec 03). No pin, because the browser draws that prompt, not Prism; the result is the default block | the default block |
 
 ## Sizes per size class
 
@@ -178,9 +184,11 @@ with no second screen.
    edited.
 2. **Blocked's actions**: see "Differs from spec 03" below.
 3. **R5 from Following's panel** (the panel closes, then the sheet opens) is not built here: the story page's
-   panel is phase 2c's; T-083 wires it (Open: T-083), the gallery (phase 4a) draws it.
-4. **Not drawn**: `Alerts are on for this story.` (permission already granted), the save error above the actions,
-   the end block's opener (spec 01): gallery, phase 4a.
+   panel is phase 2c's; T-083 wires it (Open: T-083).
+4. **What the prototype draws** (`explanation-actions`): the done line `Alerts are on.`
+   ([done](../interaction/prototype.html?pin=explanation-actions:done)) and the save error above the actions
+   ([error](../interaction/prototype.html?pin=explanation-actions:error)). `Alerts are on for this story.` (permission
+   already granted) and the end block's opener (spec 01) are not in it (Open: T-083).
 5. **Open: string for T-046**: `/you`'s cannot-notify lines (`… by email`; spec 03 gives fragments only), `{zone}`
    (R12), the app's button to system settings; the status line when a story turned On also turns `Stories you
    follow` On (spec 03 rule 8 gives none; D reuses `Alerts are on.`).

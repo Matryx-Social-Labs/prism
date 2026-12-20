@@ -49,7 +49,7 @@ drop, panes, marks and brief are the same on both; on desktop the marks also rea
 | part | token | note |
 |---|---|---|
 | capsule | `component.bar.radius` (`primitive.radius.bar`), `component.bar.padding` | one capsule, Reader first, then each lens in the order `/api/v1/lenses` returns |
-| glass | `semantic.{theme}.glass.fill` (72%) over a backdrop blurred by `component.bar.blur`, saturated by `component.bar.saturate` and tone-mapped by `semantic.{theme}.glass-tone` | every name holds 4.5:1 over pure black and pure white in both themes, enforced by the token check (README decision 3) |
+| glass | under 1024 the band's plate: `semantic.{theme}.glass.fill` (72%) over a backdrop blurred by `component.bar.blur`, saturated by `component.bar.saturate` and tone-mapped by `semantic.{theme}.glass-tone`, the five under it; from 1024 a well in the masthead, sheen and top light, no fill, no blur (README decision 118) | every name holds 4.5:1 over pure black and pure white in both themes, enforced by the token check (README decision 3) |
 | solid form | `semantic.{theme}.glass.solid` | the default; glass only where `backdrop-filter` is supported; solid again under reduced transparency |
 | rim, top light, sheen | `semantic.{theme}.glass.rim`, `.top`, `.sheen`, a `primitive.stroke.hairline` border | |
 | shadow | `semantic.{theme}.drop` | the bar's own, the only shadow besides the drop's contact line |
@@ -69,11 +69,13 @@ rectangle, each with 1.5 px corners (`rect-portrait`, `rect-landscape`), open fo
 mirrored. **A lens without a shape does not ship:** a lens past the slots that have shapes is not shown in the bar
 until it has one.
 
-**Compact form.** One control the full width of the bar's capsule, at least `primitive.size.target` high: the
-chosen lens's shape and name at the start and a disclosure icon at the end. It has no drop, because nothing in it is
-chosen against a sibling. It opens a sheet ([`sheet.md`](sheet.md), choice variant) of plain rows that is the same
+**Compact form.** One full-width control, at least `primitive.size.target` high: the chosen lens's shape and name at
+the start and a disclosure icon at the end. It has no drop, because nothing in it is chosen against a sibling. d.html
+never draws it, so its place in the band or the docked masthead is decided by the screen layouts of T-082 phase 4, and T-041 builds the control as the prototype draws it; the prototype's `lens-bar-compact`
+block rests it on the page ground with a 1.5 px `ink-3` outline and `ink` words (prototype.css `.c-lk1.solo`). It opens a sheet ([`sheet.md`](sheet.md), choice variant) of plain rows that is the same
 radio group: no capsule inside the sheet, each row the shape's column then the name's column (Reader's shape column
-empty, so every name starts on one line), the chosen row marked by a 2 px ink edge, weight 600 and `aria-checked`.
+empty, so every name starts on one line), the chosen row marked by the lit seat (decision 128), weight 600, the check and
+`aria-checked` ([`sheet.md`](sheet.md), States).
 
 ### B. The lens reading
 
@@ -118,18 +120,40 @@ empty, so every name starts on one line), the chosen row marked by a 2 px ink ed
 
 ### A. A segment of the bar
 
+The bar is glass where it floats: under 1024 the band's top row (live in the full and lean tiers; in solid, under
+reduced transparency and when capped, the static form: `--glass-solid`, a `--hairline` `--glass-rim`, `--glass-top`,
+`--glass-sheen`); from 1024 a well in the masthead (sheen and top light, no fill, no blur: README decision 118). The
+drop is drawn, not sampled, so every state below looks the same in every tier.
+
 | state | what it looks like | trigger |
 |---|---|---|
-| default | name in `on-glass-2`, pane at rest (`component.pane.rim-opacity`) | |
-| hover | name to `on-glass`; pane fill rises by `component.pane.hover-fill-rise`, rim full | `(hover: hover) and (pointer: fine)` only |
-| pressed | chosen: the drop squashes to `component.seat.squash`; another: its pane to `component.lens-key.pressed-pane-scale` | pointer down |
-| focus | 2 px ink ring inside the segment, clear of the drop's lit rim, with a `primitive.stroke.ring-halo` ground line each side | keyboard focus |
-| disabled | does not apply: a lens is never unavailable to choose. A lens whose readings are spent is locked, and still chosen to show why; a bar with only Reader is not drawn | |
-| busy | `aria-busy="true"` on that radio; the bar looks unchanged; the brief shows the busy state (B) | a reading being written |
-| selected | the drop over the segment, the pane magnified, the name in `lens.<slot>.on` at weight 600; `aria-checked="true"` | a choice |
-| empty | the lenses endpoint returns nothing beyond Reader: the bar is not drawn and the page reads in Reader | |
-| error | the lenses endpoint fails: the bar is not drawn, the page reads in Reader; a stored lens the API no longer returns falls back to Reader | not yet drawn in D: gallery, phase 4a |
+| default | name in `--on-glass-2`, pane at rest (`--pane-rim-a`) | the bar is shown |
+| hover | a segment not chosen: name to `--on-glass`, `--flood-hover` over the segment, the pane's fill rises by `--pane-hover-rise`, on `--t-fade` · `--ease-out` (reduced motion: at once) [pin](../interaction/prototype.html?pin=lens-segment:hover) | `(hover: hover) and (pointer: fine)` only |
+| pressed | a segment not chosen: `--flood-press` at once and its pane to `--pane-press`; the chosen one: the drop squashes to `--seat-squash` and springs back (reduced motion: both scales 1) [pin](../interaction/prototype.html?pin=lens-segment:pressed) | pointer down, held at least `--t-press-min` |
+| focus | the ring (`--ring`, `--ink`) inside the segment, clear of the drop's lit rim, with a `--ring-halo` line of the bar's solid colour each side [pin](../interaction/prototype.html?pin=lens-segment:focus) | keyboard focus |
+| disabled | does not apply: a lens is never unavailable to choose. A lens whose readings are spent is locked, and still chosen to show why; a bar with only Reader is left out | |
+| busy | the drop moves to the segment at once and its ring runs once toward `--busy-reach` over `--t-busy`, in the drop's hue; `aria-busy="true"` on that radio; the brief shows the busy state (B). Reduced motion: the ring stands at its reach [pin](../interaction/prototype.html?pin=lens-segment:busy) | a reading being written |
+| selected | the drop over the segment (the lit seat's rim and travel, decision 128, with the lens's hue glow), the pane magnified to `--pane-mag` and its fill up by `--pane-rise`, the name in `--lo` at weight 600 from 35% of the travel (`--t-hue`); `aria-checked="true"`; a keyboard choice is instant [pin](../interaction/prototype.html?pin=lens-segment:selected) | a choice |
+| done | the ring closes over `--t-fade`, rests `--t-hold` a third and goes; the scope line's words change on `--t-scope` [pin](../interaction/prototype.html?pin=lens-segment:done) | the reading is written |
+| empty | the lenses endpoint returns nothing beyond Reader: the bar is left out and the page reads in Reader | |
+| error | a choice that did not save: the drop drains and goes back to the last lens that saved, and one alert line under the bar (`role="alert"`, `--ink` words with the info icon, `--fs-2`) says so; the segment is the retry [pin](../interaction/prototype.html?pin=lens-segment:error). The lenses endpoint failing: the bar is left out, the page reads in Reader; a stored lens the API no longer returns falls back to Reader | the save fails; the endpoint fails |
 | locked | a word after the name, then the lock icon; the radio is described "Free readings spent" (D's draft, without the name, which the radio already says); still choosable | free readings spent |
+
+### A2. The compact form
+
+| state | what it looks like | trigger |
+|---|---|---|
+| default | one full-width control: the chosen lens's shape and name at the start, the disclosure icon at the end, no drop; at rest on the page ground, a `--outline` `--ink-3` edge and `--ink` words (`.c-lk1.solo`, prototype.css) | the names do not fit |
+| hover | `--flood-hover` over the control, on `--t-fade` [pin](../interaction/prototype.html?pin=lens-bar-compact:hover) | `(hover: hover) and (pointer: fine)` only |
+| pressed | `--flood-press` and the control scales to `--press-scale` over `--t-squash`, held at least `--t-press-min` (reduced motion: scale 1) [pin](../interaction/prototype.html?pin=lens-bar-compact:pressed) | pointer down |
+| focus | the ring (`--ring`, `--ring-offset`, `--ring-halo`, `--r-ring`, `--ink`) round the control [pin](../interaction/prototype.html?pin=lens-bar-compact:focus) | keyboard focus |
+| disabled | does not apply — as the bar: a lens is never unavailable | |
+| busy | after a choice in its sheet: the control's seat ring runs once toward `--busy-reach` over `--t-busy`, `aria-busy` on the control [pin](../interaction/prototype.html?pin=lens-bar-compact:busy) | a reading being written |
+| selected | the chosen lens's shape (its pane at `--pane`) and its name in `--lo`; Reader's name alone [pin](../interaction/prototype.html?pin=lens-bar-compact:selected) | a lens chosen |
+| done | the ring closes over `--t-fade`, rests `--t-hold` a third and goes; the scope line changes on `--t-scope` [pin](../interaction/prototype.html?pin=lens-bar-compact:done) | the reading is written |
+| arrive | its sheet ([`sheet.md`](sheet.md), choice variant): under 1024 it slides up `--sheet-shift` over `--t-sheet` · `--ease-drawer`, its lip (`--lip-h`) live glass; from 1024 the centred dialog fades in over `--t-fade`. Reduced motion: in place at once [pin](../interaction/prototype.html?pin=lens-bar-compact:arrive) | the control is pressed |
+| leave | under 1024 it slides down over `--t-sheet-out`; from 1024 it fades over `--t-fade-out`; focus returns to the control [pin](../interaction/prototype.html?pin=lens-bar-compact:leave) | a choice, Close, Escape, the scrim |
+| error | a choice that did not save: the control goes back to the last lens that saved and one alert line beside the bar (`role="alert"`, `--ink` words with the info icon, `--fs-2`) [pin](../interaction/prototype.html?pin=lens-bar-compact:error) | the save fails |
 
 ### B. The reading
 
@@ -137,13 +161,13 @@ empty, so every name starts on one line), the chosen row marked by a 2 px ink ed
 |---|---|---|
 | default | the chosen lens's layer shows; the others are hidden from sight and from assistive technology | |
 | hover | does not apply: the reading is text; links and buttons inside it take their own | |
-| pressed | does not apply, as hover | |
-| focus | does not apply to the reading; Sign in (locked) takes the button's ring | |
+| pressed | does not apply — as hover: nothing in the reading is pressed but its own links and buttons | |
+| focus | does not apply — to the reading: Sign in (locked) takes the button's ring | |
 | disabled | does not apply: nothing in a reading is unavailable | |
-| busy | `Writing the {Lens} reading…` as a status (`role="status"`), then the skeleton (`raised-2` blocks) | the reading is being written |
+| busy | `Writing the {Lens} reading…` as a status (`role="status"`), then the skeleton (`--raised-2` blocks) | the reading is being written |
 | selected | the count in the hue with "{Lens} reading" on each happening the lens reads | a lens chosen |
 | empty | `No {Lens} reading for this happening.` then the Reader brief; no brief at all: nothing under Reader | the lens has no reading here |
-| error | one line saying the reading could not load, with Try again (`role="alert"`); nothing from the failed load drawn | not yet drawn in D: gallery, phase 4a |
+| error | one line saying the reading could not load, with Try again (`role="alert"`, the alert line of [`empty-and-error.md`](empty-and-error.md)); nothing from the failed load is shown | the reading fails to load |
 | locked | the free allowance in a note, what the lens would read, and Sign in as the main action | free readings spent |
 
 ## Sizes per size class
@@ -286,8 +310,9 @@ Dynamic Type and font scale; 44 pt targets; the drop's rim against OLED black.
 
 1. **Slot shapes** (portrait and landscape rectangles) are ruled and open for the founder (DESIGN.md Open items).
    The hexagon is close to the circle at 12 to 14 px at 1x: keep a 1x render on the gallery's checklist (phase 4a).
-2. **The compact form and its sheet** follow DESIGN.md (Material) and are drawn in D, with the chosen row's 2 px
-   edge and the locked word ([phase-2a.md](../measurements/phase-2a.md) "Fix round", H3); their gallery cards are phase 4a.
+2. **The compact form and its sheet** follow DESIGN.md (Material) and are drawn in D, with the locked word
+   ([phase-2a.md](../measurements/phase-2a.md) "Fix round", H3), and in the
+   [prototype](../interaction/prototype.html) (`lens-bar-compact`, every state); the chosen row is the seat with the check.
 3. **Lens names** are drawn in English in D, against DESIGN.md's translated strings: T-046 (DESIGN.md Open items).
    "{Lens} reading" no longer breaks Urdu's 400: phase 2b put `.lread` in tokens.css's Urdu 400 list and let it wrap.
 4. **D prints** `No {Lens} reading for this happening. The Reader brief:`; DESIGN.md has the sentence alone.

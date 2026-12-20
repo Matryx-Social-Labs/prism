@@ -79,7 +79,7 @@ exactly in the article are shown."
 | focus | does not apply: nothing in it takes focus; it is read in DOM order | |
 | disabled | does not apply: no reading component is ever disabled (DESIGN.md, Numbers); a quote that cannot be shown verbatim is left out | |
 | busy | does not apply: it arrives with its record; the record's loading holds its section's place | |
-| selected | does not apply | |
+| selected | does not apply: a quote is never chosen | |
 | empty | no quote in the data: nothing is drawn, no section head and no placeholder (spec 01, rule 6; record.md) | drawn: records without quotes have no "Exact words" |
 | error | does not apply: a quote fails with its record and nothing partial is drawn | |
 

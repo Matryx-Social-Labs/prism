@@ -47,22 +47,31 @@ None. Where each need goes:
 |---|---|
 | move between places (spec 01's "tab", spec 02's "Following tab") | [`navigation.md`](navigation.md): the five destinations, `aria-current="page"` |
 | narrow a list (search's kinds, Today's subjects) | [`chip.md`](chip.md): one row, "All" first, `aria-pressed`; search.md: "a tab row: here a chip row" |
-| a two- to four-way setting (spec 03's `Daily · Weekly · Off`) | choice rows ([`form-inputs.md`](form-inputs.md)): the chosen row's 2 px ink edge and weight |
+| a two- to four-way setting (spec 03's `Daily · Weekly · Off`) | choice rows ([`form-inputs.md`](form-inputs.md)): the lit seat on the chosen row and weight 600 |
 | choose a lens | [`lens-switch.md`](lens-switch.md): the only segmented object, a radio group |
 
 ## States
 
-| state | what it looks like | in D |
+No tabs exist in the product (Purpose). The reference prototype
+([`../interaction/prototype.html`](../interaction/prototype.html), block `tabs`) draws a tab row from the family rules
+(decision 130: text and one travelling seat, weight 600), so its states are settled should a need ever take one. As
+drawn: tones run on `--t-fade` · `--ease-out`; a press is a tone with no scale, held at least `--t-press-min`; the seat
+travels on `--t-seat` · `--ease-seat`, and a choice by arrow key, or any choice under reduced motion, is placed at once.
+
+| state | what it looks like | prototype |
 |---|---|---|
-| default | does not apply: no tab exists; each need's component carries its own states | |
-| hover | does not apply, as default | |
-| pressed | does not apply, as default | |
-| focus | does not apply, as default | |
-| disabled | does not apply, as default | |
-| busy | does not apply, as default | |
-| selected | does not apply, as default; the chosen or current item in each component carries the 2 px ink edge (README 9) | |
-| empty | does not apply, as default | |
-| error | does not apply, as default | |
+| default | words `--ink-2` at `--fs-2`, no edge and no fill, each tab 44 px high (`--target`), shape `--r-control` | the `tabs` block |
+| hover | gated to `(hover: hover) and (pointer: fine)`: the ink flood at `--flood-hover` on a tab not chosen | [hover](../interaction/prototype.html?pin=tabs:hover) |
+| pressed | the ink flood at `--flood-press`, the words `--ink`, no scale | [pressed](../interaction/prototype.html?pin=tabs:pressed) |
+| focus | the `--ring` ink ring, offset `--ring-offset`, with its `--ring-halo` ground halo | [focus](../interaction/prototype.html?pin=tabs:focus) |
+| disabled | does not apply: a tab is never unavailable | |
+| busy | does not apply: the panel is already loaded | |
+| selected | the one lit seat (decision 128) travels to the chosen tab: body `--flood-hover` under the `--seat-rim-c` rim, no hue; the word `--ink` at 600; `aria-selected="true"` | [selected](../interaction/prototype.html?pin=tabs:selected) |
+| done | the chosen tab's panel prints (`--t-fade`) | [done](../interaction/prototype.html?pin=tabs:done) |
+| empty | does not apply: a tab always carries its word | |
+| error | does not apply: its panel comes with the page, so a failed load is the page's error | |
+
+Arrive and leave do not apply: the row sits in the page.
 
 ## Sizes per size class
 
@@ -71,7 +80,8 @@ move behind Menu when they do not fit (README 2); a chip row stays on one line a
 
 ## Content rules and limits
 
-- No `role="tab"`, `tablist` or `tabpanel` anywhere (none in D: phase-2c, Lens bar and chips).
+- No `role="tab"`, `tablist` or `tabpanel` anywhere in the product (none in D: phase-2c, Lens bar and chips). The
+  reference prototype's tab row (decision 130) is the one place they are drawn, to settle the states.
 - An underline never marks a chosen item: it means pressable words in a line ([`link.md`](link.md)).
 - Nothing scrolls sideways to reveal more options.
 

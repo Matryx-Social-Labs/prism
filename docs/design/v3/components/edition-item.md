@@ -66,20 +66,28 @@ sequence `article.td-seq` + `nav.seqfoot`; the End `.td-end` > `section.end[aria
 
 ## States
 
-| state | what it looks like | in D |
-|---|---|---|
-| default | as Anatomy | drawn (cover, sequence, End) |
-| hover | the row's or the headline's underline; the foot's outlined buttons take the hover flood ([`button.md`](button.md)) | in CSS |
-| pressed | the row's ink tone; the foot's buttons press as buttons do | in CSS |
-| focus | each row's ring on the row; each button's ring; after a step, focus on the step's `article`, so its headline is announced | drawn |
-| disabled | does not apply: no reading component is ever disabled. At k = 1 Previous becomes "Today", never an unavailable button; a control inside uses `aria-disabled` ([`button.md`](button.md)) | drawn (the foot at k = 1) |
-| busy | the edition loading: the day's heading in place and three skeleton rows, the region `aria-busy="true"`, its blocks `aria-hidden`; "Loading" is written into the area's one status element, which sits outside the skeleton (DESIGN.md Numbers; spec 01 Loading, amended). Follow while its state loads shows `Follow` with `aria-busy` (spec 01) | loading drawn (three rows, phase-2b §9); Follow busy not drawn |
-| selected | does not apply: no item is chosen; where the reader is, is said by `{k} of {n}` and by "Read" | |
-| empty | `No edition today.` in the text voice (`semantic.role.body`, `ink`) under the heading, written into the same status element that said "Loading", and no edition list; the chart beneath under its own heading when its own request succeeded (spec 01, Empty) | drawn (`?state=empty`); D draws the status filled 150 ms after paint, not the change from loading |
-| error | `Today's edition could not load.` written into a pre-existing `role="alert"` line, with Try again beside it; nothing from the failed load; the chart has its own request. Try again stays in place, `aria-busy` and `aria-disabled` while it retries; on success focus goes to the lead's headline, the first visible heading (`tabindex="-1"`, the focus ring shown; never the hidden `h1`), on failure the line and focus stay | drawn (`?state=error`, both requests failed); failure after a retry not drawn |
+Drawn in the reference prototype ([`../interaction/prototype.html`](../interaction/prototype.html), block
+`edition-row`: one step of the sequence, a story row, and its foot, Previous (`Today` at k = 1) · `{k} of {n}` ·
+Next). The row presses as a story row (instant, no scale); the foot's buttons press as buttons do. Every press is
+held at least `--t-press-min`. Reduced motion: every duration 0 and every scale 1, so a step prints at once and a
+busy ring stands at its reach.
 
-A quiet day prints what there is (`3 stories`, three items, `3 of 3`), never padded. Not ready yet (with and without
-yesterday's), finished earlier today, changed since read and offline are spec 01's, not yet drawn in D.
+| state | what it looks like | prototype |
+|---|---|---|
+| default | as Anatomy | the `edition-row` block; D's cover, sequence and End |
+| hover | gated to `(hover: hover) and (pointer: fine)`: the row's headline underlines (`--underline`, `--underline-offset`, `currentColor`); the foot's outlined Previous takes `--flood-hover`, Next its main hover ([`button.md`](button.md)) | [hover](../interaction/prototype.html?pin=edition-row:hover) |
+| pressed | the row: `--flood-row`, instant; the foot's buttons: `--flood-press` and `--press-scale` over `--t-squash` | [pressed](../interaction/prototype.html?pin=edition-row:pressed) |
+| focus | the `--ring` ink ring and its `--ring-halo` halo round each row and each button | [focus](../interaction/prototype.html?pin=edition-row:focus) |
+| disabled | does not apply: no reading component is ever disabled. At k = 1 Previous becomes "Today", never an unavailable button; a control inside uses `aria-disabled` ([`button.md`](button.md)) | the foot at k = 1 |
+| busy | a step loading: one skeleton row in the step's place, "Loading" in the area's one status element, and the pressed button's ring out to `--busy-reach` over `--t-busy`, `aria-busy`. The edition loading: the day's heading in place and three skeleton rows, the region `aria-busy="true"`, its blocks `aria-hidden`, "Loading" in the same status element, which sits outside the skeleton (DESIGN.md Numbers; spec 01 Loading, amended). Follow while its state loads shows `Follow` with `aria-busy` ([`follow-control.md`](follow-control.md), [busy](../interaction/prototype.html?pin=follow:busy)) | [busy](../interaction/prototype.html?pin=edition-row:busy); D's three rows (phase-2b §9) |
+| selected | does not apply: no item is chosen; where the reader is, is said by `{k} of {n}` and by "Read" | |
+| done | after a step: the step's `article` prints (`--t-fade`) and takes focus (`tabindex="-1"`) without scrolling, so its headline is announced; `{k} of {n}` is said once in the polite status. A failed step brings back the article it was on | [done](../interaction/prototype.html?pin=edition-row:done) |
+| empty | `No edition today.` in the text voice (`semantic.role.body`, `ink`) under the heading, written into the same status element that said "Loading", and no edition list; the chart beneath under its own heading when its own request succeeded (spec 01, Empty) | D's `?state=empty`; D fills the status 150 ms after paint, not as the change from loading |
+| error | does not apply — to the row or the foot: they fail with their edition. `Today's edition could not load.` is written into a pre-existing `role="alert"` line, with Try again beside it; nothing from the failed load; the chart has its own request. Try again stays in place, `aria-busy` and `aria-disabled` while it retries; on success focus goes to the lead's headline, the first visible heading (`tabindex="-1"`, the focus ring shown; never the hidden `h1`), on failure the line and focus stay | D's `?state=error` (both requests failed) |
+
+Arrive and leave do not apply: the edition sits in the page. A quiet day prints what there is (`3 stories`, three
+items, `3 of 3`), never padded. Not ready yet (with and without yesterday's), finished earlier today, changed since
+read and offline are spec 01's page states, not states of the row or the foot (Open).
 
 ## Sizes per size class
 
@@ -165,5 +173,6 @@ Wrong:
 - Spec 01's Copy line "`Record`, `lens` and `coverage` do not appear on this surface" contradicts its rule 17 and the
   bar named "Lens" (no ruling yet; T-046).
 - The End heading's leading 1.45 in an Indian script is not a token (phase 4a); Urdu takes the Urdu tokens.
-- Not ready yet, finished earlier today, changed since read, offline, Follow loading or failed, a muted subject, the
-  chart's own error with the edition loaded: not yet drawn in D: gallery, phase 4a.
+- Not ready yet, finished earlier today, changed since read, offline, a muted subject, the chart's own error with the
+  edition loaded: not yet drawn in D: gallery, phase 4a. Follow loading and failing are drawn in the reference
+  prototype ([`follow-control.md`](follow-control.md)).

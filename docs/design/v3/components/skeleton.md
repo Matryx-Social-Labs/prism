@@ -60,15 +60,15 @@ text inside the region.
 
 | state | what it looks like | in D |
 |---|---|---|
-| default | the blocks, still, in the content's place | drawn (`state=loading` on Today and search; component sheet: Loading) |
+| default | the blocks, still, on `--raised-2`, in the content's place | drawn (`state=loading` on Today and search; component sheet: Loading) |
 | hover | does not apply: not interactive | |
 | pressed | does not apply: not interactive | |
 | focus | does not apply: holds nothing focusable and is not a Tab stop | |
 | disabled | does not apply: nothing in it can be used, and no reading component is ever disabled | |
-| busy | it is the busy form of the region it stands in: the region carries `aria-busy="true"` and the area's status says "Loading" | drawn |
-| selected | does not apply | |
+| busy | it is the busy form of the region it stands in: the region carries `aria-busy="true"` and the area's status says "Loading". The prototype draws it as search's results, the edition, a sheet's body and the results under a busy search field | [results](../interaction/prototype.html?pin=search-result-row:busy) · [edition](../interaction/prototype.html?pin=edition-row:busy) · [sheet](../interaction/prototype.html?pin=sheet:busy) · [search field](../interaction/prototype.html?pin=search-field:busy) |
+| selected | does not apply: nothing in it is chosen | |
 | empty | the load found nothing: the skeleton gives way at once to the empty sentence, written into the same status ([`empty-and-error.md`](empty-and-error.md)) | drawn as the separate state |
-| error | the load failed: the skeleton gives way at once to the error line, written into the area's alert, with Try again | drawn as the separate state |
+| error | the load failed: the skeleton gives way at once to the error line, written into the area's alert, with Try again | drawn as the separate state; Try again: [pin](../interaction/prototype.html?pin=outlined-button:error) |
 
 The content replaces the blocks at once, never by a crossfade (DESIGN.md has no motion for it, and a duration not in
 its table is not used).
