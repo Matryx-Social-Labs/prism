@@ -4,7 +4,8 @@
 
 Follow is the one control that lets a reader keep a story: press it and the story is followed, and its changes
 appear in Following. It is the same everywhere a story is named (spec 02 rule 1): an outlined button whose word
-says the state, `Follow` or `Following`, never by a fill, a tone or a symbol. While a press is saved it says so
+says the state, `Follow` or `Following`, never by a fill or a tone: on `Following` the outline becomes the lit rim
+and the check sits beside the word (decision 116). While a press is saved it says so
 in its word (`Following…`, `Unfollowing…`) and stays the same width, so nothing beside it moves. Pressing
 `Following` opens a small panel holding the story's alerts switch and `Unfollow`: a sheet that blocks the page on a
 phone, a panel anchored under the control from medium. A follow is confirmed by the toast "Following", an unfollow by
@@ -19,7 +20,7 @@ no reference.
 | platform | app | taken | left |
 |---|---|---|---|
 | mobile | Medium | the control under the title, beside printed counts | the dark filled pill |
-| mobile | MLS | the state said by the word; alerts kept apart from the control | the check glyph as a second mark, the bell |
+| mobile | MLS | the state said by the word; alerts kept apart from the control | the bell (the check here sits beside the word, never alone) |
 | mobile | Bloomberg | one outlined control per row | the Explore / Following tabs |
 | mobile | Google | the control on a feed's header row | the chip form |
 | mobile | komoot | pressing Following opens what follows; Cancel in the thumb's reach | Block; the action sheet's list form |
@@ -45,8 +46,8 @@ DOM (D's `ui.js`, `UI.follow`): `button.btn[data-follow]` > `span.fw` (four `spa
 
 | part | token |
 |---|---|
-| the control | [`button.md`](button.md)'s outlined button: target `primitive.size.target`, shape `primitive.radius.control`, side padding `primitive.space.5`, edge `primitive.stroke.outline` in `semantic.{theme}.ink`, no fill in either state |
-| its words | the text voice, `semantic.role.ui`, `primitive.fontWeight.strong` (Urdu `text`); the four words (follow, following, following busy, unfollowing busy) share one grid cell and the hidden ones are `visibility: hidden`, so the control is as wide as its longest word in every language (M5) |
+| the control | [`button.md`](button.md)'s outlined button: target `primitive.size.target`, shape `primitive.radius.control`, side padding `primitive.space.5`, edge `primitive.stroke.outline` in `semantic.{theme}.ink` for `Follow`; for `Following` the outline becomes the lit rim, `component.seat.control-rim-width` (2 px), hottest at the lower right, its weakest arc `rim-lo` (decision 116); no fill in either state |
+| its words | the text voice, `semantic.role.ui`, `primitive.fontWeight.strong` (Urdu `text`); the four words (follow, following, following busy, unfollowing busy) share one grid cell and the hidden ones are `visibility: hidden`, so the control is as wide as its longest word in every language (M5); `Following` carries the check icon (`primitive.size.icon-small`, `aria-hidden`) beside its word, inside the same cell |
 | the story's name | visually hidden after the word, `lang="en"` in D, completing the accessible name |
 | compact panel | the modal sheet ([`sheet.md`](sheet.md)); head: the story's name as its `h2`, Close |
 | anchored panel (from medium) | [`dialog.md`](dialog.md)'s anchored panel (its anatomy is written there only); head: the story's name |
@@ -73,17 +74,38 @@ Panels it opens (spec 02):
 
 ## States
 
-| state | what it looks like | in D |
+Drawn in the reference prototype ([`../interaction/prototype.html`](../interaction/prototype.html), blocks `follow`,
+`follow-panel`, `anchored-panel`). Decision 116 holds in every state: `Following` is the outline become the lit rim,
+with the check beside the word, and its body stays clear: no fill and no flood, at rest, on hover or on press. Tones run
+on `--t-fade` · `--ease-out`; a press gives in `--t-squash`, returns in `--t-press`, held at least `--t-press-min`.
+
+| state | what it looks like | prototype |
 |---|---|---|
-| default | `Follow`, outlined | drawn (story, record, the sequence) |
-| hover | the outlined hover flood ([`button.md`](button.md)), gated to a fine pointer | in CSS |
-| pressed | the press scale and the 11% flood (button.md); under reduced motion colour only | in CSS |
-| focus | the 2 px ink ring and its ground halo | drawn |
+| default | `Follow`, outlined: the edge `--outline` in `--ink`, no fill | the `follow` block |
+| hover | gated to `(hover: hover) and (pointer: fine)`. `Follow`: the ink flood at `--flood-hover`. `Following`: no flood; the rim's weakest arc rises from `--rim-lo` to `--rim-hover` (full) | [hover](../interaction/prototype.html?pin=follow:hover) |
+| pressed | `Follow`: the ink flood at `--flood-press` and the scale to `--press-scale`. `Following`: the scale only, no flood; the press opens its panel. Under reduced motion `--press-scale` is 1: `Follow`'s press is the tone alone | [pressed](../interaction/prototype.html?pin=follow:pressed) |
+| focus | the `--ring` ink ring, offset `--ring-offset`, corners `--r-ring`, with its `--ring-halo` ground halo | [focus](../interaction/prototype.html?pin=follow:focus) |
 | disabled | does not apply on its own: the control is only `aria-disabled` while busy (README 20) | |
-| busy | `Following…` or `Unfollowing…` in the same box, `aria-busy="true"` and `aria-disabled="true"`; focus stays; a second press is ignored. While the follow state has not loaded, `Follow`, busy (spec 02) | drawn (busy); not loaded: not drawn |
-| selected | `Following`: the word alone says it; no fill and no tone (M5); `aria-haspopup="dialog"`, `aria-expanded="false"`. Open: `aria-expanded="true"` and the panel | drawn, both panel forms live from 600 |
+| busy | `Following…` or `Unfollowing…` in the same box, `aria-busy="true"` and `aria-disabled="true"`; focus stays; a second press is ignored. The seat's ring runs once toward `--busy-reach` over `--t-busy` and rests where it stopped; under reduced motion it stands at its reach. While the follow state has not loaded, `Follow`, busy (spec 02; drawn under the control in the block) | [busy](../interaction/prototype.html?pin=follow:busy) |
+| selected | `Following`: the outline becomes the lit rim (`--seat-rim-c`, 2 px, hottest at the lower right, its weakest arc `--rim-lo`), lighting from `--seat-from` over `--t-magnify` on `--ease-seat`; the check icon (`icon-small`, `aria-hidden`) sits beside the word, which says the state; the body clear (decision 116). `aria-haspopup="dialog"`, `aria-expanded="false"`; open, `aria-expanded="true"` and the panel | [selected](../interaction/prototype.html?pin=follow:selected) |
+| done | the ring closes over `--t-fade` and goes (`--t-hold`); `Following` stays lit, and the toast "Following" says it once, for `--t-toast` ([`toast.md`](toast.md)) | [done](../interaction/prototype.html?pin=follow:done) |
 | empty | does not apply: the control always carries its word | |
-| error | could not save: the control returns to its earlier word, and a state line says so in place (`role="alert"`), never a toast (ruling C1): "That did not save. Try again." (spec 02's words), under it in a story's head, beside or under it in a row; the control is the retry (Open 3). Follow state failed to load: `Follow`, nothing said (spec 02) | drawn as static frames (A3): D has no request; in a head and in a row the frame draws the control and a state line with `role="alert"`, in the page empty and its words written 150 ms later, never a toast |
+| error | could not save: the control returns to its earlier word, and a state line says so in place, never a toast (ruling C1): "That did not save. Try again." (spec 02's words), `--ink` words with the info icon at `--fs-2`, `role="alert"`, under it in a story's head, beside or under it in a row; the control is the retry (Open 3). Follow state failed to load: `Follow` at rest, nothing said (spec 02) | [error](../interaction/prototype.html?pin=follow:error) |
+
+The panel `Following` opens: a modal sheet under 600, the anchored glass panel from 600 ([`dialog.md`](dialog.md),
+[`sheet.md`](sheet.md)). One row each for the two forms where they differ.
+
+| state | what it looks like | prototype |
+|---|---|---|
+| hover, pressed | does not apply to the surface: the switch, Close and `Unfollow` inside take their own | |
+| arrive | under 600: the sheet slides up `--sheet-shift` over `--t-sheet` · `--ease-drawer`, the scrim on the same clock, its lip (`--lip-h`) live while it rises. From 600: the panel fades, grows from `--anchor-from` and moves `--anchor-shift` from the control over `--t-fade`; opened by keyboard, at once. Under reduced motion both appear in place | [sheet](../interaction/prototype.html?pin=follow-panel:arrive) · [anchored](../interaction/prototype.html?pin=anchored-panel:arrive) |
+| leave | under 600: the sheet slides down over `--t-sheet-out`, never a fade. From 600: the panel fades over `--t-fade-out`. Under reduced motion both go at once | [sheet](../interaction/prototype.html?pin=follow-panel:leave) · [anchored](../interaction/prototype.html?pin=anchored-panel:leave) |
+| focus | on open, focus moves to the switch: the ring round it | [sheet](../interaction/prototype.html?pin=follow-panel:focus) · [anchored](../interaction/prototype.html?pin=anchored-panel:focus) |
+| selected | the alerts switch On: its track `--flood-hover` with a `--rule` ink edge, the knob travelling on `--t-seat`, the word On | [sheet](../interaction/prototype.html?pin=follow-panel:selected) · [anchored](../interaction/prototype.html?pin=anchored-panel:selected) |
+| busy | `Unfollow` pressed: the panel closes and the control reads `Unfollowing…`, its ring as busy above | [sheet](../interaction/prototype.html?pin=follow-panel:busy) · [anchored](../interaction/prototype.html?pin=anchored-panel:busy) |
+| done | the control reads `Follow`; the toast "Unfollowed." arrives over `--t-toast-in` and stays `--t-toast` | [sheet](../interaction/prototype.html?pin=follow-panel:done) · [anchored](../interaction/prototype.html?pin=anchored-panel:done) |
+| disabled | does not apply: a panel is never disabled (dialog.md) | |
+| error | the switch could not save: it returns, and the alert line ("That did not save. Try again.", `--fs-2`, `role="alert"`) stands under it | [sheet](../interaction/prototype.html?pin=follow-panel:error) · [anchored](../interaction/prototype.html?pin=anchored-panel:error) |
 
 Pressing `Following` again while its anchored panel is open closes it; a third press opens it again
 ([phase-2c.md](../measurements/phase-2c.md), Fix round after the reviews).
@@ -100,7 +122,8 @@ Pressing `Following` again while its anchored panel is open closes it; a third p
 
 Measured widths, the same in all five states (Follow, Following…, Following, Unfollowing…, Follow): en 129.6,
 hi 160.8, kn 204.0, ur 167.1 px; 0.00 px change on story, record and sequence at 320, 390 and 1440, both themes
-(phase-2c, Follow width). Before M5 the control grew by 19.8 (en) to 62.3 px (ur) when pressed.
+(phase-2c, Follow width). Before M5 the control grew by 19.8 (en) to 62.3 px (ur) when pressed. These were measured
+before the check joined `Following` (decision 116); the widths are re-measured with it (Open 16).
 
 ## Content rules and limits
 
@@ -109,7 +132,8 @@ hi 160.8, kn 204.0, ur 167.1 px; 0.00 px change on story, record and sequence at
 - **The longest word sets the width** in every language, so a long busy word never moves a neighbour.
 - **The accessible name** is the visible word plus the story: `Follow {story}`, `Following {story}`, busy
   `Following… {story}`. In Hindi, Kannada and Urdu that word order may not be the language's (A4; Open 8).
-- **No second symbol** on the control: whether alerts are on is said in the panel, in words (spec 02 rule 2).
+- **No symbol for alerts** on the control: whether alerts are on is said in the panel, in words (spec 02 rule 2).
+  The check beside `Following` affirms the follow, never the alerts (DESIGN.md Iconography).
 - **Devanagari and Kannada** keep their script's floor; Kannada's longest word gives the widest control (204 px).
 - **Urdu.** The word at weight 400; the panel's start mirrors to the control's right edge.
 - **Worst case.** At 200% text at 320 nothing of Follow or its panels scrolls sideways (the masthead's wordmark
@@ -150,8 +174,8 @@ hi 160.8, kn 204.0, ur 167.1 px; 0.00 px change on story, record and sequence at
 | modal sheet face: `raised-2` on the scrimmed page (non-text; required in light) | 1.21 | 3.08 | DESIGN.md (token check) |
 | modal sheet edge: `ink-3` on the scrimmed page (non-text; required in dark) | 6.07 | 1.91 | DESIGN.md (token check) |
 
-- **Reduced motion.** The press is colour only; the modal sheet appears without sliding; the anchored panel never
-  slides; the switch moves at once.
+- **Reduced motion.** `Follow`'s press is the tone only and `Following`'s shows no scale; the lit rim lights at once;
+  the modal sheet appears without sliding; the anchored panel appears in place; the switch moves at once.
 
 ## Right and wrong uses
 
@@ -220,7 +244,8 @@ Other open items:
    accessible name's word order** in Hindi, Kannada and Urdu (A4): T-046; an `aria-label` would lose the
    story's `lang`.
 9. **Rows in Stories and the Following tab**, and person, subject and company pages: not drawn (Open: T-083).
-10. **Follow state not loaded** (busy `Follow`) and **failed to load**: not yet drawn in D: gallery, phase 4a.
+10. **Follow state not loaded** (busy `Follow`) and **failed to load** (`Follow` at rest, nothing said) are drawn in
+    the reference prototype (`follow` block); D's pages do not draw them.
 11. **Turning the switch on with no permission** should open spec 03's explanation; a sheet that opens another
     sheet is not ruled, so D does not wire it (Open: T-083).
 12. **The anchored panel's layer**: one Open item, [`sheet.md`](sheet.md) Open 6.
@@ -232,4 +257,4 @@ Other open items:
     not tell busy from done. They must differ by more than punctuation in every language; the strings are
     `shared/lib.js`'s: T-046. Meanwhile `aria-busy` carries the state (ruling X16).
 16. **Text metrics were measured with web fonts blocked** in the fix round and the accessibility review (fallback
-    fonts); they need a re-measure with the fonts loaded in phase 4a.
+    fonts); they need a re-measure with the fonts loaded in phase 4a, with the check beside `Following` (decision 116).

@@ -53,7 +53,7 @@ switch `button.sw` and choice group `fieldset.chs` placed in the ledger. Inside 
 | sentence | `semantic.role.meta`, `primitive.fontWeight.text`, `ink-2`, under the name |
 | value | `semantic.role.ui`, `primitive.fontWeight.text`, `ink`, at the row's end, aligned to it; a list value (`Read the news in`) and the value of a `Change` row on the line under the name; never underlined (fix 10) |
 | a name in another script inside a value | its own `lang` in a `bdi`, at the script's leading (`primitive.lineHeight.indic` 1.6, `primitive.lineHeight.urdu` 1.9: no new token, R13) |
-| `Change` | button.md's quiet control (`.linkish`): `semantic.role.ui`, 400, `ink`, the underline set; at least `primitive.size.target` wide; pressed 6% `ink` on `primitive.radius.ring` |
+| `Change` | button.md's quiet control (`.linkish`): `semantic.role.ui`, 400, `ink`, the underline set; at least `primitive.size.target` wide; pressed `flood-row` (6%) on `primitive.radius.ring` (README decision 127) |
 | onward arrow | the back icon turned, `primitive.size.icon-small`, `ink-2`; not turned right to left |
 | select | form-inputs.md's small field at the row's end; the zone beside it as `.facts` (`semantic.role.meta`, `ink-3`), `primitive.space.2` after it |
 | group | ui.js's section: the 2 px ink section rule (`primitive.stroke.rule`) and the group's name; `component.settings.group` (40) above each group |
@@ -104,17 +104,23 @@ switch `button.sw` and choice group `fieldset.chs` placed in the ledger. Inside 
 
 ## States
 
-| state | rule | in D |
+Rows sit in place: none arrives or leaves (a `Change` row's sheet is [`sheet.md`](sheet.md)'s). Hover answers only
+under `(hover: hover) and (pointer: fine)`; press answers on touch. Reduced motion sets every duration to 0 and keeps
+`--t-hold` and `--t-press-min` (README decision 126). A switch, a select and choice rows inside a row take
+[`form-inputs.md`](form-inputs.md)'s states, the gated switch too. A pin opens the reference prototype held in that state.
+
+| state | rule | prototype |
 |---|---|---|
-| default | name, sentence, value in words, the control | drawn, every variant |
-| hover | `flood-reader` over an onward or select row, the name of an onward row underlined; `Change` and `Sign out` take the underline set's `currentColor`; gated to a fine pointer | in CSS; frozen on the board (`.is-hover`) |
-| pressed | 6% `ink` over an onward or select row, at once; over `Change` on its own target | drawn |
-| focus | the ring and halo on the row for an onward row and a switch; on the `select` or `Change` for theirs | drawn |
-| disabled | does not exist: only a button is ever disabled (DESIGN.md Numbers). An unavailable setting is left out, or it is a gated switch whose press opens the explanation (R5, decision 55) | each cell says why; the board's switch `disabled` cell draws the gated form |
-| busy | `Saving…` is written into a status line, never into the control: `Time` into its own row's status line (`p.lr-st`), and when it clears the daily switch's sentence takes the new time; Email into the group's `.yo-busy` (ruling D2). A switch's busy (spec 03: `Saving…` in place of its sentence) is the board's only (Open 6). A `Change` row is unchanged until its sheet's `Save` stores | the Time row and Email in the page; the switch on the board |
-| selected | does not exist as a state of a row: a switch says On or Off, a select shows its option, choice rows mark their own | each cell says why |
-| empty | `Per story` with no follows: `You are not following a story yet.`; a profile value not chosen is `Not set`, never a placeholder (fix 11); `Read the news in` with none ticked is `Every language` | drawn |
-| error | `That did not save. Try again.` in a `role="alert"` under the row; the control returns to what it was (spec 03). The group cannot load: `Your notification settings could not load.` and `Try again` | the board; the load error in the page |
+| default | name, sentence, value in words, the control | the block `settings-row` |
+| hover | `--flood-hover` over an onward row and its name underlined, at once; `Change` and `Sign out` take the underline set: `--underline` at `--underline-offset`, `--ink-3` to `currentColor` | [onward row](../interaction/prototype.html?pin=settings-row:hover), [Change, Sign out](../interaction/prototype.html?pin=settings-change:hover) |
+| pressed | `--flood-row` over an onward row, at once, held at least `--t-press-min`, no scale; over `Change` and `Sign out` on their own targets (README decision 127) | [onward row](../interaction/prototype.html?pin=settings-row:pressed), [Change, Sign out](../interaction/prototype.html?pin=settings-change:pressed) |
+| focus | the ring and halo (`--ring`, `--ring-offset`, `--ring-halo`) round an onward row; on `Change` or `Sign out` for theirs | [onward row](../interaction/prototype.html?pin=settings-row:focus), [Change, Sign out](../interaction/prototype.html?pin=settings-change:focus) |
+| disabled | does not exist: only a button is ever disabled (DESIGN.md Numbers). An unavailable setting is left out, or it is a gated switch whose press opens the explanation (R5, decision 55) | the table's reason, under the block |
+| busy | `Saving…` is written into a status line, never into the control: `Time` into its own row's status line (`p.lr-st`), and when it clears the daily switch's sentence takes the new time; Email into the group's `.yo-busy` (ruling D2). An onward row has no busy: it navigates, and the next page shows its own loading. A `Change` row is unchanged until its sheet's `Save` stores. `Sign out` carries the busy ring round its target toward `--busy-reach` over `--t-busy`, once, with `aria-busy`; its busy word has no string yet (Open 2) | [Sign out](../interaction/prototype.html?pin=settings-change:busy) |
+| done | an onward row has none of its own: the next page is its result. Signed out, `Sign in` takes `Sign out`'s place as the main button, printed over `--t-fade` | [Sign in](../interaction/prototype.html?pin=settings-change:done) |
+| selected | does not exist as a state of a row: a switch says On or Off, a select shows its option, choice rows mark their own | the table's reason, under the block |
+| empty | `Per story` with no follows: `You are not following a story yet.`; a profile value not chosen is `Not set`, never a placeholder (fix 11); `Read the news in` with none ticked is `Every language` | the default block |
+| error | `That did not save. Try again.` in a `role="alert"` under the row: the info icon, then the words in `--ink` at `--fs-2`; the control returns to what it was (spec 03; drawn on the controls' own blocks). The group cannot load: `Your notification settings could not load.` and `Try again`. An onward row has none of its own: the next page's error is its own; signing out cannot fail, because it ends the session on the device | the `switch`, `select` and `choice-row` error pins in [`form-inputs.md`](form-inputs.md) |
 
 ## Sizes per size class
 
@@ -230,8 +236,8 @@ Urdu names in a value at 3x; that VoiceOver reads `Change Read the news in` as o
 4. **Closed in 3a: medium and the column's width.** One 680 column at the masthead's start edge on the 40 margin (F3; templates.md).
 5. **`Get Plus`** on the Free plan row is not drawn (Plus checkout is hidden today, spec 02); deletion in the product
    is T-057's.
-6. **`Saving…` and the failure for a switch, an onward row and Email in the page** are drawn on the board only (the
-   page redraws a switch at once): gallery, phase 4a.
+6. **`Saving…` and the failure for a switch, the select and Email** are drawn live in the reference prototype
+   (`switch`, `select`, `choice-row`); `/you` itself still redraws a switch at once. An onward row has neither: it navigates.
 7. **Forced colours and reduced motion** were checked in Chromium's emulation, not on a real device (Windows High
    Contrast, iOS and Android settings): phase 4a on the web, T-073 in the app.
 8. **U+2066 / U+2069 isolates inside accessible names** (a11y L2): an English string in an Urdu page is wrapped in
@@ -241,7 +247,7 @@ Urdu names in a value at 3x; that VoiceOver reads `Change Read the news in` as o
    end (critic L3): phase 4a; `Theme` stays choice rows, so its choice text starts 12 px in from the row names
    (critic M2, ruling F7 keeps the choice row's form): the founder, with the gallery, phase 4a; rows abut at 0 px
    (a11y L3): by design, a ledger whose rows are each at least 44 px, which 2.5.8 allows; the board's raw `ink 6%`
-   press tone named as one token and its state matrix trimmed (code L7, L8): phase 4a.
+   press tone is now the token `flood-row` (README decision 127, as amended); its state matrix trimmed (code L8): phase 4a.
 10. **`field-sizing: content` is Chromium-only** (the selects' width, above). Elsewhere a select takes its widest
    option's width (State at 1440: 181–752; at 390: 36–370), squeezing the row's name; 0 overflow. The port (T-041)
    needs a fallback, such as a maximum inline size.

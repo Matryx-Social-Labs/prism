@@ -61,7 +61,7 @@ D draws five forms (decisions §7; every underline now the one set, phase-2c, Li
 3. **A count that opens** (`.figure .fu`, the story's span counts `.sp-u`): the unit is underlined at rest. Most are
    buttons that open the "Who reported it" sheet (`aria-haspopup="dialog"`); some are links (`a.sp-i`, `a.figure`).
 4. **A list of links** (the footer, the story's rail, a section head that is a link): standalone, told by their place;
-   no underline at rest, underlined on hover. The rail's current item takes the 2 px ink edge
+   no underline at rest, underlined on hover. The rail's current item takes the ink seat
    ([`navigation.md`](navigation.md)).
 5. **`.linkish`, a button set as words** (Clear): underlined at rest as the others, but it is a `<button>`; its rules
    are button.md's "quiet text control".
@@ -72,17 +72,24 @@ at rest (M4). D's data has none in prose; the one used is the record's `Correcte
 
 ## States
 
-| state | what it looks like | in D |
+Drawn in the reference prototype ([`../interaction/prototype.html`](../interaction/prototype.html), block `link`: the
+footer's links; a headline link is drawn with the story row and the lead). Tones run on `--t-fade` · `--ease-out`;
+a press is instant and held at least `--t-press-min`. Reduced motion changes nothing here: a link does not move.
+
+| state | what it looks like | prototype |
 |---|---|---|
-| default | as Variants: the underline at rest on forms 2, 3, 5 and prose; none on forms 1 and 4 | drawn |
-| hover | the underline turns `currentColor`; a headline or list link gains it; the footer's words turn ink; gated to a fine pointer | in CSS, every hover rule gated now |
-| pressed | the buttons' tone, instant (DESIGN.md Motion): 11% ink over a span count; 6% over a row; none drawn on the footer, a way on or a prose link (Open 3) | in CSS, partly |
-| focus | the 2 px ink ring and its ground halo, never clipped; on a row, round the row | drawn; 0 clipped after M2 |
-| disabled | does not apply: a link that cannot go anywhere is not drawn as a link; "Not counted yet" is words, not a control (DESIGN.md Numbers) | |
+| default | as Variants: the underline (`--underline`, `--underline-offset`) in `--ink-3` at rest on forms 2, 3, 5 and prose; none on forms 1 and 4 | the `link` block |
+| hover | gated to `(hover: hover) and (pointer: fine)`: the underline turns `currentColor`; a headline or list link gains it; the footer's words turn ink | [hover](../interaction/prototype.html?pin=link:hover) |
+| pressed | the ink tone at `--flood-press`, instant, over the link's own box (a span count, a way on, the footer, a prose link); a headline link on a row takes the row's `--flood-row` instead ([`story-row.md`](story-row.md)) | [pressed](../interaction/prototype.html?pin=link:pressed) |
+| focus | the `--ring` ink ring and its `--ring-halo` ground halo, never clipped; on a row, round the row | [focus](../interaction/prototype.html?pin=link:focus) |
+| disabled | does not apply: a link that cannot go anywhere is set as plain words, never as a link; "Not counted yet" is words, not a control (DESIGN.md Numbers) | |
 | busy | does not apply: a link navigates; the page it opens shows its own loading. A count that opens a sheet opens it at once | |
-| selected | the current page in a list of links: `aria-current="page"` and the 2 px ink edge (navigation.md); in search's pane the selected result's link takes `aria-current="true"` | drawn |
+| selected | the current page in a list of links: `aria-current="page"` and the ink seat (`--seat-rim-c` rim, weakest arc `--rim-lo`, moving on `--t-seat` · `--ease-seat`), no hue; in search's pane the selected result's link takes `aria-current="true"` | [selected](../interaction/prototype.html?pin=link:selected) |
+| done | does not apply: a link that navigates has no done; the next page is the result | |
 | empty | does not apply: a link always has words | |
 | error | does not apply: a failed navigation is the page's error, not the link's | |
+
+Arrive and leave do not apply: a link sits in the page.
 
 There is no `:visited` style (R7): "Read" marks an item opened in this visit, and a link's colour never changes.
 
@@ -131,7 +138,7 @@ The offset is in em, so the underline keeps its distance from the words at every
 | footer link: `ink-2` on `ground` | 8.37 | 6.85 | phase-2c, Links |
 | underline at rest: `ink-3` on `ground` (non-text) | 5.83 | 5.27 | DESIGN.md |
 
-- **Reduced motion.** Nothing moves; the press tone is instant.
+- **Reduced motion.** Nothing moves; the press tone is instant at every setting.
 
 ## Right and wrong uses
 
@@ -166,7 +173,8 @@ links inside prose.
 1. **A link inside prose** has no example in D's data beyond the corrected line; the first real one is measured then
    (gallery, phase 4a).
 2. The footer's links are standalone and not underlined at rest; whether a footer counts as "a line" is phase 4a's.
-3. **Press tone** on a way on, a prose link and the footer: not yet drawn in D: gallery, phase 4a.
+3. **Press tone** on a way on, a prose link and the footer is `--flood-press`, drawn in the reference prototype (the
+   footer); D's pages do not draw it.
 4. **The underline under Indian scripts and Nastaliq** (0.2em against matras and descenders) is not measured
    (phase 4a).
 5. Forced colours: links take `LinkText`; not measured (phase 4a).

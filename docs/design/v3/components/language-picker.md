@@ -74,18 +74,24 @@ choice rows (`UI.choices`): question 1 single, question 2 multiple.
 
 ## States
 
-| state | step | sheet and rows | in D |
+The rows are [`form-inputs.md`](form-inputs.md)'s choice rows and sit in place; the sheet's arrival and leave are
+[`sheet.md`](sheet.md)'s. Hover answers only under `(hover: hover) and (pointer: fine)`; press answers on touch.
+Reduced motion sets every duration to 0 and every scale to 1 and keeps `--t-hold` and `--t-press-min` (README
+decision 126). A pin opens the reference prototype held in that state.
+
+| state | step | sheet and rows | prototype |
 |---|---|---|---|
-| default | the interface language and the browser's languages ticked (spec 04; a board frame uses a fixed list, English and Hindi, not the machine's); `Continue with {k} languages` | the stored ticks | drawn |
-| hover | the `flood-reader` tone over a row, gated to a fine pointer | the same | in CSS |
-| pressed | 6% `ink` over the row, at once | the same | drawn |
-| focus | the ring and halo on the row; a single choice draws it on the chosen row | the same; the sheet opens with focus on its title | drawn |
-| disabled | does not exist: the main action is never disabled with none ticked (spec 04 rule 6); a row is never disabled | the same | |
-| busy | the main action reads `Saving…`, `aria-busy`, `aria-disabled` (spec 04) | `Save` the same | not yet drawn in D: gallery, phase 4a |
-| selected | single: the 2 px edge, `ink`, 600; multiple: the check too, and adjacent chosen rows share one edge (Urdu 400: edge and check) | the same | drawn |
-| empty | none ticked: `Continue with every language`, valid | the row's value `Every language` | drawn (step by `?tick=`; the row on the board) |
-| error | `That did not save. Try again.` above the actions; the choices stay as set (spec 04) | above the sheet's actions; the row keeps the stored value | not yet drawn in D: gallery, phase 4a |
-| loading | a loading state shaped like the rows, announced as loading; the main action waits; `Skip for now` works (spec 04) | | not yet drawn in D: gallery, phase 4a |
+| default | the interface language and the browser's languages ticked (spec 04; a board frame uses a fixed list, English and Hindi, not the machine's); `Continue with {k} languages` | the stored ticks | the block `language-row` |
+| hover | `--flood-hover` over a row, at once | the same | [row](../interaction/prototype.html?pin=language-row:hover) |
+| pressed | `--flood-press` over the row, at once, held at least `--t-press-min` | the same | [row](../interaction/prototype.html?pin=language-row:pressed) |
+| focus | the ring and halo (`--ring`, `--ring-offset`, `--ring-halo`) on the row; a single choice draws it on the chosen row | the same; the sheet opens with focus on its title | [row](../interaction/prototype.html?pin=language-row:focus) |
+| disabled | does not exist: the main action is never disabled with none ticked, because none ticked is valid (spec 04 rule 6); a row is never disabled | the same | the table's reason, under the block |
+| busy | the main action reads `Saving…`, `aria-busy`, `aria-disabled` (spec 04); its busy ring runs toward `--busy-reach` over `--t-busy`, once; the rows' group `aria-busy` | `Save` the same | [Save](../interaction/prototype.html?pin=language-row:busy) |
+| done | the action's ring closes over `--t-fade`, rests a third of `--t-hold`, then goes | the sheet closes; the row's value reprints over `--t-fade` | [the value](../interaction/prototype.html?pin=language-row:done) |
+| selected | the lit seat on each chosen row: its `--seat-rim-c` ink rim, weakest at `--rim-lo`, first lighting from `--seat-from` over `--t-magnify` (with reduced motion, at once); `--ink`, 600, and the check (Urdu 400: the seat and the check) | the same | [row](../interaction/prototype.html?pin=language-row:selected) |
+| empty | none ticked: `Continue with every language`, valid | the row's value `Every language` | the default block, none ticked |
+| error | `That did not save. Try again.` above the actions: the info icon, then the words in `--ink` at `--fs-2`; the choices stay as set (spec 04) | above the sheet's actions; the row keeps the stored value | [above the actions](../interaction/prototype.html?pin=language-row:error) |
+| loading | a loading state shaped like the rows, announced as loading; the main action waits; `Skip for now` works (spec 04). Its form is [`skeleton.md`](skeleton.md)'s rows on `--raised-2`, as the search results draw it ([search results](../interaction/prototype.html?pin=search-result-row:busy)); the prototype holds no list that loads here | the same in the sheet's body | the table has no loading column for a row |
 
 ## Sizes per size class
 
@@ -184,8 +190,9 @@ Other open items:
    fixes the order when the step first draws (ruling F8). Spec 04's wording is for its owner, T-054.
 2. **`हिन्दी` against `हिंदी`**: the fixture and the API write one, spec 04 and `packages/core` the other; core's
    `LANG_NATIVE.en` is `EN`, a code (brief §7.8). T-054.
-3. **Busy, error and loading** on the step and in the sheet: gallery, phase 4a. Spec 04's `Saving…` "replaces the
-   value" on `/you`; the board says Save reads `Saving…` in the sheet: the gallery settles which (phase 4a).
+3. **Busy and error** are drawn in the reference prototype (`language-row`): `Save` reads `Saving…` and the value
+   reprints when it stores. Spec 04 says `Saving…` "replaces the value" on `/you`; the prototype follows the board,
+   so spec 04's owner, T-054, settles which. Loading takes skeleton.md's rows and is not held in the prototype.
 4. **Closed: focus back on the select** after `Read Prism in` changes on `/you` (spec 04): D reloads with `#ui` and
    focuses the select on load (ruling F10).
 5. **The one-time offer** on an English page (spec 04 "The offer") is not in this batch (Open: phase 3b).
