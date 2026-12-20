@@ -1,8 +1,8 @@
 """Per-story grounded Q&A (docs/AGENT.md).
 
 Retrieval space = the event's member articles' text, chunked and embedded
-per question (newest articles first, capped; nothing is stored), plus the
-structured projection. Answers cite sources inline as [n]; cited article
+per question (the members whose gist is nearest the question, then the
+newest; capped; nothing is stored), plus the structured projection. Answers cite sources inline as [n]; cited article
 ids are recorded on agent_messages.cited_source_ids. If the grounding set
 lacks the answer, the agent says so instead of guessing.
 """
@@ -12,6 +12,7 @@ import re
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from itertools import zip_longest
 
 import numpy as np
 from sqlalchemy import text
@@ -45,7 +46,7 @@ TOP_K = 8
 TOP_K_STORY = 16
 # Passages embedded per question: = TOP_K_STORY so no answer loses a slot; ~133 ms each locally (~2.1 s), ~3x on Railway (~6 s).
 MAX_ASK_PASSAGES = 16
-# Newest articles read per question: most chunk into 2+ passages, so 8 fill the passage cap.
+# Articles read per question, nearest gist first: most chunk into 2+ passages, so 8 fill the passage cap.
 MAX_ASK_ARTICLES = 8
 
 
@@ -77,6 +78,9 @@ async def retrieve_grounding(event_id: uuid.UUID, question: str, *, story_wide: 
         if story_wide
         else "em.event_id = :eid"
     )
+    # The gist is embedded with the same model and prefix as the question (enrichment/consumer.py).
+    query_vec = await embed_query(question)
+    vector_literal = "[" + ",".join(f"{v:.6f}" for v in query_vec) + "]"
 
     async with session_scope() as session:
         rows = (
@@ -88,11 +92,12 @@ async def retrieve_grounding(event_id: uuid.UUID, question: str, *, story_wide: 
                     JOIN raw_items ri ON ri.id = a.raw_item_id
                     JOIN sources s ON s.id = ri.source_id
                     WHERE a.id IN (SELECT em.article_id FROM event_memberships em WHERE {scope})
-                    ORDER BY ri.published_at DESC NULLS LAST, a.id
+                      AND btrim(a.clean_text) <> ''
+                    ORDER BY a.gist_embedding <=> CAST(:vec AS vector) NULLS LAST, ri.published_at DESC NULLS LAST, a.id
                     LIMIT :n
                     """
                 ),
-                {"eid": str(event_id), "n": MAX_ASK_ARTICLES},
+                {"eid": str(event_id), "n": MAX_ASK_ARTICLES, "vec": vector_literal},
             )
         ).mappings().all()
 
@@ -107,15 +112,17 @@ async def retrieve_grounding(event_id: uuid.UUID, question: str, *, story_wide: 
     projection = {k: v for k, v in stored.items() if k not in PROJECTION_NOT_SERVED}
     title = (event_row or {}).get("title") or ""
     top_k = TOP_K_STORY if story_wide else TOP_K
-    return await _ranked_passages(rows, question, top_k), projection, title
+    return await _ranked_passages(rows, query_vec, top_k), projection, title
 
 
-async def _ranked_passages(rows, question: str, top_k: int) -> list[GroundingChunk]:
-    """Chunk the articles (newest first, as given), embed up to the cap, keep the top_k by cosine."""
-    passages = [(row, p) for row in rows for p in chunk_text(row["clean_text"] or "")][:MAX_ASK_PASSAGES]
+async def _ranked_passages(rows, query: list[float], top_k: int) -> list[GroundingChunk]:
+    """Chunk the articles, take passages round-robin (first of each, then second…) up to the
+    cap so one long report cannot fill it, embed them, keep the top_k by cosine."""
+    per_article = [[(row, p) for p in chunk_text(row["clean_text"])] for row in rows]
+    passages = [x for turn in zip_longest(*per_article) for x in turn if x][:MAX_ASK_PASSAGES]
     if not passages:
         return []
-    query_vec = np.asarray(await embed_query(question))
+    query_vec = np.asarray(query)
     vectors = np.asarray(await embed_texts([p for _, p in passages]))
     scores = vectors @ query_vec / (np.linalg.norm(vectors, axis=1) * np.linalg.norm(query_vec))
     order = sorted(range(len(passages)), key=lambda i: -scores[i])[:top_k]

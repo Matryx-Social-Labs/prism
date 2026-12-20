@@ -135,9 +135,10 @@ changed 384→768 (with a full re-embed) in
 phase 3 still hold every chunk; nothing reads past chunk 0.
 
 **Ask does not read this table.** `agent/rag.py` reads the event's (or story's) member articles'
-`clean_text`, newest first (`raw_items.published_at`, `MAX_ASK_ARTICLES`), chunks it with the same
-chunker, embeds up to `MAX_ASK_PASSAGES` passages per question, ranks them by cosine against the
-question and stores nothing.
+`clean_text` (non-empty), the `MAX_ASK_ARTICLES` whose `gist_embedding` is nearest the question
+first, then the newest (`raw_items.published_at`), chunks it with the same chunker, takes passages
+round-robin across those articles up to `MAX_ASK_PASSAGES`, embeds them per question, ranks them by
+cosine against the question and stores nothing.
 
 **No vector index** (T-096-a, `db/versions/5244cd8126b5_drop_article_chunks_embedding_hnsw.py`). The
 HNSW cosine index `ix_article_chunks_embedding_hnsw` (added in `51de411d824c`) was 3,749 MB with
