@@ -3,6 +3,27 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.248] - 2026-12-21
+
+### Added — comp D written back: state, motion and material tokens, DESIGN.md, native notes and the reference prototype (T-082-i unit 2b)
+- `design/tokens.v3.json` and `docs/design/v3/directions/d/tokens.css`: the six states' values as tokens (hover and press
+  floods, busy and done, the seat's weakest arc and hover rim, press-min, toast time), the glass surfaces' lip and
+  `--surface-glass`, exits for the sheet, dialog and menu, and reduced-motion overrides that set every duration to 0
+  and every scale to 1. One blur radius, 12 px. The lens drop's rim is 2 px (its weakest arc went from 1.72 to 3.28:1).
+  The chosen-state seat is one recipe (tokens.css "SEAM"), and none of its rim stops is mixed with transparent.
+  `packages/tokens` is regenerated. The live site's `globals.css` is unchanged.
+- DESIGN.md Material and Motion describe comp D. Glass goes on the seven surfaces that float over the reading, and
+  everything in the reading is solid with the lit seat. Phones and computers get one of three tiers: full, lean or
+  solid. The device gate reads memory only, and iPhones always keep the glass. Other parts: the frame probe, the
+  limits on blurred layers and area, the reader's own settings, and motion of glass.
+- `docs/design/v3/interaction/native.md`: notes for the app (Expo in full, SwiftUI and Compose in one line each).
+  `components/README.md` adds decisions 116–130.
+- `docs/design/v3/interaction/prototype.html` (with its CSS and JS beside it) is the reference T-041 builds from. It
+  covers all 44 controls in states.md, in every state including disabled and error. Each state can be pinned from
+  the URL. A table maps every control and state to its tokens. The page shows the device gate's code, has Hindi,
+  Urdu and Kannada samples, and works at 200% zoom. Seven checks run on load.
+- Docs only: nothing on the live site changes.
+
 ## [0.0.141.247] - 2026-12-20
 
 ### Added — the story page's research and brief (T-083-a, D-40)
