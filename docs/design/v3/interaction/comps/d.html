@@ -1,0 +1,1019 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="dark" data-motion="full" data-glass="full" data-under="rows">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>D — glass where it floats · controls comp · Prism v3</title>
+<meta name="description" content="T-082-i synthesis D: glass on every surface that floats over content, the lit seat on every control in the reading flow, three tiers with a designed static form, one blur radius and a counted budget.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230B0A09'/%3E%3C/svg%3E">
+<script>
+/* The tier gate, before first paint (advisor §2). Memory only, never cores; never on an Apple device.
+   ?glass= (allowlisted) or a stored step-down wins; else weak → lean, otherwise full. */
+(function () {
+  var TIERS = ['full', 'lean', 'solid'], root = document.documentElement, q = new URLSearchParams(location.search).get('glass'), stored = null;
+  try { stored = localStorage.getItem('prism.glass'); } catch (e) { /* storage blocked: the gate decides */ }
+  var ua = navigator.userAgent, apple = /\b(iPhone|iPad|iPod|Macintosh)\b/.test(ua);
+  var mem = navigator.deviceMemory != null ? navigator.deviceMemory : (/Android/.test(ua) ? 4 : 8); // Chromium only; Android without it (Firefox) counts as 4
+  var weak = !apple && ((navigator.connection && navigator.connection.saveData === true) || mem <= 4);
+  root.dataset.gate = weak ? 'lean' : 'full';
+  root.dataset.glass = TIERS.indexOf(q) >= 0 ? q : TIERS.indexOf(stored) >= 0 ? stored : root.dataset.gate;
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,400..500&family=Anek+Latin:wght@400;500;600&family=Anek+Devanagari:wght@400;500;600&family=Anek+Kannada:wght@400;500;600&family=Anek+Bangla:wght@400;500;600&family=Anek+Gujarati:wght@400;500;600&family=Anek+Gurmukhi:wght@400;500;600&family=Anek+Malayalam:wght@400;500;600&family=Anek+Odia:wght@400;500;600&family=Anek+Tamil:wght@400;500;600&family=Anek+Telugu:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Serif+Devanagari:wght@400;500&family=Noto+Serif+Kannada:wght@400;500&family=Noto+Serif+Bengali:wght@400;500&family=Noto+Serif+Gujarati:wght@400;500&family=Noto+Serif+Gurmukhi:wght@400;500&family=Noto+Serif+Malayalam:wght@400;500&family=Noto+Serif+Oriya:wght@400;500&family=Noto+Serif+Tamil:wght@400;500&family=Noto+Serif+Telugu:wght@400;500&family=Noto+Nastaliq+Urdu:wght@400&display=swap">
+<!--
+  Synthesis D, T-082-i (advisor: .context/t082-i-d/advisor.md). Glass on every surface that FLOATS over content: the band
+  (<1024: lens bar + the five on one plate), the sticky masthead from 1024 (the lens bar docked in it as a well), the lip of
+  a sheet or dialog, the toast, the anchored menu. Everything in the reading flow is solid and carries the lit seat.
+  Budget, live layers full / lean / solid: phone reading 1/1/0, toast up 2/1/0, sheet sliding 2/1/0, sheet open 1/1/0;
+  600–1023 popover 2/1/0; desktop reading 1/1/0, popover + toast 3/1/0, dialog 1/1/0 (2 during its 160 ms fade).
+  One radius, 12 px, never animated. Solid is the default CSS; glass is added on top.
+-->
+<style>
+/* ---------- Tokens: D's tokens.css values (docs/design/v3/directions/d/tokens.css), only what this comp draws ---------- */
+@property --sh { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --sr { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --p { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+:root {
+  --f-record: "Newsreader", "Noto Serif Devanagari", "Noto Serif Kannada", "Noto Serif Tamil", "Noto Serif Telugu", "Noto Serif Bengali", "Noto Serif Gujarati", "Noto Serif Gurmukhi", "Noto Serif Malayalam", "Noto Serif Oriya", "Noto Nastaliq Urdu", Georgia, serif;
+  --f-text: "Anek Latin", "Anek Devanagari", "Anek Kannada", "Anek Tamil", "Anek Telugu", "Anek Bangla", "Anek Gujarati", "Anek Gurmukhi", "Anek Malayalam", "Anek Odia", "Noto Nastaliq Urdu", sans-serif;
+  --f-mono: "Geist Mono", ui-monospace, Menlo, monospace;
+  --fs-1: 0.8125rem; --fs-2: 0.9375rem; --fs-3: 1rem; --fs-4: 1.1875rem; --fs-5: 1.4375rem; --fs-6: 1.75rem; --fs-7: 2.1875rem;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 28px; --s-7: 40px; --s-8: 48px; --s-9: 72px;
+  --gutter: 20px; --column: 680px; --sheet-w: 520px; --sheet-anchor-w: 360px; --pop-max-h: 320px; --toast-w: 420px; --lip-h: 64px; --bar-max-d: 404px;
+  --r-record: 2px; --r-toast: 12px; --r-sheet: 16px; --r-control: 22px; --r-seat: 23px; --r-bar: 28px; --r-field: 24px; --r-ring: 6px;
+  --hairline: 1px; --rule: 2px; --outline: 1.5px; --ring: 2px; --ring-offset: 2px; --ring-halo: 1px; --target: 44px;
+  --pane: 22px; --lk-w: 7rem; --lk-h: 2.875rem; --lk-gap: 10px; --bar-pad: 5px;
+  /* D: one radius everywhere, never animated (primitive.blur.glass 18 → 12 for unit 2) */
+  --blur: 12px; --glass-sat: 1.5;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --t-seat: 380ms; --ease-seat: cubic-bezier(0.3, 1.1, 0.4, 1); --t-magnify: 300ms; --ease-magnify: cubic-bezier(0.34, 1.3, 0.5, 1);
+  --t-hue: 200ms; --t-squash: 90ms; --t-press: 120ms; --t-scope: 260ms;
+  --t-sheet: 320ms; --t-sheet-out: 240ms; --t-dlg-out: 110ms; --t-pop: 160ms; --t-pop-out: 110ms; --t-toast-in: 400ms; --t-toast-out: 200ms; --t-fade: 160ms;
+  --t-busy: 2400ms; /* C proposal: the ring's one shot toward full while a request is out */
+  --press-scale: 0.97; --sheet-shift: 100%; --toast-shift: 12px; --pop-scale: 0.97; --pop-shift: 4px;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --t-seat: 346ms; --t-magnify: 408ms;
+    --ease-seat: linear(0, 0.0621, 0.1808, 0.3182, 0.4526, 0.5732, 0.6754, 0.7586, 0.8243, 0.8747, 0.9126, 0.9404, 0.9604, 0.9745, 0.9842, 0.9907, 0.9950, 0.9977, 0.9993, 1.0002, 1.0006, 1);
+    --ease-magnify: linear(0, 0.1113, 0.3162, 0.5362, 0.7276, 0.8726, 0.9693, 1.0248, 1.0497, 1.0545, 1.0480, 1.0367, 1.0247, 1.0144, 1.0066, 1.0015, 0.9985, 0.9972, 0.9970, 0.9974, 0.9980, 0.9987, 0.9992, 0.9997, 0.9999, 1); }
+}
+:root, [data-theme="dark"] {
+  --ground: #0B0A09; --raised: #171614; --raised-2: #1E1C1A; --ink: #EEEBE5; --ink-2: #ADA8A0; --ink-3: #8F8B84;
+  --hair: rgb(238 235 229 / 0.12); --scrim: rgb(0 0 0 / 0.66); --flood: 11%; --flood-press: 18%;
+  --lens-markets: #67D98C; --lens-markets-rim: #B4F3C8; --on-lens-markets: #B4F3C8;
+  --lens-cyber: #C7B1FA; --lens-cyber-rim: #E0D4FF; --on-lens-cyber: #E0D4FF;
+  --clear-rim: rgb(255 255 255 / 0.62); --clear-fill: #FFFFFF; --pane-a: 0.38; --hi-a: 0.6;
+  --glass: rgb(24 22 20 / 0.72); --glass-tone: brightness(0.55); --glass-solid: #1E1C1A; --glass-rim: rgb(255 255 255 / 0.11); --glass-top: rgb(255 255 255 / 0.16);
+  --glass-sheen: rgb(255 255 255 / 0.045); --on-glass: #EEEBE5; --on-glass-2: #CBC6BE; --drop: 0 12px 28px rgb(0 0 0 / 0.5);
+  --surface-glass: rgb(30 28 26 / 0.86);
+  --seat-shade: rgb(0 0 0 / 0.42); --seat-contact: rgb(0 0 0 / 0.6); --seat-spec: #FFFFFF;
+  /* the clear seat's dim arc, an OPAQUE mix of ink and the surface under it; 64% keeps every stop at luminance >= 0.26 on dark glass */
+  --rim-lo: 64%;
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --ground: #F3F2EF; --raised: #FBFAF8; --raised-2: #FFFFFF; --ink: #161513; --ink-2: #56534D; --ink-3: #67645E;
+  --hair: rgb(22 21 19 / 0.12); --scrim: rgb(22 21 19 / 0.43); --flood: 7%; --flood-press: 12%;
+  --lens-markets: #007A19; --lens-markets-rim: #00921C; --on-lens-markets: #005F13;
+  --lens-cyber: #7444B8; --lens-cyber-rim: #7D4DBE; --on-lens-cyber: #643A9E;
+  --clear-rim: rgb(22 21 19 / 0.5); --clear-fill: #000000; --pane-a: 0.20; --hi-a: 0.85;
+  --glass: rgb(251 250 248 / 0.72); --glass-tone: contrast(0.4) brightness(1.6); --glass-solid: #FFFFFF; --glass-rim: rgb(22 21 19 / 0.10); --glass-top: rgb(255 255 255 / 0.9);
+  --glass-sheen: rgb(255 255 255 / 0.045); --on-glass: #161513; --on-glass-2: #4A4741; --drop: 0 10px 24px rgb(22 21 19 / 0.12);
+  --surface-glass: rgb(255 255 255 / 0.84);
+  --seat-shade: rgb(40 34 28 / 0.09); --seat-contact: rgb(22 21 19 / 0.3); --seat-spec: #FFFFFF;
+  --rim-lo: 62%; /* luminance <= 0.19 on light glass */
+  color-scheme: light;
+}
+:root { --bf: blur(var(--blur)) saturate(var(--glass-sat)) var(--glass-tone); --sbg: var(--ground); --halo: var(--ground); }
+@media (prefers-contrast: more) { :root, [data-theme] { --ink-3: var(--ink-2); --rim-lo: 100%; } }
+/* Reduced motion, real and simulated: every duration 0, no translate, no scale */
+@media (prefers-reduced-motion: reduce) { :root { --t-seat: 0ms; --t-magnify: 0ms; --t-hue: 0ms; --t-squash: 0ms; --t-press: 0ms; --t-scope: 0ms; --t-sheet: 0ms; --t-sheet-out: 0ms; --t-dlg-out: 0ms;
+  --t-pop: 0ms; --t-pop-out: 0ms; --t-toast-in: 0ms; --t-toast-out: 0ms; --t-fade: 0ms; --t-busy: 0ms; --press-scale: 1; --sheet-shift: 0px; --toast-shift: 0px; --pop-scale: 1; --pop-shift: 0px; } }
+html[data-motion="reduce"] { --t-seat: 0ms; --t-magnify: 0ms; --t-hue: 0ms; --t-squash: 0ms; --t-press: 0ms; --t-scope: 0ms; --t-sheet: 0ms; --t-sheet-out: 0ms; --t-dlg-out: 0ms;
+  --t-pop: 0ms; --t-pop-out: 0ms; --t-toast-in: 0ms; --t-toast-out: 0ms; --t-fade: 0ms; --t-busy: 0ms; --press-scale: 1; --sheet-shift: 0px; --toast-shift: 0px; --pop-scale: 1; --pop-shift: 0px; }
+[data-lens] { --lh: var(--ink); --lr: var(--clear-rim); --lo: var(--on-glass); }
+[data-lens="markets"] { --lh: var(--lens-markets); --lr: var(--lens-markets-rim); --lo: var(--on-lens-markets); }
+[data-lens="cyber"] { --lh: var(--lens-cyber); --lr: var(--lens-cyber-rim); --lo: var(--on-lens-cyber); }
+:lang(hi) { --fs-1: var(--fs-2); }
+:lang(ur) { --fs-1: var(--fs-3); --fs-2: var(--fs-3); }
+[lang]:lang(en) { --fs-1: 0.8125rem; --fs-2: 0.9375rem; }
+*:lang(ur) { font-weight: 400 !important; }
+*:lang(ur):not(.ed, .ht, .h) { line-height: 1.9 !important; }
+
+/* ---------- Ground ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--ground); color: var(--ink); -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; scroll-padding-block-end: 150px; }
+body { margin: 0; font: 400 var(--fs-3)/1.65 var(--f-text); min-height: 100dvh; }
+:lang(hi) body, body:lang(hi) { line-height: 1.6; } body:lang(ur) { line-height: 1.9; }
+html:has(dialog.sheet[open]) { overflow: hidden; }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+:is(button, a, input, select, [role="radio"]) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+a { color: inherit; }
+svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.s { width: 16px; height: 16px; }
+.mono { font: 500 var(--fs-1)/1.45 var(--f-mono); font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[hidden] { display: none !important; }
+/* focus: 2 px ink ring, 2 px off, a 1 px halo outside it in the solid colour of the surface it sits on (ground, glass-solid, raised-2); instant */
+:focus-visible { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-ring);
+  box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--halo); }
+:is(.btn, .chip, .lk, .dest, .q, .sw, .fld, .opt):focus-visible { border-radius: var(--r-control); }
+.q.ic:focus-visible { border-radius: 50%; }
+.skip { position: absolute; inset-inline-start: var(--s-2); top: var(--s-2); z-index: 40; padding: var(--s-3); background: var(--raised-2); transform: translateY(-200%); }
+.skip:focus { transform: none; }
+
+/* ---------- The seat: the lens drop at control scale, no hue. Chosen, current, on, busy and done all live in it.
+   Never below opacity 1 once it marks a state: it appears in place (scale only) and travels by transform ---------- */
+.grp { position: relative; isolation: isolate; }
+.seat { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: var(--r-seat); pointer-events: none; z-index: -1;
+  opacity: 0; scale: 0.92; --sh: var(--ink); --sr: var(--ink);
+  background: radial-gradient(46% 70% at 80% 92%, color-mix(in oklab, var(--sr) 12%, transparent), transparent 72%), color-mix(in oklab, var(--ink) var(--flood), transparent);
+  box-shadow: inset 5px 6px 9px -5px var(--seat-shade), inset -3px -4px 5px -3px color-mix(in oklab, var(--sr) 35%, transparent), 0 0 0 0.6px var(--seat-contact);
+  transition: transform var(--t-seat) var(--ease-seat), scale var(--t-magnify) var(--ease-magnify), --sh var(--t-hue) ease-out, --sr var(--t-hue) ease-out; }
+.seat.on { opacity: 1; scale: 1; }
+.seat.now { transition: none !important; }
+/* the rim: every stop an OPAQUE mix of ink and the surface's own solid colour (--sbg), so its colour never depends on the backdrop;
+   dim along the lit top-left, hottest at the lower-right cap */
+.seat::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: var(--rule);
+  background: conic-gradient(from 0deg, color-mix(in oklab, var(--sh) calc(var(--rim-lo) + 5%), var(--sbg)) 0deg, color-mix(in oklab, var(--sh) 80%, var(--sbg)) 70deg,
+    var(--sr) 118deg, color-mix(in oklab, var(--sh) 88%, var(--sbg)) 160deg, color-mix(in oklab, var(--sh) var(--rim-lo), var(--sbg)) 250deg, color-mix(in oklab, var(--sh) calc(var(--rim-lo) + 5%), var(--sbg)) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+/* one specular near the light, top left in every direction */
+.seat::before { content: ""; position: absolute; left: 13px; top: 6px; width: 6px; height: 2px; border-radius: 50%; rotate: -16deg; opacity: 0.6;
+  background: radial-gradient(closest-side, var(--seat-spec), rgb(255 255 255 / 0.4) 45%, transparent); }
+/* busy: a ring runs once just inside the full rim, easing toward full and never reaching it; done closes it, then it rests; a failure drains it */
+.fill { position: absolute; inset: var(--rule); border-radius: inherit; padding: var(--rule); opacity: 0;
+  background: conic-gradient(var(--fc, var(--ink)) var(--p), transparent 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  transition: opacity var(--t-fade) ease, --p 0s linear var(--t-fade); }
+.seat[data-busy] .fill { opacity: 1; --p: 88%; transition: opacity 0s, --p var(--t-busy) var(--ease-out); }
+.seat[data-done] .fill { opacity: 1; --p: 100%; transition: opacity 0s, --p var(--t-fade) var(--ease-out); }
+/* pressed on the chosen item: the seat squashes against its ground and springs back on release */
+.grp:has(> [aria-current="page"][data-pressed], > [aria-pressed="true"][data-pressed], > [aria-checked="true"][data-pressed]) > .seat { scale: 1.03 0.92; transition-duration: var(--t-seat), var(--t-squash), var(--t-hue), var(--t-hue); }
+
+/* ---------- Press, hover (fine pointer only), the shared answer of every pressable thing ---------- */
+.press { transition: scale var(--t-press) var(--ease-out), background-color var(--t-fade) ease, color var(--t-fade) ease, border-color var(--t-fade) ease; }
+.press:is(:active, [data-pressed]):not([aria-disabled="true"]) { scale: var(--press-scale); transition-duration: var(--t-squash); }
+
+/* ---------- Buttons: main (ink), outlined, quiet, icon ---------- */
+.btn { position: relative; isolation: isolate; display: inline-grid; grid-auto-flow: column; align-items: center; justify-content: center; gap: var(--s-2);
+  min-height: var(--target); padding: 0 var(--s-5); border-radius: var(--r-control); font-weight: 600; font-size: var(--fs-2); line-height: 1.3; white-space: nowrap; }
+.btn.main { background: var(--ink); color: var(--ground); }
+.btn.out { box-shadow: inset 0 0 0 var(--outline) var(--ink); }
+.btn .seat { inset: 0; width: auto; height: auto; border-radius: inherit; }
+.btn.main .seat { background: none; box-shadow: none; --fc: var(--ground); opacity: 1; scale: 1; }
+.btn.main .seat::after, .btn.main .seat::before { display: none; }
+.btn.main .fill { inset: 3px; }
+/* outlined (Follow, Share): on / done = the outline BECOMES the lit rim, the body stays clear */
+.btn.out .seat { background: none; box-shadow: none; }
+.btn.out .seat::before { display: none; }
+.btn.out:has(> .seat.on) { box-shadow: none; }
+/* the words share one cell, so the box never changes size between states */
+.lbl { display: grid; } .lbl > * { grid-area: 1 / 1; visibility: hidden; display: inline-flex; align-items: center; gap: var(--s-2); justify-content: center; }
+.lbl > .cur { visibility: visible; }
+.q { position: relative; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--target); min-width: var(--target); padding: 0 var(--s-3);
+  border-radius: var(--r-control); color: var(--ink); font-size: var(--fs-2); font-weight: 500; line-height: 1.3; }
+.q.ic { width: var(--target); padding: 0; justify-content: center; border-radius: 50%; } /* icon: a 44 px target, the flood is a disc */
+.q.t { padding: 0 var(--s-2); text-decoration: underline var(--hairline) var(--ink-3); text-underline-offset: 0.2em; }
+.btn[aria-disabled="true"], .q[aria-disabled="true"] { cursor: default; }
+[aria-busy="true"] { cursor: progress; }
+@media (hover: hover) and (pointer: fine) {
+  .btn.out:hover, .q:hover, .chip:hover:not([aria-pressed="true"]), .dest:hover:not([aria-current]), .opt:hover:not([aria-checked="true"], [aria-current]) { background-color: color-mix(in oklab, var(--ink) var(--flood), transparent); }
+  .btn.main:hover { background-color: color-mix(in oklab, var(--ink) 86%, var(--ground)); }
+  .q.t:hover { text-decoration-color: currentColor; }
+  .chip:hover { color: var(--ink); }
+  .dest:hover { color: var(--on-glass); }
+  .fld:hover:not(:focus-within) { box-shadow: inset 0 0 0 var(--outline) var(--ink-2); }
+  .sw:hover .trk { box-shadow: inset 0 0 0 var(--outline) var(--ink); }
+  .open:hover .ht { text-decoration: underline var(--hairline) currentColor; text-underline-offset: 0.2em; }
+  .lk:hover:not([aria-checked="true"]) { color: var(--on-glass); }
+  .lk:hover .pane .pb { fill-opacity: calc(var(--pane-a) + 0.1); }
+}
+/* press: a tone a step past the hover, painted on pointer-down (A: hover and press are two tones) */
+.btn.out:is(:active, [data-pressed]), .q:is(:active, [data-pressed]) { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
+.btn.main:is(:active, [data-pressed]):not([aria-disabled="true"]) { background-color: color-mix(in oklab, var(--ink) 74%, var(--ground)); }
+
+/* ---------- Glass. The STATIC form is the default: glass-solid, hairline rim, inset top light, the sheen, the drop.
+   Live glass is added on top, per tier and per scene (advisor §2): the loser of the budget is static from its first frame ---------- */
+.gl { background: linear-gradient(180deg, var(--glass-sheen), transparent 50%), var(--glass-solid); border: var(--hairline) solid var(--glass-rim);
+  box-shadow: inset 0 1px 0 var(--glass-top), var(--drop); color: var(--on-glass); --sbg: var(--glass-solid); --halo: var(--glass-solid); }
+.surf { --gfill: var(--surface-glass); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html:is([data-glass="full"], [data-glass="lean"]):not(.held) .band,
+  html[data-glass="full"]:not(.modal-open):not(.pop-open) .toast:not(:empty),
+  html[data-glass="full"]:not(.modal-open) dialog.pop[open] {
+    background: linear-gradient(180deg, var(--glass-sheen), transparent 50%), var(--gfill, var(--glass)); -webkit-backdrop-filter: var(--bf); backdrop-filter: var(--bf); }
+  html:is([data-glass="full"], [data-glass="lean"]) .lip {
+    background: linear-gradient(180deg, var(--surface-glass), var(--raised-2)); -webkit-backdrop-filter: var(--bf); backdrop-filter: var(--bf); }
+  @media (min-width: 1024px) {
+    html:is([data-glass="full"], [data-glass="lean"]):not(.held) .mast { background: linear-gradient(180deg, var(--glass-sheen), transparent 50%), var(--glass); -webkit-backdrop-filter: var(--bf); backdrop-filter: var(--bf); }
+  }
+}
+/* reader settings sit above every tier: 0 layers */
+@media (prefers-reduced-transparency: reduce) {
+  .gl { background: linear-gradient(180deg, var(--glass-sheen), transparent 50%), var(--glass-solid) !important; }
+  .lip { background: var(--raised-2) !important; } .mast { background: var(--ground) !important; }
+  :is(.gl, .lip, .mast) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+@media (prefers-contrast: more) {
+  :is(.gl, .lip, .sh-b) { background: var(--ground) !important; border: var(--hairline) solid var(--ink) !important; }
+  .mast { background: var(--ground) !important; border-bottom-color: var(--ink) !important; }
+  :is(.gl, .lip, .mast) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+/* ?under=black|white: a pure block behind every glass surface, for the worst-case measurements (content hidden under it) */
+.under { display: none; position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+html[data-under="black"] .under { display: block; background: #000; } html[data-under="white"] .under { display: block; background: #FFF; }
+
+/* ---------- Comp strip ---------- */
+.strip { position: relative; z-index: 5; background: var(--ground); border-bottom: var(--hairline) solid var(--hair); padding: var(--s-4) var(--gutter) var(--s-5); display: grid; gap: var(--s-3); line-height: 1.5; }
+.strip h1 { margin: 0; font: 600 var(--fs-3)/1.3 var(--f-text); }
+.strip .idea { margin: 0; color: var(--ink-2); font-size: var(--fs-2); max-width: 74ch; text-wrap: pretty; }
+.strip summary { width: fit-content; cursor: pointer; color: var(--ink-2); font-size: var(--fs-1); }
+.strip summary::marker { content: none; }
+.strip ol { margin: var(--s-2) 0 0; padding-inline-start: 1.2em; color: var(--ink-2); font-size: var(--fs-1); line-height: 1.5; display: grid; gap: 2px; max-width: 110ch; }
+.ctrls { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); align-items: center; }
+.ctrls .grp { display: inline-flex; flex-wrap: wrap; gap: var(--s-1); }
+.ctrl-l { font-size: var(--fs-1); color: var(--ink-2); margin-inline-end: var(--s-1); }
+.readout { font-size: var(--fs-2); color: var(--ink-2); }
+.readout b { color: var(--ink); font-weight: 600; }
+
+/* ---------- Masthead: under 1024 no surface and not sticky (nothing passes behind it); from 1024 a sticky glass plate
+   whose stuck strip is 64 px, holding the five and the lens bar docked as a well ---------- */
+.mast { position: relative; z-index: 5; display: flex; align-items: center; gap: var(--s-4); min-height: 3.5rem; padding-block: 0; padding-inline: var(--gutter) calc(var(--gutter) - var(--s-2));
+  border-bottom: var(--hairline) solid var(--hair); }
+.wm { font: 400 var(--fs-3)/1 var(--f-text); color: var(--ink-2); letter-spacing: 0; margin-inline-end: auto; white-space: nowrap; direction: ltr; }
+.wm b { color: var(--ink); font-weight: 600; }
+.slot:empty { display: none; }
+
+/* ---------- Destinations: current = the ink seat, no hue ---------- */
+.dests { display: flex; gap: var(--s-1); }
+.dest { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; min-width: var(--target);
+  flex: 1; padding: var(--s-1) var(--s-1); border-radius: var(--r-seat); color: var(--on-glass-2); text-decoration: none; font-size: var(--fs-1); line-height: 1.3; white-space: nowrap; }
+.dest[aria-current="page"] { color: var(--on-glass); font-weight: 600; }
+.dest:is(:active, [data-pressed]):not([aria-current]) { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); color: var(--on-glass); }
+
+/* ---------- The lens bar (DESIGN.md Material); the drop is the seat with the lens's hue ---------- */
+.bar { border-radius: var(--r-bar); }
+.track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(var(--lk-w), 1fr); border-radius: var(--r-seat); }
+.lk { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--lk-gap); height: var(--lk-h); padding-block: 0; padding-inline: 11px var(--s-3);
+  border-radius: var(--r-seat); color: var(--on-glass-2); white-space: nowrap; font: 400 var(--fs-2)/1 var(--f-text); transition: color var(--t-fade) ease; }
+.lk[aria-checked="true"] { color: var(--lo); font-weight: 600; transition: color var(--t-hue) ease-out calc(var(--t-seat) * 0.35); }
+.lk:is(:active, [data-pressed]):not([aria-checked="true"]) .pane { scale: 0.9; }
+.pane { width: var(--pane); height: var(--pane); overflow: visible; transition: scale var(--t-squash) var(--ease-out); }
+.pane .pb { fill: var(--lh); fill-opacity: var(--pane-a); stroke: var(--lr); stroke-width: 1; stroke-opacity: 0.85; transition: fill-opacity var(--t-fade) ease; }
+.pane .ph { fill: none; stroke: var(--clear-fill); stroke-opacity: calc(var(--hi-a) * 0.35); stroke-width: 1; }
+.lk[aria-checked="true"] .pane { scale: 1.12; transition: scale var(--t-magnify) var(--ease-magnify) calc(var(--t-seat) * 0.35); }
+.lk[aria-checked="true"] .pane .pb { fill-opacity: calc(var(--pane-a) + 0.12); stroke-opacity: 1; }
+/* the drop. Dark: cap = the lens rim, arcs = the hue mixed with the glass's solid colour (80–100%), every stop >= 0.26 luminance.
+   Light: cap = the lens hue, arcs = its on-colour, every stop <= 0.19. Reader: ink. No stop is mixed with transparent */
+.bar .seat { --sh: var(--lh); --sr: var(--lr); --fc: var(--sr);
+  background: radial-gradient(46% 70% at 80% 92%, color-mix(in oklab, var(--sr) 16%, transparent), transparent 72%), rgb(255 255 255 / 0.03);
+  box-shadow: inset 5px 6px 9px -5px var(--seat-shade), inset -3px -4px 5px -3px color-mix(in oklab, var(--sr) 75%, transparent), 0 0 0 0.6px var(--seat-contact), 0 4px 6px -4px color-mix(in oklab, var(--sh) 45%, transparent); }
+.bar[data-lens="reader"] .seat { --sh: var(--ink); --sr: var(--ink); }
+.bar .seat::after { background: conic-gradient(from 0deg, color-mix(in oklab, var(--sh) 88%, var(--sbg)) 0deg, color-mix(in oklab, var(--sh) 94%, var(--sbg)) 70deg,
+  var(--sr) 118deg, var(--sr) 125deg, var(--sh) 170deg, color-mix(in oklab, var(--sh) 86%, var(--sbg)) 235deg,
+  color-mix(in oklab, var(--sh) 80%, var(--sbg)) 300deg, color-mix(in oklab, var(--sh) 88%, var(--sbg)) 360deg); }
+[data-theme="light"] .bar .seat { --sh: var(--lo); --sr: var(--lh); }
+[data-theme="light"] .bar[data-lens="reader"] .seat { --sh: var(--ink); --sr: color-mix(in oklab, var(--ink) 60%, #FFFFFF); }
+[data-theme="light"] .bar .seat::after { background: conic-gradient(from 0deg, var(--sh) 0deg, var(--sh) 80deg, var(--sr) 118deg, var(--sr) 125deg, var(--sh) 165deg,
+  color-mix(in oklab, var(--sh) 78%, var(--sr)) 300deg, var(--sh) 360deg); }
+.bar .lk:focus-visible { outline-offset: -6px; border-radius: 18px; box-shadow: inset 0 0 0 3px var(--halo); }
+
+/* ---------- The band (<1024): ONE glass plate, lens bar row + five destinations row, hairline between ---------- */
+.band { position: fixed; z-index: 6; inset-inline: 12px; bottom: max(12px, env(safe-area-inset-bottom)); margin-inline: auto; max-width: 30rem;
+  display: grid; gap: var(--s-1); padding: var(--bar-pad); border-radius: var(--r-bar); }
+.band .bar { padding: 0; }
+.band .dests { border-top: var(--hairline) solid var(--glass-rim); padding-top: var(--s-1); }
+
+/* ---------- Main column ---------- */
+main { padding: var(--s-6) var(--gutter) 200px; max-width: calc(var(--column) + 2 * var(--gutter)); }
+.panel { display: grid; gap: var(--s-4); animation: none; }
+.panel.print { animation: print var(--t-fade) var(--ease-out); }
+@keyframes print { from { opacity: 0; } }
+.ed { margin: 0; font: 400 var(--fs-6)/1.2 var(--f-record); text-wrap: balance; }
+:lang(hi) .ed { line-height: 1.42; } :lang(ur) .ed { line-height: 2.2; }
+.edl { margin: 0; color: var(--ink-2); font-size: var(--fs-1); }
+.scope { margin: 0; min-height: 1.5rem; color: var(--ink-2); font-size: var(--fs-2); transition: opacity var(--t-scope) var(--ease-out); }
+.scope.swap { opacity: 0; transition-duration: 0ms; }
+.scope b { color: var(--lh); font-weight: 600; }
+.scope .pane { width: 14px; height: 14px; vertical-align: -2px; margin-inline-end: var(--s-2); }
+
+/* chips: solid on ground. Rest = hairline edge; chosen = the lit seat travels, weight 600, edge off. Press = tone only, no scale */
+.chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.chip { position: relative; display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--target); padding: 0 var(--s-4); border-radius: var(--r-control);
+  box-shadow: inset 0 0 0 var(--hairline) var(--ink-3); color: var(--ink-2); font-size: var(--fs-2); line-height: 1.3; white-space: nowrap; }
+.chip[aria-pressed="true"] { color: var(--ink); font-weight: 600; box-shadow: none; }
+.chip.more { color: var(--ink); }
+.chip.press:is(:active, [data-pressed]):not([aria-disabled="true"]) { scale: 1; color: var(--ink); background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
+.count { margin: 0; font-size: var(--fs-1); color: var(--ink-2); min-height: 1.45em; }
+
+/* story rows: no surface. Hover = headline underline; press = 6% tone, instant; focus rings the row */
+.rows { display: grid; }
+.row { position: relative; display: grid; gap: var(--s-1); padding: var(--s-4) var(--s-2); margin-inline: calc(-1 * var(--s-2)); border-top: var(--hairline) solid var(--hair); border-radius: var(--r-record); }
+.row:has(.open:is(:active, [data-pressed])) { background: color-mix(in oklab, var(--ink) 6%, transparent); }
+.row:has(.open:focus-visible) { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); box-shadow: 0 0 0 5px var(--ground); z-index: 1; }
+.row h3 { margin: 0; font: 400 var(--fs-4)/1.3 var(--f-record); text-wrap: pretty; }
+.row h3:lang(hi), .row .ht:lang(hi), .row .ht:lang(mr) { line-height: 1.55; } .row .ht:lang(ur) { line-height: 2.2; }
+.open { text-align: start; display: block; width: 100%; font: inherit; line-height: inherit; }
+.open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.open:focus-visible { outline: none; box-shadow: none; }
+.row.is-read .ht { color: var(--ink-2); }
+.who { margin: 0; color: var(--ink-3); font-size: var(--fs-1); }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-3); color: var(--ink-2); font-size: var(--fs-1); }
+.meta > :is(button, .btn) { position: relative; z-index: 1; }
+.meta .q.t { min-height: var(--target); padding: 0; color: var(--ink-2); }
+.readmark { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--ink); }
+.meta .btn { margin-inline-start: auto; }
+.err { margin: 0; color: var(--ink); font-size: var(--fs-2); display: flex; gap: var(--s-2); align-items: center; }
+.err:empty { display: none; }
+.err::before { content: ""; width: 8px; height: 8px; border: var(--rule) solid var(--ink); rotate: 45deg; flex: none; }
+.end { display: grid; gap: var(--s-3); justify-items: start; padding-top: var(--s-6); border-top: var(--hairline) solid var(--hair); }
+.end p { margin: 0; font: 400 var(--fs-5)/1.3 var(--f-record); }
+
+/* fields: solid raised, 1 px ink-3 edge, opaque even inside a glass surface */
+.form, .lab { max-width: 30rem; }
+.form { display: grid; gap: var(--s-4); }
+.form .btn { justify-self: start; }
+.lab { display: grid; gap: var(--s-1); font-size: var(--fs-2); font-weight: 500; }
+.fld { position: relative; isolation: isolate; display: flex; align-items: center; gap: var(--s-2); min-height: 48px; padding-block: 0; padding-inline: var(--s-4) var(--s-2);
+  border-radius: var(--r-field); background: var(--raised); box-shadow: inset 0 0 0 var(--hairline) var(--ink-3); transition: box-shadow var(--t-fade) ease; }
+.fld:focus-within { box-shadow: inset 0 0 0 var(--rule) var(--ink); }
+.fld :is(input, select):focus-visible { outline: none; box-shadow: none; }
+.fld:has(:is(input, select):focus-visible) { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); box-shadow: inset 0 0 0 var(--rule) var(--ink), 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--halo); }
+.fld:has(input[aria-invalid="true"]) { box-shadow: inset 0 0 0 var(--rule) var(--ink); }
+.fld input, .fld select { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; outline: none; font-size: var(--fs-3); appearance: none; -webkit-appearance: none; }
+[dir="rtl"] .fld input[type="email"] { text-align: end; }
+.fld input::placeholder { color: var(--ink-3); }
+.fld input::-webkit-search-cancel-button { display: none; }
+.fld .seat { inset: 0; width: auto; height: auto; border-radius: inherit; background: none; box-shadow: none; opacity: 1; scale: 1; }
+.fld .seat::after, .fld .seat::before { display: none; }
+.fld:has(select) { padding-inline-end: var(--s-3); }
+.fld select { cursor: pointer; padding-inline-end: var(--s-6); }
+.fld .chev { position: absolute; inset-inline-end: var(--s-4); pointer-events: none; color: var(--ink-2); }
+.help { margin: 0; font-size: var(--fs-1); color: var(--ink-2); min-height: 1.45em; }
+
+/* switch: the knob IS the seat; the track prints On / Off, so state is read without colour */
+.swrow { display: grid; grid-template-columns: 1fr auto; gap: var(--s-1) var(--s-4); align-items: center; padding: var(--s-3) 0; border-top: var(--hairline) solid var(--hair); }
+.swrow .sub { grid-column: 1; margin: 0; font-size: var(--fs-1); color: var(--ink-2); }
+.sw { grid-row: 1 / span 2; grid-column: 2; position: relative; display: inline-flex; align-items: center; min-height: var(--target); min-width: 64px; }
+.trk { position: relative; isolation: isolate; display: block; width: 64px; height: 32px; border-radius: 16px; box-shadow: inset 0 0 0 var(--outline) var(--ink-3); transition: box-shadow var(--t-fade) ease, background-color var(--t-fade) ease; }
+.sw[aria-checked="true"] .trk { background: color-mix(in oklab, var(--ink) var(--flood), transparent); box-shadow: inset 0 0 0 var(--rule) var(--ink); }
+.trk .w { position: absolute; top: 50%; translate: 0 -50%; font: 600 11px/1 var(--f-text); color: var(--ink); }
+.trk .w.on { inset-inline-start: 10px; } .trk .w.off { inset-inline-end: 10px; color: var(--ink-2); }
+.sw[aria-checked="true"] .w.off, .sw[aria-checked="false"] .w.on { visibility: hidden; }
+.trk .seat { top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 12px; opacity: 1; scale: 1; z-index: 0; transition: translate var(--t-seat) var(--ease-seat), scale var(--t-squash) var(--ease-out); }
+.trk .seat::before { left: 5px; top: 5px; width: 5px; }
+.sw[aria-checked="true"] .trk .seat { translate: 32px 0; }
+.trk .seat:dir(rtl) { left: auto; right: 4px; } .sw[aria-checked="true"] .trk .seat:dir(rtl) { translate: -32px 0; }
+.sw:is(:active, [data-pressed]) .trk .seat { scale: 1.12 0.9; }
+.ctrls .sw { grid-row: auto; grid-column: auto; gap: var(--s-2); }
+.st { font-size: var(--fs-1); color: var(--ink-2); }
+
+/* ---------- Sheet (<1024) and dialog (>=1024): a glass LIP (grabber, title, close; 64 px) over an opaque body.
+   The dialog element has no fill, so the lip samples the scrim and the page; it slides (a transform, safe on an ancestor) ---------- */
+dialog { color: var(--ink); background: none; border: 0; padding: 0; }
+dialog.sheet { position: fixed; inset: auto 0 0; margin: 0 auto; width: min(100%, var(--sheet-w)); max-width: 100%; max-height: 86dvh; overflow: visible;
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--drop);
+  translate: 0 var(--sheet-shift); transition: translate var(--t-sheet-out) var(--ease-out); }
+dialog.sheet[open] { display: flex; flex-direction: column; }
+dialog.sheet.in { translate: 0 0; transition: translate var(--t-sheet) var(--ease-drawer); }
+dialog.sheet::backdrop { background: var(--scrim); opacity: 0; transition: opacity var(--t-sheet-out) var(--ease-out); }
+dialog.sheet.in::backdrop { opacity: 1; transition: opacity var(--t-sheet) var(--ease-drawer); }
+.lip { position: relative; flex: none; height: var(--lip-h); display: flex; align-items: center; gap: var(--s-2); padding-block: var(--s-2) 0; padding-inline: var(--s-5) var(--s-2);
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0; border: var(--hairline) solid var(--glass-rim); border-bottom: 0; box-shadow: inset 0 1px 0 var(--glass-top);
+  background: var(--raised-2); color: var(--on-glass); --sbg: var(--glass-solid); --halo: var(--glass-solid); }
+.lip::before { content: ""; position: absolute; top: 7px; left: 50%; width: 36px; height: 4px; border-radius: 2px; translate: -50% 0; background: var(--ink-3); } /* the grabber */
+.lip h2, .sh-h h2 { margin: 0; font: 600 var(--fs-3)/1.3 var(--f-text); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-b { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--raised-2); border-inline: var(--hairline) solid var(--glass-rim);
+  padding: var(--s-2) var(--s-5) calc(var(--s-6) + env(safe-area-inset-bottom)); display: grid; align-content: start; gap: var(--s-2); --sbg: var(--raised-2); --halo: var(--raised-2); }
+.sh-b .sub { margin: 0 0 var(--s-2); color: var(--ink-2); font-size: var(--fs-1); }
+@media (min-width: 1024px) {
+  dialog.sheet { inset: 0; margin: auto; height: fit-content; max-height: 80dvh; border-radius: var(--r-sheet); translate: none; transition: none; }
+  dialog.sheet.in { transition: none; }
+  dialog.sheet::backdrop { transition-duration: var(--t-dlg-out); } dialog.sheet.in::backdrop { transition-duration: var(--t-fade); }
+  /* the dialog fades, no slide; lip and body fade as two siblings, never through a parent (a parent's opacity would cut the lip's blur) */
+  dialog.sheet :is(.lip, .sh-b) { opacity: 0; transition: opacity var(--t-dlg-out) var(--ease-out); }
+  dialog.sheet.in :is(.lip, .sh-b) { opacity: 1; transition-duration: var(--t-fade); }
+  .lip { padding-top: 0; } .lip::before { display: none; }
+  .sh-b { border-bottom: var(--hairline) solid var(--glass-rim); border-radius: 0 0 var(--r-sheet) var(--r-sheet); }
+}
+/* the anchored panel (>=600: Menu, More, Follow's panel): glass whole, non-modal, opens from its trigger; it fades itself */
+dialog.pop { position: absolute; z-index: 8; inset: auto; margin: 0; width: min(var(--sheet-anchor-w), calc(100vw - 24px)); max-height: var(--pop-max-h); overflow: auto; overscroll-behavior: contain;
+  border-radius: var(--r-sheet); padding: var(--s-2); opacity: 0; scale: var(--pop-scale); translate: 0 calc(-1 * var(--pop-shift)); transform-origin: var(--org, left top);
+  transition: opacity var(--t-pop-out) var(--ease-out), scale var(--t-pop-out) var(--ease-out), translate var(--t-pop-out) var(--ease-out); }
+dialog.pop.in { opacity: 1; scale: 1; translate: 0 0; transition-duration: var(--t-pop); }
+dialog.pop.now { transition: none; } /* opened by keyboard: instant */
+.sh-h { display: flex; align-items: center; gap: var(--s-2); padding-inline: var(--s-3) 0; min-height: 48px; }
+.pop .sub { color: var(--on-glass-2); }
+.opts { display: grid; gap: var(--s-1); }
+.opt { position: relative; display: flex; align-items: center; gap: var(--s-3); min-height: 48px; padding: 0 var(--s-4); border-radius: var(--r-seat); text-align: start; text-decoration: none; font-size: var(--fs-3); }
+.pop .opt { min-height: var(--target); color: var(--on-glass); }
+.opt[aria-checked="true"], .opt[aria-current="page"] { font-weight: 600; }
+.opt .ck { margin-inline-start: auto; visibility: hidden; } .opt:is([aria-checked="true"], [aria-current="page"]) .ck { visibility: visible; }
+.opt:is(:active, [data-pressed]):not([aria-checked="true"], [aria-current]) { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
+.rep { display: grid; gap: 2px; padding: var(--s-3) 0; border-top: var(--hairline) solid var(--hair); }
+.rep .o { display: flex; gap: var(--s-2); align-items: baseline; font-size: var(--fs-2); font-weight: 500; }
+.rep .o .mono { margin-inline-start: auto; color: var(--ink-2); }
+.rep .lg { color: var(--ink-2); font-weight: 400; font-size: var(--fs-1); }
+.rep .h { font: 400 var(--fs-3)/1.45 var(--f-record); }
+.rep .h:lang(ur) { line-height: 2.3; } .rep .h:lang(hi), .rep .h:lang(mr) { line-height: 1.55; }
+.fp { display: grid; gap: var(--s-3); padding: 0 var(--s-3) var(--s-3); }
+.sh-b .fp { padding: 0; }
+.fp .swrow { border-top: 0; }
+.foot { margin: var(--s-3) var(--s-4) var(--s-1); color: var(--ink-2); font-size: var(--fs-1); }
+/* on glass: names in the bar's on-glass tones; an outlined edge from opaque on-glass-2 */
+:is(.gl, .lip) .q { color: var(--on-glass); }
+.gl .btn.out { color: var(--on-glass); box-shadow: inset 0 0 0 var(--outline) var(--on-glass-2); }
+.gl .btn.out:has(> .seat.on) { box-shadow: none; }
+.gl :is(.st, .foot) { color: var(--on-glass-2); }
+
+/* ---------- Toast: glass whole, one at a time; 12 px above the band; from 1024 at the bottom start, 28 px up ---------- */
+.toast { position: fixed; z-index: 30; inset-inline: 12px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--band-h, 119px) + var(--s-3)); margin-inline: auto; width: fit-content;
+  max-width: min(calc(100% - 24px), var(--toast-w)); min-height: 48px; padding: var(--s-3) var(--s-4); border-radius: var(--r-toast);
+  display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-2); line-height: 1.3; pointer-events: none;
+  opacity: 0; translate: 0 var(--toast-shift); transition: opacity var(--t-toast-out) var(--ease-out), translate var(--t-toast-out) var(--ease-out); }
+.toast.in { opacity: 1; translate: 0 0; transition-duration: var(--t-toast-in); }
+.toast:empty { visibility: hidden; }
+
+/* ---------- From 600 and from 1024 ---------- */
+@media (min-width: 600px) { :root { --gutter: 40px; } }
+@media (min-width: 1024px) {
+  :root { --gutter: 72px; }
+  html { scroll-padding-block: 88px 40px; }
+  .mast { position: sticky; top: -24px; min-height: 88px; padding-top: 24px; gap: var(--s-5); background: var(--ground); border-bottom-color: var(--glass-rim);
+    color: var(--on-glass); --sbg: var(--glass-solid); --halo: var(--glass-solid); }
+  .mast .wm { margin-inline-end: 0; }
+  .mast .slot-d { margin-inline-end: auto; }
+  .mast .dests { gap: 0; }
+  .mast .dest { flex: none; flex-direction: row; min-height: var(--target); padding: 0 var(--s-4); font-size: var(--fs-2); }
+  .mast .dest svg { display: none; }
+  .mast .q { color: var(--on-glass); }
+  .mast .bar { max-width: var(--bar-max-d); padding: var(--bar-pad); background: linear-gradient(180deg, var(--glass-sheen), transparent 50%); box-shadow: inset 0 1px 0 var(--glass-top); } /* the well */
+  .band { display: none; }
+  main { display: grid; grid-template-columns: minmax(0, var(--column)) minmax(0, 360px); gap: var(--s-9); max-width: none; padding-bottom: var(--s-9); }
+  .toast { inset-inline: var(--gutter) auto; bottom: var(--s-6); margin: 0; }
+  .aside { display: grid; align-content: start; gap: var(--s-3); position: sticky; top: calc(64px + var(--s-6)); }
+}
+@media (min-width: 1024px) and (max-width: 1279px) { :root { --gutter: 40px; --lk-w: 5.75rem; } .mast { gap: var(--s-4); } .mast .dest { padding: 0 var(--s-3); } }
+@media (max-width: 1023px) { .aside { display: none; } }
+@media (max-width: 374px) { :root { --lk-w: 5rem; } }
+
+/* forced colours: system colours, no shadow or gradient, the seat becomes a 2 px Highlight outline, 0 layers */
+@media (forced-colors: active) {
+  .seat { background: none; box-shadow: none; outline: 2px solid Highlight; } .seat::after, .seat::before { display: none; }
+  :is(.gl, .lip, .sh-b, .mast) { background: Canvas !important; border: 1px solid CanvasText !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .pane .pb { stroke: CanvasText; fill: none; }
+  :focus-visible { outline: 2px solid CanvasText; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main" data-t="skip">Skip to the content</a>
+
+<header class="strip" aria-label="Comp controls" lang="en" dir="ltr" data-open-string>
+  <div>
+    <h1>D — glass where it floats</h1>
+    <p class="idea">Glass goes on every surface that floats over content: the phone's band (the lens bar and the five on one plate), the desktop masthead with the lens bar docked in it as a well, the lip of a sheet or dialog, the toast and the anchored menus. Controls in the reading flow stay solid and carry C's lit seat: glass drawn, not sampled.</p>
+    <p class="idea">One blur radius, 12 px, never animated. Full spends at most 2 layers under 1024 and 3 from 1024; Lean (a weak device: 4 GB or less, or Save-Data; never an Apple device) keeps only the band or masthead and a sheet's lip; Solid draws every surface in its static form. The readout counts what is live.</p>
+    <p class="idea" style="font-size:var(--fs-1)">Records from a fixture of 4 December 2026 — test content, not live.</p>
+  </div>
+  <div class="ctrls" lang="en" dir="ltr">
+    <span><span class="ctrl-l" id="l-theme">Theme</span><span class="grp" role="group" aria-labelledby="l-theme" data-k="theme"><button class="chip press" data-v="dark" aria-pressed="true">Dark</button><button class="chip press" data-v="light" aria-pressed="false">Light</button><span class="seat"></span></span></span>
+    <span><span class="ctrl-l" id="l-lang">Language</span><span class="grp" role="group" aria-labelledby="l-lang" data-k="lang"><button class="chip press" data-v="en" aria-pressed="true">English</button><button class="chip press" data-v="hi" aria-pressed="false" lang="hi">हिंदी <span class="vh">draft</span></button><button class="chip press" data-v="ur" aria-pressed="false" lang="ur">اردو <span class="vh">draft</span></button><span class="seat"></span></span></span>
+    <button class="sw" role="switch" aria-checked="true" data-k="glasson"><span class="trk" aria-hidden="true"><span class="w on">On</span><span class="w off">Off</span><span class="seat"><b class="fill"></b></span></span><span class="st">Glass</span></button>
+    <span><span class="ctrl-l" id="l-tier">Tier</span><span class="grp" role="group" aria-labelledby="l-tier" data-k="glass"><button class="chip press" data-v="full" aria-pressed="true">Full</button><button class="chip press" data-v="lean" aria-pressed="false">Lean (weak device)</button><button class="chip press" data-v="solid" aria-pressed="false">Solid</button><span class="seat"></span></span></span>
+    <span><span class="ctrl-l" id="l-under">Under the glass</span><span class="grp" role="group" aria-labelledby="l-under" data-k="under"><button class="chip press" data-v="rows" aria-pressed="true">Rows</button><button class="chip press" data-v="black" aria-pressed="false">Black block</button><button class="chip press" data-v="white" aria-pressed="false">White block</button><span class="seat"></span></span></span>
+    <button class="sw" role="switch" aria-checked="false" data-k="motion"><span class="trk" aria-hidden="true"><span class="w on">On</span><span class="w off">Off</span><span class="seat"><b class="fill"></b></span></span><span class="st">Reduce motion</span></button>
+    <button class="sw" role="switch" aria-checked="false" data-k="fail"><span class="trk" aria-hidden="true"><span class="w on">On</span><span class="w off">Off</span><span class="seat"><b class="fill"></b></span></span><span class="st">Fail the next action</span></button>
+    <span class="readout" id="readout" aria-live="off"></span>
+  </div>
+  <details id="why" lang="en"><summary class="q t press">What D took, and from where</summary>
+  <ol>
+    <li>The rule (advisor §1): glass on the 7 surfaces that float (lens bar, the five, desktop masthead, sheet, dialog, toast, menu); solid with the lit seat on the 7 in the reading flow (chips, buttons, Follow, tabs' job, field, switch, rows). C had 1 glass surface, B had 6.</li>
+    <li>B's cheap-phone cost, solved: a weak device opens in Lean (1 layer, the band, which is C's measured state); Full is 1 steady layer on a phone, 2 only for a toast's 5 s or a sheet's slide; a tall sheet blurs only its 64 px lip, the part that is read is opaque.</li>
+    <li>B's light-theme edge, solved: no rim stop is mixed with transparent; every stop is an opaque mix of the hue and the surface's own solid colour, inside luminance limits that hold 3:1 on any backdrop; a seat that marks a state never fades, busy is a ring inside the full rim.</li>
+    <li>From C: the lit seat, one band, solid-first CSS, static under a modal. From B: the glass masthead with the bar as a well, the glass toast and anchored panel, three tiers and the readout, faster exits. From A: the drop's rim hottest lower right, hover and press as two tones, Urdu at 400 and 1.9.</li>
+  </ol></details>
+</header>
+
+<header class="mast">
+  <span class="wm" lang="en" aria-label="readPrism.news">read<b>Prism</b>.news</span>
+  <span class="slot slot-d"></span>
+  <span class="slot slot-b"></span>
+  <button class="q press" id="menuBtn" type="button" aria-haspopup="dialog" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span data-t="menu">Menu</span></button>
+</header>
+
+<div class="under" aria-hidden="true"></div>
+<div class="band gl" id="band"></div>
+
+<nav class="dests grp" id="dests" aria-label="Primary" data-t-aria="navLabel"><span class="seat"><b class="fill"></b></span></nav>
+<div class="bar" id="bar" data-lens="reader"><div class="track grp" role="radiogroup" aria-label="Lens"><span class="seat"><b class="fill"></b></span></div></div>
+
+<main id="main" tabindex="-1">
+  <div>
+    <section class="panel" id="p-today" aria-labelledby="h-today"></section>
+    <section class="panel" id="p-stories" hidden></section>
+    <section class="panel" id="p-search" hidden></section>
+    <section class="panel" id="p-following" hidden></section>
+    <section class="panel" id="p-you" hidden></section>
+  </div>
+  <aside class="aside" id="aside"></aside>
+</main>
+
+<div class="toast gl surf" id="toast" role="status" aria-live="polite"></div>
+<dialog class="sheet" id="sheet" aria-labelledby="sheetT"></dialog>
+<dialog class="pop gl surf" id="pop"></dialog>
+
+<script>
+'use strict';
+/* Real records, verbatim from docs/design/v3/directions/shared/data.js (public API, pulled 2026-12-04 14:21 IST).
+   ED: [sector, outlets, languages, latest IST, Prism's title, [outlet, its Hindi headline], [outlet, its Urdu headline]].
+   WHO: the lead's reports [outlet, language, IST, headline]. ST: stories [label, outlets, developments]. */
+const ED=[["politics",21,11,"14:01","Amarinder Singh returns to Congress party after five years",["Amar Ujala","पंजाब चुनाव: कैप्टन अमरिंदर बने कांग्रेसी, राहुल बोले-जी आयां नूं!: जाखड़ ने कहा-सम्मान तो आज भी नहीं मिला"],["Qaumi Awaz","پنجاب انتخاب سے قبل امرندر سنگھ نے بی جے پی چھوڑ کر کانگریس کا دامن تھاما، راہل گاندھی نے کہا ’ویلکم بیک انکل!‘"]],["business",19,9,"12:08","RBI increases repo rate leading to higher loan EMI",["Navbharat Times","रेपो रेट में 50 BPS की भारी बढ़ोतरी, महंगाई डायन को रोकने के लिए RBI ने चलाया ब्रह्मास्त्र, बढ़ जाएगी लोन की किस्त"],["Qaumi Awaz","قرضداروں کو آر بی آئی نے دیا زوردار جھٹکا، ریپو ریٹ 50 بیسس پوائنٹس بڑھانے کا اعلان"]],["business",16,8,"05:03","Walmart names Rohit Bhagat as Flipkart CEO",["Navbharat Times","कल्याण कृष्णमूर्ति की 13 साल बाद फ्लिपकार्ट से विदाई, रोहित भगत को मिली सीईओ की जिम्मेदारी"],null],["sports",15,8,"13:01","IPL 2027 auction features 282 players in Goa",["Navbharat Times","IPL 2027 Auction: 282 खिलाड़ियों की फाइनल लिस्ट जारी, 16 दिसंबर को गोवा में लगेगी बोली, 66 स्लॉट खाली"],null],["politics",13,8,"14:03","Lalu Prasad Yadav issues show-cause notice to three MPs over cross-voting",["Navbharat Times","क्रॉस वोटिंग के बाद एक्शन में आए लालू प्रसाद यादव, बेटी मीसा समेत तीनों सांसदों को भेजा नोटिस"],["Qaumi Awaz","لالو یادو نے آر جے ڈی کے تینوں ارکان پارلیمنٹ کو کراس ووٹنگ کے لیے نوٹس جاری کیا"]],["sports",12,5,"14:11","Vaibhav Sooryavanshi signs landmark multi-year deal with PUMA",["Navbharat Times","वैभव सूर्यवंशी 15 की उम्र में बन गए ग्लोबल स्टार, इंटरनेशनल ब्रांड के साथ साइन की डील"],null]];
+const WHO=[["Amar Ujala","hi","01:47","पंजाब चुनाव: कैप्टन अमरिंदर बने कांग्रेसी, राहुल बोले-जी आयां नूं!: जाखड़ ने कहा-सम्मान तो आज भी नहीं मिला"],["The Economic Times","en","11:29","Ex-Punjab CM Capt Amarinder Singh rejoins Congress"],["The Indian Express","en","11:37","Capt Amarinder Singh set for Congress return after 5 years, meets Sonia Gandhi in Delhi"],["Maharashtra Times","mr","11:44","मोठी राजकीय घडामोड! माजी मुख्यमंत्र्यांची घरवापसी, कॅप्टन अमरिंदर सिंग पुन्हा काँग्रेसमध्ये प्रवेश करणार"],["Madhyamam","ml","11:50","ബി.ജെ.പി വിട്ട് അമരീന്ദർ സിങ് കോൺഗ്രസിൽ തിരിച്ചെത്തുന്നു"],["Navbharat Times","hi","11:50","पंजाब चुनाव से पहले कैप्टन अमरिंदर सिंह कांग्रेस में करने जा रहे वापसी, बीजेपी को बड़ा झटका"],["Sambad","or","11:59","Captain AmarinderSingh: କଂଗ୍ରେସରେ ଯୋଗଦେ‌ବେ ପଞ୍ଜାବର ପୂର୍ବତନ ମୁଖ୍ୟମନ୍ତ୍ରୀ କ୍ୟାପଟେନ୍ ଅମରିନ୍ଦର ସିଂହ"],["Dharitri","or","12:04","ବାହୁଡ଼ିବେ କ୍ୟାପଟେନ ଅମରିନ୍ଦର ସିଂହ, ପଞ୍ଜାବ ନିର୍ବାଚନ ପୂର୍ବରୁ କଂଗ୍ରେସରେ ଯୋଗଦେବେ, ହେଲାଣି ଆଲୋଚନା"],["Asomiya Pratidin","as","12:27","আজি কংগ্ৰেছত যোগদান কৰিব পঞ্জাৱৰ প্ৰাক্তন মুখ্যমন্ত্ৰী কেপ্টেইন অমৰিন্দৰ সিঙে"],["The Times of India","en","12:30","Homecoming for Captain: Amarinder Singh quits BJP, returns to Congress ahead Punjab polls"],["NDTV","en","12:53","Captain Amarinder Singh Returns To Congress After Five Years Ahead Of Punjab Polls"],["Dinamani","ta","12:58","பாஜகவிலிருந்து விலகி மீண்டும் காங்கிரஸில் இணைந்தார் அமரீந்தர் சிங்!"],["BBC News Punjabi","pa","12:58","ਕੈਪਟਨ ਅਮਰਿੰਦਰ ਸਿੰਘ ਮੁੜ ਕਾਂਗਰਸ 'ਚ ਸ਼ਾਮਿਲ, ਕਦੋਂ-ਕਦੋਂ ਅਤੇ ਕਿਉਂ ਬਦਲੀਆਂ ਪਾਰਟੀਆਂ"],["TV9 Kannada","kn","12:59","Amarinder Singh Joins Congress: ಪಂಜಾಬ್ ಚುನಾವಣೆಗೂ ಮುನ್ನ ಬಿಜೆಪಿ ತೊರೆದು ಮತ್ತೆ ಕಾಂಗ್ರೆಸ್​ಗೆ ಸೇರ್ಪಡೆಯಾದ ಅಮಿರಿಂದರ್ ಸಿಂಗ್"],["The Hindu","en","13:03","Former Punjab CM Captain Amarinder Singh quits BJP, returns to Congress"],["Scroll.in","en","13:07","Punjab: Amarinder Singh rejoins Congress after five years"],["The Hindu BusinessLine","en","13:10","Captain Amarinder Singh quits BJP, returns to Congress ahead of Punjab polls"],["Prajavani","kn","13:22","Punjab: ಚುನಾವಣೆ ಹೊಸ್ತಿಲಲ್ಲಿ ಕ್ಯಾ.ಅಮರಿಂದರ್ ಸಿಂಗ್ ಕಾಂಗ್ರೆಸ್‌ಗೆ ಸೇರ್ಪಡೆ"],["Sakshi","te","13:25","2027 ఎన్నికల్లో పోటీకి దూరం : మాజీ సీఎం సంచలన  ప్రకటన"],["Hindustan Times","en","13:28","‘Welcome home, Captain Sahab’: Rahul Gandhi’s message to Amarinder Singh after he rejoins Congress"],["Qaumi Awaz","ur","13:42","پنجاب انتخاب سے قبل امرندر سنگھ نے بی جے پی چھوڑ کر کانگریس کا دامن تھاما، راہل گاندھی نے کہا ’ویلکم بیک انکل!‘"]];
+const ST=[["Delimitation Bill passes in Lok Sabha",29,1452],["Russia–Ukraine war",32,783],["The Election Commission and voter-roll row",31,5958],["The Iran war",31,2021],["2026 Asian Games",26,732],["Amarinder Singh returns to Congress party after five years",25,5],["RBI increases repo rate causing higher EMI for home and car loans",27,98],["Supreme Court grants bail to two convicts in Bilkis Bano case",25,18],["Youth Congress workers vandalise BRS MP house and party office",9,9],["Students protest in Prayagraj and former IAS officer Divya Mittal joins",9,9]];
+const LN={"en":"English","hi":"हिन्दी","kn":"ಕನ್ನಡ","ur":"اردو","ta":"தமிழ்","te":"తెలుగు","ml":"മലയാളം","mr":"मराठी","bn":"বাংলা","gu":"ગુજરાતી","or":"ଓଡ଼ିଆ","pa":"ਪੰਜਾਬੀ","as":"অসমীয়া"};
+const PULLED = '2026-12-04T08:51:51Z', DAY = '2026-12-04', MONITORED = 41;
+
+/* Strings: [English, Hindi draft, Urdu draft] from directions/shared/lib.js and d/ui.js; English-only ones are ui-2d.js's */
+const T = {
+  skip: ['Skip to the content', 'सामग्री पर जाएँ', 'مواد پر جائیں'],
+  navToday: ['Today', 'आज', 'آج'], navStories: ['Stories', 'ख़बरें', 'خبریں'], navSearch: ['Search', 'खोजें', 'تلاش'],
+  navFollowing: ['Following', 'नज़र में', 'زیرِ نظر'], navYou: ['You', 'आप', 'آپ'], navLabel: ['Primary', 'मुख्य', 'مرکزی'], menu: ['Menu', 'सूची', 'فہرست'],
+  editionHead: ['Today · {date}', 'आज · {date}', 'آج · {date}'],
+  editionLine: ['{n} {n:story|stories} · updated {time}', '{n} {n:ख़बर|ख़बरें} · अद्यतन {time}', '{n} {n:خبر|خبریں} · تازہ کاری {time}'],
+  outletsLanguages: ['{k} {k:outlet|outlets} · {l} {l:language|languages}', '{k} समाचार संस्थान · {l} {l:भाषा|भाषाएँ}', '{k} {k:ادارہ|ادارے} · {l} {l:زبان|زبانیں}'],
+  headOutlet: ["{outlet}'s headline", '{outlet} की हेडलाइन', '{outlet} کی سرخی'],
+  read: ['Read', 'पढ़ा गया', 'پڑھا گیا'],
+  follow: ['Follow', 'नज़र रखें', 'نظر رکھیں'], followingState: ['Following', 'नज़र रखी जा रही है', 'نظر رکھی جا رہی ہے'],
+  followBusy: ['Following…', 'नज़र रखी जा रही है…', 'نظر رکھی جا رہی ہے…'], unfollowBusy: ['Unfollowing…', 'नज़र हटाई जा रही है…', 'نظر ہٹائی جا رہی ہے…'],
+  followPrompt: ['Follow a story and its changes appear here.', 'किसी ख़बर पर नज़र रखें, उसके बदलाव यहाँ दिखेंगे।', 'کسی خبر پر نظر رکھیں، اس کی تبدیلیاں یہاں نظر آئیں گی۔'],
+  tellMe: ["Tell me when tomorrow's edition is ready", 'कल का संस्करण तैयार होने पर मुझे बताएँ', 'کل کا شمارہ تیار ہونے پر مجھے بتائیں'],
+  upToDate: ["You're up to date", 'आपने सब देख लिया', 'آپ نے سب دیکھ لیا'],
+  shareEdition: ["Share today's edition", 'आज का संस्करण साझा करें', 'آج کا شمارہ دوسروں کو بھیجیں'],
+  linkCopied: ['Link copied', 'लिंक कॉपी हो गया', 'لنک کاپی ہو گیا'], copyFailed: ['Could not copy the link', 'लिंक कॉपी नहीं हो सका', 'لنک کاپی نہیں ہو سکا'],
+  whoReported: ['Who reported it', 'किसने रिपोर्ट किया', 'کس نے رپورٹ کیا'],
+  outletsOfN: ['{k} of the {N} outlets {brand} reads', '{brand} जिन {N} समाचार संस्थानों को पढ़ता है, उनमें से {k}', '{brand} جن {N} اداروں کو پڑھتا ہے، ان میں سے {k}'],
+  developments: ['{d} {d:development|developments}', '{d} घटनाक्रम', '{d} {d:پیش رفت|پیش رفتیں}'],
+  close: ['Close', 'बंद करें', 'بند کریں'], tryAgain: ['Try again', 'फिर कोशिश करें', 'دوبارہ کوشش کریں'],
+  loading: ['Loading', 'लोड हो रहा है', 'لوڈ ہو رہا ہے'], searchError: ['Search could not load.', 'खोज लोड नहीं हो सकी।', 'تلاش لوڈ نہیں ہو سکی۔'],
+  searchEmpty: ['Nothing found for “{q}”.', '“{q}” के लिए कुछ नहीं मिला।', '“{q}” کے لیے کچھ نہیں ملا۔'],
+  searchPlaceholder: ['Search stories, people, places', 'ख़बरें, लोग, जगहें खोजें', 'خبریں، لوگ، مقامات تلاش کریں'],
+  all: ['All', 'सभी', 'سب'], more: ['{n} more', '{n} और', '{n} مزید'], filter: ['Filter', 'छाँटें', 'چھانٹیں'], clear: ['Clear', 'मिटाएँ', 'صاف کریں'],
+  help: ['Help', 'मदद', 'مدد'], corrections: ['Corrections', 'सुधार', 'تصحیحات'], sources: ['Sources', 'स्रोत', 'ذرائع'], grievance: ['Grievance contact', 'शिकायत संपर्क', 'شکایت کے لیے رابطہ'],
+  subject_politics: ['Politics', 'राजनीति', 'سیاست'], subject_business: ['Business & Markets', 'कारोबार और बाज़ार', 'کاروبار اور بازار'], subject_sports: ['Sports', 'खेल', 'کھیل'],
+  subject_tech: ['Tech & Cyber', 'टेक और साइबर', 'ٹیک اور سائبر'], subject_health: ['Health & Science', 'स्वास्थ्य और विज्ञान', 'صحت اور سائنس'],
+  subject_entertainment: ['Entertainment', 'मनोरंजन', 'تفریح'], subject_education: ['Education', 'शिक्षा', 'تعلیم'], subject_civic: ['Civic & Safety', 'नागरिक और सुरक्षा', 'شہری امور اور تحفظ'],
+  email: ['Email'], save: ['Save'], saving: ['Saving…'], notSaved: ['That did not save. Try again.'], emailBad: ['Enter a valid email address.'],
+  comeTo: ['These will come to {address}.'], theme: ['Theme'], system: ['System'], light: ['Light'], dark: ['Dark'],
+  swDaily: ['The daily edition'], swStories: ['Stories you follow'],
+  swStoriesS: ['When a followed story gains a development reported by 2 or more outlets. At most 3 a day; the rest wait for the next morning.'],
+  tStory: ['Get told when this story moves'], unfollow: ['Unfollow'], unfollowed: ['Unfollowed.'], subjects: ['Subjects'], lens: ['Lens']
+};
+const LI = { en: 0, hi: 1, ur: 2 };
+const LENSES = [['reader', 'Reader', 'what happened, and why it matters'], ['cyber', 'Cyber', "who's exposed by this, and what to fix first"], ['markets', 'Markets', 'what the reports say it means for listed companies']];
+const SHAPE = { cyber: ['<rect x="3.5" y="3.5" width="15" height="15" rx="1.5"/>', '<rect x="5" y="5" width="12" height="12" rx="0.5"/>'], markets: ['<circle cx="11" cy="11" r="9.5"/>', '<circle cx="11" cy="11" r="8"/>'] };
+const ICON = { today: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/>', stories: '<path d="M4 19V5M4 12h7M4 5h11M11 12l4-3M15 5l5 3"/><circle cx="20" cy="8" r="1.5" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.5" fill="currentColor" stroke="none"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', following: '<path d="M4 16l5-5 4 4 7-8"/><path d="M15 7h5v5"/>', you: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>', check: '<path d="m5 12 4 4L19 6"/>', chevron: '<path d="M6 9l6 6 6-6"/>', share: '<path d="M12 15V4M7 9l5-5 5 5M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/>' };
+const DESTS = [['today', 'navToday'], ['stories', 'navStories'], ['search', 'navSearch'], ['following', 'navFollowing'], ['you', 'navYou']];
+const SUBJ = ['politics', 'business', 'sports', 'tech', 'health', 'entertainment', 'education', 'civic'], SHOWN = 3;
+const NET_MS = 700, HOLD_MS = 1500, TOAST_MS = 5000, PRESS_MIN_MS = 100;
+
+/* ---- state: the allowlisted query parameters, validated; nothing from the URL is ever written into the DOM ---- */
+const root = document.documentElement;
+const ALLOW = { theme: ['dark', 'light'], lang: ['en', 'hi', 'ur'], motion: ['full', 'reduce'], glass: ['full', 'lean', 'solid'], under: ['rows', 'black', 'white'] };
+const S = { theme: 'dark', lang: 'en', motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'full',
+  glass: ALLOW.glass.includes(root.dataset.glass) ? root.dataset.glass : 'full', under: 'rows', // glass: the head's gate already chose (query, stored step-down, or the device)
+  fail: false, dest: 'today', subj: 'all', extra: null, lens: 'reader', followed: false, alerts: false, read: new Set(), sw: { daily: true, stories: false } };
+const qs = new URLSearchParams(location.search);
+for (const k in ALLOW) { const v = qs.get(k); if (ALLOW[k].includes(v)) S[k] = v; }
+let lastTier = S.glass !== 'solid' ? S.glass : (root.dataset.gate === 'lean' ? 'lean' : 'full'); // what the Glass switch turns back on
+
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const ms = v => parseFloat(getComputedStyle(root).getPropertyValue(v)) || 0;
+const wait = n => new Promise(r => setTimeout(r, n));
+const wide = matchMedia('(min-width: 1024px)'), anchored = matchMedia('(min-width: 600px)');
+let kbd = false; // the last input was a key: seats jump and a popover opens at once (DESIGN.md: a keyboard choice is instant)
+addEventListener('keydown', () => { kbd = true; }, true);
+addEventListener('pointerdown', () => { kbd = false; }, true);
+
+function t(k, v = {}) {
+  const row = T[k], i = LI[S.lang], has = row[i] != null, s = has ? row[i] : row[0], pr = new Intl.PluralRules(has ? S.lang : 'en');
+  return { has, s: s.replace(/\{(\w+)(?::([^}]*))?\}/g, (_, n, forms) => forms ? forms.split('|')[pr.select(v[n]) === 'one' ? 0 : 1] : String(v[n] ?? '')) };
+}
+/* set a string on an element; an English fallback inside a Hindi or Urdu page carries its own lang and dir */
+function put(el, k, v) { const r = t(k, v); el.textContent = r.s; if (S.lang !== 'en' && !r.has) { el.lang = 'en'; el.dir = 'ltr'; } else { el.removeAttribute('lang'); el.removeAttribute('dir'); } return el; }
+function h(tag, a = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(a)) { if (v == null || v === false) continue; if (k === 'class') el.className = v; else if (k === 'text') el.textContent = v; else if (k === 'k') put(el, v[0], v[1]); else el.setAttribute(k, v === true ? '' : v); }
+  for (const c of kids) if (c != null) el.append(c);
+  return el;
+}
+function icon(n, small) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'i' + (small ? ' s' : '')); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = ICON[n]; return s; }
+function pane(slug) { if (!SHAPE[slug]) return null; const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'pane'); s.setAttribute('viewBox', '0 0 22 22'); s.setAttribute('aria-hidden', 'true'); s.dataset.lens = slug;
+  s.innerHTML = SHAPE[slug][0].replace('/>', ' class="pb"/>') + SHAPE[slug][1].replace('/>', ' class="ph"/>'); return s; }
+const seatEl = () => h('span', { class: 'seat' }, h('b', { class: 'fill' }));
+const dateOf = () => new Date(DAY + 'T12:00:00+05:30').toLocaleDateString(S.lang === 'en' ? 'en-IN' : S.lang + '-IN-u-nu-latn', { day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' });
+const timeOf = iso => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+
+/* ---- the seat: move it to an item of its group (measured, so RTL and any script's width hold) ---- */
+function seatRead(grp, item, instant) {
+  const s = grp.querySelector(':scope > .seat'); if (!s) return null;
+  if (!item) return { s };
+  const g = grp.getBoundingClientRect(), r = item.getBoundingClientRect();
+  const jump = instant || kbd || !s.classList.contains('on');
+  return { s, g, r, o: jump ? null : s.getBoundingClientRect() }; // o: where it is on screen now, mid-flight included
+}
+function seatWrite({ s, g, r, o }) {
+  if (!r) { s.classList.remove('on'); return; }
+  s.classList.add('now'); // size and place it at the target at once, then let a transform carry it there (FLIP: no layout per frame)
+  s.style.width = r.width + 'px'; s.style.height = r.height + 'px'; s.style.translate = (r.left - g.left) + 'px ' + (r.top - g.top) + 'px';
+  s.style.transform = o ? `translate(${o.left + o.width / 2 - r.left - r.width / 2}px, ${o.top + o.height / 2 - r.top - r.height / 2}px) scale(${o.width / r.width}, ${o.height / r.height})` : '';
+}
+function seatSettle({ s, r }) { if (!r) return; s.classList.remove('now'); s.style.transform = ''; s.classList.add('on'); }
+function seatTo(grp, item, instant) { const m = seatRead(grp, item, instant); if (!m) return; seatWrite(m); m.s.getBoundingClientRect(); seatSettle(m); }
+function chosenOf(grp) { return grp.querySelector(':scope > [aria-pressed="true"], :scope > [aria-current="page"], :scope > [aria-checked="true"]'); }
+function replaceAll() {
+  const m = $$('.grp').filter(g => g.offsetParent).map(g => seatRead(g, chosenOf(g), true)).filter(Boolean);
+  m.forEach(seatWrite); document.body.getBoundingClientRect(); m.forEach(seatSettle);
+}
+function busy(seat, on) { if (!seat) return; seat.toggleAttribute('data-busy', on); }
+async function done(seat) { if (!seat) return; seat.removeAttribute('data-busy'); seat.setAttribute('data-done', ''); await wait(ms('--t-fade') + HOLD_MS / 3); seat.removeAttribute('data-done'); }
+/* the simulated network: ~700 ms; the fail switch makes the next call fail, then turns itself off */
+async function net() { await wait(NET_MS); if (S.fail) { setFail(false); throw new Error('simulated'); } }
+
+/* ---- press: answered on pointer-down, held at least 100 ms so a quick tap still shows it; never a hover on touch ---- */
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest('button, a, [role="radio"], .open'); if (!el) return;
+  el.dataset.pressed = ''; const t0 = performance.now();
+  const up = () => { el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); el.removeEventListener('pointerleave', up);
+    setTimeout(() => delete el.dataset.pressed, Math.max(0, PRESS_MIN_MS - (performance.now() - t0))); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
+});
+
+/* ---- the blur budget, read from the page: every visible surface whose computed backdrop-filter is live ---- */
+function countBlur() {
+  const vw = innerWidth, vh = innerHeight; let n = 0, area = 0;
+  $$('.gl, .lip, .mast').forEach(el => {
+    const cs = getComputedStyle(el), bf = cs.backdropFilter || cs.webkitBackdropFilter;
+    if (!bf || bf === 'none' || cs.display === 'none' || cs.visibility === 'hidden' || el.closest('dialog:not([open])')) return;
+    const r = el.getBoundingClientRect(), w = Math.min(vw, r.right) - Math.max(0, r.left), ht = Math.min(vh, r.bottom) - Math.max(0, r.top);
+    if (w <= 0 || ht <= 0) return; n++; area += w * ht;
+  });
+  const pct = Math.round(area / (vw * vh) * 1000) / 10;
+  $('#readout').replaceChildren('Blurred layers: ', h('b', { text: String(n) }), ' · ' + pct + '% of the screen');
+  root.dataset.layers = n;
+}
+function recount() { countBlur(); [60, 200, 360, 480].forEach(d => setTimeout(countBlur, d)); } // again once the arrivals and exits have run
+addEventListener('resize', recount); addEventListener('scrollend', countBlur);
+['(prefers-reduced-transparency: reduce)', '(prefers-contrast: more)', '(forced-colors: active)'].forEach(q => matchMedia(q).addEventListener('change', recount)); // a reader setting changes the count
+
+/* ---- the scene classes (advisor §2): modal-open makes toast and popover static at once; held makes band and masthead static,
+   in Full when the scrim has arrived and until it starts leaving, in Lean at once and until the sheet has gone ---- */
+let holdT = 0;
+function holdOn() {
+  root.classList.add('modal-open'); clearTimeout(holdT);
+  const after = S.glass === 'full' ? (wide.matches ? ms('--t-fade') : ms('--t-sheet')) : 0;
+  if (after) holdT = setTimeout(() => { root.classList.add('held'); countBlur(); }, after); else root.classList.add('held');
+}
+function holdLeaving() { if (S.glass === 'full') { clearTimeout(holdT); root.classList.remove('held'); } }
+function holdOff() { clearTimeout(holdT); root.classList.remove('held', 'modal-open'); }
+
+/* ---- toast: one at a time, replaced in place; 5 s; the clock waits while the tab is hidden; emptied once it has left ---- */
+let toastT = 0, toastClr = 0, toastLeft = 0, toastAt = 0;
+function toast(k) {
+  const el = $('#toast'); clearTimeout(toastT); clearTimeout(toastClr); el.classList.remove('in');
+  requestAnimationFrame(() => { put(el, k).prepend(icon('check', true)); el.getBoundingClientRect(); el.classList.add('in'); toastLeft = TOAST_MS; arm(); recount(); });
+}
+function arm() { toastAt = performance.now(); toastT = setTimeout(hideToast, toastLeft); }
+function hideToast() { const el = $('#toast'); el.classList.remove('in'); recount(); toastClr = setTimeout(() => { if (!el.classList.contains('in')) { el.replaceChildren(); countBlur(); } }, ms('--t-toast-out') + 20); }
+document.addEventListener('visibilitychange', () => { if (!$('#toast').classList.contains('in')) return; if (document.hidden) { clearTimeout(toastT); toastLeft -= performance.now() - toastAt; } else arm(); });
+
+/* ---- sheet (<1024) / dialog (>=1024): <dialog> (inert page, Esc, focus kept inside) with the glass lip ---- */
+let opener = null, sheetGen = 0, popGen = 0;
+function expanded(el, v) { if (el && el.hasAttribute('aria-haspopup')) el.setAttribute('aria-expanded', String(v)); }
+function closeBtn(fn) { const b = h('button', { class: 'q ic press', type: 'button' }, icon('close')); b.setAttribute('aria-label', t('close').s); b.onclick = fn; return b; }
+function openSheet(title, body, from, titleLang) {
+  const d = $('#sheet'); sheetGen++; delete d.dataset.closing; opener = from || document.activeElement; // sheetGen: a reopen cancels a close in flight
+  d.replaceChildren(h('div', { class: 'lip' }, h('h2', { id: 'sheetT', text: title, lang: titleLang, dir: titleLang ? 'ltr' : null }), closeBtn(() => closeSheet(true))), h('div', { class: 'sh-b' }, ...body));
+  holdOn(); if (!d.open) d.showModal(); d.getBoundingClientRect(); d.classList.add('in'); expanded(opener, true);
+  $$('.grp', d).forEach(g => seatTo(g, chosenOf(g), true)); recount();
+}
+/* true once closed; false when already closing or reopened mid-close, so a second tap never runs its action twice. Focus goes back only on Escape or Close */
+async function closeSheet(restore) {
+  const d = $('#sheet'); if (!d.open || d.dataset.closing != null) return false;
+  const gen = sheetGen; d.dataset.closing = ''; d.classList.remove('in'); holdLeaving(); recount();
+  await wait(wide.matches ? ms('--t-dlg-out') : ms('--t-sheet-out'));
+  if (gen !== sheetGen) return false;
+  delete d.dataset.closing; d.close(); holdOff(); expanded(opener, false); if (restore && opener && opener.isConnected) opener.focus(); recount(); return true;
+}
+$('#sheet').addEventListener('cancel', e => { e.preventDefault(); closeSheet(true); });
+$('#sheet').addEventListener('click', e => { if (e.target === e.currentTarget) closeSheet(); });
+
+/* ---- the anchored panel (>=600; a sheet below): non-modal, opens from its trigger, glass whole; one at a time ---- */
+function openPop(title, body, from, { head = false, titleLang } = {}) {
+  if (!anchored.matches) return openSheet(title, body, from, titleLang);
+  const d = $('#pop'); popGen++; delete d.dataset.closing; opener = from;
+  d.replaceChildren(...[head ? h('div', { class: 'sh-h' }, h('h2', { id: 'popT', text: title, lang: titleLang, dir: titleLang ? 'ltr' : null }), closeBtn(() => closePop(true))) : null, ...body].filter(Boolean));
+  if (head) { d.setAttribute('aria-labelledby', 'popT'); d.removeAttribute('aria-label'); } else { d.setAttribute('aria-label', title); d.removeAttribute('aria-labelledby'); }
+  const r = from.getBoundingClientRect(), w = Math.min(360, innerWidth - 24), rtl = root.dir === 'rtl', fixed = wide.matches && !!from.closest('.mast');
+  const startFits = rtl ? r.right - w >= 12 : r.left + w <= innerWidth - 12;
+  const x = Math.max(12, Math.min(innerWidth - w - 12, startFits ? (rtl ? r.right - w : r.left) : (rtl ? r.left : r.right - w)));
+  d.style.position = fixed ? 'fixed' : 'absolute'; d.style.left = x + 'px'; d.style.top = (r.bottom + 8 + (fixed ? 0 : scrollY)) + 'px';
+  d.style.setProperty('--org', Math.round(r.left + r.width / 2 - x) + 'px top'); // it grows out of its trigger
+  d.classList.toggle('now', kbd); if (!wide.matches) root.classList.add('pop-open');
+  if (!d.open) d.show(); d.getBoundingClientRect(); d.classList.add('in'); expanded(from, true);
+  $$('.grp', d).forEach(g => seatTo(g, chosenOf(g), true)); recount();
+  requestAnimationFrame(() => { const f = d.querySelector('[aria-current="page"], [aria-checked="true"].opt, .sw, .opt, button'); if (f) f.focus(); });
+}
+async function closePop(restore) {
+  const d = $('#pop'); if (!d.open) return closeSheet(restore);
+  if (d.dataset.closing != null) return false;
+  const gen = popGen; d.dataset.closing = ''; d.classList.remove('in'); recount();
+  await wait(d.classList.contains('now') ? 0 : ms('--t-pop-out'));
+  if (gen !== popGen) return false;
+  delete d.dataset.closing; d.close(); root.classList.remove('pop-open'); expanded(opener, false); if (restore && opener && opener.isConnected) opener.focus(); recount(); return true;
+}
+const popOpenFor = el => $('#pop').open && $('#pop').dataset.closing == null && opener === el;
+$('#pop').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closePop(true); } });
+document.addEventListener('pointerdown', e => { const d = $('#pop'); if (d.open && !d.contains(e.target) && !(opener && opener.contains(e.target))) closePop(); });
+
+/* ---- the band: under 1024 the lens bar and the five share it; from 1024 the masthead takes them ---- */
+function dock() { const nav = $('#dests'), bar = $('#bar'); if (wide.matches) { $('.slot-d').append(nav); $('.slot-b').append(bar); } else $('#band').append(bar, nav); requestAnimationFrame(replaceAll); recount(); }
+wide.addEventListener('change', dock);
+new ResizeObserver(() => root.style.setProperty('--band-h', $('#band').offsetHeight + 'px')).observe($('#band'));
+
+/* ---- destinations ---- */
+function renderDests() {
+  const nav = $('#dests'); $$('.dest', nav).forEach(n => n.remove());
+  nav.setAttribute('aria-label', t('navLabel').s);
+  nav.append(...DESTS.map(([id, k]) => h('a', { class: 'dest press', href: '#p-' + id, 'data-d': id, 'aria-current': S.dest === id ? 'page' : null }, icon(id), h('span', { k: [k] }))), nav.querySelector('.seat'));
+}
+$('#dests').addEventListener('click', e => { const a = e.target.closest('.dest'); if (!a) return; e.preventDefault(); go(a.dataset.d); });
+async function go(id, viaMenu) {
+  if (id === S.dest) return;
+  const nav = $('#dests'), s = nav.querySelector(':scope > .seat');
+  S.dest = id; $$('.dest', nav).forEach(a => a.toggleAttribute('aria-current', false)); const a = $(`.dest[data-d="${id}"]`, nav); a.setAttribute('aria-current', 'page');
+  seatTo(nav, a, viaMenu); busy(s, true); nav.setAttribute('aria-busy', 'true');
+  await wait(NET_MS); // the next page loads; no failure here: navigation's own error is the page's (states.md: J)
+  if (S.dest !== id) return;
+  nav.removeAttribute('aria-busy'); done(s);
+  $$('.panel').forEach(p => { p.hidden = p.id !== 'p-' + id; }); const p = $('#p-' + id); render(id); p.classList.remove('print'); p.getBoundingClientRect(); p.classList.add('print');
+  $('#main').focus({ preventScroll: true }); if (scrollY > $('#main').offsetTop) scrollTo({ top: $('#main').offsetTop - (wide.matches ? 64 : 0) });
+}
+
+/* ---- the lens bar: one radio group, one Tab stop, arrows move and choose (instant); a choice is busy in the drop ---- */
+function renderBar() {
+  const tr = $('#bar .track'); $$('.lk', tr).forEach(n => n.remove());
+  tr.setAttribute('aria-label', t('lens').s);
+  LENSES.forEach(([slug, name]) => tr.insertBefore(h('button', { class: 'lk', role: 'radio', type: 'button', 'data-l': slug, 'data-lens': slug, 'aria-checked': String(S.lens === slug), tabindex: S.lens === slug ? '0' : '-1', lang: 'en', dir: 'ltr' }, pane(slug), h('span', { text: name })), tr.querySelector('.seat')));
+}
+let lensReq = 0, lensOk = S.lens; // the newest request owns the bar; a failure goes back to the last lens that saved
+async function chooseLens(slug) {
+  const bar = $('#bar'), tr = $('.track', bar); if (slug === S.lens) return; const req = ++lensReq;
+  const set = sl => { S.lens = sl; bar.dataset.lens = sl; $$('.lk', tr).forEach(b => { const on = b.dataset.l === sl; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; }); seatTo(tr, $(`.lk[data-l="${sl}"]`, tr)); };
+  set(slug); const s = $('.seat', tr); busy(s, true); tr.setAttribute('aria-busy', 'true');
+  try { await net(); lensOk = slug; if (req !== lensReq) return; tr.removeAttribute('aria-busy'); done(s); scope(); }
+  catch { if (req !== lensReq) return; tr.removeAttribute('aria-busy'); busy(s, false); set(lensOk); alertLine($('#lensErr'), 'notSaved'); }
+}
+$('#bar').addEventListener('click', e => { const b = e.target.closest('.lk'); if (b) chooseLens(b.dataset.l); });
+$('#bar').addEventListener('keydown', e => {
+  const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }; let d = keys[e.key]; if (d == null && e.key !== 'Home' && e.key !== 'End') return;
+  e.preventDefault(); if (root.dir === 'rtl' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) d = -d;
+  const i = LENSES.findIndex(l => l[0] === S.lens), n = e.key === 'Home' ? 0 : e.key === 'End' ? LENSES.length - 1 : (i + d + LENSES.length) % LENSES.length;
+  chooseLens(LENSES[n][0]); $(`.lk[data-l="${LENSES[n][0]}"]`).focus();
+});
+function scope() {
+  const el = $('#scope'); if (!el) return; const l = LENSES.find(x => x[0] === S.lens);
+  el.classList.add('swap'); el.dataset.lens = l[0];
+  el.replaceChildren(...[pane(l[0]), h('bdi', { lang: 'en', dir: 'ltr' }, h('b', { text: l[1] }), ' · ' + l[2])].filter(Boolean));
+  requestAnimationFrame(() => el.classList.remove('swap'));
+}
+function alertLine(el, k) { if (!el) return; el.textContent = ''; requestAnimationFrame(() => put(el, k)); }
+
+/* ---- Today ---- */
+function headOf(row) { // in Hindi or Urdu, the outlet's own headline in that language when one was printed; else Prism's, in English
+  const alt = S.lang === 'hi' ? row[5] : S.lang === 'ur' ? row[6] : null;
+  return alt ? { text: alt[1], lang: S.lang, who: alt[0] } : { text: row[4], lang: 'en', who: null };
+}
+function storyRow(row, i) {
+  const hd = headOf(row), read = S.read.has('e' + i);
+  const open = h('button', { class: 'open', type: 'button' }, h('span', { class: 'ht', text: hd.text, lang: hd.lang, dir: hd.lang === 'ur' ? 'rtl' : 'ltr' }));
+  open.onclick = () => { S.read.add('e' + i); art.classList.add('is-read'); mark.hidden = false; };
+  const cnt = t('outletsLanguages', { k: row[1], l: row[2] }).s;
+  const cov = i === 0 ? h('button', { class: 'q t press', type: 'button', text: cnt, 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }) : h('span', { text: cnt });
+  if (i === 0) cov.onclick = () => whoSheet(cov);
+  const mark = h('span', { class: 'readmark', hidden: !read }, icon('check', true), h('span', { k: ['read'] }));
+  const err = h('p', { class: 'err', role: 'alert', id: 'err' + i });
+  const art = h('article', { class: 'row' + (read ? ' is-read' : ''), 'data-sector': row[0] },
+    h('h3', {}, open), hd.who ? h('p', { class: 'who', k: ['headOutlet', { outlet: hd.who }] }) : null,
+    h('div', { class: 'meta' }, cov, h('time', { class: 'mono', datetime: DAY, text: row[3] }), mark, i === 0 ? followBtn() : null), err);
+  return art;
+}
+function renderToday() {
+  const p = $('#p-today'), shown = ED.filter(r => S.subj === 'all' || r[0] === S.subj);
+  const chips = h('div', { class: 'chips grp', role: 'group', 'aria-label': t('subjects').s });
+  const chip = (v, label) => { const b = h('button', { class: 'chip press', type: 'button', 'data-v': v, 'aria-pressed': String(S.subj === v), text: label }); b.onclick = () => pickSubj(v); return b; };
+  chips.append(chip('all', t('all').s), ...SUBJ.slice(0, SHOWN).map(s => chip(s, t('subject_' + s).s)));
+  if (S.extra) chips.append(chip(S.extra, t('subject_' + S.extra).s));
+  const rest = SUBJ.slice(SHOWN).filter(s => s !== S.extra);
+  const more = h('button', { class: 'chip more press', type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }, h('span', { text: t('more', { n: rest.length }).s }), icon('chevron', true));
+  more.onclick = () => popOpenFor(more) ? closePop() : moreSheet(rest, more); chips.append(more, seatEl());
+  const rows = h('div', { class: 'rows', id: 'rows' }, ...ED.map((r, i) => shown.includes(r) ? storyRow(r, i) : null));
+  const share = h('button', { class: 'btn out press', type: 'button', id: 'shareBtn' }, h('span', { class: 'lbl' }, h('span', { class: 'cur' }, icon('share', true), h('span', { k: ['shareEdition'] })), h('span', {}, icon('check', true), h('span', { k: ['linkCopied'] }))), seatEl());
+  share.onclick = copyLink;
+  p.replaceChildren(
+    h('h2', { class: 'ed', id: 'h-today', k: ['editionHead', { date: dateOf() }] }),
+    h('p', { class: 'edl', k: ['editionLine', { n: ED.length, time: timeOf(PULLED) }] }),
+    h('p', { class: 'scope', id: 'scope' }), h('p', { class: 'err', role: 'alert', id: 'lensErr' }),
+    chips, h('p', { class: 'count', role: 'status', id: 'count' }), rows,
+    h('div', { class: 'end' }, h('p', { k: ['upToDate'] }), share, h('p', { class: 'err', role: 'alert', id: 'shareErr' })));
+  scope(); requestAnimationFrame(() => seatTo(chips, chosenOf(chips), true));
+}
+async function pickSubj(v, fromSheet) {
+  if (v === S.subj && !fromSheet) return;
+  if (!SUBJ.slice(0, SHOWN).includes(v) && v !== 'all') S.extra = v;
+  const chips = $('#p-today .chips'), prevChip = chosenOf(chips); S.subj = v;
+  if (fromSheet) { renderToday(); } // the chosen subject joins the row, the count of the rest drops
+  else { $$('.chip', chips).forEach(c => c.setAttribute('aria-pressed', String(c.dataset.v === v))); seatTo(chips, chosenOf(chips) || prevChip);
+    const rows = $('#rows'); rows.replaceChildren(...ED.map((r, i) => (v === 'all' || r[0] === v) ? storyRow(r, i) : null)); }
+  const n = ED.filter(r => v === 'all' || r[0] === v).length;
+  $('#count').textContent = ''; requestAnimationFrame(() => put($('#count'), 'editionLine', { n, time: timeOf(PULLED) })); // done: the count, said politely
+}
+function moreSheet(rest, from) {
+  const opts = h('div', { class: 'opts grp', role: 'radiogroup', 'aria-label': t('subjects').s });
+  rest.forEach(s => { const b = h('button', { class: 'opt press', role: 'radio', type: 'button', 'aria-checked': String(S.subj === s) }, h('span', { text: t('subject_' + s).s }), h('span', { class: 'ck' }, icon('check')));
+    b.onclick = async () => { if (opts.dataset.chosen != null) return; opts.dataset.chosen = ''; $$('.opt', opts).forEach(o => o.setAttribute('aria-checked', String(o === b))); seatTo(opts, b); await wait(ms('--t-seat')); if (!await closePop()) return; await pickSubj(s, true); $('#p-today .chip[aria-pressed="true"]').focus(); };
+    opts.append(b); });
+  opts.append(seatEl()); openPop(t('filter').s, [opts], from);
+}
+function whoSheet(from) {
+  const body = [h('p', { class: 'sub', k: ['outletsOfN', { k: ED[0][1], N: MONITORED, brand: 'Prism' }] })];
+  WHO.forEach(([o, lg, tm, hd]) => body.push(h('div', { class: 'rep' }, h('div', { class: 'o' }, h('span', { text: o, lang: 'en', dir: 'ltr' }), h('span', { class: 'lg', text: LN[lg] || lg, lang: lg }), h('span', { class: 'mono', text: tm })), h('p', { class: 'h', text: hd, lang: lg, dir: lg === 'ur' ? 'rtl' : 'ltr', style: 'margin:0' }))));
+  openSheet(t('whoReported').s, body, from);
+}
+async function copyLink() {
+  const b = $('#shareBtn'); if (b.getAttribute('aria-disabled') === 'true') return;
+  const [rest, ok] = $$('.lbl > span', b); b.setAttribute('aria-disabled', 'true');
+  $('#shareErr').textContent = '';
+  try {
+    await navigator.clipboard.writeText(location.href.split('?')[0]);
+    rest.classList.remove('cur'); ok.classList.add('cur'); const s = $('.seat', b); s.classList.add('on'); done(s);
+    await wait(HOLD_MS); ok.classList.remove('cur'); rest.classList.add('cur'); s.classList.remove('on');
+  } catch { alertLine($('#shareErr'), 'copyFailed'); } // a blocked or missing clipboard says so; never a false "copied"
+  b.removeAttribute('aria-disabled');
+}
+
+/* ---- Follow: off → Following… → Following (+ toast) → its panel → Unfollow → Unfollowing… → Follow (+ toast); the control in place is the undo ---- */
+function followBtn() {
+  const b = h('button', { class: 'btn out press follow', type: 'button', id: 'followBtn', 'aria-describedby': 'err0' },
+    h('span', { class: 'lbl' }, h('span', { 'data-s': 'off', k: ['follow'] }), h('span', { 'data-s': 'busyOn', k: ['followBusy'] }), h('span', { 'data-s': 'on' }, icon('check', true), h('span', { k: ['followingState'] })), h('span', { 'data-s': 'busyOff', k: ['unfollowBusy'] })), seatEl());
+  b.onclick = onFollow; paintFollow(b, S.followed ? 'on' : 'off'); return b;
+}
+function paintFollow(b, st) {
+  $$('.lbl > span', b).forEach(x => x.classList.toggle('cur', x.dataset.s === st));
+  const s = $('.seat', b), name = ED[0][4];
+  s.classList.toggle('on', st !== 'off'); busy(s, st.startsWith('busy'));
+  if (st.startsWith('busy')) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy'); b.setAttribute('aria-disabled', String(st.startsWith('busy')));
+  b.setAttribute('aria-label', (st === 'on' || st === 'busyOff' ? 'Following ' : 'Follow ') + name);
+  if (st === 'on') { b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-expanded', String(opener === b && ($('#pop').open || $('#sheet').open))); } else { b.removeAttribute('aria-haspopup'); b.removeAttribute('aria-expanded'); }
+  b.dataset.st = st;
+}
+async function onFollow() {
+  const b = $('#followBtn'), st = b.dataset.st; if (st.startsWith('busy')) return; // a second press while busy is ignored
+  if (st === 'on') { popOpenFor(b) ? closePop() : followPanel(b); return; }
+  $('#err0').textContent = ''; paintFollow(b, 'busyOn');
+  try { await net(); S.followed = true; paintFollow(b, 'on'); done($('.seat', b)); toast('followingState'); }
+  catch { paintFollow(b, 'off'); alertLine($('#err0'), 'notSaved'); }
+}
+async function unfollow() {
+  if (!await closePop(true)) return; const b = $('#followBtn'); paintFollow(b, 'busyOff');
+  try { await net(); S.followed = false; paintFollow(b, 'off'); toast('unfollowed'); }
+  catch { paintFollow(b, 'on'); done($('.seat', b)); alertLine($('#err0'), 'notSaved'); }
+}
+function followPanel(b) {
+  const un = h('button', { class: 'btn out press', type: 'button', 'data-unfollow': '' }, h('span', { k: ['unfollow'] })); un.onclick = unfollow;
+  openPop(ED[0][4], [h('div', { class: 'fp' }, switchRow('alerts', t('tStory').s, null), un)], b, { head: true, titleLang: 'en' });
+}
+
+/* ---- switches: optimistic, the knob (a seat) moves at once and its ring fills while the save is out ---- */
+function switchRow(key, label, sub) {
+  const id = 'sw-' + key, on = key === 'alerts' ? S.alerts : S.sw[key];
+  const st = h('span', { class: 'st', 'aria-live': 'polite' });
+  const b = h('button', { class: 'sw', role: 'switch', type: 'button', 'aria-checked': String(on), 'aria-labelledby': id, 'aria-describedby': id + '-e' },
+    h('span', { class: 'trk', 'aria-hidden': 'true' }, h('span', { class: 'w on', text: 'On', lang: 'en' }), h('span', { class: 'w off', text: 'Off', lang: 'en' }), seatEl()));
+  const err = h('p', { class: 'err', role: 'alert', id: id + '-e' });
+  b.onclick = async () => {
+    if (b.getAttribute('aria-disabled') === 'true') return;
+    const was = b.getAttribute('aria-checked') === 'true', s = $('.seat', b);
+    err.textContent = ''; b.setAttribute('aria-checked', String(!was)); b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-busy', 'true'); busy(s, true); put(st, 'saving');
+    try { await net(); if (key === 'alerts') S.alerts = !was; else S.sw[key] = !was; done(s); st.textContent = ''; }
+    catch { busy(s, false); b.setAttribute('aria-checked', String(was)); st.textContent = ''; alertLine(err, 'notSaved'); }
+    b.removeAttribute('aria-disabled'); b.removeAttribute('aria-busy');
+  };
+  const lab = h('span', { id, text: label }); if (S.lang !== 'en' && !T[{ daily: 'swDaily', stories: 'swStories', alerts: 'tStory' }[key]][LI[S.lang]]) { lab.lang = 'en'; lab.dir = 'ltr'; }
+  return h('div', { class: 'swrow' }, h('div', {}, lab, ' ', st), b, sub ? h('p', { class: 'sub', k: [sub] }) : null, err);
+}
+
+/* ---- Search: a field, Clear, Enter submits; busy runs round the field's own edge ---- */
+function renderSearch() {
+  const p = $('#p-search'), inp = h('input', { type: 'search', id: 'q', autocomplete: 'off', enterkeyhint: 'search', 'aria-describedby': 'q-h' });
+  inp.placeholder = t('searchPlaceholder').s; inp.setAttribute('aria-label', t('navSearch').s);
+  const clr = h('button', { class: 'q t press', type: 'button', hidden: true, k: ['clear'] });
+  const fld = h('div', { class: 'fld' }, icon('search'), inp, clr, seatEl());
+  const help = h('p', { class: 'help', id: 'q-h', role: 'status' }), out = h('div', { class: 'rows' });
+  inp.oninput = () => { clr.hidden = !inp.value; };
+  clr.onclick = () => { inp.value = ''; clr.hidden = true; out.replaceChildren(); help.textContent = ''; inp.focus(); };
+  const form = h('form', { class: 'form', role: 'search' }, fld, help);
+  form.onsubmit = async e => {
+    e.preventDefault(); const q = inp.value.trim(); if (!q || form.getAttribute('aria-busy')) return;
+    const s = $('.seat', fld); form.setAttribute('aria-busy', 'true'); inp.readOnly = true; busy(s, true); put(help, 'loading');
+    try {
+      await net(); done(s); const ql = q.toLocaleLowerCase();
+      const hits = [...ED.map((r, i) => ({ text: r[4], meta: t('outletsLanguages', { k: r[1], l: r[2] }).s, id: 'e' + i })), ...ST.map((r, i) => ({ text: r[0], meta: t('developments', { d: r[2] }).s, id: 's' + i }))].filter(x => x.text.toLocaleLowerCase().includes(ql));
+      help.textContent = hits.length ? '' : t('searchEmpty', { q }).s; out.replaceChildren(...hits.map(simpleRow));
+    } catch { busy(s, false); const again = h('button', { class: 'btn out press', type: 'button', k: ['tryAgain'] }); again.onclick = () => form.requestSubmit();
+      help.textContent = ''; out.replaceChildren(h('p', { class: 'err', role: 'alert', k: ['searchError'] }), again); }
+    form.removeAttribute('aria-busy'); inp.readOnly = false;
+  };
+  p.replaceChildren(h('h2', { class: 'ed', k: ['navSearch'] }), form, out);
+}
+function simpleRow(x) {
+  const mark = h('span', { class: 'readmark', hidden: !S.read.has(x.id) }, icon('check', true), h('span', { k: ['read'] }));
+  const art = h('article', { class: 'row' + (S.read.has(x.id) ? ' is-read' : '') }, h('h3', {}, h('button', { class: 'open', type: 'button' }, h('span', { class: 'ht', text: x.text, lang: 'en', dir: 'ltr' }))), h('div', { class: 'meta' }, h('span', { text: x.meta }), mark));
+  $('.open', art).onclick = () => { S.read.add(x.id); art.classList.add('is-read'); mark.hidden = false; }; return art;
+}
+function renderStories() { $('#p-stories').replaceChildren(h('h2', { class: 'ed', k: ['navStories'] }), h('div', { class: 'rows' }, ...ST.map((r, i) => simpleRow({ text: r[0], meta: t('outletsLanguages', { k: r[1], l: 0 }).s.split(' · ')[0] + ' · ' + t('developments', { d: r[2] }).s, id: 's' + i })))); }
+function renderFollowing() {
+  const p = $('#p-following'); p.replaceChildren(h('h2', { class: 'ed', k: ['navFollowing'] }),
+    S.followed ? h('div', { class: 'rows' }, simpleRow({ text: ED[0][4], meta: t('outletsLanguages', { k: ED[0][1], l: ED[0][2] }).s, id: 'e0' })) : h('p', { class: 'edl', style: 'font-size:var(--fs-3)', k: ['followPrompt'] }));
+}
+
+/* ---- You: email (validate on submit, then live), Save busy in place, a select, two switches ---- */
+function renderYou() {
+  const p = $('#p-you'), inp = h('input', { type: 'email', dir: 'ltr', id: 'em', autocomplete: 'email', inputmode: 'email', 'aria-describedby': 'em-h', required: true });
+  const help = h('p', { class: 'help', id: 'em-h' }), fld = h('div', { class: 'fld' }, inp, seatEl());
+  const save = h('button', { class: 'btn main press', type: 'submit' }, h('span', { class: 'lbl' }, h('span', { class: 'cur', k: ['save'] }), h('span', { k: ['saving'] })), seatEl());
+  const valid = () => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inp.value.trim());
+  let tried = false;
+  const check = () => { const ok = valid(); inp.setAttribute('aria-invalid', String(!ok)); help.setAttribute('role', ok ? 'status' : 'alert'); ok ? (help.textContent = '') : put(help, 'emailBad'); return ok; };
+  inp.oninput = () => { if (tried) check(); };
+  const form = h('form', { class: 'form', novalidate: true }, h('label', { class: 'lab', for: 'em' }, h('span', { k: ['email'] }), fld), help, save);
+  form.onsubmit = async e => {
+    e.preventDefault(); if (save.getAttribute('aria-disabled') === 'true') return; tried = true; if (!check()) { inp.focus(); return; }
+    const [l0, l1] = $$('.lbl > span', save), s = $('.seat', save);
+    l0.classList.remove('cur'); l1.classList.add('cur'); save.setAttribute('aria-busy', 'true'); save.setAttribute('aria-disabled', 'true'); inp.readOnly = true; busy(s, true);
+    try { await net(); done(s); help.setAttribute('role', 'status'); put(help, 'comeTo', { address: inp.value.trim() }); }
+    catch { busy(s, false); help.setAttribute('role', 'alert'); put(help, 'notSaved'); }
+    l1.classList.remove('cur'); l0.classList.add('cur'); save.removeAttribute('aria-busy'); save.removeAttribute('aria-disabled'); inp.readOnly = false;
+  };
+  const sel = h('select', { id: 'th' }, ...['system', 'light', 'dark'].map(v => h('option', { value: v, selected: v === S.theme, k: [v] })));
+  sel.onchange = () => { if (sel.value !== 'system') setState('theme', sel.value); else setState('theme', matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); };
+  p.replaceChildren(h('h2', { class: 'ed', k: ['navYou'] }), form,
+    h('label', { class: 'lab', for: 'th' }, h('span', { k: ['theme'] }), h('div', { class: 'fld' }, sel, h('span', { class: 'chev' }, icon('chevron', true)))),
+    h('div', {}, switchRow('daily', t('swDaily').s, null), switchRow('stories', t('swStories').s, 'swStoriesS')));
+}
+function renderAside() { // desktop: the edition's alert beside the feed, so 1440 shows a switch on Today
+  const a = $('#aside'); a.replaceChildren(h('h3', { class: 'ed', style: 'font-size:var(--fs-5)', k: ['tellMe'] }), switchRow('daily', t('swDaily').s, null));
+}
+
+/* ---- Menu: a sheet under 600, an anchored glass panel from 600; its rows are the destinations (the seat marks the current one) and the footer's pages ---- */
+$('#menuBtn').onclick = () => {
+  const btn = $('#menuBtn'); if (popOpenFor(btn)) { closePop(); return; }
+  const opts = h('div', { class: 'opts grp' });
+  DESTS.forEach(([id, k]) => { const a = h('a', { class: 'opt press', href: '#p-' + id, 'aria-current': S.dest === id ? 'page' : null }, icon(id), h('span', { k: [k] }), h('span', { class: 'ck' }, icon('check')));
+    a.onclick = async e => { e.preventDefault(); if (opts.dataset.chosen != null) return; opts.dataset.chosen = ''; $$('.opt', opts).forEach(o => o.toggleAttribute('aria-current', false)); a.setAttribute('aria-current', 'page'); seatTo(opts, a); await wait(ms('--t-seat')); if (await closePop()) go(id, true); };
+    opts.append(a); });
+  opts.append(seatEl());
+  const foot = h('p', { class: 'sub foot' }, ...['help', 'corrections', 'sources', 'grievance'].flatMap((k, i) => [i ? ' · ' : null, h('span', { k: [k] })]).filter(Boolean)); // pages, not drawn as controls: no target exists in a comp
+  openPop(t('menu').s, [opts, foot], btn);
+};
+
+/* ---- the strip: theme, language, glass on/off, tier, what is under the glass, motion, fail-next; the URL keeps only the allowlist ---- */
+function setState(k, v) { S[k] = v; if (k === 'glass' && v !== 'solid') lastTier = v; apply(); }
+function setFail(v) { S.fail = v; $('.sw[data-k="fail"]').setAttribute('aria-checked', String(v)); }
+function apply() {
+  root.dataset.theme = S.theme; root.dataset.motion = S.motion; root.dataset.glass = S.glass; root.dataset.under = S.under; root.lang = S.lang; root.dir = S.lang === 'ur' ? 'rtl' : 'ltr';
+  $$('.ctrls .grp').forEach(g => $$('button', g).forEach(b => b.setAttribute('aria-pressed', String(S[g.dataset.k] === b.dataset.v))));
+  $('.sw[data-k="motion"]').setAttribute('aria-checked', String(S.motion === 'reduce')); $('.sw[data-k="glasson"]').setAttribute('aria-checked', String(S.glass !== 'solid'));
+  const u = new URLSearchParams(); for (const k in ALLOW) u.set(k, S[k]); history.replaceState(null, '', '?' + u);
+  $$('[data-t]').forEach(el => put(el, el.dataset.t)); renderDests(); renderBar(); render('today'); if (S.dest !== 'today') render(S.dest); renderAside();
+  document.fonts.ready.then(() => requestAnimationFrame(replaceAll)); requestAnimationFrame(replaceAll); recount();
+}
+function render(id) { ({ today: renderToday, stories: renderStories, search: renderSearch, following: renderFollowing, you: renderYou })[id](); }
+$('.ctrls').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.v) { const g = b.closest('.grp'); setState(g.dataset.k, b.dataset.v); return; }
+  if (b.dataset.k === 'motion') setState('motion', S.motion === 'reduce' ? 'full' : 'reduce');
+  if (b.dataset.k === 'glasson') setState('glass', S.glass === 'solid' ? lastTier : 'solid');
+  if (b.dataset.k === 'fail') setFail(!S.fail);
+});
+new ResizeObserver(() => requestAnimationFrame(replaceAll)).observe(document.body);
+$('#why').open = wide.matches; dock(); apply();
+</script>
+</body>
+</html>
