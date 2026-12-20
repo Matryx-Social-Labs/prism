@@ -224,7 +224,7 @@ V3_SCOPES: dict[str, tuple[str | None, list[str], list[str]]] = {
     "light": (None, _on_root_and_below('[data-theme="light"]'), ["color-scheme: light;"]),
     "linear": ("@supports (transition-timing-function: linear(0, 1))", [V3], []),
     "p3": ("@media (color-gamut: p3)", [f'{V3}:not([data-theme="light"])', f'{V3} [data-theme="dark"]'], []),
-    "contrast-more": ("@media (prefers-contrast: more)", [V3, f"{V3} [data-theme]"], []),
+    "contrast-more": ("@media (prefers-contrast: more)", [V3, *_on_root_and_below("[data-theme]")], []),
     "reduced-motion": ("@media (prefers-reduced-motion: reduce)", [V3], []),
     "indic": (None, _on_root_and_below(_INDIC), []),
     "urdu": (None, _on_root_and_below(":lang(ur)"), []),

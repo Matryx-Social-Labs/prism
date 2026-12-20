@@ -272,6 +272,7 @@
 }
 @media (prefers-contrast: more) {
   :root[data-ds="v3"],
+  :root[data-ds="v3"][data-theme],
   :root[data-ds="v3"] [data-theme] {
     --ink-3: var(--ink-2);
   }

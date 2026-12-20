@@ -74,6 +74,29 @@ def test_every_selector_is_scoped_under_v3():
         assert sel.startswith(R), sel
 
 
+# Rows whose descendant attribute form has no html twin because bare V3 already reaches a themed <html> and wins there:
+# dark IS the html block when data-theme="dark"; p3's V3:not([data-theme="light"]) (0,3,0) outweighs dark's V3 (0,2,0).
+_HTML_COVERED_BY_BARE_ROOT = {"dark", "p3"}
+
+
+@pytest.mark.parametrize("scope", list(g.V3_SCOPES))
+def test_a_scope_that_matches_html_in_d_also_matches_a_themed_html(scope):
+    """In D an attribute or :lang selector matches <html> itself too (`[data-theme]`, `:lang(hi)`). Scoped as
+    `V3 X` it reaches only descendants, and bare V3 (0,2,0) loses on <html> to the theme block V3[data-theme="light"]
+    (0,3,0), so each such form needs its compound twin `V3X` (same weight as that block, emitted after it)."""
+    sels = g.V3_SCOPES[scope][1]
+    for sel in sels:
+        rest = sel.removeprefix(R + " ")
+        if rest != sel and rest[0] in "[:" and scope not in _HTML_COVERED_BY_BARE_ROOT:
+            assert R + rest in sels, f"{scope}: {sel} has no html form {R + rest}"
+
+
+def test_more_contrast_reaches_a_light_html():
+    assert R + "[data-theme]" in g.V3_SCOPES["contrast-more"][1]
+    order = list(g.V3_SCOPES)
+    assert order.index("contrast-more") > order.index("light")  # equal weight: the later block wins
+
+
 def test_alias_is_a_var_when_its_target_has_one_else_the_literal():
     t = _tokens(
         semantic={
