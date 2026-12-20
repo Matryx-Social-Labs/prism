@@ -1,0 +1,204 @@
+/* Prism v3 · the story page · comp B, "beside at every width" (T-083-b). Linked after D's tokens.css and the
+   interaction prototype's sheet: this file adds the page's layout and the line's parts the prototype lacks, every value a
+   token where one exists. Composition vars (not tokens): --dg the day gutter in force (0 under 1280), --ind the indent
+   from the line to an entry's words (the node's width and its gap), --dock-h the sheet's resting height. */
+:root { --ind: calc(var(--node) + 17px); /* 28px: the text column sits on the 4px grid */ --dg: 0px; --dock-h: 58dvh; }
+
+/* prototype.css draws its specimen page on <main>; this page's main is the story */
+main.b-main { display: block; padding: 0 0 calc(var(--band-h, 0px) + var(--s-9)); grid-template-columns: none; gap: 0; }
+html.dock-open main.b-main { padding-bottom: calc(var(--dock-h) + var(--s-7)); }
+.b-shell { container: page / inline-size; max-width: var(--shell-max); margin-inline: auto; padding-inline: var(--gutter); }
+
+/* ---- the record's top bar: back, Share; Share's status hangs under the bar and moves nothing ---- */
+.b-tbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: var(--target); margin-inline: calc(-1 * var(--s-3)); padding-top: var(--s-1); }
+.b-tbar-s { position: relative; display: flex; align-items: center; gap: var(--s-1); }
+.b-share-st { position: absolute; inset-inline-end: var(--s-3); top: 100%; white-space: nowrap; }
+.b-share-st:empty { display: none; }
+#back { color: var(--ink-2); } #back .i:dir(rtl) { scale: -1 1; }
+
+/* ---- the header: the name, the span with Follow at its end, the states in words, Began quiet ---- */
+.b-head { padding-top: var(--s-3); max-width: var(--column); }
+.b-name { overflow-wrap: break-word; }
+.b-name.head.b-name--long { font-size: var(--fs-7); line-height: 1.15; }
+.b-name.head.b-name--longer { font-size: var(--fs-6); line-height: 1.2; }
+@media (min-width: 1024px) { .b-name.head.b-name--long { font-size: var(--fs-8); line-height: 1.08; } }
+.b-span { margin: var(--s-2) 0 calc(-1 * var(--s-2)); padding-block: var(--s-2); font: var(--w-text) var(--fs-2)/1.3 var(--f-text); color: var(--ink); }
+.b-span .dl { display: flex; flex-wrap: wrap; align-items: center; row-gap: 0; }
+.b-span .dp { display: inline-flex; align-items: center; }
+.b-span .dp::before { top: 50%; translate: 0 -50%; }
+.b-follow { padding: 0 var(--s-4); }
+.b-follow .i { width: 18px; height: 18px; }
+.b-fig { display: inline-flex; align-items: center; min-height: var(--target); padding: 0; border-radius: var(--r-ring); color: inherit; font: inherit;
+  text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); }
+.b-fig:is(.hover-fine :hover) { text-decoration-color: currentColor; }
+.b-fig:is(:active, [data-pressed]) { background: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
+.b-head > .state { margin-top: var(--s-2); }
+.b-began { margin-top: var(--s-2); color: var(--ink-2); font: var(--w-text) var(--fs-1)/1.45 var(--f-text); }
+.b-began .label { color: var(--ink-2); }
+.b-began .mono { color: var(--ink-3); }
+.b-bl { display: inline; padding-block: 12px; font: var(--w-text) var(--fs-3)/1.45 var(--f-record); color: var(--ink-2); }
+.b-bl:is(.hover-fine :hover) { color: var(--ink); text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); }
+.b-bl:is(:active, [data-pressed]) { background: color-mix(in oklab, var(--ink) var(--flood-row), transparent); }
+
+/* ---- How it unfolded: the section rule, how to read it in one line, then the line ---- */
+.b-unf { margin-top: var(--s-6); max-width: calc(var(--dg) + var(--column)); }
+.b-how { margin-top: var(--s-2); color: var(--ink-2); font: var(--w-text) var(--fs-1)/1.45 var(--f-text); max-width: var(--column); text-wrap: pretty; }
+.b-nolens { display: flex; align-items: center; gap: var(--s-2); margin-top: var(--s-3); color: var(--ink-2); font: var(--w-text) var(--fs-2)/1.3 var(--f-text); }
+.b-nolens:empty { display: none; }
+.b-lpane { width: var(--pane-s); height: var(--pane-s); }
+
+/* the line itself: one 1 px ink-3 rule at the start, through every day; the node sits on it */
+.b-linew { margin-top: var(--s-2); }
+.b-line { position: relative; }
+.b-line::before { content: ""; position: absolute; inset-block: var(--s-2) var(--s-6); inset-inline-start: calc(var(--dg) + var(--node) / 2 - var(--hairline) / 2); border-inline-start: var(--hairline) solid var(--ink-3); }
+.b-day { display: grid; grid-template-columns: var(--dg) minmax(0, 1fr); }
+.b-dh { grid-column: 2; padding-inline-start: var(--ind); padding-top: var(--s-4); font: var(--w-strong) var(--fs-2)/1.3 var(--f-text); color: var(--ink); }
+.b-day:first-child .b-dh, .b-line > .b-gap + .b-day .b-dh { padding-top: 0; }
+.b-dhw { display: inline-flex; align-items: center; min-height: var(--target); }
+.b-dhb { margin-inline-start: calc(-1 * var(--s-3)); font-weight: var(--w-strong); }
+.b-tl { grid-column: 2; }
+.b-gap, .b-readto, .b-endl, .b-hole, .b-retl { margin-inline-start: calc(var(--dg) + var(--ind)); }
+.b-gap { padding-block: var(--s-3); color: var(--ink-3); font: var(--w-text) var(--fs-1)/1.45 var(--f-text); }
+.b-endl { padding-block: var(--s-4); color: var(--ink-2); font: var(--w-text) var(--fs-1)/1.45 var(--f-text); }
+.b-readto { display: flex; align-items: center; gap: var(--s-3); padding-block: var(--s-3); color: var(--ink); font: var(--w-strong) var(--fs-1)/1.45 var(--f-text); }
+.b-readto::after { content: ""; flex: 1; border-top: var(--hairline) solid var(--hair); }
+.b-hole { display: grid; justify-items: start; gap: var(--s-2); padding-block: var(--s-4); color: var(--ink-2); font: var(--w-text) var(--fs-2)/1.45 var(--f-text); }
+.b-retl { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); padding-block: var(--s-3); font: var(--w-text) var(--fs-2)/1.45 var(--f-text); }
+.b-retl .c-q.t { margin-inline-start: calc(-1 * var(--s-2)); }
+
+/* an entry: the node, then its head (time, headline, whose, the count's sentence), then its first reports */
+.b-ent { position: relative; padding-block: var(--s-4); padding-inline-start: var(--ind); }
+.b-ent > .node { top: calc(var(--s-4) + 4px); inset-inline-start: 0; }
+.b-eh { position: relative; border-radius: var(--r-record); }
+.b-et { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-2); color: var(--ink-3); font: var(--w-text) var(--fs-1)/1.45 var(--f-text); }
+.b-et .mono { color: var(--ink-3); }
+.b-lat, .b-new { color: var(--ink); font: var(--w-strong) var(--fs-1)/1.45 var(--f-text); }
+.b-et2 { margin-top: var(--s-1); font: var(--w-mid) var(--fs-row)/1.26 var(--f-record); color: var(--ink); text-wrap: balance; }
+.b-eh.is-latest .b-et2 { font-size: var(--fs-6); line-height: 1.14; letter-spacing: -0.01em; }
+.b-open { display: block; padding-block: 10px; margin-block: -10px; color: inherit; }
+.b-open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.b-open:focus-visible { outline: none; box-shadow: none; }
+.b-named { font: var(--w-text) var(--fs-2)/1.3 var(--f-text); color: var(--ink-2); }
+.b-eh:has(.b-open:focus-visible) { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-ring);
+  box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); z-index: 1; }
+.b-eh:is(.hover-fine :hover) .b-ht { text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); }
+.b-eh:has(.b-open:is(:active, [data-pressed])) { background: color-mix(in oklab, var(--ink) var(--flood-row), transparent); }
+.b-eh .whose { margin-top: var(--s-1); }
+.b-ec { margin-top: var(--s-1); }
+.b-eh .state.b-ec { margin-top: var(--s-2); }
+
+/* the first reports on the line: the record's report rows (tokens .reps), lighter: no rule at the edges */
+.b-reps { margin-top: var(--s-2); }
+.reps > li.b-r { padding-block: var(--s-2); border-bottom: 0; }
+.reps > li.b-r + li.b-r { border-top: var(--hairline) solid var(--hair); }
+.reps > li.b-r > div { grid-column: 2; min-width: 0; }
+.b-r .o { display: flex; flex-wrap: wrap; gap: 0 var(--s-1); }
+.b-r .t { overflow-wrap: break-word; }
+.b-r .t .i { width: 0.875rem; height: 0.875rem; margin-inline-start: var(--s-1); vertical-align: -0.1em; color: var(--ink-3); }
+.b-r .t:dir(rtl) .i { scale: -1 1; }
+.b-nt { padding-top: 3px; padding-inline-end: var(--s-2); color: var(--ink-3); font: var(--w-text) var(--fs-1)/1.3 var(--f-text); }
+.b-tie, .b-r .b-new { color: var(--ink-3); font: var(--w-text) var(--fs-1)/1.4 var(--f-text); }
+.b-r .b-new { color: var(--ink); font-weight: var(--w-strong); }
+.reps > li:has(a.t:is(:active, [data-pressed])) { background: color-mix(in oklab, var(--ink) var(--flood-row), transparent); }
+.b-first, .b-none { margin-top: var(--s-2); }
+.b-ea { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-3); margin-top: var(--s-1); }
+.b-opener { margin-inline-start: calc(-1 * var(--s-2)); color: var(--ink); }
+.b-opener .i:dir(rtl) { scale: -1 1; }
+.b-opener[aria-expanded="true"] { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); text-decoration-color: currentColor; }
+.b-more { margin-top: var(--s-4); margin-inline-start: calc(var(--dg) + var(--ind)); display: grid; justify-items: start; gap: var(--s-2); }
+.b-more .c-btn[hidden] { display: none; }
+
+/* the lit seat on the chosen entry: the prototype's seat, cut square because it sits on a record */
+#lineW > .c-seat { border-radius: var(--r-record); }
+
+/* ---- beside: the content shared by the pane and the sheet ---- */
+.b-pnav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.b-pnav .c-q { padding-inline: var(--s-2) var(--s-3); }
+.b-pnav .c-q[aria-disabled="true"] { color: var(--ink-2); cursor: default; }
+.b-pnav .c-why { flex-basis: 100%; }
+.b-pnav .c-why:empty { flex-basis: auto; }
+.b-pclose { margin-inline-start: auto; }
+.b-pvh2 { margin-top: var(--s-1); font: var(--w-mid) var(--fs-5)/1.2 var(--f-record); color: var(--ink); text-wrap: balance; }
+:is(.b-pane, .b-dock) > .b-et, .c-shb > .b-et { margin-top: var(--s-3); }
+:is(.b-pane, .c-shb) > .whose { margin-top: var(--s-1); }
+:is(.b-pane, .c-shb) > .b-ec { margin-top: var(--s-2); }
+.b-sub { margin-top: var(--s-6); padding-top: var(--s-3); border-top: var(--rule) solid var(--ink); font: var(--w-strong) var(--fs-3)/1.3 var(--f-text); color: var(--ink); }
+.b-sub--s { margin-top: var(--s-4); padding-top: 0; border-top: 0; font-size: var(--fs-2); color: var(--ink-2); }
+:is(.b-pane, .c-shb) .reps { margin-top: var(--s-2); }
+:is(.b-pane, .c-shb) .qt { margin-top: var(--s-5); }
+:is(.b-pane, .c-shb) > .c-q.t, .b-oth > .c-q.t { margin-top: var(--s-2); margin-inline-start: calc(-1 * var(--s-2)); justify-self: start; }
+.b-own { margin-top: var(--s-6); }
+.b-own .more-link .i { transform: scaleX(-1); } .b-own .more-link .i:dir(rtl) { transform: none; }
+
+/* at rest: Who reported it, each outlet in the order it first reported the story */
+.b-pvh { display: grid; gap: var(--s-2); }
+.b-pt2 { padding-top: var(--s-3); border-top: var(--rule) solid var(--ink); font: var(--w-strong) var(--fs-4)/1.3 var(--f-text); color: var(--ink); }
+.c-shb .b-pt2 { border-top: 0; padding-top: 0; }
+.b-who { margin-top: var(--s-3); }
+.b-who > li { border-top: var(--hairline) solid var(--hair); }
+.b-wr { position: relative; display: grid; gap: 2px; width: calc(100% + 2 * var(--s-2)); min-height: var(--target); margin-inline: calc(-1 * var(--s-2)); padding: var(--s-3) var(--s-2);
+  border-radius: var(--r-record); text-align: start; color: var(--ink); }
+.b-wr:is(.hover-fine :hover) { background: color-mix(in oklab, var(--ink) var(--flood-hover), transparent); }
+.b-wr:is(.hover-fine :hover) .b-wn > span:first-child { text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); }
+.b-wr:is(:active, [data-pressed]) { background: color-mix(in oklab, var(--ink) var(--flood-row), transparent); scale: 1; }
+.b-wn { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-3); font: var(--w-mid) var(--fs-2)/1.3 var(--f-text); }
+.b-wn .b-new { font-size: var(--fs-1); }
+.b-wl { display: inline-flex; flex-wrap: wrap; gap: 0 var(--s-3); color: var(--ink-2); font: var(--w-text) var(--fs-2)/1.6 var(--f-text); }
+.b-wr .facts .mono { color: var(--ink-3); }
+.b-oth { display: grid; margin-top: var(--s-2); }
+
+/* ---- the pane, from 1024: docked beside the line in the reading flow. Solid, 0 blur layers; it scrolls on its own
+   (sticky under the 64 px stuck masthead), so the line keeps its scroll ---- */
+.b-pane { display: none; }
+@media (min-width: 1024px) {
+  main.b-main { display: grid; grid-template-columns: minmax(0, 1fr) var(--detail); gap: var(--s-8); align-items: start; }
+  .b-pane { display: grid; align-content: start; position: sticky; top: calc(64px + var(--s-4)); max-height: calc(100dvh - 64px - 2 * var(--s-4)); overflow: auto; overscroll-behavior: contain;
+    margin-top: var(--s-4); padding-block: 0 var(--s-6); padding-inline: var(--s-6) var(--s-2); border-inline-start: var(--hairline) solid var(--hair); background: var(--ground); }
+  .b-pane > .b-pnav { position: sticky; top: 0; z-index: 1; background: var(--ground); padding-block: var(--s-1); margin-inline: calc(-1 * var(--s-2)); padding-inline: var(--s-2); }
+  .b-pane:focus-visible { outline-offset: calc(-1 * var(--ring)); }
+  .b-eh.is-latest .b-et2 { font-size: var(--fs-7); line-height: 1.1; }
+  .b-tbar { margin-top: var(--s-2); }
+}
+@media (min-width: 1024px) and (max-width: 1279px) { .b-name.head { font-size: var(--fs-8); } :root { --detail: 360px; } }
+@media (min-width: 1280px) {
+  :root { --dg: var(--day-gutter); }
+  .b-dh { grid-column: 1; grid-row: 1; position: sticky; top: calc(64px + var(--s-4)); align-self: start; padding: var(--s-4) var(--s-3) 0 0; }
+  .b-day:first-child .b-dh { padding-top: var(--s-4); }
+  .b-dhb { margin-inline-start: calc(-1 * var(--s-3)); }
+}
+
+/* ---- the sheet, under 1024: rises over the line, the line live above it (not modal, no scrim). Its lip is glass
+   (prototype .c-lip); its body opaque. It moves by transform only; its height never animates ---- */
+.b-dock { position: fixed; z-index: 5; inset-inline: 0; bottom: 0; margin-inline: auto; width: min(100%, var(--sheet-w)); height: var(--dock-h); max-height: var(--sheet-max-h);
+  display: flex; flex-direction: column; border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--drop); translate: 0 100%;
+  transition: translate var(--t-sheet-out) var(--ease-out); }
+.b-dock[hidden] { display: none; }
+.b-dock.in { translate: 0 0; transition: translate var(--t-sheet) var(--ease-drawer); }
+.b-dock.tall { height: var(--sheet-max-h); }
+.b-dock.drag { transition: none; }
+.b-dock .c-lip { touch-action: none; cursor: grab; }
+.b-dock .c-shb { padding-bottom: calc(var(--band-h, 0px) + var(--s-6) + env(safe-area-inset-bottom)); gap: 0; }
+.b-dock .c-shb:focus-visible { outline-offset: calc(-1 * var(--ring)); }
+@media (min-width: 1024px) { .b-dock { display: none !important; } }
+
+/* the caps: a surface over budget is drawn static from its first frame (b.js countBlur); the static lip is the lip's own
+   opaque form, rim and top light kept */
+html.cap-dlip #dock .c-lip, html.cap-jump-lip #jumpSheet .c-lip { background: var(--raised-2) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* the jump: months, then the days that hold a development; the current one carries the 2 px ink edge */
+.c-opt[aria-current="true"] { font-weight: var(--w-strong); box-shadow: inset 0 0 0 var(--rule) var(--ink); }
+.c-pop .c-opt[aria-current="true"] { box-shadow: inset 0 0 0 var(--rule) var(--on-glass); }
+.c-opt .c-pl .n { align-items: baseline; }
+.b-cnt { color: var(--ink-2); font-size: var(--fs-2); font-weight: var(--w-text); }
+.c-pop .b-cnt { color: var(--on-glass-2); }
+.c-opt .i:dir(rtl) { scale: -1 1; }
+.c-sheet .c-shb > .c-sub, .c-pop > .c-sub { margin: 0 var(--s-3) var(--s-2); }
+
+/* the strip: a select sits on one line with its label */
+.c-strip .c-sel { display: inline-flex; min-height: var(--target); }
+.c-strip .c-sel select { max-width: 22rem; }
+.c-strip select:disabled { color: var(--ink-3); }
+/* a record-shaped seat: the control seat's glint would sit on the time; the record keeps only the rim */
+#lineW > .c-seat::before { display: none; }
+/* focus moved by script to a heading or the sheet body is a reading position, not a control: no ring */
+:is(#paneT, #dockBody, #hUnf):focus:not(:focus-visible), :is(#paneT, #dockBody, #hUnf)[tabindex="-1"]:focus { outline: none; box-shadow: none; }

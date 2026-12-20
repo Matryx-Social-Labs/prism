@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="dark" data-glass="full" data-motion="full">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prism v3 · the story page · comp C, both by size</title>
+<meta name="description" content="T-083-b comp C: the reports open in place on the line under 1024; from 1024 the line at left and the chosen development's full set in a docked solid pane beside it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230B0A09'/%3E%3C/svg%3E">
+<script>
+/* Before first paint: the tier gate (DESIGN.md Material: memory only, never cores, never on an Apple device), then the
+   allowlisted address. Anything else in the address is ignored. */
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  var isApple = function (ua) { return /\b(iPhone|iPad|iPod|Macintosh)\b/.test(ua); };
+  var gate = function (o) { var mem = o.deviceMemory != null ? o.deviceMemory : (/Android/.test(o.ua) ? 4 : 8); return !isApple(o.ua) && (o.saveData === true || mem <= 4) ? 'lean' : 'full'; };
+  var ALLOW = { theme: ['dark', 'light'], glass: ['full', 'lean', 'solid'], motion: ['reduce'], story: ['long', 'short', 'one', 'quiet'], lang: ['all', 'en', 'hi'], strip: ['0'] };
+  var q = new URLSearchParams(location.search), Q = {};
+  Object.keys(ALLOW).forEach(function (k) { var v = q.get(k); if (ALLOW[k].indexOf(v) >= 0) Q[k] = v; });
+  ['at', 'read'].forEach(function (k) { var v = q.get(k); if (v && /^[0-9a-f-]{36}$/.test(v)) Q[k] = v; }); // a development's id, checked against the data in c.js
+  var stored = null; try { stored = localStorage.getItem('prism.glass'); } catch (e) { /* storage blocked: the gate decides */ }
+  var c = navigator.connection;
+  root.dataset.glass = Q.glass || (ALLOW.glass.indexOf(stored) >= 0 ? stored : gate({ ua: navigator.userAgent, deviceMemory: navigator.deviceMemory, saveData: !!(c && c.saveData) }));
+  root.dataset.theme = Q.theme || 'dark'; root.dataset.motion = Q.motion || 'full';
+  if (Q.strip === '0') root.classList.add('no-strip');
+  var fine = matchMedia('(hover: hover) and (pointer: fine)'), setFine = function () { root.classList.toggle('hover-fine', fine.matches); };
+  setFine(); fine.addEventListener('change', setFine);
+  window.PRISM_Q = Object.freeze(Q); window.prismIsApple = isApple;
+})();
+</script>
+<link rel="stylesheet" href="../../../directions/d/tokens.css">
+<link rel="stylesheet" href="../../../interaction/prototype.css">
+<link rel="stylesheet" href="c.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,400..500&amp;family=Anek+Latin:wght@400;500;600&amp;family=Anek+Devanagari:wght@400;500;600&amp;family=Anek+Kannada:wght@400;500;600&amp;family=Anek+Bangla:wght@400;500;600&amp;family=Anek+Gujarati:wght@400;500;600&amp;family=Anek+Gurmukhi:wght@400;500;600&amp;family=Anek+Malayalam:wght@400;500;600&amp;family=Anek+Odia:wght@400;500;600&amp;family=Anek+Tamil:wght@400;500;600&amp;family=Anek+Telugu:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Noto+Serif+Devanagari:wght@400;500&amp;family=Noto+Serif+Kannada:wght@400;500&amp;family=Noto+Serif+Bengali:wght@400;500&amp;family=Noto+Serif+Gujarati:wght@400;500&amp;family=Noto+Serif+Gurmukhi:wght@400;500&amp;family=Noto+Serif+Malayalam:wght@400;500&amp;family=Noto+Serif+Oriya:wght@400;500&amp;family=Noto+Serif+Tamil:wght@400;500&amp;family=Noto+Serif+Telugu:wght@400;500&amp;family=Noto+Nastaliq+Urdu:wght@400&amp;display=swap">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the story</a>
+
+<header class="c-strip" aria-label="Comp controls" lang="en" dir="ltr">
+  <details id="tc"><summary><svg class="i i--s" data-i="chevron" viewBox="0 0 24 24" aria-hidden="true"></svg><span>Comp C controls</span> <span class="c-sum" id="sum"></span></summary><div class="c-tcb">
+    <p class="c-idea">Comp C, both by size: under 1024 a development's reports open in place on the line; from 1024 the line sits at left and the chosen development's full set in a solid pane beside it. At rest the pane holds Latest. Every story, report, quote and time is from the public API, read 20 December 2026; the reader states below are comp controls, never data.</p>
+    <div class="c-ctrls">
+      <span><span class="c-ctrl-l" id="l-story">Story</span><span class="c-grp" role="group" aria-labelledby="l-story" data-k="story"><button class="c-chip press" type="button" data-v="long">Long, 878 developments</button><button class="c-chip press" type="button" data-v="short">Short, 2 (the median)</button><button class="c-chip press" type="button" data-v="one">One source</button><button class="c-chip press" type="button" data-v="quiet">Quiet</button><span class="c-seat"></span></span></span>
+      <span><span class="c-ctrl-l" id="l-theme">Theme</span><span class="c-grp" role="group" aria-labelledby="l-theme" data-k="theme"><button class="c-chip press" type="button" data-v="dark">Dark</button><button class="c-chip press" type="button" data-v="light">Light</button><span class="c-seat"></span></span></span>
+      <span><span class="c-ctrl-l" id="l-tier">Glass tier</span><span class="c-grp" role="group" aria-labelledby="l-tier" data-k="glass"><button class="c-chip press" type="button" data-v="full">Full</button><button class="c-chip press" type="button" data-v="lean">Lean</button><button class="c-chip press" type="button" data-v="solid">Solid</button><span class="c-seat"></span></span></span>
+      <span><span class="c-ctrl-l" id="l-lang">Pretend the reader reads</span><span class="c-grp" role="group" aria-labelledby="l-lang" data-k="lang"><button class="c-chip press" type="button" data-v="all">Every language</button><button class="c-chip press" type="button" data-v="en">English</button><button class="c-chip press" type="button" data-v="hi"><span lang="hi">हिन्दी</span>&nbsp;Hindi</button><span class="c-seat"></span></span></span>
+      <span><span class="c-ctrl-l" id="l-read">Pretend the reader</span><span class="c-grp" role="group" aria-labelledby="l-read" data-k="read" id="g-read"></span></span>
+      <span><span class="c-ctrl-l" id="l-at">Pretend the reader arrived at</span><span class="c-grp" role="group" aria-labelledby="l-at" data-k="at" id="g-at"></span></span>
+      <button class="c-sw" role="switch" type="button" aria-checked="false" data-k="motion"><span class="c-trk" aria-hidden="true"><span class="w on">On</span><span class="w off">Off</span><span class="c-seat"><b class="c-fill"></b></span></span><span class="c-st">Reduce motion</span></button>
+      <button class="c-sw" role="switch" type="button" aria-checked="false" data-k="fail"><span class="c-trk" aria-hidden="true"><span class="w on">On</span><span class="w off">Off</span><span class="c-seat"><b class="c-fill"></b></span></span><span class="c-st">Fail the next action</span></button>
+      <span class="c-readout" id="readout" aria-live="off"></span>
+    </div>
+  </div></details>
+</header>
+
+<header class="c-mast">
+  <a class="wm" href="../../../directions/d/today.html" aria-label="readPrism.news" lang="en" dir="ltr"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.18 L22 19.5 L2 19.5 Z" fill="currentColor"/><rect x="2" y="19.5" width="20" height="2.75" fill="url(#mk)"/><defs><linearGradient id="mk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ef4444"/><stop offset="0.333" stop-color="#f59e0b"/><stop offset="0.667" stop-color="#06b6d4"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs></svg><span class="wm-t" data-pre="read" data-post=".news" aria-hidden="true"><span data-name="Prism"></span></span></a>
+  <span class="c-slot c-slot-d"></span>
+  <span class="c-slot c-slot-b"></span>
+</header>
+
+<div class="c-band c-gl" id="band"></div>
+<nav class="c-dests c-grp" id="dests" aria-label="Primary">
+  <a class="c-dest press" href="../../../directions/d/today.html" data-d="today"><svg class="i" data-i="today" viewBox="0 0 24 24" aria-hidden="true"></svg><span>Today</span></a>
+  <a class="c-dest press" href="#main" data-d="stories" aria-current="page"><svg class="i" data-i="stories" viewBox="0 0 24 24" aria-hidden="true"></svg><span>Stories</span></a>
+  <a class="c-dest press" href="../../../directions/d/search.html" data-d="search"><svg class="i" data-i="search" viewBox="0 0 24 24" aria-hidden="true"></svg><span>Search</span></a>
+  <a class="c-dest press" href="../../../directions/d/you.html" data-d="following"><svg class="i" data-i="following" viewBox="0 0 24 24" aria-hidden="true"></svg><span>Following</span></a>
+  <a class="c-dest press" href="../../../directions/d/you.html" data-d="you"><svg class="i" data-i="you" viewBox="0 0 24 24" aria-hidden="true"></svg><span>You</span></a>
+  <span class="c-seat"><b class="c-fill"></b></span>
+</nav>
+<div class="c-bar" id="bar" data-lens="reader"><div class="c-track c-grp" role="radiogroup" aria-label="Lens">
+  <button class="c-lk" role="radio" type="button" data-l="reader" data-lens="reader" aria-checked="true" tabindex="0" lang="en" dir="ltr"><span>Reader</span></button>
+  <button class="c-lk" role="radio" type="button" data-l="cyber" data-lens="cyber" aria-checked="false" tabindex="-1" lang="en" dir="ltr"><svg class="c-pane" viewBox="0 0 22 22" aria-hidden="true"><rect class="pb" x="3.5" y="3.5" width="15" height="15" rx="1.5"/><rect class="ph" x="5" y="5" width="12" height="12" rx="0.5"/></svg><span>Cyber</span></button>
+  <button class="c-lk" role="radio" type="button" data-l="markets" data-lens="markets" aria-checked="false" tabindex="-1" lang="en" dir="ltr"><svg class="c-pane" viewBox="0 0 22 22" aria-hidden="true"><circle class="pb" cx="11" cy="11" r="9.5"/><circle class="ph" cx="11" cy="11" r="8"/></svg><span>Markets</span></button>
+  <span class="c-seat"><b class="c-fill"></b></span>
+</div></div>
+
+<div class="st-bar">
+  <a class="c-q press" href="../../../directions/d/today.html"><svg class="i i--flip" data-i="back" viewBox="0 0 24 24" aria-hidden="true"></svg><span>Back to Today</span></a>
+  <span class="st-bar-end"><span class="c-st" role="status" id="share-st"></span><button class="c-q press" type="button" id="share" aria-describedby="share-e"><svg class="i" data-i="share" viewBox="0 0 24 24" aria-hidden="true"></svg><span>Share</span></button></span>
+  <p class="c-err st-share-e" role="alert" id="share-e"></p>
+</div>
+
+<main id="main" class="st" tabindex="-1">
+  <header class="st-head" id="head"></header>
+  <div class="st-body">
+    <section class="ln-sec" aria-labelledby="h-line">
+      <div class="sh ln-sh"><h2 id="h-line" tabindex="-1">How it unfolded</h2><span class="sh-n" id="line-n"></span></div>
+      <div class="ln-tools" id="tools"></div>
+      <p class="ln-lens" id="lens-line" role="status"></p>
+      <p class="vh" id="line-note">Each development lists its reports in the order the outlets published them. A report's headline opens the publisher's site.</p>
+      <ol class="tl ln c-grp" id="line" aria-describedby="line-note"></ol>
+      <div class="ln-foot" id="line-foot"></div>
+      <p class="c-err" role="alert" id="line-e"></p>
+      <p class="vh" role="status" id="line-st"></p>
+    </section>
+    <aside class="st-pane" id="pane" aria-labelledby="pane-h" tabindex="-1"></aside>
+  </div>
+  <section class="st-more" aria-labelledby="h-more"></section>
+</main>
+
+<div class="c-toast c-gl c-surf" id="toastEl" role="status" aria-live="polite"></div>
+<p class="vh" id="said" role="status"></p>
+<dialog class="c-sheet" id="sheetEl" aria-labelledby="sheetT"></dialog>
+<dialog class="c-pop c-gl c-surf" id="popEl"></dialog>
+
+<script src="../data/stories.js"></script>
+<script src="../../../directions/shared/icons.js"></script>
+<script src="c.js"></script>
+</body>
+</html>
