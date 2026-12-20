@@ -28,9 +28,10 @@ ul{list-style:none;margin:0;padding:0}
 .links a span{display:block;color:var(--ink-2);font-size:.9375rem;line-height:1.5}
 .links li:first-child a{border-width:2px;border-color:var(--ink)}
 .cmp{display:grid;grid-template-columns:1fr;gap:1.5rem;justify-items:center}
-.cmp figure{margin:0;max-width:100%}
+.cmp{overflow-x:auto}
+.cmp figure{margin:0}
 .cmp figcaption{font-weight:600;margin-bottom:.5rem}
-.cmp iframe{display:block;width:390px;max-width:100%;height:844px;border:1px solid var(--rule);border-radius:8px;background:var(--ground)}
+.cmp iframe{display:block;width:390px;max-width:none;height:844px;border:1px solid var(--rule);border-radius:8px;background:var(--ground)}
 @media (min-width:880px){main{max-width:60rem}.cmp{grid-template-columns:repeat(2,390px);justify-content:center;align-items:start}}
 a:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 @media (hover:hover) and (pointer:fine){.links a:hover{background:var(--ground)}}
@@ -54,6 +55,8 @@ a:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 <li><a href="comps/a.html"><b>A — D as it is, with full feedback</b><span>Glass stays on the lens bar alone; every other control is solid ink and answers in one motion and tone vocabulary.</span></a></li>
 <li><a href="comps/b.html"><b>B — the lens bar's material, carried to the controls</b><span>Glass wherever a control floats over content, and the lens bar's drop travels to every chosen state.</span></a></li>
 </ul>
+
+<p><a href="prototype.html"><b>Reference prototype: every control, every state</b></a></p>
 
 <h2>C | D side by side</h2>
 <div class="cmp">

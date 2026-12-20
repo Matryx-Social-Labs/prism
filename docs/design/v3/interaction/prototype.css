@@ -1,0 +1,481 @@
+/* Prism v3 · direction D · the interaction prototype (T-082-i-2b). Every value of a state is a token from
+   ../directions/d/tokens.css, linked before this file; this sheet adds rules, never a token. Classes carry a c- prefix
+   so tokens.css's own component rules (.seat, .btn, .chip, .bar, .mast ...) never reach them.
+   Composition vars (not tokens): --sbg / --halo the solid colour of the surface a seat or ring sits on, --fc the busy
+   ring's colour, --p its progress, --band-h the band's measured height, --org a menu's origin. Hover and press:
+   `.is-hover` / `.is-pressed` / `.is-focus` are ?pin='s static forms of the same rule. */
+@property --p { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+:root { --bf: blur(var(--blur)) saturate(var(--glass-sat)) var(--glass-tone); --sbg: var(--ground); --halo: var(--ground); }
+
+/* Reduced motion, emulated by ?motion=reduce: the same overrides as tokens.css's prefers-reduced-motion block (decision
+   126), restated because a query parameter cannot set a media feature. Self-check (f) fails on any difference from tokens.css. */
+html[data-motion="reduce"] { --t-press: 0ms; --t-seat: 0ms; --t-magnify: 0ms; --t-hue: 0ms; --t-squash: 0ms; --t-scope: 0ms; --t-lread: 0ms; --t-ink: 0ms;
+  --t-diffuse: 0ms; --t-sheet: 0ms; --t-toast-in: 0ms; --t-toast-out: 0ms; --t-fade: 0ms; --t-step: 0ms; --t-busy: 0ms; --t-sheet-out: 0ms; --t-fade-out: 0ms;
+  --press-scale: 1; --sheet-shift: 0px; --toast-shift: 0px; --seat-squash: 1; --knob-squash: 1; --pane-press: 1; --anchor-from: 1; --seat-from: 1; --anchor-shift: 0px; }
+
+/* Nastaliq: one weight, tall leading (d.html); a chip's Urdu sits low enough that a keheh's ascender ("کھیل") clears
+   the capsule's top edge (decision 123: 0.9em over none, measured at 1024, light, DPR 2; 0.8em still touches) */
+*:lang(ur) { font-weight: 400 !important; }
+*:lang(ur):not(.c-ed, .c-ht, .c-h) { line-height: 1.9 !important; }
+:lang(ur) .c-chip { padding-block: 0.9em 0; }
+
+/* ---------- Ground ---------- */
+html { scroll-padding-block-end: calc(var(--band-h, 0px) + var(--s-7)); }
+body { min-height: 100dvh; line-height: 1.65; }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+:is(button, a, input, select, [role="radio"], [role="tab"]) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+[hidden] { display: none !important; }
+/* focus: 2 px ink ring, 2 px off, a 1 px halo in the solid colour of the surface under it; instant */
+:focus-visible, .is-focus { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-ring);
+  box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--halo); }
+:is(.c-btn, .c-chip, .c-lk, .c-dest, .c-q, .c-sw, .c-opt, .c-tab):is(:focus-visible, .is-focus) { border-radius: var(--r-control); }
+.c-q.ic:is(:focus-visible, .is-focus) { border-radius: 50%; }
+.skip { z-index: 40; }
+[aria-busy="true"] { cursor: progress; }
+.c-ed { font: var(--w-text) var(--fs-6)/1.2 var(--f-record); text-wrap: balance; overflow-wrap: anywhere; } /* a long word wraps rather than widen its block (1.4.12 at 200%) */
+:lang(hi) .c-ed, :lang(kn) .c-ed { line-height: var(--lh-head-in); } :lang(ur) .c-ed { line-height: var(--lh-head-ur); }
+
+/* ---------- The seat: the lens drop at control scale, no hue. Chosen, current, on, busy and done live in it; once it
+   marks a state it is never below opacity 1: it appears in place (scale only) and travels by transform ---------- */
+.c-grp { position: relative; isolation: isolate; }
+.c-seat { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: var(--r-seat); pointer-events: none; z-index: -1;
+  opacity: 0; scale: var(--seat-from); --seat-h: var(--ink); --seat-r: var(--ink);
+  background: radial-gradient(46% 70% at 80% 92%, color-mix(in oklab, var(--seat-r) 12%, transparent), transparent 72%), color-mix(in oklab, var(--ink) var(--flood-hover), transparent);
+  box-shadow: inset 5px 6px 9px -5px var(--seat-shade), inset -3px -4px 5px -3px color-mix(in oklab, var(--seat-r) 35%, transparent), 0 0 0 0.6px var(--seat-contact);
+  transition: transform var(--t-seat) var(--ease-seat), scale var(--t-magnify) var(--ease-magnify), --seat-h var(--t-hue) var(--ease-hue), --seat-r var(--t-hue) var(--ease-hue); }
+.c-seat.on { opacity: 1; scale: 1; }
+.c-seat.now { transition: none !important; }
+/* the rim: every stop an OPAQUE mix of the seat's colour and the surface's own solid colour (--sbg), never transparent;
+   dim along the lit top left, hottest at the lower-right cap. min() keeps a stop valid when --rim-lo is 100% */
+.c-seat::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: var(--seat-rim-c);
+  background: conic-gradient(from 0deg, color-mix(in oklab, var(--seat-h) min(100%, calc(var(--rim-lo) + 5%)), var(--sbg)) 0deg, color-mix(in oklab, var(--seat-h) 80%, var(--sbg)) 70deg,
+    var(--seat-r) 118deg, color-mix(in oklab, var(--seat-h) 88%, var(--sbg)) 160deg, color-mix(in oklab, var(--seat-h) var(--rim-lo), var(--sbg)) 250deg,
+    color-mix(in oklab, var(--seat-h) min(100%, calc(var(--rim-lo) + 5%)), var(--sbg)) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.c-seat::before { content: ""; position: absolute; left: 13px; top: 6px; width: 6px; height: 2px; border-radius: 50%; rotate: -16deg; opacity: 0.6;
+  background: radial-gradient(closest-side, var(--seat-spec), rgb(255 255 255 / 0.4) 45%, transparent); }
+/* busy: a ring runs once just inside the full rim toward --busy-reach; done closes it, then it rests; a failure drains it */
+.c-fill { position: absolute; inset: var(--seat-rim-c); border-radius: inherit; padding: var(--seat-rim-c); opacity: 0;
+  background: conic-gradient(var(--fc, var(--ink)) var(--p), transparent 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  transition: opacity var(--t-fade) var(--ease-out), --p 0s linear var(--t-fade); }
+.c-seat[data-busy] .c-fill { opacity: 1; --p: var(--busy-reach); transition: opacity 0s, --p var(--t-busy) var(--ease-out); }
+.c-seat[data-done] .c-fill { opacity: 1; --p: 100%; transition: opacity 0s, --p var(--t-fade) var(--ease-out); }
+/* pressed on the chosen item: the seat squashes against its ground and springs back on release */
+.c-grp:has(> :is([aria-current="page"], [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]):is([data-pressed], .is-pressed)) > .c-seat {
+  scale: var(--seat-squash); transition-duration: var(--t-seat), var(--t-squash), var(--t-hue), var(--t-hue); }
+/* ?pin= draws a JS-driven state statically: nothing in the pinned group moves */
+.is-pinned, .is-pinned *, .is-pinned *::before, .is-pinned *::after { transition: none !important; animation: none !important; }
+
+/* ---------- Press and hover, the shared answer of every pressable thing. Hover is gated: html.hover-fine mirrors
+   @media (hover: hover) and (pointer: fine), so a tap never leaves a hover behind and ?pin= shares the rule ---------- */
+.press { transition: scale var(--t-press) var(--ease-out), background-color var(--t-fade) var(--ease-out), color var(--t-fade) var(--ease-out); }
+.press:is(:active, [data-pressed], .is-pressed):not([aria-disabled="true"]) { scale: var(--press-scale); transition-duration: var(--t-squash); }
+[aria-disabled="true"] { cursor: default; }
+:is(.c-lk[aria-checked="true"], .c-dest[aria-current], .c-chip[aria-pressed="true"], .c-opt[aria-current], .c-opt[aria-checked="true"], .c-tab[aria-selected="true"]) { cursor: default; }
+
+/* ---------- Buttons: main (ink), outlined, quiet, icon ---------- */
+.c-btn { position: relative; isolation: isolate; display: inline-grid; grid-auto-flow: column; align-items: center; justify-content: center; gap: var(--s-2);
+  min-height: var(--target); max-width: 100%; padding: var(--s-2) var(--s-5); border-radius: var(--r-control); font-weight: var(--w-strong); font-size: var(--fs-2); line-height: 1.3; }
+.c-btn.main { background: var(--ink); color: var(--ground); }
+.c-btn.out { box-shadow: inset 0 0 0 var(--outline) var(--ink); color: var(--ink); }
+.c-btn .c-seat { inset: 0; width: auto; height: auto; border-radius: inherit; }
+.c-btn.main .c-seat { background: none; box-shadow: none; --fc: var(--ground); opacity: 1; scale: 1; }
+.c-btn.main .c-seat::after, .c-btn.main .c-seat::before { display: none; }
+.c-btn.main .c-fill { inset: 3px; }
+/* outlined: on / done = the outline BECOMES the lit rim; the body stays clear */
+.c-btn.out .c-seat { background: none; box-shadow: none; }
+.c-btn.out .c-seat::before { display: none; }
+.c-btn.out:has(> .c-seat.on) { box-shadow: none; }
+/* the words share one cell, so the box never changes size between states */
+.c-lbl { display: grid; } .c-lbl > * { grid-area: 1 / 1; min-width: 0; overflow-wrap: anywhere; visibility: hidden; display: inline-flex; align-items: center; gap: var(--s-2); justify-content: center; }
+.c-lbl > .cur { visibility: visible; }
+.c-q { position: relative; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--target); min-width: var(--target); padding: 0 var(--s-3);
+  border-radius: var(--r-control); color: var(--ink); font-size: var(--fs-2); font-weight: var(--w-mid); line-height: 1.3; }
+.c-q.ic { width: var(--target); padding: 0; justify-content: center; border-radius: 50%; } /* icon button: a 44 px target, its flood a disc */
+.c-q.t { padding: 0 var(--s-2); text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); }
+.c-q[aria-expanded="true"] { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); } /* the opener while its panel is open */
+/* hover: one flood; Following is excluded, its body stays clear in every state (decision 116) */
+:is(.c-btn.out:not([data-st="on"], [data-st="busyOff"], [aria-disabled="true"]:not([aria-busy])), .c-q:not([aria-expanded="true"]), .c-chip:not([aria-pressed="true"]), .c-dest:not([aria-current]), .c-opt:not([aria-checked="true"], [aria-current]), .c-tab:not([aria-selected="true"])):is(.hover-fine :hover, .is-hover) {
+  background-color: color-mix(in oklab, var(--ink) var(--flood-hover), transparent); }
+.c-btn.main:not([aria-disabled="true"]):is(.hover-fine :hover, .is-hover) { background-color: color-mix(in oklab, var(--ink) var(--main-hover), var(--ground)); }
+.c-q.t:is(.hover-fine :hover, .is-hover) { text-decoration-color: currentColor; }
+.c-chip:is(.hover-fine :hover, .is-hover) { color: var(--ink); }
+.c-dest:is(.hover-fine :hover, .is-hover) { color: var(--on-glass); }
+/* hover on Following: the rim's weakest arc to full strength (the unmixed rim colour) */
+.c-btn.out[data-st="on"]:is(.hover-fine :hover, .is-hover) > .c-seat { --rim-lo: var(--rim-hover); }
+/* press: a tone a step past the hover, painted on pointer-down (hover and press are two tones) */
+:is(.c-btn.out:not([data-st="on"], [data-st="busyOff"]), .c-q):not([aria-disabled="true"]:not([aria-busy])):is(:active, [data-pressed], .is-pressed) { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
+.c-btn.main:is(:active, [data-pressed], .is-pressed):not([aria-disabled="true"]) { background-color: color-mix(in oklab, var(--ink) var(--main-press), var(--ground)); }
+
+/* ---------- Glass. The STATIC form is the default and is opaque: glass-solid, hairline rim, inset top light, the
+   sheen, the drop. Live glass is added per tier and scene (advisor §2); the loser is static from its first frame ---------- */
+.c-gl { background: linear-gradient(180deg, var(--glass-sheen), transparent 50%), var(--glass-solid); border: var(--hairline) solid var(--glass-rim);
+  box-shadow: inset 0 1px 0 var(--glass-top), var(--drop); color: var(--on-glass); --sbg: var(--glass-solid); --halo: var(--glass-solid); }
+.c-surf { --gfill: var(--surface-glass); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html:is([data-glass="full"], [data-glass="lean"]):not(.held, .cap-band) .c-band,
+  html[data-glass="full"]:not(.modal-open, .pop-open, .cap-toast) .c-toast:not(:empty),
+  html[data-glass="full"]:not(.modal-open, .cap-pop) dialog.c-pop[open] {
+    background: linear-gradient(180deg, var(--glass-sheen), transparent 50%), var(--gfill, var(--glass)); -webkit-backdrop-filter: var(--bf); backdrop-filter: var(--bf); }
+  /* the lip: the modal, so live in full and lean; graded to the opaque body (decision 125) */
+  html:is([data-glass="full"], [data-glass="lean"]):not(.cap-lip) .c-lip {
+    background: linear-gradient(180deg, var(--lip-top), var(--surface-glass) var(--lip-stop), var(--raised-2)); -webkit-backdrop-filter: var(--bf); backdrop-filter: var(--bf); }
+  @media (min-width: 1024px) {
+    html:is([data-glass="full"], [data-glass="lean"]):not(.held, .cap-mast) .c-mast { background: linear-gradient(180deg, var(--glass-sheen), transparent 50%), var(--glass); -webkit-backdrop-filter: var(--bf); backdrop-filter: var(--bf); }
+  }
+}
+/* reader settings sit above every tier: 0 layers */
+@media (prefers-reduced-transparency: reduce) {
+  .c-gl { background: linear-gradient(180deg, var(--glass-sheen), transparent 50%), var(--glass-solid) !important; }
+  .c-lip { background: var(--raised-2) !important; } .c-mast { background: var(--ground) !important; }
+  :is(.c-gl, .c-lip, .c-mast) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+@media (prefers-contrast: more) {
+  :is(.c-gl, .c-lip, .c-shb) { background: var(--ground) !important; border: var(--hairline) solid var(--ink) !important; }
+  .c-mast { background: var(--ground) !important; border-bottom-color: var(--ink) !important; }
+  :is(.c-gl, .c-lip, .c-mast) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+/* ?under=black|white: a pure block behind every glass surface, for the worst-case measurements (content hidden under it) */
+.c-under { display: none; position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+html[data-under="black"] .c-under { display: block; background: #000; } html[data-under="white"] .c-under { display: block; background: #FFF; }
+
+/* ---------- The strip: the prototype's own controls (English) ---------- */
+/* one disclosure at the top, closed under 1024: the wordmark and the reading come first; its summary is the self-checks' one line */
+.c-strip { position: relative; z-index: 5; background: var(--ground); border-bottom: var(--hairline) solid var(--hair); padding: 0 var(--gutter); line-height: 1.5; }
+.c-strip summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); min-height: var(--target); cursor: pointer; list-style: none; font-size: var(--fs-2); font-weight: var(--w-mid); }
+.c-strip summary::-webkit-details-marker { display: none; }
+.c-strip summary .i { transition: rotate var(--t-fade) var(--ease-out); } .c-strip details[open] summary .i { rotate: 180deg; }
+.c-strip summary:is(.hover-fine :hover) > span:first-of-type { text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); }
+.c-sum { color: var(--ink-2); font-weight: var(--w-text); } .c-sum[data-ok="false"] { color: var(--ink); font-weight: var(--w-strong); }
+.c-tcb { display: grid; gap: var(--s-3); padding-bottom: var(--s-5); }
+.c-idea { color: var(--ink-2); font-size: var(--fs-2); max-width: 74ch; text-wrap: pretty; }
+.c-ctrls { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); align-items: center; }
+.c-ctrls .c-grp { display: inline-flex; flex-wrap: wrap; gap: var(--s-1); }
+.c-ctrl-l { font-size: var(--fs-1); color: var(--ink-2); margin-inline-end: var(--s-1); }
+.c-readout { font-size: var(--fs-2); color: var(--ink-2); }
+.c-readout b { color: var(--ink); font-weight: var(--w-strong); }
+
+/* ---------- Masthead: under 1024 the ground, not sticky (nothing passes behind it); from 1024 a sticky glass plate
+   whose stuck strip is 64 px, holding the five and the lens bar docked as a well (decision 118) ---------- */
+.c-mast { position: relative; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4); min-height: var(--mast-h-m);
+  padding-inline: var(--gutter) calc(var(--gutter) - var(--s-2)); border-bottom: var(--hairline) solid var(--hair); }
+.c-mast .wm { margin-inline-end: auto; }
+.c-slot:empty { display: none; }
+
+/* ---------- Destinations: current = the ink seat, no hue ---------- */
+.c-dests { display: flex; gap: var(--s-1); } .c-dest[hidden] { display: none; }
+.c-dest { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; min-width: var(--target);
+  flex: 1; padding: var(--s-1); border-radius: var(--r-seat); color: var(--on-glass-2); font-size: var(--fs-1); line-height: 1.3; white-space: nowrap; }
+.c-dest[aria-current="page"] { color: var(--on-glass); font-weight: var(--w-strong); }
+/* Following's count: a number in the text voice beside the word, never mono, never capped; on Menu when Following is behind it */
+.c-dw { display: inline-flex; align-items: baseline; gap: var(--s-1); } .c-n { font-weight: var(--w-strong); color: var(--ink); } .c-gl .c-n, .c-mast .c-n { color: var(--on-glass); } .c-n:empty { display: none; }
+.c-dest:is(:active, [data-pressed], .is-pressed):not([aria-current]) { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); color: var(--on-glass); }
+
+/* ---------- The lens bar; the drop is the seat in the lens's hue ---------- */
+.c-bar { border-radius: var(--r-bar); }
+.c-track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(var(--lk-w), 1fr); border-radius: var(--r-seat); }
+.c-lk { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--lk-gap); min-height: var(--lk-h); padding-inline: 11px var(--s-3);
+  border-radius: var(--r-seat); color: var(--on-glass-2); white-space: nowrap; font: var(--w-text) var(--fs-2)/1 var(--f-text);
+  transition: color var(--t-fade) var(--ease-out), background-color var(--t-fade) var(--ease-out); }
+.c-lk[aria-checked="true"] { color: var(--lo); font-weight: var(--w-strong); transition: color var(--t-hue) var(--ease-hue) calc(var(--t-seat) * var(--seat-lag)); }
+.c-lk:not([aria-checked="true"]):is(.hover-fine :hover, .is-hover) { color: var(--on-glass); background-color: color-mix(in oklab, var(--ink) var(--flood-hover), transparent); }
+.c-lk:is(.hover-fine :hover, .is-hover) .c-pane .pb { fill-opacity: calc(var(--pane-a) + var(--pane-hover-rise)); }
+.c-lk:is(:active, [data-pressed], .is-pressed):not([aria-checked="true"]) { color: var(--on-glass); background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); transition-duration: 0ms; }
+.c-lk:is(:active, [data-pressed], .is-pressed):not([aria-checked="true"]) .c-pane { scale: var(--pane-press); }
+.c-pane { width: var(--pane); height: var(--pane); overflow: visible; transition: scale var(--t-squash) var(--ease-out); }
+.c-pane .pb { fill: var(--lh); fill-opacity: var(--pane-a); stroke: var(--lr); stroke-width: 1; stroke-opacity: var(--pane-rim-a); transition: fill-opacity var(--t-fade) var(--ease-out); }
+.c-pane .ph { fill: none; stroke: var(--clear-fill); stroke-opacity: calc(var(--hi-a) * 0.35); stroke-width: 1; }
+.c-lk[aria-checked="true"] .c-pane { scale: var(--pane-mag); transition: scale var(--t-magnify) var(--ease-magnify) calc(var(--t-seat) * var(--seat-lag)); }
+.c-lk[aria-checked="true"] .c-pane .pb { fill-opacity: calc(var(--pane-a) + var(--pane-rise)); stroke-opacity: 1; }
+/* the drop: its paint is tokens.css's "SEAM (chosen state)", one recipe (decision 128: dev's --seat-base, the 2 px 22% hue
+   glow; no stop mixed with transparent). Here only the busy ring's colour */
+.c-bar .c-seat { --fc: var(--seat-r); }
+.c-bar .c-lk:is(:focus-visible, .is-focus) { outline-offset: -6px; border-radius: 18px; box-shadow: inset 0 0 0 3px var(--halo); }
+
+/* ---------- The band (<1024): ONE glass plate, lens bar row + five destinations row, hairline between ---------- */
+.c-band { position: fixed; z-index: 6; inset-inline: 12px; bottom: max(12px, env(safe-area-inset-bottom)); margin-inline: auto; max-width: 30rem;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-1); padding: var(--bar-pad); border-radius: var(--r-bar); } /* the column never grows past the band: a lens track that does not fit overflows, and fitBar() turns it compact */
+.c-band .c-dest:is(:focus-visible, .is-focus) { outline-offset: calc(-1 * var(--ring)); box-shadow: inset 0 0 0 var(--ring-halo) var(--halo); }
+.c-band .c-dests { border-top: var(--hairline) solid var(--glass-rim); padding-top: var(--s-1); }
+@media (max-height: 479.98px) { .c-band { position: static; margin: var(--s-3) var(--gutter) 0; } } /* under 480 px high nothing pins (DESIGN.md Material); drawn static (html.cap-band) */
+
+/* ---------- The specimen page: one element of states.md per block ---------- */
+main { padding: var(--s-6) var(--gutter) calc(var(--band-h, 0px) + var(--s-9)); display: grid; gap: var(--s-7);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); align-items: start; }
+.c-el { display: grid; gap: var(--s-3); padding-top: var(--s-4); border-top: var(--hairline) solid var(--hair); min-width: 0; }
+.c-el.wide { grid-column: 1 / -1; }
+.c-el > h2 { font: var(--w-strong) var(--fs-3)/1.3 var(--f-text); }
+.c-pins { display: flex; flex-wrap: wrap; gap: 0 var(--s-3); font-size: var(--fs-1); color: var(--ink-2); }
+.c-pins a { display: inline-flex; align-items: center; min-height: 24px; min-width: 24px; text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); }
+.c-pins a:is(.hover-fine :hover) { text-decoration-color: currentColor; }
+.c-pins a[aria-current] { color: var(--ink); font-weight: var(--w-strong); }
+.c-note { color: var(--ink-2); font-size: var(--fs-1); max-width: 60ch; }
+.c-err { color: var(--ink); font-size: var(--fs-2); display: flex; gap: var(--s-2); align-items: center; }
+.c-err:empty, .c-st:empty { display: none; }
+.c-st { font-size: var(--fs-1); color: var(--ink-2); }
+.c-print { animation: c-print var(--t-fade) var(--ease-out); }
+@keyframes c-print { from { opacity: 0; } }
+.c-scope { min-height: 1.5rem; color: var(--ink-2); font-size: var(--fs-2); transition: opacity var(--t-scope) var(--ease-out); }
+.c-scope.swap { opacity: 0; transition-duration: 0ms; }
+.c-scope b { color: var(--lh); font-weight: var(--w-strong); }
+.c-scope .c-pane { width: var(--pane-s); height: var(--pane-s); vertical-align: -2px; margin-inline-end: var(--s-2); }
+
+/* chips: solid on ground. Rest = a 1.5 px ink-3 edge (decision 122); chosen = the lit seat, weight 600, edge off.
+   Press = tone only, no scale, the text set to ink explicitly (decision 117) */
+.c-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.c-chip { position: relative; display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--target); padding: var(--s-1) var(--s-4); border-radius: var(--r-control);
+  box-shadow: inset 0 0 0 var(--outline) var(--ink-3); color: var(--ink-2); font-size: var(--fs-2); line-height: 1.3; }
+.c-chip[aria-pressed="true"] { color: var(--ink); font-weight: var(--w-strong); box-shadow: none; }
+.c-chip.more { color: var(--ink); }
+.c-chip.press:is(:active, [data-pressed], .is-pressed):not([aria-disabled="true"]) { scale: 1; color: var(--ink); background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
+
+/* tabs (new in D): text, one seat travels, weight 600; hover and press tones as a chip, no edge */
+.c-tabs { display: flex; flex-wrap: wrap; gap: var(--s-1); }
+.c-tab { position: relative; display: inline-flex; align-items: center; min-height: var(--target); padding: var(--s-1) var(--s-4); border-radius: var(--r-control);
+  color: var(--ink-2); font-size: var(--fs-2); line-height: 1.3; }
+.c-tab[aria-selected="true"] { color: var(--ink); font-weight: var(--w-strong); }
+.c-tab:not([aria-selected="true"]):is(:active, [data-pressed], .is-pressed) { color: var(--ink); background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
+.c-tabpanel { display: grid; gap: var(--s-1); }
+
+/* story rows: no surface. Hover = headline underline; press = --flood-row, instant; focus rings the row */
+.c-rows { display: grid; }
+.c-row { position: relative; display: grid; gap: var(--s-1); padding: var(--s-4) var(--s-2); margin-inline: calc(-1 * var(--s-2)); border-top: var(--hairline) solid var(--hair); border-radius: var(--r-record); }
+.c-row:has(.c-open:is(:active, [data-pressed], .is-pressed)) { background: color-mix(in oklab, var(--ink) var(--flood-row), transparent); }
+.c-row:has(.c-open:is(:focus-visible, .is-focus)) { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset);
+  box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); z-index: 1; }
+.c-row h3 { font: var(--w-text) var(--fs-4)/1.3 var(--f-record); text-wrap: pretty; }
+.c-row .c-ht:is(:lang(hi), :lang(mr), :lang(kn)) { line-height: var(--lh-row-in); } .c-row .c-ht:lang(ur) { line-height: var(--lh-head-ur); }
+.c-open { text-align: start; display: block; width: 100%; font: inherit; line-height: inherit; }
+.c-open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.c-open:is(:focus-visible, .is-focus) { outline: none; box-shadow: none; }
+.c-open:is(.hover-fine :hover, .is-hover) .c-ht { text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); }
+.c-row.is-read .c-ht { color: var(--ink-2); }
+.c-who { color: var(--ink-3); font-size: var(--fs-1); }
+.c-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-3); color: var(--ink-2); font-size: var(--fs-1); min-height: var(--target); }
+.c-meta :is(button, .c-btn) { position: relative; z-index: 1; }
+.c-meta .c-q.t { padding: 0; color: var(--ink-2); }
+.c-readmark { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--ink); }
+
+/* fields: solid raised, 1 px ink-3 edge, opaque even inside a glass surface */
+.c-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); max-width: 30rem; }
+.c-form .c-btn { justify-self: start; }
+.c-lab { display: grid; gap: var(--s-1); font-size: var(--fs-2); font-weight: var(--w-mid); }
+.c-fld { position: relative; isolation: isolate; display: flex; align-items: center; gap: var(--s-2); min-height: 48px; padding-inline: var(--s-4) var(--s-2);
+  border-radius: var(--r-field); background: var(--raised); box-shadow: inset 0 0 0 var(--hairline) var(--ink-3); transition: box-shadow var(--t-fade) var(--ease-out); --sbg: var(--raised); }
+.c-fld:not(:focus-within):is(.hover-fine :hover, .is-hover) { box-shadow: inset 0 0 0 var(--outline) var(--ink-2); }
+.c-fld :is(input, select):focus-visible { outline: none; box-shadow: none; }
+.c-fld:is(:has(:is(input, select):focus-visible), .is-focus) { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); border-radius: var(--r-field);
+  box-shadow: inset 0 0 0 var(--hairline) var(--ink-3), 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--halo); } /* the ring, as every control; the 2 px ink edge is chosen/current only (DESIGN.md Lines) */
+.c-fld input { flex: 1; width: 0; min-width: 0; min-height: var(--target); border: 0; background: none; outline: none; font-size: var(--fs-3); appearance: none; -webkit-appearance: none; }
+[dir="rtl"] .c-fld input[type="email"] { text-align: end; }
+.c-fld input::placeholder { color: var(--ink-3); }
+.c-fld input::-webkit-search-cancel-button { display: none; }
+.c-fld .c-seat { inset: 0; width: auto; height: auto; border-radius: inherit; background: none; box-shadow: none; opacity: 1; scale: 1; }
+.c-fld .c-seat::after, .c-fld .c-seat::before { display: none; }
+.c-help { font-size: var(--fs-1); color: var(--ink-2); min-height: 1.45em; }
+
+/* switch: the knob IS the seat; the track prints On / Off, so state is read without colour. In rem, so 200% text fits */
+.c-swrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-1) var(--s-4); align-items: center; padding: var(--s-3) 0; border-top: var(--hairline) solid var(--hair); }
+.c-sw { position: relative; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--target); }
+.c-trk { position: relative; isolation: isolate; display: block; width: 4rem; height: 2rem; border-radius: 1rem; box-shadow: inset 0 0 0 var(--outline) var(--ink-3);
+  transition: box-shadow var(--t-fade) var(--ease-out), background-color var(--t-fade) var(--ease-out); }
+.c-sw:is([aria-checked="true"], .on) .c-trk { background: color-mix(in oklab, var(--ink) var(--flood-hover), transparent); box-shadow: inset 0 0 0 var(--rule) var(--ink); }
+.c-sw:is(.hover-fine :hover, .is-hover) .c-trk { box-shadow: inset 0 0 0 var(--outline) var(--ink); }
+.c-sw:is([aria-checked="true"], .on):is(.hover-fine :hover, .is-hover) .c-trk { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); box-shadow: inset 0 0 0 var(--rule) var(--ink); }
+.c-trk .w { position: absolute; top: 50%; translate: 0 -50%; font: var(--w-strong) var(--fs-1)/1 var(--f-text); color: var(--ink); }
+.c-trk .w.on { inset-inline-start: 0.625rem; } .c-trk .w.off { inset-inline-end: 0.625rem; color: var(--ink-2); }
+.c-sw:is([aria-checked="true"], .on) .w.off, .c-sw:not([aria-checked="true"], .on) .w.on { visibility: hidden; }
+.c-trk .c-seat { top: 0.25rem; left: 0.25rem; width: 1.5rem; height: 1.5rem; border-radius: 0.75rem; opacity: 1; scale: 1; z-index: 0;
+  transition: translate var(--t-seat) var(--ease-seat), scale var(--t-squash) var(--ease-out); }
+.c-trk .c-seat::before { left: 5px; top: 5px; width: 5px; }
+.c-sw:is([aria-checked="true"], .on) .c-trk .c-seat { translate: 2rem 0; }
+.c-trk .c-seat:dir(rtl) { left: auto; right: 0.25rem; } .c-sw:is([aria-checked="true"], .on) .c-trk .c-seat:dir(rtl) { translate: -2rem 0; }
+.c-sw:is(:active, [data-pressed], .is-pressed) .c-trk .c-seat { scale: var(--knob-squash); }
+
+/* ---------- Sheet (<1024) and dialog (>=1024): a glass LIP (grabber, title, close) over an opaque body. The dialog
+   element has no fill, so the lip samples the scrim and the page; it slides (a transform: safe on an ancestor) ---------- */
+dialog { color: var(--ink); background: none; border: 0; padding: 0; }
+dialog.c-sheet { position: fixed; inset: auto 0 0; margin: 0 auto; width: min(100%, var(--sheet-w)); max-width: 100%; max-height: var(--sheet-max-h); overflow: visible;
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--drop); translate: 0 var(--sheet-shift); transition: translate var(--t-sheet-out) var(--ease-out); }
+dialog.c-sheet[open] { display: flex; flex-direction: column; }
+dialog.c-sheet.in { translate: 0 0; transition: translate var(--t-sheet) var(--ease-drawer); }
+dialog.c-sheet::backdrop { background: var(--scrim); opacity: 0; transition: opacity var(--t-sheet-out) var(--ease-out); }
+dialog.c-sheet.in::backdrop { opacity: 1; transition: opacity var(--t-sheet) var(--ease-drawer); }
+.c-lip { position: relative; flex: none; min-height: var(--lip-h); display: flex; align-items: center; gap: var(--s-2); padding-block: var(--s-2) 0; padding-inline: var(--s-5) var(--s-2);
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0; border: var(--hairline) solid var(--glass-rim); border-bottom: 0; box-shadow: inset 0 1px 0 var(--glass-top);
+  background: var(--raised-2); color: var(--on-glass); --sbg: var(--glass-solid); --halo: var(--glass-solid); }
+.c-lip::before { content: ""; position: absolute; top: 7px; left: 50%; width: 36px; height: 4px; border-radius: 2px; translate: -50% 0; background: var(--ink-3); } /* the grabber */
+.c-lip h2, .c-shh h2 { font: var(--w-strong) var(--fs-3)/1.3 var(--f-text); flex: 1; min-width: 0; overflow-wrap: anywhere; text-wrap: balance; } /* the title wraps, never ellipsizes: the story's name is what the panel is about */
+.c-shb { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--raised-2); border-inline: var(--hairline) solid var(--glass-rim);
+  padding: var(--s-2) var(--s-5) calc(var(--s-6) + env(safe-area-inset-bottom)); display: grid; align-content: start; gap: var(--s-2); --sbg: var(--raised-2); --halo: var(--raised-2); }
+.c-shb .c-sub { margin-bottom: var(--s-2); color: var(--ink-2); font-size: var(--fs-1); }
+@media (min-width: 1024px) {
+  dialog.c-sheet { inset: 0; margin: auto; height: fit-content; max-height: min(var(--sheet-max-h-cap), var(--sheet-max-h-centred)); border-radius: var(--r-sheet); translate: none; transition: none; box-shadow: none; }
+  .c-lip { z-index: 1; padding-top: 0; } .c-lip::before { display: none; }
+  .c-shb { box-shadow: var(--drop); border-bottom: var(--hairline) solid var(--glass-rim); border-radius: 0 0 var(--r-sheet) var(--r-sheet); } /* the drop fades with the body */
+  dialog.c-sheet.in { transition: none; }
+  dialog.c-sheet::backdrop { transition-duration: var(--t-fade-out); } dialog.c-sheet.in::backdrop { transition-duration: var(--t-fade); }
+  /* the dialog fades, no slide; lip and body fade as two siblings, never through a parent (a parent's opacity would cut the lip's blur) */
+  dialog.c-sheet :is(.c-lip, .c-shb) { opacity: 0; transition: opacity var(--t-fade-out) var(--ease-out); }
+  dialog.c-sheet.in :is(.c-lip, .c-shb) { opacity: 1; transition-duration: var(--t-fade); }
+}
+/* the anchored panel (>=600: Menu, "{n} more", Follow's panel): glass whole, non-modal, opens from its trigger; it fades itself */
+dialog.c-pop { position: absolute; z-index: 8; inset: auto; margin: 0; width: min(var(--sheet-anchor-w), calc(100vw - 24px)); max-height: 320px; overflow: auto; overscroll-behavior: contain;
+  border-radius: var(--r-sheet); padding: var(--s-2); opacity: 0; scale: var(--anchor-from); translate: 0 calc(-1 * var(--anchor-shift)); transform-origin: var(--org, left top);
+  transition: opacity var(--t-fade-out) var(--ease-out), scale var(--t-fade-out) var(--ease-out), translate var(--t-fade-out) var(--ease-out); }
+dialog.c-pop.in { opacity: 1; scale: 1; translate: 0 0; transition-duration: var(--t-fade); }
+dialog.c-pop.now { transition: none; } /* opened by keyboard: instant */
+.c-shh { display: flex; align-items: center; gap: var(--s-2); padding-inline: var(--s-3) 0; min-height: 48px; }
+.c-pop .c-sub { color: var(--on-glass-2); }
+/* menu / choice rows: hover flood, press --flood-press (decision 127), chosen = the seat travels + weight + check */
+.c-opts { display: grid; gap: var(--s-1); }
+.c-opt { position: relative; display: flex; align-items: center; gap: var(--s-3); min-height: 48px; padding: var(--s-1) var(--s-4); border-radius: var(--r-seat); text-align: start; font-size: var(--fs-3); }
+.c-pop .c-opt { min-height: var(--target); color: var(--on-glass); }
+.c-opt:is([aria-checked="true"], [aria-current="page"]) { font-weight: var(--w-strong); }
+.c-opt .ck { margin-inline-start: auto; visibility: hidden; } .c-opt:is([aria-checked="true"], [aria-current="page"]) .ck { visibility: visible; }
+.c-opt:is(:active, [data-pressed], .is-pressed):not([aria-checked="true"], [aria-current]) { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
+.c-rep { display: grid; gap: 2px; padding: var(--s-3) 0; border-top: var(--hairline) solid var(--hair); }
+.c-rep .o { display: flex; flex-wrap: wrap; gap: 0 var(--s-2); align-items: baseline; font-size: var(--fs-2); font-weight: var(--w-mid); }
+.c-rep .o .mono { margin-inline-start: auto; color: var(--ink-2); }
+.c-rep .c-h { font: var(--w-text) var(--fs-3)/1.45 var(--f-record); }
+.c-rep .c-h:lang(ur) { line-height: var(--lh-quote-ur); } .c-rep .c-h:is(:lang(hi), :lang(mr), :lang(kn)) { line-height: var(--lh-row-in); }
+.c-fp { display: grid; gap: var(--s-3); padding: 0 var(--s-3) var(--s-3); }
+.c-shb .c-fp { padding: 0; }
+.c-fp .c-swrow { border-top: 0; }
+.c-foot { margin: var(--s-3) var(--s-4) var(--s-1); color: var(--ink-2); font-size: var(--fs-1); }
+/* on glass: names in the on-glass tones; an outlined edge from opaque on-glass-2 */
+:is(.c-gl, .c-lip) .c-q { color: var(--on-glass); }
+.c-gl .c-btn.out { color: var(--on-glass); box-shadow: inset 0 0 0 var(--outline) var(--on-glass-2); }
+.c-gl .c-btn.out:has(> .c-seat.on) { box-shadow: none; }
+.c-gl :is(.c-st, .c-foot) { color: var(--on-glass-2); }
+
+/* ---------- Toast: glass whole, one at a time; 12 px above the band; from 1024 at the bottom start, 28 px up ---------- */
+.c-toast { position: fixed; z-index: 30; inset-inline: 12px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--band-h, 0px) + var(--s-3)); margin-inline: auto; width: fit-content;
+  max-width: min(calc(100% - 24px), var(--toast-w)); min-height: 48px; padding: var(--s-3) var(--s-4); border-radius: var(--r-toast);
+  display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-2); line-height: 1.3; pointer-events: none;
+  opacity: 0; translate: 0 var(--toast-shift); transition: opacity var(--t-toast-out) var(--ease-out), translate var(--t-toast-out) var(--ease-out); }
+.c-toast.in { opacity: 1; translate: 0 0; transition-duration: var(--t-toast-in); }
+
+/* ---------- From 600 and from 1024 ---------- */
+@media (min-width: 600px) { :root { --gutter: var(--margin-m); } }
+@media (min-width: 1024px) {
+  :root { --gutter: var(--page-x); }
+  html { scroll-padding-block: 88px var(--s-7); }
+  .c-mast { position: sticky; top: -24px; min-height: 88px; padding-top: 24px; gap: var(--s-5); background: var(--ground); border-bottom-color: var(--glass-rim);
+    color: var(--on-glass); --sbg: var(--glass-solid); --halo: var(--glass-solid); }
+  .c-mast .wm { margin-inline-end: 0; }
+  .c-mast .c-slot-d { margin-inline-end: auto; }
+  .c-mast .c-dests { gap: 0; }
+  .c-mast .c-dest { flex: none; flex-direction: row; min-height: var(--target); padding: 0 var(--s-4); font-size: var(--fs-2); }
+  .c-mast .c-dest svg { display: none; }
+  .c-mast .c-q { color: var(--on-glass); }
+  .c-mast .c-bar { max-width: var(--bar-max-d); padding: var(--bar-pad); background: linear-gradient(180deg, var(--glass-sheen), transparent 50%); border: var(--hairline) solid var(--glass-rim); box-shadow: inset 0 1px 0 var(--glass-top); } /* the well: closed by the glass's hairline rim, no fill, no blur */
+  .c-band { display: none; }
+  .c-toast { inset-inline: var(--gutter) auto; bottom: var(--s-6); margin: 0; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) { :root { --gutter: var(--margin-m); --lk-w: 5.75rem; } .c-mast { gap: var(--s-4); } .c-mast .c-dest { padding: 0 var(--s-3); } }
+@media (max-width: 374px) { :root { --lk-w: 5rem; } }
+
+
+/* ---------- Part 2: disabled, error, and the rows past part 1, from the same families ---------- */
+/* disabled: only a button (DESIGN.md Numbers), aria-disabled and still focusable: the fill goes, an --ink-3 edge (>= 3:1),
+   the word in --ink-2 (>= 4.5:1), no press, and its reason in words in the line under it. A busy button keeps its fill */
+.c-btn[aria-disabled="true"]:not([aria-busy]) { background: none; color: var(--ink-2); box-shadow: inset 0 0 0 var(--outline) var(--ink-3); cursor: not-allowed; }
+.c-btn[aria-disabled="true"]:not([aria-busy]) > .c-seat { opacity: 0; }
+.c-why { font-size: var(--fs-1); color: var(--ink-2); }
+.c-why:empty { position: absolute; } /* in the tree from the start, out of the layout until it speaks (dialog.md) */
+/* error: what happened and what to do, in words, in ink, after the info icon; never hue alone */
+.c-err, .c-help[role="alert"] { font-weight: var(--w-mid); }
+.c-err .i, .c-help .i { flex: none; } .c-help[role="alert"] { display: flex; gap: var(--s-2); align-items: center; color: var(--ink); }
+.c-err b { font-weight: var(--w-strong); }
+.c-err:has(> b) { display: grid; grid-template-columns: auto 1fr; column-gap: var(--s-2); } .c-err > b ~ span { grid-column: 2; } /* titled error: icon | title, then the sentence under the title */
+/* the busy ring on seats that rest unlit (outlined verbs, quiet text, the compact bar): it shows only while it runs */
+:is(.c-btn.out, .c-q, .c-lk1) > .c-seat:is([data-busy], [data-done]) { opacity: 1; scale: 1; }
+:is(.c-q, .c-lk1) > .c-seat { inset: 0; width: auto; height: auto; border-radius: inherit; background: none; box-shadow: none; }
+:is(.c-q, .c-lk1) > .c-seat::after, :is(.c-q, .c-lk1) > .c-seat::before { display: none; }
+.c-el.is-focus, .c-el.is-done { outline: none; box-shadow: none; } /* a block that is its own pin target never takes the ring */
+.c-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.c-skel { display: grid; gap: var(--s-5); padding-block: var(--s-4); }
+.c-skel > span { display: grid; } .c-skel .skel:nth-child(1) { width: 92%; height: 1.4em; } .c-skel .skel:nth-child(2) { width: 64%; height: 1.4em; margin-top: 6px; } .c-skel .skel:nth-child(3) { width: 40%; margin-top: 12px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* the skip link: shown for its pins as it is on focus */
+.skip:is(.is-hover, .is-pressed, .is-focus) { transform: none; }
+.skip { text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); border-radius: var(--r-ring); --halo: var(--raised-2); }
+.skip:is(.hover-fine :hover, .is-hover) { text-decoration-color: currentColor; }
+.skip:is(:active, [data-pressed], .is-pressed) { background: color-mix(in oklab, var(--ink) var(--flood-press), var(--raised-2)); }
+
+/* the compact lens bar (README decision 1): one full-width control, the chosen shape and name, a chevron; no drop */
+.c-bar[data-compact] .c-track { display: none; }
+.c-lk1 { display: none; position: relative; isolation: isolate; align-items: center; gap: var(--lk-gap); width: 100%; min-height: var(--lk-h); padding: 0 var(--s-3) 0 11px;
+  border-radius: var(--r-seat); color: var(--on-glass); font: var(--w-strong) var(--fs-2)/1.2 var(--f-text); text-align: start; }
+.c-bar[data-compact] .c-lk1, .c-lk1.solo { display: flex; }
+.c-lk1.solo { color: var(--ink); max-width: 24rem; box-shadow: inset 0 0 0 var(--outline) var(--ink-3); --sbg: var(--ground); }
+.c-lk1-l { display: inline-flex; align-items: center; gap: var(--lk-gap); min-width: 0; overflow-wrap: anywhere; }
+.c-lk1-l b, .c-lk1-l span { color: var(--lo); } .c-lk1[data-lens="reader"] .c-lk1-l span { color: inherit; }
+.c-lk1 > .i { margin-inline-start: auto; flex: none; }
+.c-lk1:not([aria-expanded="true"]):is(.hover-fine :hover, .is-hover) { background-color: color-mix(in oklab, var(--ink) var(--flood-hover), transparent); }
+.c-lk1:is(:active, [data-pressed], .is-pressed, [aria-expanded="true"]) { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
+.c-lk1 .c-fill { --fc: var(--lr, var(--ink)); }
+
+/* rows that are links (lead, report, timeline, result, settings): the story row's family */
+.c-lead .c-ed { font-size: var(--fs-6); }
+.c-row:has(.c-open[aria-current]) { background: color-mix(in oklab, var(--ink) var(--flood-hover), transparent); box-shadow: inset 0 0 0 var(--rule) var(--ink); } /* the selected result (search pane) */
+.c-row :is(a.c-open) { color: inherit; text-decoration: none; }
+.c-rep2 .o { display: flex; flex-wrap: wrap; gap: 0 var(--s-2); align-items: baseline; font-size: var(--fs-1); color: var(--ink-2); }
+.c-rep2 .o .mono { margin-inline-start: auto; }
+.c-rep2 h3 { font-size: var(--fs-3); }
+.c-tl { list-style: none; padding: 0; margin: 0; }
+.c-foot2 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); padding-top: var(--s-4); border-top: var(--hairline) solid var(--hair); }
+.c-foot2 .mono { color: var(--ink-2); font-size: var(--fs-1); }
+.c-set { position: relative; display: flex; align-items: center; gap: var(--s-3); min-height: var(--target); padding: var(--s-3) var(--s-2); margin-inline: calc(-1 * var(--s-2)); border-top: var(--hairline) solid var(--hair); border-radius: var(--r-record); color: var(--ink); }
+.c-set .n { font-weight: var(--w-mid); } .c-set .v { margin-inline-start: auto; } .c-set .i:dir(rtl) { scale: -1 1; }
+.c-set:is(.hover-fine :hover, .is-hover) { background: color-mix(in oklab, var(--ink) var(--flood-hover), transparent); }
+.c-set:is(.hover-fine :hover, .is-hover) .n { text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); }
+.c-set:is(:active, [data-pressed], .is-pressed) { background: color-mix(in oklab, var(--ink) var(--flood-row), transparent); }
+:is(.c-cor, .c-lnk) { position: relative; display: inline-flex; align-items: center; min-height: var(--target); padding-inline: var(--s-2); border-radius: var(--r-control); color: var(--ink);
+  text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); }
+:is(.c-cor, .c-lnk):is(.hover-fine :hover, .is-hover) { text-decoration-color: currentColor; }
+:is(.c-cor, .c-lnk):not([aria-current]):is(:active, [data-pressed], .is-pressed) { background: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
+.c-links { display: flex; flex-wrap: wrap; gap: var(--s-1); font-size: var(--fs-1); }
+.c-lnk[aria-current="page"] { font-weight: var(--w-strong); text-decoration: none; }
+.c-meta .c-q.t:is(.hover-fine :hover, .is-hover) { color: var(--ink); }
+/* multiple choice rows: each chosen row lights its own seat, with the check */
+.c-multi .c-opt > .c-seat { inset: 0; width: auto; height: auto; }
+.c-multi .c-opt[aria-checked="true"] > .c-seat { opacity: 1; scale: 1; }
+.c-opt { isolation: isolate; color: var(--ink); }
+.c-opt:not([aria-checked="true"], [aria-current]):is(.hover-fine :hover, .is-hover) { background-color: color-mix(in oklab, var(--ink) var(--flood-hover), transparent); }
+.c-opt[aria-disabled="true"] { cursor: progress; }
+/* the select: a field holding the native select, its time zone beside it */
+.c-sel { min-height: var(--target); padding-inline: var(--s-3); }
+.c-sel select { min-height: var(--target); border: 0; background: none; font-size: var(--fs-3); }
+.c-sel:is(:active, [data-pressed], .is-pressed) { background: color-mix(in oklab, var(--ink) var(--flood-press), var(--raised)); }
+/* plans: name and price on one line, its line under it; the price at 600 on the chosen row */
+.c-pl { display: grid; gap: 2px; flex: 1; min-width: 0; } .c-pl .n { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s-3); }
+.c-opt[aria-checked="true"] .c-pl .pr { font-weight: var(--w-strong); }
+/* the token table: generated from prototype-table.js; it scrolls inside its own box, never the page */
+.c-tscroll { overflow-x: auto; max-width: 100%; }
+.c-ttab { border-collapse: collapse; font-size: var(--fs-1); line-height: 1.4; min-width: 72rem; }
+.c-ttab :is(th, td) { border: var(--hairline) solid var(--hair); padding: var(--s-1) var(--s-2); text-align: start; vertical-align: top; }
+.c-ttab thead th { background: var(--raised); font-weight: var(--w-strong); }
+.c-ttab tbody th { font-weight: var(--w-mid); max-width: 14rem; }
+.c-ttab td.j { color: var(--ink-2); } .c-ttab a { color: inherit; text-decoration: none; }
+.c-ttab a:is(.hover-fine :hover, :focus-visible) { text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); } /* links, not decoration: underlined on hover and focus */
+.c-js { display: flex; flex-wrap: wrap; gap: 0 var(--s-3); font-size: var(--fs-1); color: var(--ink-2); }
+.c-js b { color: var(--ink); font-weight: var(--w-mid); }
+.c-check { display: grid; gap: 2px; font-size: var(--fs-1); color: var(--ink-2); }
+.c-check [data-ok="false"] { color: var(--ink); font-weight: var(--w-strong); }
+
+/* forced colours: system colours, no shadow or gradient, the seat becomes a Highlight outline at its rim width, 0 layers */
+@media (forced-colors: active) {
+  .c-seat { background: none; box-shadow: none; outline: var(--seat-rim-c) solid Highlight; } .c-seat::after, .c-seat::before { display: none; }
+  :is(.c-gl, .c-lip, .c-shb, .c-mast) { background: Canvas !important; border: var(--hairline) solid CanvasText !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .c-pane .pb { stroke: CanvasText; fill: none; }
+  :focus-visible, .is-focus { outline: var(--ring) solid CanvasText; }
+  :is(.c-chip, .c-btn.out, .c-fld, .c-trk) { outline: var(--hairline) solid CanvasText; outline-offset: calc(-1 * var(--hairline)); }
+  .c-sw:is([aria-checked="true"], .on) .c-trk { outline-width: var(--rule); outline-offset: calc(-1 * var(--rule)); }
+  .c-btn.main { outline: var(--hairline) solid ButtonText; }
+  :is(.c-fld, .c-btn.main) > .c-seat { outline: none; } /* these seats only hold the busy ring; Highlight stays for seats that mark a state */
+  .c-trk .c-seat { outline-color: CanvasText; }
+}

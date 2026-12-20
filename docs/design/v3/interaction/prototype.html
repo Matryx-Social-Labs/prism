@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="dark" data-glass="full" data-under="rows" data-motion="full">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prism v3 · D · the interaction prototype</title>
+<meta name="description" content="T-082-i unit 2b: comp D's control family, every element of states.md with every state it draws, live and pinned, on Design System v3 direction D's tokens.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230B0A09'/%3E%3C/svg%3E">
+<script>
+/* Before first paint. The tier gate (advisor §2): memory only, never cores; never on an Apple device. The tier is
+   ?glass= (allowlisted), else a stored step-down ('prism.glass', written only by the frame probe), else the gate.
+   Then the allowlisted parameters; anything else in the address is ignored. ?pin= is checked against the element
+   and state lists in prototype.js. */
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  var isApple = function (ua) { return /\b(iPhone|iPad|iPod|Macintosh)\b/.test(ua); };
+  /* pure, so a self-check can spoof a device: o = { ua, deviceMemory, saveData } -> 'full' | 'lean' */
+  var gate = function (o) {
+    var mem = o.deviceMemory != null ? o.deviceMemory : (/Android/.test(o.ua) ? 4 : 8); // Chromium only; Android without it (Firefox) counts as 4
+    var weak = !isApple(o.ua) && (o.saveData === true || mem <= 4);
+    return weak ? 'lean' : 'full';
+  };
+  gate.isApple = isApple;
+  window.prismGate = gate;
+  var ALLOW = { theme: ['dark', 'light'], glass: ['full', 'lean', 'solid'], under: ['rows', 'black', 'white'], script: ['en', 'hi', 'ur', 'kn'], motion: ['reduce'] };
+  var q = new URLSearchParams(location.search), Q = {};
+  Object.keys(ALLOW).forEach(function (k) { var v = q.get(k); if (ALLOW[k].indexOf(v) >= 0) Q[k] = v; });
+  var pin = q.get('pin'); if (pin && /^[a-z0-9-]{1,40}:[a-z]{1,10}$/.test(pin)) Q.pin = pin;
+  var stored = null;
+  try { stored = localStorage.getItem('prism.glass'); } catch (e) { /* storage blocked: the gate decides */ }
+  var c = navigator.connection;
+  root.dataset.gate = gate({ ua: navigator.userAgent, deviceMemory: navigator.deviceMemory, saveData: !!(c && c.saveData) });
+  root.dataset.glass = Q.glass || (ALLOW.glass.indexOf(stored) >= 0 ? stored : root.dataset.gate);
+  root.dataset.theme = Q.theme || 'dark'; root.dataset.under = Q.under || 'rows'; root.dataset.motion = Q.motion || 'full';
+  root.lang = Q.script || 'en'; root.dir = Q.script === 'ur' ? 'rtl' : 'ltr';
+  var fine = matchMedia('(hover: hover) and (pointer: fine)'), setFine = function () { root.classList.toggle('hover-fine', fine.matches); };
+  setFine(); fine.addEventListener('change', setFine);
+  window.PRISM_Q = Object.freeze(Q);
+})();
+</script>
+<link rel="stylesheet" href="../directions/d/tokens.css">
+<link rel="stylesheet" href="prototype.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400&amp;family=Anek+Latin:wght@400;500;600&amp;family=Anek+Devanagari:wght@400;500;600&amp;family=Anek+Kannada:wght@400;500;600&amp;family=Anek+Bangla:wght@400;500&amp;family=Anek+Gurmukhi:wght@400;500&amp;family=Anek+Malayalam:wght@400;500&amp;family=Anek+Odia:wght@400;500&amp;family=Anek+Tamil:wght@400;500&amp;family=Anek+Telugu:wght@400;500&amp;family=Geist+Mono:wght@400&amp;family=Noto+Serif+Devanagari:wght@400&amp;family=Noto+Serif+Kannada:wght@400&amp;family=Noto+Serif+Bengali:wght@400&amp;family=Noto+Serif+Gurmukhi:wght@400&amp;family=Noto+Serif+Malayalam:wght@400&amp;family=Noto+Serif+Oriya:wght@400&amp;family=Noto+Serif+Tamil:wght@400&amp;family=Noto+Serif+Telugu:wght@400&amp;family=Noto+Nastaliq+Urdu:wght@400&amp;display=swap">
+</head>
+<body>
+<a class="skip" href="#main" data-t="skip">Skip to the content</a>
+
+<header class="c-strip" aria-label="Prototype controls" lang="en" dir="ltr">
+  <h1 class="vh">Prism v3 · D · every control, every state</h1>
+  <details id="tc"><summary><svg class="i i--s" data-i="chevron" viewBox="0 0 24 24" aria-hidden="true"></svg><span>Test controls</span> <span class="c-sum" id="check-sum">Self-checks running</span></summary><div class="c-tcb">
+  <div>
+    <p class="c-idea">The reference the components task builds from: comp D's family, one block per element of states.md, each with the states it draws. Every state is live, and each has a static form for screenshots: the Pin links in its block.</p>
+    <p class="c-note">Records from the public API, pulled 4 December 2026: test content, not live. Hindi, Kannada and Urdu interface text is a draft for testing type.</p>
+  </div>
+  <div class="c-ctrls">
+    <span><span class="c-ctrl-l" id="l-theme">Theme</span><span class="c-grp" role="group" aria-labelledby="l-theme" data-k="theme"><button class="c-chip press" type="button" data-v="dark">Dark</button><button class="c-chip press" type="button" data-v="light">Light</button><span class="c-seat"></span></span></span>
+    <span><span class="c-ctrl-l" id="l-script">Script</span><span class="c-grp" role="group" aria-labelledby="l-script" data-k="script"><button class="c-chip press" type="button" data-v="en">English</button><button class="c-chip press" type="button" data-v="hi" lang="hi">हिन्दी <span class="vh" lang="en">draft</span></button><button class="c-chip press" type="button" data-v="kn" lang="kn">ಕನ್ನಡ <span class="vh" lang="en">draft</span></button><button class="c-chip press" type="button" data-v="ur" lang="ur">اردو <span class="vh" lang="en">draft</span></button><span class="c-seat"></span></span></span>
+    <span><span class="c-ctrl-l" id="l-tier">Tier</span><span class="c-grp" role="group" aria-labelledby="l-tier" data-k="glass"><button class="c-chip press" type="button" data-v="full">Full</button><button class="c-chip press" type="button" data-v="lean">Lean (weak device)</button><button class="c-chip press" type="button" data-v="solid">Solid</button><span class="c-seat"></span></span></span>
+    <span><span class="c-ctrl-l" id="l-under">Under the glass</span><span class="c-grp" role="group" aria-labelledby="l-under" data-k="under"><button class="c-chip press" type="button" data-v="rows">Rows</button><button class="c-chip press" type="button" data-v="black">Black block</button><button class="c-chip press" type="button" data-v="white">White block</button><span class="c-seat"></span></span></span>
+    <button class="c-sw" role="switch" type="button" aria-checked="false" data-k="motion"><span class="c-trk" aria-hidden="true"><span class="w on">On</span><span class="w off">Off</span><span class="c-seat"><b class="c-fill"></b></span></span><span class="c-st">Reduce motion</span></button>
+    <button class="c-sw" role="switch" type="button" aria-checked="false" data-k="fail"><span class="c-trk" aria-hidden="true"><span class="w on">On</span><span class="w off">Off</span><span class="c-seat"><b class="c-fill"></b></span></span><span class="c-st">Fail the next action</span></button>
+    <span class="c-readout" id="readout" aria-live="off"></span>
+  </div>
+  <div class="c-check" id="selfcheck" aria-live="off"></div>
+  </div></details>
+</header>
+
+<header class="c-mast">
+  <span class="wm" role="img" aria-label="readPrism.news" lang="en" dir="ltr"><span class="wm-t" data-pre="read" data-post=".news" aria-hidden="true"><span data-name="Prism"></span></span></span>
+  <span class="c-slot c-slot-d"></span>
+  <span class="c-slot c-slot-b"></span>
+  <button class="c-q press" id="menuBtn" type="button" aria-haspopup="dialog" aria-expanded="false"><svg class="i" data-i="menu" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="menu">Menu</span><span class="c-n" aria-hidden="true" dir="ltr"></span></button>
+</header>
+
+<div class="c-under" aria-hidden="true"></div>
+<div class="c-band c-gl" id="band"></div>
+
+<!-- the five and the lens bar: docked into the band under 1024, into the masthead from 1024 (prototype.js dock) -->
+<nav class="c-dests c-grp" id="dests" aria-label="Primary" data-t-label="navLabel">
+  <a class="c-dest press" href="#dest-panel" data-d="today" aria-current="page"><svg class="i" data-i="today" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="navToday">Today</span></a>
+  <a class="c-dest press" href="#dest-panel" data-d="stories"><svg class="i" data-i="stories" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="navStories">Stories</span></a>
+  <a class="c-dest press" href="#dest-panel" data-d="search"><svg class="i" data-i="search" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="navSearch">Search</span></a>
+  <a class="c-dest press" href="#dest-panel" data-d="following"><svg class="i" data-i="following" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="c-dw"><span data-t="navFollowing">Following</span><span class="c-n" aria-hidden="true" dir="ltr"></span></span></a>
+  <a class="c-dest press" href="#dest-panel" data-d="you"><svg class="i" data-i="you" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="navYou">You</span></a>
+  <span class="c-seat"><b class="c-fill"></b></span>
+</nav>
+<div class="c-bar" id="bar" data-lens="reader"><div class="c-track c-grp" role="radiogroup" aria-label="Lens" data-t-label="lens">
+  <button class="c-lk" role="radio" type="button" data-l="reader" data-lens="reader" aria-checked="true" tabindex="0" lang="en" dir="ltr"><span>Reader</span></button>
+  <button class="c-lk" role="radio" type="button" data-l="cyber" data-lens="cyber" aria-checked="false" tabindex="-1" lang="en" dir="ltr"><svg class="c-pane" viewBox="0 0 22 22" aria-hidden="true"><rect class="pb" x="3.5" y="3.5" width="15" height="15" rx="1.5"/><rect class="ph" x="5" y="5" width="12" height="12" rx="0.5"/></svg><span>Cyber</span></button>
+  <button class="c-lk" role="radio" type="button" data-l="markets" data-lens="markets" aria-checked="false" tabindex="-1" lang="en" dir="ltr"><svg class="c-pane" viewBox="0 0 22 22" aria-hidden="true"><circle class="pb" cx="11" cy="11" r="9.5"/><circle class="ph" cx="11" cy="11" r="8"/></svg><span>Markets</span></button>
+  <span class="c-seat"><b class="c-fill"></b></span>
+</div><button class="c-lk1 press" type="button" aria-haspopup="dialog" aria-expanded="false"><span class="c-lk1-l"></span><svg class="i i--s" data-i="chevron" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="c-seat"><b class="c-fill"></b></span></button></div>
+
+<!-- One block per states.md element, in its order: id = the ?pin= element id, h2 = the row's name verbatim, data-for =
+     a selector when the control lives elsewhere (the band, the masthead, another block). The states it draws, its pins
+     and its "not drawn" line come from prototype-table.js. -->
+<main id="main" tabindex="-1">
+
+<section class="c-el" id="main-button" aria-labelledby="h-main-button">
+  <h2 id="h-main-button" lang="en" dir="ltr">Main button (Next, End, Ask)</h2>
+  <form class="c-form" id="emailForm" novalidate>
+    <label class="c-lab" for="em"><span data-t="email">Email</span><span class="c-fld" id="em-fld"><input type="email" dir="ltr" id="em" autocomplete="email" inputmode="email" aria-describedby="em-h" required><span class="c-seat"><b class="c-fill"></b></span></span></label>
+    <p class="c-help" id="em-h"></p>
+    <button class="c-btn main press" type="submit" id="saveBtn" data-pin><span class="c-lbl"><span class="cur" data-t="save">Save</span><span data-t="saving">Saving…</span></span><span class="c-seat"><b class="c-fill"></b></span></button>
+  </form>
+  <p class="c-note" lang="en" dir="ltr">Disabled is drawn on Turn on in the explanation below, with its reason under it.</p>
+</section>
+
+<section class="c-el" id="outlined-button" aria-labelledby="h-outlined-button">
+  <h2 id="h-outlined-button" lang="en" dir="ltr">Outlined button (Share today, Try again, Cancel)</h2>
+  <p><button class="c-btn out press" type="button" id="shareBtn" data-pin><span class="c-lbl"><span class="cur"><svg class="i i--s" data-i="share" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="shareEdition">Share today's edition</span></span><span><svg class="i i--s" data-i="check" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="linkCopied">Link copied</span></span></span><span class="c-seat"><b class="c-fill"></b></span></button></p>
+  <p class="c-err" role="alert" id="err-share"></p>
+  <p><button class="c-btn out press" type="button" id="tryBtn" data-err="err-try" data-said="tryDone"><span class="c-lbl"><span class="cur" data-s="idle" data-t="tryAgain">Try again</span></span><span class="c-seat"><b class="c-fill"></b></span></button></p>
+  <p class="c-err" role="alert" id="err-try"></p>
+  <p class="c-note" lang="en" dir="ltr">Try again is busy on itself. With Fail the next action on, its failure is said under it.</p>
+</section>
+
+<section class="c-el" id="quiet-icon-control" aria-labelledby="h-quiet-icon-control">
+  <h2 id="h-quiet-icon-control" lang="en" dir="ltr">Quiet control with icon (Back, Menu opener)</h2>
+  <p><button class="c-q press" id="menuBtn2" type="button" aria-haspopup="dialog" aria-expanded="false" data-pin><svg class="i" data-i="menu" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="menu">Menu</span></button></p>
+  <p class="c-note" lang="en" dir="ltr">Selected is the open state: the press tone holds while its panel is open.</p>
+</section>
+
+<section class="c-el" id="share-quiet" aria-labelledby="h-share-quiet">
+  <h2 id="h-share-quiet" lang="en" dir="ltr">Share (quiet control with icon, top bar)</h2>
+  <p class="c-acts"><button class="c-q press" id="shareQ" type="button" aria-describedby="err-shareq" data-pin><svg class="i" data-i="share" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="share">Share</span></button><span class="c-st" role="status" id="shareQ-st"></span></p>
+  <p class="c-err" role="alert" id="err-shareq"></p>
+  <p class="c-note" lang="en" dir="ltr">Share confirms in the status line beside it. A refused copy is said under it.</p>
+</section>
+
+<section class="c-el" id="quiet-text-control" data-for="#q-clear" aria-labelledby="h-quiet-text-control">
+  <h2 id="h-quiet-text-control" lang="en" dir="ltr">Quiet text control (Clear, .linkish)</h2>
+  <p class="c-note" lang="en" dir="ltr">Clear, in the search field below, once it holds text: underlined in ink-3, the line turns to the text's colour on hover. Done: the field is empty and focus is back in it.</p>
+</section>
+
+<section class="c-el" id="follow" aria-labelledby="h-follow">
+  <h2 id="h-follow" lang="en" dir="ltr">Follow / Following</h2>
+  <p class="c-who" id="follow-story"></p>
+  <p><button class="c-btn out press" type="button" id="followBtn" aria-describedby="err-follow" data-st="off" data-pin><span class="c-lbl"><span class="cur" data-s="off" data-t="follow">Follow</span><span data-s="busyOn" data-t="followBusy">Following…</span><span data-s="on"><svg class="i i--s" data-i="check" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="followingState">Following</span></span><span data-s="busyOff" data-t="unfollowBusy">Unfollowing…</span></span><span class="c-seat"><b class="c-fill"></b></span></button></p>
+  <p class="c-err" role="alert" id="err-follow"></p>
+  <p class="c-note" lang="en" dir="ltr">Before its state has loaded, Follow reads Follow and is busy (below, held). If the state fails to load, it rests as Follow and nothing is said (spec 02).</p>
+  <p><button class="c-btn out press" type="button" id="followLoad" aria-busy="true" aria-disabled="true"><span class="c-lbl"><span class="cur" data-t="follow">Follow</span></span><span class="c-seat" data-busy><b class="c-fill"></b></span></button></p>
+  <p class="c-note" lang="en" dir="ltr">Following: the outline becomes the lit rim, the body stays clear in every state. Its panel is a sheet under 600, an anchored glass panel from 600.</p>
+</section>
+
+<section class="c-el" id="follow-panel" data-for="#followBtn" aria-labelledby="h-follow-panel">
+  <h2 id="h-follow-panel" lang="en" dir="ltr">Follow panel (modal sheet; anchored from 600)</h2>
+  <p class="c-note" lang="en" dir="ltr">Press Following above. Under 600 the panel is a modal sheet that slides; from 600 it is the anchored glass panel. Unfollow closes it: Follow reads Unfollowing…, then the toast says Unfollowed.</p>
+</section>
+
+<section class="c-el" id="anchored-panel" data-for="#followBtn" aria-labelledby="h-anchored-panel">
+  <h2 id="h-anchored-panel" lang="en" dir="ltr">Anchored panel (Follow, from 600)</h2>
+  <p class="c-note" lang="en" dir="ltr">From 600, Following's panel, the Menu and the chips' “more” open from their trigger as glass, non-modal, fading and growing from it (instant by keyboard); under 600 they are sheets.</p>
+</section>
+
+<section class="c-el" id="chip" data-for="#chips .c-chip:nth-child(2)" aria-labelledby="h-chip">
+  <h2 id="h-chip" lang="en" dir="ltr">Chip (subject, kind)</h2>
+  <div class="c-chips c-grp" role="group" id="chips" data-t-label="subjects"></div>
+  <p class="c-st" role="status" id="count"></p>
+</section>
+
+<section class="c-el" id="more-chip" data-for="#chips .c-chip.more" aria-labelledby="h-more-chip">
+  <h2 id="h-more-chip" lang="en" dir="ltr">"{n} more" chip</h2>
+  <p class="c-note" lang="en" dir="ltr">The last chip above. It opens the rest as rows; choosing one filters, the chip joins the row, the panel closes and focus returns here.</p>
+</section>
+
+<section class="c-el" id="destination-phone" data-for="#dests .c-dest:nth-child(2)" aria-labelledby="h-destination-phone">
+  <h2 id="h-destination-phone" lang="en" dir="ltr">Destination, phone (five, masthead row 2)</h2>
+  <p class="c-note" lang="en" dir="ltr">Under 1024 the five are the band's second row; current is the ink seat, no hue. Busy while the next page loads; done prints it.</p>
+  <h3 class="c-ed" id="dest-panel" tabindex="-1" data-t="navToday">Today</h3>
+</section>
+
+<section class="c-el" id="destination-desktop" data-for="#dests .c-dest:nth-child(2)" aria-labelledby="h-destination-desktop">
+  <h2 id="h-destination-desktop" lang="en" dir="ltr">Destination, desktop (masthead, from 1024)</h2>
+  <p class="c-note" lang="en" dir="ltr">From 1024 the same five sit in the sticky glass masthead as words; the lens bar docks at its end as a well.</p>
+</section>
+
+<section class="c-el" id="rail-item" data-for="#rail .c-opt:nth-child(2)" aria-labelledby="h-rail-item">
+  <h2 id="h-rail-item" lang="en" dir="ltr">Rail item (record, story)</h2>
+  <nav class="c-opts c-grp" id="rail" aria-label="Stories" data-t-label="navStories"></nav>
+</section>
+
+<section class="c-el" id="skip-link" data-for=".skip" aria-labelledby="h-skip-link">
+  <h2 id="h-skip-link" lang="en" dir="ltr">Skip link</h2>
+  <p class="c-note" lang="en" dir="ltr">The first Tab stop on the page (top left, over the strip): shown on focus, its ring bordered by its own ground so it never sits on the wordmark.</p>
+</section>
+
+<section class="c-el" id="lens-segment" data-for="#bar .c-lk:nth-child(2)" aria-labelledby="h-lens-segment">
+  <h2 id="h-lens-segment" lang="en" dir="ltr">Lens segment (bar)</h2>
+  <p class="c-scope" id="scope"></p>
+  <p class="c-err" role="alert" id="err-lens"></p>
+  <p class="c-note" lang="en" dir="ltr">The bar is in the band under 1024 and docked in the masthead from 1024. A choice is busy in the drop; done swaps the scope line; a failure goes back to the last lens that saved.</p>
+</section>
+
+<section class="c-el" id="lens-bar-compact" aria-labelledby="h-lens-bar-compact">
+  <h2 id="h-lens-bar-compact" lang="en" dir="ltr">Lens bar, compact form (full-width control)</h2>
+  <div class="c-bar" data-lens="reader"><button class="c-lk1 solo press" id="lensOne" type="button" aria-haspopup="dialog" aria-expanded="false" aria-describedby="err-lens1" data-pin><span class="c-lk1-l"></span><svg class="i i--s" data-i="chevron" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="c-seat"><b class="c-fill"></b></span></button></div>
+  <p class="c-err" role="alert" id="err-lens1"></p>
+  <p class="c-note" lang="en" dir="ltr">Where the names do not fit the bar (200% text, a long script) the band's bar takes this form by fit, never a breakpoint: the chosen shape and name, a chevron, no drop. It opens the sheet of lenses.</p>
+</section>
+
+<section class="c-el" id="sheet" aria-labelledby="h-sheet">
+  <h2 id="h-sheet" lang="en" dir="ltr">Sheet (Menu, Who reported it, Lens, chip rest)</h2>
+  <p><button class="c-btn out press" type="button" id="whoBtn" aria-haspopup="dialog" aria-expanded="false" data-pin><span data-t="whoReported">Who reported it</span></button></p>
+  <p class="c-note" lang="en" dir="ltr">Under 1024 a sheet slides from the foot; its 64 px lip is glass graded to an opaque body. From 1024 it is the centred dialog. Busy: the body holds the skeleton while the reports load. With Fail the next action on, the body says it could not load, with Try again.</p>
+</section>
+
+<section class="c-el" id="sheet-close" data-for="#sheet-close" aria-labelledby="h-sheet-close">
+  <h2 id="h-sheet-close" lang="en" dir="ltr">Sheet Close (quiet control with icon)</h2>
+  <p class="c-note" lang="en" dir="ltr">Close ends every sheet's lip: the quiet control with a disc flood, on the lip's solid colour.</p>
+</section>
+
+<section class="c-el" id="sheet-choice-row" data-for="#sheet-choice-row" aria-labelledby="h-sheet-choice-row">
+  <h2 id="h-sheet-choice-row" lang="en" dir="ltr">Sheet choice row (Menu, lens, chip rows)</h2>
+  <p class="c-note" lang="en" dir="ltr">The rows of the Menu and of the chips' “more”: hover flood, the press tone, the seat travels to the chosen row and the panel closes.</p>
+</section>
+
+<section class="c-el" id="task-dialog" data-for="#whoBtn" aria-labelledby="h-task-dialog">
+  <h2 id="h-task-dialog" lang="en" dir="ltr">Task sheet, centred dialog (from 1024)</h2>
+  <p class="c-note" lang="en" dir="ltr">The same lip and body, centred, fading with no slide: lip and body fade as two siblings, never through a parent. Its tasks: the explanation, and the blocked sheet the gated switch opens.</p>
+</section>
+
+<section class="c-el" id="toast" data-for="#toast" aria-labelledby="h-toast">
+  <h2 id="h-toast" lang="en" dir="ltr">Toast</h2>
+  <p class="c-note" lang="en" dir="ltr">Glass whole, one at a time, above the band (from 1024 at the bottom start). Follow, Unfollow and the icon button raise it.</p>
+</section>
+
+<section class="c-el" id="text-field" data-for="#em-fld" aria-labelledby="h-text-field">
+  <h2 id="h-text-field" lang="en" dir="ltr">Text field</h2>
+  <p class="c-note" lang="en" dir="ltr">The email field above, with Save: checked on submit, then as it is typed. The error is words under it; its edge stays the hairline. Done says where the mail goes.</p>
+</section>
+
+<section class="c-el" id="select" data-for="#time-fld" aria-labelledby="h-select">
+  <h2 id="h-select" lang="en" dir="ltr">Select (native, small field)</h2>
+  <div class="c-swrow"><label for="time"><span data-t="time">Time</span> <span class="c-st" id="time-st" role="status"></span></label><span class="c-fld c-sel" id="time-fld"><select id="time" aria-describedby="time-s time-e"></select><span class="c-st" lang="en">IST</span><span class="c-seat"><b class="c-fill"></b></span></span><p class="c-err" role="alert" id="time-e"></p></div>
+  <p class="c-st" id="time-s"></p>
+</section>
+
+<section class="c-el" id="switch" data-for="#sw-stories" aria-labelledby="h-switch">
+  <h2 id="h-switch" lang="en" dir="ltr">Switch</h2>
+  <div>
+    <div class="c-swrow"><span><span id="sw-daily-l" data-t="swDaily">The daily edition</span> <span class="c-st" aria-live="polite"></span></span><button class="c-sw" role="switch" type="button" id="sw-daily" data-key="daily" aria-checked="true" aria-labelledby="sw-daily-l" aria-describedby="sw-daily-e"><span class="c-trk" aria-hidden="true"><span class="w on" lang="en">On</span><span class="w off" lang="en">Off</span><span class="c-seat"><b class="c-fill"></b></span></span></button><p class="c-err" role="alert" id="sw-daily-e"></p></div>
+    <div class="c-swrow"><span><span id="sw-stories-l" data-t="swStories">Stories you follow</span> <span class="c-st" aria-live="polite"></span></span><button class="c-sw" role="switch" type="button" id="sw-stories" data-key="stories" aria-checked="false" aria-labelledby="sw-stories-l" aria-describedby="sw-stories-e"><span class="c-trk" aria-hidden="true"><span class="w on" lang="en">On</span><span class="w off" lang="en">Off</span><span class="c-seat"><b class="c-fill"></b></span></span></button><p class="c-err" role="alert" id="sw-stories-e"></p></div>
+  </div>
+</section>
+
+<section class="c-el" id="gated-switch" data-for="#gsw" aria-labelledby="h-gated-switch">
+  <h2 id="h-gated-switch" lang="en" dir="ltr">Gated switch (button with aria-haspopup)</h2>
+  <div class="c-swrow"><span id="gsw-l" data-t="swStories">Stories you follow</span><button class="c-sw" type="button" id="gsw" aria-haspopup="dialog" aria-labelledby="gsw-l" aria-describedby="gsw-d"><span class="c-trk" aria-hidden="true"><span class="w on" lang="en">On</span><span class="w off" lang="en">Off</span><span class="c-seat"><b class="c-fill"></b></span></span></button></div>
+  <p class="c-st" id="gsw-d"></p>
+  <p class="c-note" lang="en" dir="ltr">The switch a blocked browser leaves: a button drawn with its stored value, that value at the end of its description. A press opens the blocked sheet and the knob does not move.</p>
+</section>
+
+<section class="c-el" id="choice-row" data-for="#emf .c-opt:nth-child(2)" aria-labelledby="h-choice-row">
+  <h2 id="h-choice-row" lang="en" dir="ltr">Choice row (single, multiple)</h2>
+  <p class="c-acts"><span id="emf-l" data-t="emailK">Email</span><span class="c-st" id="emf-st" role="status"></span></p>
+  <p class="c-err" role="alert" id="emf-e"></p>
+  <div class="c-opts c-grp" id="emf" role="radiogroup" aria-labelledby="emf-l" aria-describedby="emf-e"></div>
+  <p class="c-note" lang="en" dir="ltr">Single: at once, the seat travels, the group is busy while it saves. Multiple choice rows: the languages and the explanation's kinds below.</p>
+</section>
+
+<section class="c-el" id="search-field" data-for="#searchForm .c-fld" aria-labelledby="h-search-field">
+  <h2 id="h-search-field" lang="en" dir="ltr">Search field</h2>
+  <form class="c-form" role="search" id="searchForm">
+    <div class="c-fld"><svg class="i" data-i="search" viewBox="0 0 24 24" aria-hidden="true"></svg><input type="search" id="q" autocomplete="off" enterkeyhint="search" aria-describedby="q-h" data-t-ph="searchPlaceholder" data-t-aria="navSearch"><button class="c-q t press" type="button" id="q-clear" hidden><span data-t="clear">Clear</span><span class="c-seat"><b class="c-fill"></b></span></button><span class="c-seat"><b class="c-fill"></b></span></div>
+    <p class="c-help" id="q-h" role="status"></p>
+  </form>
+  <div class="c-rows" id="q-out"></div>
+</section>
+
+<section class="c-el" id="search-result-row" data-for="#sr-rows .c-row:nth-child(1) .c-open" aria-labelledby="h-search-result-row">
+  <h2 id="h-search-result-row" lang="en" dir="ltr">Search result row</h2>
+  <p class="c-help" id="sr-st" role="status"></p>
+  <div class="c-rows" id="sr-rows"></div>
+</section>
+
+<section class="c-el wide" id="story-row" data-for="#rows .c-row:nth-child(2) .c-open" aria-labelledby="h-story-row">
+  <h2 id="h-story-row" lang="en" dir="ltr">Story row (Today, chart, End recap)</h2>
+  <p class="c-note" lang="en" dir="ltr">Under each headline, the outlet that printed it. The first row's count is the live one: it opens Who reported it for the lead story; the other rows print their counts as text.</p>
+  <div class="c-rows" id="rows"></div>
+</section>
+
+<section class="c-el" id="lead-headline" data-for="#leadA" aria-labelledby="h-lead-headline">
+  <h2 id="h-lead-headline" lang="en" dir="ltr">Lead headline link</h2>
+  <article class="c-row c-lead"><h3 class="c-ed"><a class="c-open" href="#lead-headline" id="leadA"></a></h3><p class="c-who" id="lead-who"></p></article>
+</section>
+
+<section class="c-el" id="edition-row" data-for="#ed-step .c-open" aria-labelledby="h-edition-row">
+  <h2 id="h-edition-row" lang="en" dir="ltr">Edition row and foot buttons</h2>
+  <div class="c-rows" id="ed-step"></div>
+  <nav class="c-foot2" id="ed-foot" aria-label="Edition"><button class="c-btn out press" type="button" id="ed-prev"><span class="c-lbl"><span class="cur" data-s="idle">Today</span></span><span class="c-seat"><b class="c-fill"></b></span></button><span class="mono" id="ed-k"></span><button class="c-btn main press" type="button" id="ed-next"><span class="c-lbl"><span class="cur" data-s="idle">Next</span></span><span class="c-seat"><b class="c-fill"></b></span></button></nav>
+  <p class="c-help" id="ed-st" role="status"></p>
+</section>
+
+<section class="c-el" id="coverage-count" data-for="#rows .c-row:first-child .c-meta .c-q" aria-labelledby="h-coverage-count">
+  <h2 id="h-coverage-count" lang="en" dir="ltr">Coverage count (opens Who reported it)</h2>
+  <p class="c-note" lang="en" dir="ltr">The first story row's count: the underlined unit turns ink on hover, the press tone over its target, and Who reported it opens; the count itself does not change.</p>
+</section>
+
+<section class="c-el" id="report-row" data-for="#rep-rows .c-row:first-child .c-open" aria-labelledby="h-report-row">
+  <h2 id="h-report-row" lang="en" dir="ltr">Report row (Who reported it)</h2>
+  <div class="c-rows" id="rep-rows"></div>
+</section>
+
+<section class="c-el" id="timeline-item" data-for="#tl .c-row:first-child .c-open" aria-labelledby="h-timeline-item">
+  <h2 id="h-timeline-item" lang="en" dir="ltr">Timeline item; Older developments button</h2>
+  <ol class="c-rows c-tl" id="tl"></ol>
+  <p><button class="c-btn out press" type="button" id="tl-more" data-err="tl-e" data-said="olderShown"><span class="c-lbl"><span class="cur" data-s="idle" data-t="olderDevelopments">Older developments</span></span><span class="c-seat"><b class="c-fill"></b></span></button></p>
+  <p class="c-err" role="alert" id="tl-e"></p>
+</section>
+
+<section class="c-el" id="corrected-link" data-for="#corA" aria-labelledby="h-corrected-link">
+  <h2 id="h-corrected-link" lang="en" dir="ltr">Corrected link in the state line</h2>
+  <p class="c-st"><a class="c-cor" href="#corrections" id="corA"></a></p>
+  <h3 class="c-st" id="corrections" tabindex="-1" data-t="corrections">Corrections</h3>
+</section>
+
+<section class="c-el" id="link" data-for="#foot-links .c-lnk:nth-child(2)" aria-labelledby="h-link">
+  <h2 id="h-link" lang="en" dir="ltr">Link (headline, prose, footer)</h2>
+  <nav class="c-links c-grp" id="foot-links" aria-label="Footer"></nav>
+  <p class="c-note" lang="en" dir="ltr">The footer's links; a headline link is the story row's and the lead's. The current page in a list of links is the ink seat.</p>
+</section>
+
+<section class="c-el" id="settings-row" data-for="#setA" aria-labelledby="h-settings-row">
+  <h2 id="h-settings-row" lang="en" dir="ltr">Settings row, onward</h2>
+  <a class="c-set" href="#settings-row" id="setA"><span class="n" data-t="yourPlan">Your plan</span><span class="v" data-t="free">Free</span><svg class="i i--s" data-i="chevron-right" viewBox="0 0 24 24" aria-hidden="true"></svg></a>
+</section>
+
+<section class="c-el" id="settings-change" data-for="#chg" aria-labelledby="h-settings-change">
+  <h2 id="h-settings-change" lang="en" dir="ltr">Settings Change / Sign out</h2>
+  <div class="c-swrow"><span><span data-t="readIn">Read the news in</span><br><span class="c-st" id="lang-v2" data-t="everyLang">Every language</span></span><button class="c-q t press" type="button" id="chg" aria-haspopup="dialog"><span data-t="change">Change</span></button></div>
+  <p><button class="c-q t press" type="button" id="signOut"><span class="c-lbl"><span class="cur" data-s="idle" data-t="signOut">Sign out</span><span data-s="busy" data-t="signingOut">Signing out…</span></span><span class="c-seat"><b class="c-fill"></b></span></button><button class="c-btn main press" type="button" id="signIn" hidden><span data-t="signIn">Sign in</span></button></p>
+</section>
+
+<section class="c-el" id="language-row" data-for="#langs .c-opt:nth-child(2)" aria-labelledby="h-language-row">
+  <h2 id="h-language-row" lang="en" dir="ltr">Language row (step, sheet)</h2>
+  <p class="c-acts"><span data-t="readIn">Read the news in</span><span class="c-st" id="lang-v" role="status"></span></p>
+  <div class="c-opts c-multi" id="langs" role="group" data-t-label="readIn"></div>
+  <p class="c-err" role="alert" id="lang-e"></p>
+  <p><button class="c-btn main press" type="button" id="lang-save" data-err="lang-e"><span class="c-lbl"><span class="cur" data-s="idle" data-t="save">Save</span><span data-s="busy" data-t="saving">Saving…</span></span><span class="c-seat"><b class="c-fill"></b></span></button></p>
+</section>
+
+<section class="c-el" id="explanation-actions" data-for="#ex-on" aria-labelledby="h-explanation-actions">
+  <h2 id="h-explanation-actions" lang="en" dir="ltr">Explanation kinds and actions (Turn on, Send by email)</h2>
+  <h3 class="c-st" data-t="tStory">Get told when this story moves</h3>
+  <div id="ex-host"></div>
+  <p class="c-st" id="ex-said" role="status"></p>
+  <p class="c-note" lang="en" dir="ltr">Untick both kinds and Turn on is disabled: no fill, an ink-3 edge, its reason under it. The same body is the task sheet's.</p>
+</section>
+
+<section class="c-el" id="plan-row" data-for="#plans .c-opt:nth-child(2)" aria-labelledby="h-plan-row">
+  <h2 id="h-plan-row" lang="en" dir="ltr">Plan row and action</h2>
+  <div class="c-opts c-grp" id="plans" role="radiogroup" aria-label="Plus"></div>
+  <p class="c-err" role="alert" id="pl-e"></p>
+  <p><button class="c-btn main press" type="button" id="pl-act" data-err="pl-e" data-err-k="declined" data-why="pl-why" aria-describedby="pl-why"><span class="c-lbl"><span class="cur" data-s="idle">Get Plus yearly</span><span data-s="busy" data-t="opening">Opening…</span><span data-s="soon" data-t="opensSoon">Opens soon</span></span><span class="c-seat"><b class="c-fill"></b></span></button></p>
+  <p class="c-why" id="pl-why" role="status" data-k="soonWhy"></p>
+  <p class="c-st" id="pl-ok" role="status"></p>
+</section>
+
+<section class="c-el" id="audio-player" data-for="#play" aria-labelledby="h-audio-player">
+  <h2 id="h-audio-player" lang="en" dir="ltr">Audio play, transport, Listen</h2>
+  <p><button class="c-btn out press" type="button" id="play" data-err="au-e" data-err-k="clipFail"><span class="c-lbl"><span class="cur" data-s="idle"><svg class="i i--s" data-i="play" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="play">Play</span></span><span data-s="busy"><svg class="i i--s" data-i="play" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="loadingE">Loading…</span></span><span data-s="on"><svg class="i i--s" data-i="pause" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="pause">Pause</span></span></span><span class="c-seat"><b class="c-fill"></b></span></button></p>
+  <p class="c-st" id="au-st" role="status"></p>
+  <p class="c-err" role="alert" id="au-e"></p>
+  <p class="c-note" lang="en" dir="ltr">The public data holds no clip, so none is named or played: the control's states only. Playing is the lit rim with Pause.</p>
+</section>
+
+<section class="c-el" id="icon-button" aria-labelledby="h-icon-button">
+  <h2 id="h-icon-button" lang="en" dir="ltr">Icon button</h2>
+  <p><button class="c-q ic press" id="iconBtn" type="button" data-t-aria="share" data-err-k="copyFailed" aria-describedby="err-icon" data-pin><svg class="i" data-i="share" viewBox="0 0 24 24" aria-hidden="true"></svg></button></p>
+  <p class="c-err" role="alert" id="err-icon"></p>
+  <p class="c-note" lang="en" dir="ltr">A 44 px target; its flood is a disc. Done is the toast. A refused copy is said under it.</p>
+</section>
+
+<section class="c-el" id="tabs" data-for="#tablist .c-tab:nth-child(2)" aria-labelledby="h-tabs">
+  <h2 id="h-tabs" lang="en" dir="ltr">Tabs / segmented control</h2>
+  <div class="c-tabs c-grp" role="tablist" id="tablist" aria-labelledby="h-tabs">
+    <button class="c-tab" role="tab" type="button" id="tab-summary" aria-selected="true" aria-controls="tabpanel" tabindex="0" data-tab="summary" data-t="summary">Summary</button>
+    <button class="c-tab" role="tab" type="button" id="tab-unfolded" aria-selected="false" aria-controls="tabpanel" tabindex="-1" data-tab="unfolded" data-t="howUnfolded">How it unfolded</button>
+    <button class="c-tab" role="tab" type="button" id="tab-who" aria-selected="false" aria-controls="tabpanel" tabindex="-1" data-tab="who" data-t="whoReported">Who reported it</button>
+    <span class="c-seat"></span>
+  </div>
+  <div class="c-tabpanel" role="tabpanel" id="tabpanel" aria-labelledby="tab-summary" tabindex="0"></div>
+</section>
+
+<section class="c-el wide" id="token-table" aria-labelledby="h-token-table">
+  <h2 id="h-token-table" lang="en" dir="ltr">Control × state → token</h2>
+  <p class="c-note" lang="en" dir="ltr">Generated from prototype-table.js, the one structure the pins and the self-checks read. A cell links to its pinned state; J is a state with nothing to draw, and why.</p>
+  <p class="c-note" lang="en" dir="ltr"><b>In place</b> (arrive, leave): the element is not a surface. It sits on the page, so it neither arrives nor leaves.</p>
+  <div class="c-tscroll" id="token-table-host" lang="en" dir="ltr" tabindex="0" aria-label="Control by state token table"></div>
+</section>
+
+</main>
+
+<div class="c-toast c-gl c-surf" id="toastEl" role="status" aria-live="polite"></div>
+<p class="vh" id="said" role="status"></p><!-- what a label swap says (Link copied, the next step): heard, as it is seen -->
+<dialog class="c-sheet" id="sheetEl" aria-labelledby="sheetT"></dialog>
+<dialog class="c-pop c-gl c-surf" id="popEl"></dialog>
+
+<script src="../directions/shared/data.js"></script>
+<script src="../directions/shared/lib.js"></script>
+<script src="../directions/shared/icons.js"></script>
+<script src="prototype-table.js"></script>
+<script src="prototype.js"></script>
+<script src="prototype-rows.js"></script>
+<script src="prototype-checks.js"></script>
+</body>
+</html>

@@ -201,7 +201,7 @@ export const tokens = {
       "icon-small": 16
     },
     "blur": {
-      "glass": 18
+      "glass": 12
     },
     "duration": {
       "press": 120,
@@ -217,7 +217,13 @@ export const tokens = {
       "toast-in": 400,
       "toast-out": 200,
       "fade": 160,
-      "step": 240
+      "step": 240,
+      "sheet-out": 240,
+      "fade-out": 110,
+      "busy": 2400,
+      "hold": 1500,
+      "toast": 5000,
+      "press-min": 100
     },
     "easing": {
       "out": [
@@ -242,6 +248,12 @@ export const tokens = {
         0.3,
         1.1,
         0.4,
+        1
+      ],
+      "hue": [
+        0,
+        0,
+        0.58,
         1
       ],
       "magnify": [
@@ -340,8 +352,11 @@ export const tokens = {
         "solid": "#1E1C1A",
         "rim": "#FFFFFF1C",
         "top": "#FFFFFF29",
-        "sheen": "#FFFFFF0B"
+        "sheen": "#FFFFFF0B",
+        "surface": "#1E1C1ADB",
+        "lip-top": "#1E1C1ADB"
       },
+      "lip-stop": "0%",
       "glass-tone": "brightness(0.55)",
       "on-glass": "#EEEBE5",
       "on-glass-2": "#CBC6BE",
@@ -353,6 +368,9 @@ export const tokens = {
         "spread": 0
       },
       "flood-reader": "11%",
+      "flood-hover": "11%",
+      "flood-press": "18%",
+      "rim-lo": "64%",
       "seat": {
         "shade": "#0000006B",
         "contact": "#00000099",
@@ -417,8 +435,11 @@ export const tokens = {
         "solid": "#FFFFFF",
         "rim": "#1615131A",
         "top": "#FFFFFFE6",
-        "sheen": "#FFFFFF0B"
+        "sheen": "#FFFFFF0B",
+        "surface": "#FFFFFFD6",
+        "lip-top": "#FFFFFF99"
       },
+      "lip-stop": "70%",
       "glass-tone": "contrast(0.4) brightness(1.6)",
       "on-glass": "#161513",
       "on-glass-2": "#4A4741",
@@ -430,6 +451,9 @@ export const tokens = {
         "spread": 0
       },
       "flood-reader": "7%",
+      "flood-hover": "7%",
+      "flood-press": "12%",
+      "rim-lo": "62%",
       "seat": {
         "shade": "#28221C17",
         "contact": "#1615134D",
@@ -464,7 +488,7 @@ export const tokens = {
       "radius": 28,
       "padding": 5,
       "max-width-desktop": 404,
-      "blur": 18,
+      "blur": 12,
       "saturate": 1.5
     },
     "lens-key": {
@@ -485,7 +509,7 @@ export const tokens = {
     },
     "seat": {
       "radius": 23,
-      "rim-width": 1.25,
+      "rim-width": 2,
       "travel": {
         "duration": 380,
         "delay": 0,
@@ -506,7 +530,12 @@ export const tokens = {
           1
         ]
       },
-      "squash": "1.04 0.9"
+      "squash": "1.04 0.9",
+      "control-rim-width": 2,
+      "entry-scale": 0.92,
+      "busy-reach": "88%",
+      "rim-hover": "100%",
+      "lag": 0.35
     },
     "row": {
       "figure-column": 64,
@@ -546,11 +575,20 @@ export const tokens = {
       "node-offset": "calc(-1 * var(--s-5) - 6px)"
     },
     "press": {
-      "scale": 0.97
+      "scale": 0.97,
+      "row-flood": "6%",
+      "main-hover": "86%",
+      "main-pressed": "74%",
+      "knob-squash": "1.12 0.9"
     },
     "sheet": {
       "width": 520,
       "anchor-width": 360,
+      "anchor-from": 0.97,
+      "anchor-shift": 4,
+      "lip-height": 64,
+      "max-height": "86dvh",
+      "max-height-centred-cap": "80dvh",
       "max-height-centred": 720,
       "shift": "100%"
     },
