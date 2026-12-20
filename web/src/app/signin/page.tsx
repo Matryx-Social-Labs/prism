@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { afterSignIn, rememberNext, safeNext, takeNext } from "@/lib/next";
 import { type FormEvent, Suspense, useEffect, useState } from "react";
 
-import { Check } from "@/components/icons";
+import { BackArrow, Check, ForwardArrow } from "@/components/icons";
 import { Alert, TextField } from "@/components/ui";
 import { GoogleSignIn } from "@/components/GoogleSignIn";
 import { track } from "@/lib/analytics";
@@ -26,7 +26,7 @@ const RESEND_COOLDOWN_S = 30;
 const ACCOUNT_ADDS = [
   "A watchlist of tickers and subjects, free",
   `${ASK_QUESTIONS.free} questions a day in Ask, instead of ${ASK_QUESTIONS.anon} a visit without an account`,
-  `${LENS_READS.free} professional lens readings a day, instead of ${LENS_READS.anon} a visit without an account`,
+  `${LENS_READS.free} closer readings a day, instead of ${LENS_READS.anon} a visit without an account`,
 ];
 
 /** A reader's words for what is wrong with an address, or null when it will do. */
@@ -134,7 +134,7 @@ function SignIn() {
           }}
         />
         <Link href={back} className="p-link justify-self-start" style={WAY_OUT}>
-          {fromStory ? "← Back to the story while you wait" : "Today’s record is open while you wait →"}
+          {fromStory ? <><BackArrow /> Back to the story while you wait</> : <>Today is open while you wait <ForwardArrow /></>}
         </Link>
       </div>
     );
@@ -185,8 +185,8 @@ function SignIn() {
         <Link href="/privacy" className="underline underline-offset-[3px]">privacy policy</Link>. The same link comes whether or not you have an account.
       </p>
 
-      <Link href={back} className="p-link inline-flex min-h-11 items-center justify-self-start" style={WAY_OUT}>
-        {fromStory ? "← Back to the story, without an account" : "Keep reading without an account"}
+      <Link href={back} className="p-link inline-flex min-h-11 items-center gap-1 justify-self-start" style={WAY_OUT}>
+        {fromStory ? <><BackArrow /> Back to the story, without an account</> : "Keep reading without an account"}
       </Link>
 
       {/* At every width: on a phone this is the only reason given to sign up. */}

@@ -278,7 +278,7 @@ describe("Sign in — why an account", () => {
     const adds = screen.getByText("An account adds").parentElement!;
     expect(adds).not.toHaveClass("hidden");
     expect(adds).toHaveTextContent("10 questions a day in Ask, instead of 3 a visit without an account");
-    expect(adds).toHaveTextContent("10 professional lens readings a day, instead of 3 a visit without an account");
+    expect(adds).toHaveTextContent("10 closer readings a day, instead of 3 a visit without an account");
   });
 
   it("greets a reader a story sent here as new, and anyone else as signing in", () => {
@@ -314,6 +314,23 @@ describe("Sign in — the way out", () => {
     params.delete("next");
     render(<SignInPage />);
     expect(screen.getByRole("link", { name: /keep reading/i })).toHaveAttribute("href", "/feed");
+  });
+
+  // T-046: the way out draws its arrow as an icon, never a text glyph.
+  it("draws the way-out arrow as an icon, before the form and while the reader waits", async () => {
+    params.set("next", "/story/e1");
+    const { unmount } = render(<SignInPage />);
+    const before = screen.getByRole("link", { name: "Back to the story, without an account" });
+    expect(before.querySelector("svg")).not.toBeNull();
+    await submit();
+    const waiting = await screen.findByRole("link", { name: "Back to the story while you wait" });
+    expect(waiting.querySelector("svg")).not.toBeNull();
+    unmount();
+    params.delete("next");
+    render(<SignInPage />);
+    await submit();
+    const today = await screen.findByRole("link", { name: "Today is open while you wait" });
+    expect(today.querySelector("svg")).not.toBeNull();
   });
 });
 
