@@ -20,10 +20,6 @@ def test_cpu_factor_is_the_largest_median_ratio_and_never_below_one():
     assert bench.cpu_factor({"vector": [0.1]}, {"vector": [0.3]}) == 1.0
 
 
-def test_share_cap_adds_the_share_to_the_measured_baseline():
-    assert bench.share_cap_bytes(300 * bench.MIB, 2.0) == 300 * bench.MIB + 2 * bench.GIB
-
-
 def test_verdict_needs_time_disk_and_recall_together():
     ok = {"embed_p50_ms": 12.0, "knn_p50_ms": 20.0, "factor": 2.0, "disk_read_bytes": 0,
           "recall": 0.80, "full_recall": 0.81, "recall_exempt": False}

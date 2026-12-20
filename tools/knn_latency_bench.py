@@ -46,7 +46,7 @@ import numpy as np
 from pgvector.asyncpg import register_vector
 
 from tools._tls import engine_tls
-from tools.search_bench import GOLD, KNN_RECORDS, KNN_SQL, _exact_sample, nearest_rank
+from tools.search_bench import GOLD, KNN_RECORDS, KNN_SQL, _exact_sample, _read_jsonl, nearest_rank
 
 OUT = Path(__file__).resolve().parents[1] / ".context" / "tmp" / "p3h"
 CONTAINER, VOLUME, PORT = "prism-knn-bench", "prism-knn-bench-data", 5499
@@ -63,8 +63,7 @@ WARM_CAP, CPUS, WARMUP = 4 * GIB, 4, 200
 DIM = 768
 
 # Each option's kNN statement, with KNN_SQL's joins and the page's public rule. $1 is the query vector.
-_NEAR = KNN_SQL.split("WITH near AS MATERIALIZED (")[1].split("    )\n", 1)
-_JOINS = _NEAR[1]
+_JOINS = KNN_SQL.split("    )\n", 1)[1]  # everything after the `near` CTE
 
 
 def _near(table: str, key: str, col: str, cast: str) -> str:
@@ -88,6 +87,11 @@ TABLE = {"FULL": "articles", "HALF": "articles", "LISTED_V": "listed_v", "LISTED
          "RECORD_V": "record_v", "RECORD_H": "record_h"}
 INDEX = {"FULL": "ix_full", "HALF": "ix_half", "LISTED_V": "ix_listed_v", "LISTED_H": "ix_listed_h",
          "RECORD_V": "ix_record_v", "RECORD_H": "ix_record_h"}
+
+
+def ann_settings(ef: int) -> str:
+    """correlation/verify.ann_scan's settings (iterative relaxed order), at a given ef_search."""
+    return f"SET LOCAL hnsw.ef_search = {ef}; SET LOCAL hnsw.iterative_scan = relaxed_order"
 
 
 def next_chunk(size: int, elapsed: float) -> int:
@@ -397,8 +401,7 @@ async def build(options: list[str]) -> None:
             await conn.execute("ANALYZE")
             out[name] = {"build_s": round(time.perf_counter() - t0, 1),
                          "index_bytes": await conn.fetchval("SELECT pg_relation_size($1::regclass)", INDEX[name]),
-                         "rows": await conn.fetchval(f"SELECT count(*) FROM {INDEX[name][3:]}")
-                         if name not in ("FULL", "HALF") else await conn.fetchval("SELECT count(*) FROM articles")}
+                         "rows": await conn.fetchval(f"SELECT count(*) FROM {TABLE[name]}")}
             print(name, out[name], flush=True)
             _save("build.json", out)
     finally:
@@ -410,7 +413,7 @@ async def embed() -> None:
     model's resident memory (peak RSS before and after loading it, this process)."""
     from common.embeddings import embed_query
 
-    gold = [json.loads(line) for line in GOLD.read_text().splitlines() if line.strip()]
+    gold = _read_jsonl(GOLD)
     conn = await _local()
     titles = [r[0] for r in await conn.fetch(
         "SELECT e.title FROM events e JOIN event_listing l ON l.event_id = e.id AND e.merged_into IS NULL "
@@ -436,22 +439,20 @@ async def embed() -> None:
 
 def _gold() -> list[tuple[str, np.ndarray]]:
     vecs = _load("vectors.json")["gold"]
-    rows = [json.loads(line) for line in GOLD.read_text().splitlines() if line.strip()]
-    return [(row["id"], np.array(vecs[row["id"]], dtype=np.float32)) for row in rows]
+    return [(row["id"], np.array(vecs[row["id"]], dtype=np.float32)) for row in _read_jsonl(GOLD)]
 
 
 async def _fetch(conn: asyncpg.Connection, sql: str, vec: np.ndarray, ef: int, exact: bool = False) -> list:
     async with conn.transaction():
         if exact:
             await conn.execute("SET LOCAL enable_indexscan = off")
-        await conn.execute(f"SET LOCAL hnsw.ef_search = {ef}; SET LOCAL hnsw.iterative_scan = relaxed_order")
+        await conn.execute(ann_settings(ef))
         return await conn.fetch(sql, vec)
 
 
 async def exact() -> None:
     """The recall reference, as 3e-1's: FULL's statement with no index, on 3e-1's 20-query sample."""
-    sample = {row["id"] for row in _exact_sample(
-        [json.loads(line) for line in GOLD.read_text().splitlines() if line.strip()])}
+    sample = {row["id"] for row in _exact_sample(_read_jsonl(GOLD))}
     conn = await _local()
     try:
         out = {qid: [r["id"] for r in await _fetch(conn, OPTIONS["FULL"], vec, 100, exact=True)][:10]
@@ -497,7 +498,7 @@ async def _explain_buffers(conn: asyncpg.Connection, sql: str, gold: list) -> di
     plans = []
     for _, vec in gold[:10]:
         async with conn.transaction():
-            await conn.execute("SET LOCAL hnsw.ef_search = 100; SET LOCAL hnsw.iterative_scan = relaxed_order")
+            await conn.execute(ann_settings(100))
             plans.append(json.loads(await conn.fetchval(f"EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) {sql}", vec))[0])
     med = lambda f: statistics.median(f(p) for p in plans)  # noqa: E731
     return {"hit": med(lambda p: p["Plan"].get("Shared Hit Blocks", 0)),
