@@ -6,9 +6,15 @@ import GrievancePage, { metadata } from "@/app/grievance/page";
 const fetchGrievanceReport = vi.hoisted(() => vi.fn());
 const fileGrievance = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/grievance", async () => ({ ...(await vi.importActual<typeof import("@/lib/grievance")>("@/lib/grievance")), fetchGrievanceReport, fileGrievance }));
+// The form reads ?kind= and ?record= in the browser, so the page itself is prerendered (T-092).
+const query = vi.hoisted(() => ({ current: new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => query.current }));
 
 const month = (m: string, over = {}) => ({ month: m, received: 0, resolved: 0, rejected: 0, open: 0, median_days: null, ...over });
-const page = async (q: Record<string, string> = {}) => render(await GrievancePage({ searchParams: Promise.resolve(q) }));
+const page = async (q: Record<string, string> = {}) => {
+  query.current = new URLSearchParams(q);
+  return render(await GrievancePage());
+};
 
 beforeEach(() => {
   fetchGrievanceReport.mockReset().mockResolvedValue({

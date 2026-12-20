@@ -23,6 +23,9 @@ const EXPECTED = {
   "/state": 600,
   "/state/karnataka": 600,
   "/archive": 3600,
+  // Prerendered at the monthly count's clock; the form reads its query in the browser (T-092: crawlers
+  // and scrapers rendered it on every request, a tenth of the web's function runs).
+  "/grievance": 300,
 };
 
 // Rendered per request by decision (the error message below gives the measurement).
