@@ -10,12 +10,12 @@ lacks the answer, the agent says so instead of guessing.
 import json
 import re
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from itertools import zip_longest
 
 import numpy as np
-from sqlalchemy import text
+from sqlalchemy import RowMapping, text
 
 from agent.structure import TailSplitter
 from api.schemas import PROJECTION_NOT_SERVED
@@ -44,10 +44,12 @@ TOP_K = 8
 # alone (docs/archive/PLAN-LAUNCH.md §2.3) — "every quote by X across this story", "what
 # changed over the week". Twice the chunks, because the set is many times wider.
 TOP_K_STORY = 16
-# Passages embedded per question: = TOP_K_STORY so no answer loses a slot; ~133 ms each locally (~2.1 s), ~3x on Railway (~6 s).
+# Passages embedded per question: = TOP_K_STORY so no answer loses a slot.
+# ~133 ms each locally (~2.1 s), ~3x on Railway (~6 s).
 MAX_ASK_PASSAGES = 16
-# Articles read per question, nearest gist first: most chunk into 2+ passages, so 8 fill the passage cap.
-MAX_ASK_ARTICLES = 8
+# Passages per embed call: the model lock is released between calls, so a
+# search query waits for at most one slice (~0.5 s locally), not the whole Ask.
+EMBED_SLICE = 4
 
 
 @dataclass
@@ -59,13 +61,39 @@ class GroundingChunk:
     text: str
 
 
-async def retrieve_grounding(event_id: uuid.UUID, question: str, *, story_wide: bool = False) -> tuple[list[GroundingChunk], dict, str]:
+async def retrieve_grounding(
+    event_id: uuid.UUID, question: str, *, story_wide: bool = False
+) -> tuple[list[GroundingChunk], dict, str]:
     """Top-K passages from the event's member articles + structured projection.
 
     `story_wide` widens the article set to every event in this event's
     judge-built story (correlation/stories.py; a shadow story is not served).
     An event with no story membership reads as itself, so a Plus reader never
     gets LESS than a free one."""
+    top_k = TOP_K_STORY if story_wide else TOP_K
+    # The gist is embedded with the same model and prefix as the question (enrichment/consumer.py).
+    query_vec = await embed_query(question)
+    vector_literal = "[" + ",".join(f"{v:.6f}" for v in query_vec) + "]"
+
+    async with session_scope() as session:
+        rows = await _member_rows(session, event_id, vector_literal, story_wide=story_wide, limit=top_k)
+        event_row = (
+            await session.execute(
+                text("SELECT title, projection FROM events WHERE id = :eid"),
+                {"eid": str(event_id)},
+            )
+        ).mappings().first()
+
+    stored = (event_row or {}).get("projection") or {}
+    projection = {k: v for k, v in stored.items() if k not in PROJECTION_NOT_SERVED}
+    title = (event_row or {}).get("title") or ""
+    return await _ranked_passages(rows, query_vec, top_k), projection, title
+
+
+async def _member_rows(
+    session, event_id: uuid.UUID, vector_literal: str, *, story_wide: bool, limit: int
+) -> Sequence[RowMapping]:
+    """The members with text, nearest gist to the question first, then the newest."""
     scope = (
         """em.event_id IN (
             SELECT :eid
@@ -78,64 +106,47 @@ async def retrieve_grounding(event_id: uuid.UUID, question: str, *, story_wide: 
         if story_wide
         else "em.event_id = :eid"
     )
-    # The gist is embedded with the same model and prefix as the question (enrichment/consumer.py).
-    query_vec = await embed_query(question)
-    vector_literal = "[" + ",".join(f"{v:.6f}" for v in query_vec) + "]"
-
-    async with session_scope() as session:
-        rows = (
-            await session.execute(
-                text(
-                    f"""
-                    SELECT a.id AS article_id, a.clean_text, s.name AS source_name, ri.url
-                    FROM articles a
-                    JOIN raw_items ri ON ri.id = a.raw_item_id
-                    JOIN sources s ON s.id = ri.source_id
-                    WHERE a.id IN (SELECT em.article_id FROM event_memberships em WHERE {scope})
-                      AND btrim(a.clean_text) <> ''
-                    ORDER BY a.gist_embedding <=> CAST(:vec AS vector) NULLS LAST, ri.published_at DESC NULLS LAST, a.id
-                    LIMIT :n
-                    """
-                ),
-                {"eid": str(event_id), "n": MAX_ASK_ARTICLES, "vec": vector_literal},
-            )
-        ).mappings().all()
-
-        event_row = (
-            await session.execute(
-                text("SELECT title, projection FROM events WHERE id = :eid"),
-                {"eid": str(event_id)},
-            )
-        ).mappings().first()
-
-    stored = (event_row or {}).get("projection") or {}
-    projection = {k: v for k, v in stored.items() if k not in PROJECTION_NOT_SERVED}
-    title = (event_row or {}).get("title") or ""
-    top_k = TOP_K_STORY if story_wide else TOP_K
-    return await _ranked_passages(rows, query_vec, top_k), projection, title
+    result = await session.execute(
+        text(
+            f"""
+            SELECT a.id AS article_id, a.clean_text, s.name AS source_name, ri.url
+            FROM articles a
+            JOIN raw_items ri ON ri.id = a.raw_item_id
+            JOIN sources s ON s.id = ri.source_id
+            WHERE a.id IN (SELECT em.article_id FROM event_memberships em WHERE {scope})
+              AND btrim(a.clean_text) <> ''
+            ORDER BY a.gist_embedding <=> CAST(:vec AS vector) NULLS LAST,
+                     ri.published_at DESC NULLS LAST, a.id
+            LIMIT :n
+            """
+        ),
+        {"eid": str(event_id), "n": limit, "vec": vector_literal},
+    )
+    return result.mappings().all()
 
 
-async def _ranked_passages(rows, query: list[float], top_k: int) -> list[GroundingChunk]:
-    """Chunk the articles, take passages round-robin (first of each, then second…) up to the
-    cap so one long report cannot fill it, embed them, keep the top_k by cosine."""
+async def _ranked_passages(rows: Sequence[RowMapping], query: list[float], top_k: int) -> list[GroundingChunk]:
+    """Chunk the articles, take passages round-robin (first of each, then
+    second…) up to the cap so one long report cannot fill it, embed them, and
+    keep the top_k by cosine."""
     per_article = [[(row, p) for p in chunk_text(row["clean_text"])] for row in rows]
-    passages = [x for turn in zip_longest(*per_article) for x in turn if x][:MAX_ASK_PASSAGES]
+    passages = [x for turn in zip_longest(*per_article) for x in turn if x is not None][:MAX_ASK_PASSAGES]
     if not passages:
         return []
-    query_vec = np.asarray(query)
-    vectors = np.asarray(await embed_texts([p for _, p in passages]))
-    scores = vectors @ query_vec / (np.linalg.norm(vectors, axis=1) * np.linalg.norm(query_vec))
+    texts = [p for _, p in passages]
+    vectors = []
+    for i in range(0, len(texts), EMBED_SLICE):
+        vectors += await embed_texts(texts[i : i + EMBED_SLICE])
+    vectors, query_vec = np.asarray(vectors), np.asarray(query)
+    denom = np.linalg.norm(vectors, axis=1) * np.linalg.norm(query_vec)
+    # A zero vector scores 0, not NaN (NaN would sort anywhere).
+    scores = np.divide(vectors @ query_vec, denom, out=np.zeros(len(texts)), where=denom > 0)
     order = sorted(range(len(passages)), key=lambda i: -scores[i])[:top_k]
-    return [
-        GroundingChunk(
-            number=n + 1,
-            article_id=passages[i][0]["article_id"],
-            source_name=passages[i][0]["source_name"],
-            url=passages[i][0]["url"],
-            text=passages[i][1],
-        )
-        for n, i in enumerate(order)
-    ]
+    chunks = []
+    for n, i in enumerate(order):
+        row, passage = passages[i]
+        chunks.append(GroundingChunk(n + 1, row["article_id"], row["source_name"], row["url"], passage))
+    return chunks
 
 
 async def answer_stream(

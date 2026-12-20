@@ -113,6 +113,7 @@ async def _record(members: list[tuple[str, list[float] | None]]):
 # The query points at x; alpha is nearest, gamma next, beta furthest.
 QUERY = _v(1.0)
 VECTORS = {
+    "zero report": _v(),
     "alpha report": _v(1.0, 0.1),
     "gamma report": _v(0.6, 0.8),
     "beta report": _v(0.0, 0.2, 1.0),
@@ -128,7 +129,7 @@ async def db():
 
 @pytest.fixture
 def embedded(monkeypatch):
-    seen: dict[str, list[str]] = {"texts": [], "queries": []}
+    seen: dict[str, list] = {"texts": [], "queries": [], "calls": []}
 
     async def _query(q):
         seen["queries"].append(q)
@@ -136,6 +137,7 @@ def embedded(monkeypatch):
 
     async def _texts(texts):
         seen["texts"].extend(texts)
+        seen["calls"].append(len(texts))
         return [VECTORS.get(t, _v(0.5, 0.0, 0.0, 0.5)) for t in texts]
 
     monkeypatch.setattr(rag, "embed_query", _query)
@@ -175,15 +177,17 @@ async def test_ask_keeps_top_k_for_the_event_and_top_k_story_for_the_story(
 ):
     monkeypatch.setattr(rag, "TOP_K", 1)
     monkeypatch.setattr(rag, "TOP_K_STORY", 2)
-    async with _record(THREE) as (ev, _):
+    async with _record([("alpha report", None), (LONG_BODY, None)]) as (
+        ev,
+        _,
+    ):  # several passages each mode
         event, _, _ = await rag.retrieve_grounding(ev, "q")
         story, _, _ = await rag.retrieve_grounding(ev, "q", story_wide=True)
-    assert [c.text for c in event] == ["alpha report"]
-    assert [c.text for c in story] == ["alpha report", "gamma report"]
+    assert (len(event), len(story)) == (1, 2)
 
 
 async def test_without_gists_ask_reads_the_newest_articles(db, embedded, monkeypatch):
-    monkeypatch.setattr(rag, "MAX_ASK_ARTICLES", 2)
+    monkeypatch.setattr(rag, "TOP_K", 2)
     async with _record(THREE) as (ev, _):
         await rag.retrieve_grounding(ev, "q")
     assert sorted(embedded["texts"]) == ["beta report", "gamma report"]  # alpha is the oldest
@@ -192,7 +196,7 @@ async def test_without_gists_ask_reads_the_newest_articles(db, embedded, monkeyp
 async def test_ask_reads_the_member_nearest_the_question_over_a_newer_one(
     db, embedded, monkeypatch
 ):
-    monkeypatch.setattr(rag, "MAX_ASK_ARTICLES", 1)
+    monkeypatch.setattr(rag, "TOP_K", 1)
     members = [
         ("alpha report", _v(1.0)),
         ("beta report", _v(0.0, 1.0)),
@@ -204,7 +208,7 @@ async def test_ask_reads_the_member_nearest_the_question_over_a_newer_one(
 
 
 async def test_a_member_without_a_gist_is_read_after_those_with_one(db, embedded, monkeypatch):
-    monkeypatch.setattr(rag, "MAX_ASK_ARTICLES", 2)
+    monkeypatch.setattr(rag, "TOP_K", 2)
     members = [("alpha report", None), ("beta report", _v(0.0, 1.0)), ("gamma report", None)]
     async with _record(members) as (ev, _):
         await rag.retrieve_grounding(ev, "q")
@@ -231,7 +235,7 @@ async def test_ask_embeds_at_most_the_passage_cap(db, embedded, monkeypatch):
 
 
 async def test_a_member_without_text_is_skipped(db, embedded, monkeypatch):
-    monkeypatch.setattr(rag, "MAX_ASK_ARTICLES", 1)  # the empty member is newer: it must not take the slot
+    monkeypatch.setattr(rag, "TOP_K", 1)  # the empty member is newer: it must not take the slot
     async with _record([("beta report", None), ("   ", None)]) as (ev, _):
         chunks, _, _ = await rag.retrieve_grounding(ev, "q")
     assert [c.text for c in chunks] == ["beta report"]
@@ -246,3 +250,28 @@ async def test_members_without_text_make_no_passage_embed_call(db, embedded):
 async def test_a_record_with_no_members_makes_no_passage_embed_call(db, embedded):
     chunks, _, _ = await rag.retrieve_grounding(uuid.uuid4(), "q")
     assert chunks == [] and embedded["texts"] == []
+
+
+async def test_story_wide_reads_as_many_members_as_top_k_story(db, embedded, monkeypatch):
+    monkeypatch.setattr(rag, "TOP_K", 1)
+    monkeypatch.setattr(rag, "TOP_K_STORY", 2)
+    async with _record(THREE) as (ev, _):
+        await rag.retrieve_grounding(ev, "q", story_wide=True)
+    assert sorted(embedded["texts"]) == ["beta report", "gamma report"]  # the two newest
+
+
+async def test_passages_are_embedded_a_few_at_a_time_so_a_search_query_can_interleave(db, embedded):
+    members = [("alpha report", None), ("beta report", None), (LONG_BODY, None)]
+    async with _record(members) as (ev, _):
+        await rag.retrieve_grounding(ev, "q", story_wide=True)
+    assert sum(embedded["calls"]) > rag.EMBED_SLICE
+    assert max(embedded["calls"]) <= rag.EMBED_SLICE
+
+
+async def test_a_zero_vector_scores_zero_not_nan(db, embedded):
+    async with _record([("alpha report", None), ("zero report", None)]) as (
+        ev,
+        _,
+    ):  # zero is newest
+        chunks, _, _ = await rag.retrieve_grounding(ev, "q")
+    assert [c.text for c in chunks] == ["alpha report", "zero report"]
