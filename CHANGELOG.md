@@ -11,7 +11,8 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
   which fetched share images, is refused everything. Search engines and the other citing crawlers are unchanged.
 - `/about` refreshes each hour instead of each minute, and so do the feed, record and question fetches it makes
   (Next re-renders a page at its shortest fetch clock). Its live example may be an hour old. Every other caller of
-  those fetches keeps its clock.
+  those fetches keeps its clock. A refresh during an outage of the feed or the records now fails, so the cache
+  keeps the last good page instead of an hour of "no example".
 
 
 ## [0.0.141.236] - 2026-12-20
