@@ -426,6 +426,27 @@ Phase 3a, the layout system (rulings P1 to P12 and R1 to R9, 2026-12-14; [`../la
     `component.photo.dissolve-under-masthead`). Why: AA is a fixed rule; the five over the photograph were at p5 1.19
     (worst of 21, 1024 dark). This changes the chosen desktop by the least that passes (worst now 4.87); filed as a request to the founder (see the task file's Result — phase 3a).
 
+Interaction, T-082-i unit 2a (orchestrator, 2026-12-20; [`../interaction/README.md`](../interaction/README.md), DESIGN.md
+Material and Motion). Numbers 99 to 115 are held by other branches.
+
+116. **Following wears the seat.** Follow "on" is the lit clear seat (no hue) with the check beside the word
+     `Following`, as comp C draws it; `follow-control.md`'s "no fill in either state" is replaced in unit 2b. Why: C's
+     family is "every chosen, current, on and done state is the seat", and an exception on the toggle a reader uses
+     most breaks it (D-33). The check beside the word is Iconography's rule, not a symbol on its own.
+117. **A pressed chip's words turn `ink`** (from `ink-2`), so they hold 4.5:1 at any pixel density. Measured in the
+     prototype at 1x. Why: on the pressed flood at 1x C's chip text measured 3.35 light, 3.72 dark.
+118. **From 1024 the floating band sits at the foot of the reading column, centred on it, never over the side
+     column**, at every width; the column's end padding clears the last row and focus is never under it. Measured at
+     1024, 1100, 1255 and 1440. Why: between 1024 and 1255 C's band at the end edge sat over the side column's own
+     controls part-way down the scroll. Replaces the bar docked in the masthead.
+119. **One blur token.** `primitive.blur.glass` is 12 px (C's band; craft.md §4 cost); no second radius. v3 is not
+     live, so no reader sees the change.
+120. **Glass is one band, provisional on the founder's answer to 20261220-171455.** The one glass surface is the band
+     (the lens bar, and on a phone the five destinations with it); sheets, toasts, fields, the masthead and rows stay
+     solid with the rim. The material tokens sit in one group, so an answer for B changes only them.
+121. **The prototype keeps the Google Fonts link** like every direction-D page (a docs page; the product self-hosts,
+     T-040), and links `../directions/d/tokens.css` instead of copying the tokens.
+
 ## Size classes
 
 DESIGN.md names the classes (spec 05: width alone decides) and what D has built inside them; the whole system is

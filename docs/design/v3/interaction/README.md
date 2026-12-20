@@ -84,3 +84,26 @@ The question for the founder: "With the glass band switched on, then off, do the
 ## Next: unit 2
 
 Tokens for the seat, rim and press; DESIGN.md motion and material sections; the States tables of the 31 component specs (every M and W cell in `states.md`); native (app) notes; and `prototype.html`.
+
+## Unit 2a: the base the specs cite
+
+Written back from comp C (decisions 116 to 121 in [`../components/README.md`](../components/README.md)):
+
+- **Tokens**: the state and material tokens in `design/tokens.v3.json`, mirrored in `../directions/d/tokens.css` and
+  generated into `packages/tokens` (the busy and hold durations, the hover and press floods, the seat's weakest rim
+  arcs, its control rim, entry scale and busy fill; the blur at 12 px, decision 119).
+- **DESIGN.md**: Material (the one glass surface is the band, where it sits at each width, the solid form and each
+  reason for it, the weak-device gate, the seat as the family's construction; provisional, decision 120) and Motion
+  (the six states, arrive and leave).
+- **[`native.md`](native.md)**: how the app builds each state (Expo and React Native), glass on the band only, haptics
+  per state, reduced motion, and what is measured on a device.
+- **[`prototype.html`](prototype.html)**: the chosen family, every control in states.md in every state, as the
+  reference T-041 builds from; it links `../directions/d/tokens.css` (decision 121).
+
+Decisions: 116 Following wears the seat; 117 a pressed chip's words turn ink; 118 from 1024 the band sits at the foot
+of the reading column; 119 one blur token; 120 glass is one band, provisional; 121 the prototype keeps the fonts link
+and links the tokens.
+
+**Unit 2b** writes the 31 component specs' States tables from the prototype and the tokens (no "not drawn", "phase
+4a" or unaccepted "does not apply"), settles `follow-control.md` per decision 116, and fills every M and W cell of
+`states.md`, recomputing its count table.
