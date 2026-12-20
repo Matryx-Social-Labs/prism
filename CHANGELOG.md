@@ -3,6 +3,17 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.237] - 2026-12-20
+
+### Changed — Exa's crawler keeps the story pages and is refused the rest; /about refreshes hourly (T-092)
+- Exa's crawlers were half the web's renders. `robots.txt` now refuses ExaSearchBot the entity, quote and private
+  pages and keeps the story and trending pages open to it, since a cited answer lands on a story; its image crawler,
+  which fetched share images, is refused everything. Search engines and the other citing crawlers are unchanged.
+- `/about` refreshes each hour instead of each minute, and so do the feed, record and question fetches it makes
+  (Next re-renders a page at its shortest fetch clock). Its live example may be an hour old. Every other caller of
+  those fetches keeps its clock.
+
+
 ## [0.0.141.236] - 2026-12-20
 
 ### Added — Design System v3 tokens are generated beside v2, behind a preview switch (T-040)

@@ -77,3 +77,15 @@ describe("HowItWorks — the example's brief", () => {
     expect(screen.queryByText(/neutral in tone/)).toBeNull();
   });
 });
+
+// Next re-renders /about at its shortest fetch clock, and `next build` has no API, so
+// check-cache-windows sees only the feed's: the record and question fetches are held here (T-092).
+describe("HowItWorks — every fetch on /about's hour", () => {
+  it("asks the feed, the records and the questions for an hour's cache", async () => {
+    fetchEvent.mockReset().mockResolvedValue(record("The council voted to widen the road.", []));
+    render(await HowItWorks());
+    expect(fetchFeed).toHaveBeenCalledWith(expect.anything(), 3600);
+    expect(fetchEvent).toHaveBeenCalledWith("ex", 3600);
+    expect(fetchQuestions).toHaveBeenCalledWith("ex", undefined, null, 3600);
+  });
+});
