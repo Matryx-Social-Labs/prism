@@ -316,21 +316,22 @@ describe("Sign in — the way out", () => {
     expect(screen.getByRole("link", { name: /keep reading/i })).toHaveAttribute("href", "/feed");
   });
 
-  // T-046: the way out draws its arrow as an icon, never a text glyph.
-  it("draws the way-out arrow as an icon, before the form and while the reader waits", async () => {
+  // T-046: the way out draws its arrow as an icon, never a text glyph, and on
+  // the side it points: back arrows lead, the forward arrow trails.
+  it("draws the way-out arrow as an icon on the side it points, on the form and while the reader waits", async () => {
     params.set("next", "/story/e1");
     const { unmount } = render(<SignInPage />);
-    const before = screen.getByRole("link", { name: "Back to the story, without an account" });
-    expect(before.querySelector("svg")).not.toBeNull();
+    const before = screen.getByRole("link", { name: "Back to the story without an account" });
+    expect(before.firstChild?.nodeName).toBe("svg");
     await submit();
     const waiting = await screen.findByRole("link", { name: "Back to the story while you wait" });
-    expect(waiting.querySelector("svg")).not.toBeNull();
+    expect(waiting.firstChild?.nodeName).toBe("svg");
     unmount();
     params.delete("next");
     render(<SignInPage />);
     await submit();
-    const today = await screen.findByRole("link", { name: "Today is open while you wait" });
-    expect(today.querySelector("svg")).not.toBeNull();
+    const today = await screen.findByRole("link", { name: "Open Today while you wait" });
+    expect(today.lastChild?.nodeName).toBe("svg");
   });
 });
 

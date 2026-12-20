@@ -133,8 +133,8 @@ function SignIn() {
             setError(null);
           }}
         />
-        <Link href={back} className="p-link justify-self-start" style={WAY_OUT}>
-          {fromStory ? <><BackArrow /> Back to the story while you wait</> : <>Today is open while you wait <ForwardArrow /></>}
+        <Link href={back} className="p-link inline-flex min-h-11 items-center gap-1 justify-self-start" style={WAY_OUT}>
+          {fromStory ? <><BackArrow />Back to the story while you wait</> : <>Open Today while you wait<ForwardArrow /></>}
         </Link>
       </div>
     );
@@ -186,7 +186,7 @@ function SignIn() {
       </p>
 
       <Link href={back} className="p-link inline-flex min-h-11 items-center gap-1 justify-self-start" style={WAY_OUT}>
-        {fromStory ? <><BackArrow /> Back to the story, without an account</> : "Keep reading without an account"}
+        {fromStory ? <><BackArrow />Back to the story without an account</> : "Keep reading without an account"}
       </Link>
 
       {/* At every width: on a phone this is the only reason given to sign up. */}
