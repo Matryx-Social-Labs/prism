@@ -241,7 +241,8 @@ async def handle_classified_item(payload: dict) -> None:
     # rides the same call: it is what the verified matching tier retrieves on
     # (correlation/verify.py), because the body's first chunk separates
     # same-happening pairs at AUC 0.46 where the gist reaches 0.91–0.99.
-    chunks = chunk_text(clean_text)
+    # Chunk 0 only (T-091): correlation's fresh path reads it; Ask embeds the text per question.
+    chunks = chunk_text(clean_text)[:1]
     gist = gist_text(extraction.shared.model_dump(), title)
     vectors = await embed_texts(chunks + ([gist] if gist else []))
     embeddings, gist_vector = (vectors[:-1], vectors[-1]) if gist else (vectors, None)

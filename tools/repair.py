@@ -288,7 +288,7 @@ async def report_markup(c: asyncpg.Connection, limit: int | None = None) -> list
 
 
 async def apply_markup(c: asyncpg.Connection, fixed: list[dict]) -> None:
-    """Write the refetched text and rebuild each article's chunks.
+    """Write the refetched text and rebuild each article's chunk 0.
 
     Embeddings are computed BEFORE the transaction opens: they are pure local
     compute and holding a production write transaction across minutes of ONNX for
@@ -296,7 +296,7 @@ async def apply_markup(c: asyncpg.Connection, fixed: list[dict]) -> None:
     """
     prepared = []
     for r in fixed:
-        chunks = chunk_text(r["text"])
+        chunks = chunk_text(r["text"])[:1]  # chunk 0 only, as enrichment writes (T-091)
         prepared.append((r["id"], r["text"], chunks, await embed_texts(chunks)))
 
     async with c.transaction():

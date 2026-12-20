@@ -12,7 +12,9 @@ import uuid
 import asyncpg
 import pytest
 
+import tools.repair as repair
 from common.config import get_settings
+from common.text import chunk_text
 from tools.repair import apply_fulltext, report_fulltext
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -134,4 +136,34 @@ async def test_the_repair_dissolves_a_bio_event_and_keeps_a_real_one():
         await c.execute("DELETE FROM sources WHERE id = $1", sid)
         await c.execute("DELETE FROM events WHERE title IN ('Journalist Biography Profile', "
                         "'Delhi Metro shuts 16 stations for Independence Day', 'Railway fares copied elsewhere')")
+        await c.close()
+
+
+async def test_the_markup_repair_rewrites_chunk_zero_only(monkeypatch):
+    """T-091 phase 3: like enrichment, the repair stores one chunk an article."""
+    c = await _connect()
+    if c is None:
+        pytest.skip("no database")
+    sid, body = uuid.uuid4(), " ".join(STORIES) * 20
+
+    async def _embed(texts):
+        return [[0.01] * 768 for _ in texts]
+
+    monkeypatch.setattr(repair, "embed_texts", _embed)
+    try:
+        await c.execute("INSERT INTO sources (id,slug,name,source_type) VALUES ($1,$2,$2,'rss')", sid, f"mk-{sid.hex[:8]}")
+        _, aid = await _member(c, sid, await _event(c, "Markup repair chunk zero"), "t", "<p>x</p>", 0)
+        await repair.apply_markup(c, [{"id": str(aid), "text": body}])
+        rows = await c.fetch("SELECT chunk_index, text FROM article_chunks WHERE article_id = $1", aid)
+        assert len(chunk_text(body)) > 1
+        assert [(r["chunk_index"], r["text"]) for r in rows] == [(0, chunk_text(body)[0])]
+    finally:
+        await c.execute("DELETE FROM event_memberships WHERE article_id IN (SELECT a.id FROM articles a "
+                        "JOIN raw_items ri ON ri.id = a.raw_item_id WHERE ri.source_id = $1)", sid)
+        await c.execute("DELETE FROM enrichments WHERE article_id = $1", aid)
+        await c.execute("DELETE FROM article_chunks WHERE article_id = $1", aid)
+        await c.execute("DELETE FROM articles WHERE id = $1", aid)
+        await c.execute("DELETE FROM raw_items WHERE source_id = $1", sid)
+        await c.execute("DELETE FROM sources WHERE id = $1", sid)
+        await c.execute("DELETE FROM events WHERE title = 'Markup repair chunk zero'")
         await c.close()

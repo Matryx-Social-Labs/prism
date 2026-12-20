@@ -1,8 +1,8 @@
 # agent/
 
 **Ask** — per-story grounded question answering. The retrieval space is the story's
-own member article chunks (pgvector over `article_chunks`) plus its structured
-projection; answers cite reports inline as `[n]`, cited ids are kept on
+member articles' text, chunked and embedded per question (nothing stored; see
+docs/DB-SCHEMA.md · article_chunks), plus its structured projection; answers cite reports inline as `[n]`, cited ids are kept on
 `agent_messages.cited_source_ids`, and when the reports do not say, the agent says so.
 
 - `rag.py` — retrieval, grounding, streaming answer (`POST /api/v1/events/{id}/ask`, SSE)

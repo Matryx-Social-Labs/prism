@@ -3,6 +3,20 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.227] - 2026-12-20
+
+### Changed — enrichment stores an article's first chunk only, and Ask embeds the reports per question (T-091 phase 3)
+- Enrichment writes one `article_chunks` row an article, chunk 0, the one correlation reads when an article founds
+  an event. The other chunks were stored for Ask alone.
+- Ask no longer reads `article_chunks`. It takes up to `top_k` members with text (8 for a record, 16 story-wide),
+  those whose gist embedding is nearest the question first and then the newest, chunks their text, takes passages
+  round-robin across them up to 16, embeds them in slices of 4 so a search query can use the model between
+  slices, ranks them by cosine and stores nothing.
+- What a reader sees change: with many members sharing the 16-passage cap, a long article is searched only in its
+  first passages, where it used to be searched end to end.
+- `tools/repair.py`'s markup repair writes chunk 0 only, as enrichment does.
+- No migration and no deletion: rows already stored keep every chunk.
+
 ## [0.0.141.226] - 2026-12-17
 
 ### Added — the extraction bake-off measures a cheaper model language by language, on production's own call (T-013)

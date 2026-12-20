@@ -1032,17 +1032,20 @@ README describes, not evidence that the described pipeline exists.
 *"The per-story question-answering agent. Retrieval-augmented over a single event's clustered
 sources and structured fields (pgvector), answers with citations (`cited_source_ids`), and refuses
 when the answer is not in the grounding set."* (`agent/README.md`). `answer_stream()`
-(`agent/rag.py:116`) streams SSE-shaped events (`token`/`citations`/`structure`/`done`/`error`).
+(`agent/rag.py`) streams SSE-shaped events (`token`/`citations`/`structure`/`done`/`error`).
 
 - **Moderation pre-check** runs before retrieval or any LLM call: `guard_question()`
   (`common/moderation.py:54-79`), gated by `prism_ask_guard_enabled` (default **True**), fails
   **open** on error (the retrieval grounding is the backstop) but escalates its own log severity
   after 5 consecutive guard failures.
-- **Retrieval**: `retrieve_grounding()` (`agent/rag.py:52-113`) embeds the question via
-  `common/embeddings.embed_query()` (the same `"query:"` E5 prefix used elsewhere — see §5) and
-  does a plain pgvector nearest-neighbour scan over `article_chunks`, scoped to one event
-  (`TOP_K = 8`) or, for Plus subscribers asking "story-wide," every event sharing its story: the judge-built
-  story it belongs to (`story_events`, `TOP_K_STORY = 16`).
+- **Retrieval**: `retrieve_grounding()` (`agent/rag.py`) embeds the question via
+  `common/embeddings.embed_query()` (the same `"query:"` E5 prefix used elsewhere — see §5), reads
+  the members with text whose `gist_embedding` is nearest the question (then the newest), as many
+  as it keeps passages: `TOP_K = 8` for one event or, for Plus subscribers asking "story-wide,"
+  `TOP_K_STORY = 16` across every event in the judge-built story it belongs to (`story_events`). It
+  chunks their `clean_text`, takes passages round-robin across them up to `MAX_ASK_PASSAGES`,
+  embeds them a few at a time and keeps the top ones by cosine. It does not read `article_chunks`
+  and stores nothing.
 - **Model**: `prism_model_agent` (`qwen/qwen3.7-plus`) for paying/Plus users,
   `prism_model_agent_free` (`z-ai/glm-5.3-flash`, "~1/6 the cost") for free/anonymous readers —
   same prompt either way. Reasoning is off/minimal per model, since a reasoning burn was observed

@@ -38,8 +38,8 @@ _CUSTOM = {
 # `passage:` on both sides — what embed_texts_sync does — is the WORST option for
 # clustering, costing ~30% relative P@1, because comparing two articles is a
 # SYMMETRIC task and E5 wants `query:` on both. It is right for search, which is
-# asymmetric. One stored vector serves both jobs here (article_chunks for RAG,
-# events for clustering), so a single prefix cannot satisfy both and the choice
+# asymmetric. One prefix serves both jobs here (Ask's passages, embedded per
+# question, and chunk 0 / gists for clustering), so a single prefix cannot satisfy both and the choice
 # needs making deliberately rather than by default.
 #
 # INERT TODAY: mpnet takes no prefix, so nothing below runs. It starts mattering

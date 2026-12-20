@@ -124,22 +124,31 @@ matching tier in `correlation/clustering.py` (`... min(a.gist_embedding <=> CAST
 ... FROM articles a JOIN event_memberships m ...`).
 
 ### `article_chunks`
-ORM `common/models.py:114-122`. Body-text chunks with per-chunk embeddings, used for the **agent's
-RAG retrieval** — distinct from `gist_embedding`, which serves event-matching, not Ask. Columns:
-`id` PK, `article_id` FK→articles, `chunk_index`, `text`, `embedding vector(768)` nullable. Unique
-`(article_id, chunk_index)`. Dimension changed 384→768 (with a full re-embed) in
-`db/versions/5493a4141cbb_multilingual_embeddings_384_768_events_.py`. Written by
-`enrichment/consumer.py`; read by `agent/rag.py`, which filters to one event's (or story's) articles
-and reaches chunks through the unique `(article_id, chunk_index)` index, then sorts those few by
-distance.
+ORM `common/models.py` (`ArticleChunk`). **Chunk 0 only** since T-091 phase 3: enrichment
+(`enrichment/consumer.py`) writes one row an article, `chunk_index` 0, the first piece of
+`common/text.chunk_text(clean_text)` with its embedding; correlation's fresh path reads it
+(`correlation/consumer._first_chunk_embedding`, the event's founding vector). Distinct from
+`gist_embedding`, which serves event-matching. Columns: `id` PK, `article_id` FK→articles,
+`chunk_index`, `text`, `embedding vector(768)` nullable. Unique `(article_id, chunk_index)`. Dimension
+changed 384→768 (with a full re-embed) in
+`db/versions/5493a4141cbb_multilingual_embeddings_384_768_events_.py`. Rows written before T-091
+phase 3 still hold every chunk; nothing reads past chunk 0.
+
+**Ask does not read this table.** `agent/rag.py` reads the event's (or story's) member articles'
+`clean_text` (non-empty), as many members as it keeps passages (`TOP_K`, or `TOP_K_STORY`
+story-wide), those whose `gist_embedding` is nearest the question first, then the newest
+(`raw_items.published_at`), chunks it with the same chunker, takes passages
+round-robin across those articles up to `MAX_ASK_PASSAGES`, embeds them per question (a few at a
+time, so a search query can take the model lock between slices), ranks them by
+cosine against the question and stores nothing.
 
 **No vector index** (T-096-a, `db/versions/5244cd8126b5_drop_article_chunks_embedding_hnsw.py`). The
 HNSW cosine index `ix_article_chunks_embedding_hnsw` (added in `51de411d824c`) was 3,749 MB with
 `idx_scan` 0 on production on 2026-12-11, over ~955k chunks; `EXPLAIN` of Ask's two query shapes
 (one event, story-wide) on production never named it, the largest event (177 articles) included. It
 was only written: every chunk insert walked the graph and pushed out of a 6 GB container's file cache
-the pages readers need. Do not add it back for Ask: a filtered top-k over a few hundred rows is a sort,
-not an index scan. This is the one step taken early out of T-091 (database diet); T-091 keeps chunk
+the pages readers need. Do not add it back: nothing searches this table by vector (Ask embeds on the fly,
+correlation reads one row by `article_id`). This is the one step taken early out of T-091 (database diet); T-091 keeps chunk
 retention and deletion. Rebuild if ever needed with the statement, not `alembic downgrade` (which would
 also undo every later migration): `SET statement_timeout = 0; SET max_parallel_maintenance_workers = 0;
 CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_article_chunks_embedding_hnsw ON public.article_chunks USING

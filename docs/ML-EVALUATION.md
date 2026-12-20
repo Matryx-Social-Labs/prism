@@ -97,9 +97,9 @@ vs unrelated −0.01, while `bge-small-en` couldn't separate Hindi at all
 (`common/config.py:84-89`).
 
 **What gets embedded:**
-- Article chunks (`article_chunks`, for RAG) and the event embedding (first
-  chunk) — both stored with the same vector, since one stored vector must serve
-  both jobs (`common/embeddings.py:41-43`).
+- Article chunk 0 (`article_chunks`, one row an article since T-091) and the
+  event embedding copied from it. Ask does not read stored chunks: it embeds the
+  members' passages per question (`agent/rag.py`).
 - **Article gist** (new, 2026-09-25): the extractor's English headline + one-line
   summary, `correlation/verify.gist_text` (`correlation/verify.py:69-77`) — the
   retrieval vector for the verified matching tier, stored in
