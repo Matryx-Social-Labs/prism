@@ -3,6 +3,16 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.240] - 2026-12-20
+
+### Added — one vector per record, judged as search would serve it, on a fresh blind query set (T-037 phase 3e-2b)
+- `tools/record_knn_judge.py` builds a fresh set of 100 search queries, `tools/gold_search_fresh.jsonl`, in the old set's
+  mix of English and Indian-language queries. The queries are written from sampled records without looking at any search
+  output. The tool then runs today's text search beside a tail of at most 3 nearest records from a one-vector-per-record
+  index, prepares blind judging batches with hidden controls (two judges on every added row), and scores both against
+  the build bar fixed before any result was read. Measurement only: no route, model or migration changes, and nothing
+  reaches readers. The bar's verdict on this run is that search stays text-only.
+
 ## [0.0.141.239] - 2026-12-20
 
 ### Changed — Ask's whole-story read is bounded, and says so when it falls back (T-091 follow-up 2)
