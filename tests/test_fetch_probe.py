@@ -158,8 +158,49 @@ async def test_a_connect_error_is_named_and_the_page_asked_once(web):
 
     [row] = await _probe(clock, "https://news.example.test/a")
 
-    assert (row["error"], row["status"], row["robots_allowed"]) == ("ConnectError", "", "unknown")
+    assert (row["error"], row["status"]) == ("ConnectError", "")
+    assert (row["robots_allowed"], row["robots_status"]) == ("unknown", "ConnectError")
     assert len(_pages(seen)) == 1
+
+
+async def test_a_read_timeout_is_named_and_the_page_asked_once(web):
+    def handler(request):
+        if request.url.path == "/robots.txt":
+            return _ok(request)
+        raise httpx.ReadTimeout("slow", request=request)
+
+    clock, seen = web(handler)
+
+    [row] = await _probe(clock, "https://news.example.test/a")
+
+    assert (row["error"], row["status"]) == ("ReadTimeout", "")
+    assert len(_pages(seen)) == 1
+
+
+async def test_robots_403_is_disallowed_and_the_page_still_fetched_once(web):
+    def handler(request):
+        return httpx.Response(403) if request.url.path == "/robots.txt" else _ok(request)
+
+    clock, seen = web(handler)
+
+    [row] = await _probe(clock, "https://news.example.test/a")
+
+    assert (row["robots_allowed"], row["robots_status"], row["status"]) == ("no", 403, 200)
+    assert [r.url.path for _, r in seen] == ["/robots.txt", "/a"]
+
+
+async def test_our_own_bug_after_the_fetch_is_marked_and_the_run_goes_on(web, monkeypatch):
+    async def broken(page, url):
+        raise ValueError("our bug")
+
+    clock, _ = web(_ok)
+    monkeypatch.setattr(fetch_probe, "extract_page", broken)
+
+    rows = await _probe(clock, "https://a.example.test/1", "https://b.example.test/1")
+
+    assert [(r["status"], r["error"], r["words"]) for r in rows] == [
+        (200, "extract:ValueError", "")
+    ] * 2
 
 
 async def test_a_403_is_recorded_and_not_retried(web):
@@ -186,6 +227,10 @@ async def test_one_host_is_spaced_and_another_does_not_wait(web):
 
     a_times = [t for t, r in seen if r.url.host == "a.example.test"]
     assert len(a_times) == 3  # robots, two pages
+    assert (
+        clock.sleeps == [fetch_probe.HOST_GAP_S] * 3
+    )  # a's two pages, then b's page after its robots
+    assert max(sum(t <= u < t + 1 for u in a_times) for t in a_times) <= 2
     assert all(
         later - earlier >= fetch_probe.HOST_GAP_S
         for earlier, later in zip(a_times, a_times[1:], strict=False)
@@ -234,7 +279,11 @@ async def test_fetch_client_settings_and_vetted_transport(monkeypatch):
         assert client._transport is vetted
 
 
-async def test_the_real_guard_refuses_loopback():
+async def test_the_real_guard_refuses_loopback_before_any_connection(monkeypatch):
+    def never(request):
+        pytest.fail(f"a connection was attempted to {request.url}")
+
+    monkeypatch.setattr(fulltext, "public_transport", lambda: httpx.MockTransport(never))
     clock = FakeClock()
 
     [row] = [
@@ -244,7 +293,11 @@ async def test_the_real_guard_refuses_loopback():
         )
     ]
 
-    assert (row["error"], row["status"], row["robots_allowed"]) == ("RequestError", "", "unknown")
+    assert (row["error"], row["status"]) == ("RequestError", "")
+    assert (row["robots_allowed"], row["robots_status"]) == ("unknown", "RequestError")
+    async with fulltext.fetch_client() as client:
+        with pytest.raises(httpx.RequestError, match="^refused non-public target 127.0.0.1$"):
+            await client.get("http://127.0.0.1:1/")
 
 
 @pytest.mark.parametrize("mode", ["off", "shadow", "on"])
@@ -267,7 +320,7 @@ async def test_extract_page_is_what_retrieve_fulltext_stores_without_a_feed_body
     stored, _tier, _, _ = await fulltext.retrieve_fulltext(url, None)
 
     assert await fulltext.extract_page(page, url) == stored
-    assert stored.split()[:3] == (ld_prose if mode == "on" else PROSE).split()[:3]
+    assert stored == (ld_prose if mode == "on" else PROSE).strip()
 
 
 def test_main_writes_the_exact_columns_one_row_a_url(web, monkeypatch, capsys, tmp_path):
@@ -281,7 +334,9 @@ def test_main_writes_the_exact_columns_one_row_a_url(web, monkeypatch, capsys, t
         "y,https://b.example.test/2,direct,600,TEXT\n"
     )
 
+    config = structlog.get_config()
     assert fetch_probe.main([str(src)]) == 0
+    assert structlog.get_config() == config  # main() in-process leaves logging alone
 
     out = list(csv.reader(io.StringIO(capsys.readouterr().out)))
     assert out[0] == ["source", "url", "stored_tier", "stored_words", *PROBE_COLUMNS]
@@ -323,8 +378,9 @@ def test_log_lines_never_reach_the_csv(web, monkeypatch, capsys):
     # A fresh logger: the module's own may be cached by an earlier test's configuration.
     monkeypatch.setattr(fulltext, "logger", get_logger("enrichment.fulltext"))
     monkeypatch.setattr("sys.stdin", io.StringIO("source,url\nx,https://a.example.test/1\n"))
+    monkeypatch.setattr("sys.argv", ["fetch_probe", "-"])
 
-    assert fetch_probe.main(["-"]) == 0
+    assert fetch_probe._cli() == 0
 
     captured = capsys.readouterr()
     assert "fulltext_markup_leaked" in captured.err

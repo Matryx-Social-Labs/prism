@@ -26,9 +26,11 @@ import re
 import sys
 import time
 import urllib.robotparser
+from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
+import httpx
 import structlog
 
 from enrichment.fulltext import extract_page, fetch_client
@@ -54,6 +56,8 @@ HOST_GAP_S = 0.5
 TITLE_CHARS = 80
 TITLE_SCAN_CHARS = 64 * 1024
 EDGE_HEADERS = ("server", "via", "x-cache", "cf-ray")
+# What a fetch can raise; anything else after the fetch is our bug, marked "extract:<Class>".
+_FETCH_ERRORS = (httpx.HTTPError, httpx.InvalidURL, ValueError)
 _TITLE = re.compile(r"<title(?:\s[^>]*)?>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 
 
@@ -82,14 +86,14 @@ async def _robots(
     url: str, throttle: _Throttle
 ) -> tuple[urllib.robotparser.RobotFileParser | None, object]:
     """The host's robots.txt read as RFC 9309 reads it (urllib.robotparser's
-    rules), and its status; (None, "") when it could not be fetched."""
+    rules), and its status; (None, the exception's class) when it could not be fetched."""
     parts = urlsplit(url)
     await throttle.wait(parts.hostname or "")
     try:
         async with fetch_client() as client:
             response = await client.get(f"{parts.scheme}://{parts.netloc}/robots.txt")
-    except Exception:
-        return None, ""
+    except _FETCH_ERRORS as exc:
+        return None, type(exc).__name__
     parser = urllib.robotparser.RobotFileParser()
     if response.status_code in (401, 403) or response.status_code >= 500:
         parser.disallow_all = True
@@ -105,23 +109,31 @@ async def _page(url: str, row: dict, clock) -> None:
     try:
         async with fetch_client() as client:
             response = await client.get(url)
-        row.update(
-            status=response.status_code,
-            final_host=response.url.host,
-            bytes=len(response.content),
-            content_type=response.headers.get("content-type", ""),
-            page_title=_title(response.text),
-            edge=_edge(response.headers),
-        )
+    except _FETCH_ERRORS as exc:
+        row.update(error=type(exc).__name__, elapsed_s=round(clock() - started, 3))
+        return
+    row.update(
+        status=response.status_code,
+        final_host=response.url.host,
+        bytes=len(response.content),
+        content_type=response.headers.get("content-type", ""),
+        elapsed_s=round(clock() - started, 3),
+    )
+    try:
+        row.update(page_title=_title(response.text), edge=_edge(response.headers))
         # retrieve_fulltext stores nothing from an error answer (raise_for_status).
         if response.is_success:
             row["words"] = len((await extract_page(response.text, url)).split())
-    except Exception as exc:
-        row["error"] = type(exc).__name__
-    row["elapsed_s"] = round(clock() - started, 3)
+    except Exception as exc:  # the run goes on; the value says the fault is ours
+        row["error"] = f"extract:{type(exc).__name__}"
 
 
-async def probe(rows: list[dict], *, clock=time.monotonic, sleep=asyncio.sleep):
+async def probe(
+    rows: list[dict],
+    *,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> AsyncIterator[dict]:
     """One output row a given row, yielded as each completes."""
     throttle, robots = _Throttle(clock, sleep), {}
     for given in rows:
@@ -159,8 +171,6 @@ async def _write(rows: list[dict], writer: csv.DictWriter) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    # stdout is the CSV: every structlog line goes to stderr.
-    structlog.configure(logger_factory=structlog.PrintLoggerFactory(sys.stderr))
     args = sys.argv[1:] if argv is None else argv
     if len(args) != 1:
         print("usage: python -m tools.fetch_probe <file.csv | ->", file=sys.stderr)
@@ -179,5 +189,12 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+def _cli() -> int:
+    # stdout is the CSV: every structlog line goes to stderr. Only as a command,
+    # so calling main() in-process never reconfigures a production process's logging.
+    structlog.configure(logger_factory=structlog.PrintLoggerFactory(sys.stderr))
+    return main()
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(_cli())

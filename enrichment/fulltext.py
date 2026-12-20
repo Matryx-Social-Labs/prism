@@ -484,7 +484,7 @@ def fetch_client() -> httpx.AsyncClient:
     )
 
 
-async def _extract(page: str, url: str):
+async def _extract(page: str, url: str) -> tuple[object | None, str | None]:
     """trafilatura's document for the page and its text, markup repaired."""
     doc = await asyncio.to_thread(
         trafilatura.bare_extraction,
