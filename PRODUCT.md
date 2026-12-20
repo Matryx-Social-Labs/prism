@@ -36,6 +36,11 @@ Tell an Indian reader, in their own language and in under two minutes, what happ
 care about got here, with a count of who reported it and the exact words that were said (PLAN §2.2). The
 first goal Prism can win: the best place to follow a developing Indian story across languages.
 
+An aggregator groups today's articles about a topic. Prism keeps each story's reports, each dated by when its
+outlet published it, across the languages it reads, so a reader can follow the story over days. Built: a story's
+developments, newest first, each opening to its reports. Planned: the reports shown on the story's own timeline
+(D-40, T-083) and what is new since the reader last read (spec 02).
+
 **The reader loop** (PLAN §2.3), with what exists today:
 
 | Step | What the reader gets | Today |

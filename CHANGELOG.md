@@ -3,6 +3,15 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.246] - 2026-12-20
+
+### Changed — PRODUCT.md says what a story is on Prism (T-083-a, D-40)
+- Purpose gains one paragraph: an aggregator groups today's articles about a topic; Prism keeps each story's
+  reports, each dated by when its outlet published it, across the languages it reads, so a reader can follow it over days.
+  What is built (developments newest first, each opening to its reports) and what is planned (the reports on the
+  story's own timeline, T-083; what is new since the reader last read, spec 02) are said apart. No company is named
+  or compared. Docs only: nothing on the live site changes.
+
 ## [0.0.141.245] - 2026-12-20
 
 ### Added — comp D: the controls family with more glass, decided surface by surface (T-082-i unit 2a)
