@@ -147,7 +147,7 @@ export function UpgradeSheet({
             {action}
             {/* While founding seats are sold, the yearly founding plan is one step away, on /plus. */}
             {ready && founding && (
-              <Link href={`/plus?from=${reason}&period=year${way}`} className="p-link inline-flex min-h-[44px] items-center gap-1 justify-self-center text-[14px]" onClick={onClose}>
+              <Link href={`/plus?from=${reason}&period=year${way}`} className="p-link inline-flex min-h-[44px] items-center justify-self-center text-[14px]" onClick={onClose}>
                 Or become a founding member · {rupees(founding.amount_paise)} a year
               </Link>
             )}

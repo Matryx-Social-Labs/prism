@@ -3,6 +3,18 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.243] - 2026-12-20
+
+### Changed — reader links end in the arrow icon, not a text arrow (T-043-b)
+- 35 link and button labels across 23 reader files ("All plans →", "← Today", the day links on `/feed/<date>`, the
+  Today desk's "All …" links, press, for-publishers, watchlist, Ask's limit links …) now draw `ForwardArrow` /
+  `BackArrow` (`web/src/components/icons.tsx`): the ArrowRight / ArrowLeft stroke icons at 14px, in the line of text,
+  `aria-hidden`, and turned to face the reading direction under `:dir(rtl)`. The link's accessible name loses only the
+  arrow, which screen readers used to read out as "right arrow".
+- The glyph guard (`web/src/components/icons.test.ts`) bans → and ← too, also as `&rarr;` `&larr;` `\u2192` `\u2190`.
+  `web/src/app/signin/page.tsx` keeps its two arrows until T-034 lands; the guard allows that file by name and fails
+  once it has no arrow left, so the allowance cannot outlive it.
+
 ## [0.0.141.242] - 2026-12-20
 
 ### Added — every control answers every action: three clickable comps of the controls family and the pick (T-082-i unit 1)
