@@ -7,8 +7,9 @@ import { describe, expect, it } from "vitest";
 // The audit (2026-09-27) found "Their report ↗" and "Open at the quote ↗"; T-043
 // moved ✓ › ↓ to Check, ChevronRight and ArrowDown, and → ← to ForwardArrow and
 // BackArrow (T-043-b). Comments may still name them.
-const GLYPHS = ["↗", "✓", "✔", "›", "↓", "→", "←"];
-const ARROWS = ["→", "←"];
+// An arrow also counts in its JSX-entity and escape spellings.
+const ARROWS = ["→", "←", "&rarr;", "&larr;", "\\u2192", "\\u2190"];
+const GLYPHS = ["↗", "✓", "✔", "›", "↓", ...ARROWS];
 // signin/page.tsx belongs to T-034: whoever lands T-034 removes this.
 const ARROWS_ALLOWED = ["app/signin/page.tsx"];
 
@@ -24,5 +25,13 @@ describe("icons are icons, never text glyphs", () => {
         .map((line) => `${f}: ${line.trim()}`),
     );
     expect(offenders).toEqual([]);
+  });
+
+  it("the arrow allowance expires once its file stops printing an arrow", () => {
+    const src = path.resolve(__dirname, "..");
+    for (const f of ARROWS_ALLOWED) {
+      const text = readFileSync(path.join(src, f), "utf8");
+      expect(ARROWS.some((a) => text.includes(a)), `${f} no longer prints an arrow: remove it from ARROWS_ALLOWED (T-034)`).toBe(true);
+    }
   });
 });
