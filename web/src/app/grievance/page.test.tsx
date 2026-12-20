@@ -24,7 +24,10 @@ beforeEach(() => {
   });
   fileGrievance.mockReset();
 });
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllEnvs();
+});
 
 describe("/grievance — the IT Rules grievance page", () => {
   it("names the officer with designation, organisation, email and address, never an invented one", async () => {
@@ -59,11 +62,17 @@ describe("/grievance — the IT Rules grievance page", () => {
     expect(rows.map((r) => r.textContent)).toEqual(["October 202631114.5", "September 20260000—"]);
   });
 
-  it("says so when the count cannot be reached, rather than printing nothing", async () => {
-    fetchGrievanceReport.mockResolvedValue(null);
+  it("says so when a build has no API, rather than printing nothing", async () => {
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    fetchGrievanceReport.mockRejectedValue(new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } }));
     await page();
     expect(screen.getByText("The monthly count cannot be reached right now.")).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("fails a refresh whose count failed, so the cache keeps the last good page instead of the error", async () => {
+    fetchGrievanceReport.mockRejectedValue(new Error("/api/v1/grievances/report failed: 503"));
+    await expect(page()).rejects.toThrow("503");
   });
 
   it("prefills the form from a record's link, and ignores a kind or page that is not ours", async () => {

@@ -5,6 +5,7 @@ import { GrievanceForm } from "@/components/GrievanceForm";
 import { PageTitle } from "@/components/reading/parts";
 import { SectionHead } from "@/components/SectionHead";
 import { Alert, BackBar } from "@/components/ui";
+import { nullAtBuild } from "@/lib/build";
 import { fetchGrievanceReport, type GrievanceMonth } from "@/lib/grievance";
 import { GRIEVANCE_ADDRESS, GRIEVANCE_OFFICER, LEGAL_ENTITY } from "@/lib/legal";
 import { social } from "@/lib/seo";
@@ -29,7 +30,7 @@ export const revalidate = 300;
 const monthName = (ym: string) => new Date(`${ym}-15T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
 
 export default async function GrievancePage() {
-  const report = await fetchGrievanceReport();
+  const report = await fetchGrievanceReport().catch(nullAtBuild);
   const officer: [string, React.ReactNode][] = [
     ["Name", GRIEVANCE_OFFICER.name],
     ["Designation", GRIEVANCE_OFFICER.designation],
