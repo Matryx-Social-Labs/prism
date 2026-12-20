@@ -6,7 +6,7 @@ Three comps of the same controls, the same composition and the same real copy, a
 
 **A — D as it is, with full feedback.** Glass stays on the lens bar alone; every other control is solid ink on the near-black ground. Each control answers in one vocabulary: an ink flood that grows in, a small give on press, a 2 px ring, a marker that travels, busy as a one-shot fill that completes on done.
 
-**B — the lens bar's material carried to the controls.** Glass wherever a control floats over content (phone navigation, toast, a cluster over a photograph, the desktop masthead), solid on flat ground. Every chosen or current state is the lens bar's drop travelling to the choice. It overrides DESIGN.md's "glass forbidden elsewhere" for this comp only. Reference for the moving marker on a glass bar (page URL only): https://21st.dev/@themeocean/components/floating-glassmorphic-navbar-with-morphing-pill-indicator
+**B — the lens bar's material carried to the controls.** Glass wherever a control floats over content (phone navigation, toast, a cluster over a photograph, the desktop masthead), solid on flat ground. Every chosen or current state is the lens bar's drop travelling to the choice. It overrides DESIGN.md's "glass forbidden elsewhere" for this comp only.
 
 **C — one family through the seat, glass only where something floats.** The family is made one by the lens bar's construction, not by blur: rim, top light and a lit clear seat that moves like the drop, at control scale, with no hue. One blurred band on the phone; fields, sheets, toast and masthead stay solid with the rim. Busy and done are drawn in the seat.
 
