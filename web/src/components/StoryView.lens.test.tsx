@@ -121,7 +121,7 @@ describe("lens flip", () => {
     await userEvent.click(mobile().getByRole("button", { name: "Get Plus" }));
     const sheet = screen.getByRole("dialog", { name: "Every closer reading on this story" });
     expect(sheet).toHaveTextContent("10 of 10 today");
-    expect(within(sheet).getByRole("link", { name: "All plans →" })).toHaveAttribute("href", "/plus?from=lens-limit&next=%2Fstory%2Fe1");
+    expect(within(sheet).getByRole("link", { name: "All plans" })).toHaveAttribute("href", "/plus?from=lens-limit&next=%2Fstory%2Fe1");
 
     vi.mocked(fetchBrief).mockResolvedValue(ok("markets", MARKETS_BRIEF));
     await userEvent.click(await within(sheet).findByRole("button", { name: /Get Plus · ₹149 a month/ }));

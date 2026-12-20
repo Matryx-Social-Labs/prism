@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Lock } from "@/components/icons";
+import { Lock, ForwardArrow } from "@/components/icons";
 import { LENS_READS } from "@/lib/billing";
 import { flipDuration } from "@/lib/motion";
 import type { LensMeta } from "@/lib/lenses";
@@ -150,7 +150,7 @@ export function LensLocked({ meta, used, back, onSignIn }: { meta: LensMeta; use
       </p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <button type="button" onClick={onSignIn} className="p-btn p-btn--primary p-btn--sm">Sign in to keep reading</button>
-        <Link href={`/plus?from=lens-signin&next=${encodeURIComponent(back)}`} className="text-[14px] font-semibold" style={{ color: "var(--accent)" }}>Every reading with Plus →</Link>
+        <Link href={`/plus?from=lens-signin&next=${encodeURIComponent(back)}`} className="text-[14px] font-semibold" style={{ color: "var(--accent)" }}>Every reading with Plus <ForwardArrow /></Link>
       </div>
     </div>
   );

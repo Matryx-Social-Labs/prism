@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { NAV_ITEMS } from "@/lib/sectors";
+import { ForwardArrow } from "@/components/icons";
 
 /**
  * The subject nav, on every list surface. Six subjects and All; pill chips in
@@ -89,7 +90,7 @@ export function SectorStrip({
           One page per story, from the outlets Prism reads. Every quote and report stays open.
         </p>
         <Link href="/about" className="p-link mt-2 inline-block text-[13.5px]">
-          How Prism works →
+          How Prism works <ForwardArrow />
         </Link>
       </div>
     </aside>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Check } from "@/components/icons";
+import { Check, ForwardArrow } from "@/components/icons";
 import { Sheet } from "@/components/story/Sheet";
 import { Alert } from "@/components/ui";
 import { track } from "@/lib/analytics";
@@ -147,11 +147,11 @@ export function UpgradeSheet({
             {action}
             {/* While founding seats are sold, the yearly founding plan is one step away, on /plus. */}
             {ready && founding && (
-              <Link href={`/plus?from=${reason}&period=year${way}`} className="p-link inline-flex min-h-[44px] items-center justify-self-center text-[14px]" onClick={onClose}>
+              <Link href={`/plus?from=${reason}&period=year${way}`} className="p-link inline-flex min-h-[44px] items-center gap-1 justify-self-center text-[14px]" onClick={onClose}>
                 Or become a founding member · {rupees(founding.amount_paise)} a year
               </Link>
             )}
-            <Link href={next} className="inline-flex min-h-[44px] items-center justify-self-center text-[14px] font-semibold" style={{ color: "var(--accent)" }} onClick={onClose}>All plans →</Link>
+            <Link href={next} className="inline-flex min-h-[44px] items-center gap-1 justify-self-center text-[14px] font-semibold" style={{ color: "var(--accent)" }} onClick={onClose}>All plans <ForwardArrow /></Link>
           </>
         )}
       </div>

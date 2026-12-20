@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChartRow } from "@/components/ChartRow";
-import { ChevronRight } from "@/components/icons";
+import { ChevronRight, ForwardArrow } from "@/components/icons";
 import { DevelopingRail, MetaLine, PageTitle, ReadingColumns, SubtopicNav } from "@/components/reading/parts";
 import { SectionHead } from "@/components/SectionHead";
 import { SectorStrip } from "@/components/SectorStrip";
@@ -143,7 +143,7 @@ export default async function SubjectPageRoute({ params }: { params: Promise<{ p
               {stories.length === 0 ? (
                 <EmptyState
                   title={`No stories in ${node.label} yet`}
-                  action={parent ? <Link href={href(parent.path)} className="p-link" style={{ font: "600 14.5px/1.3 var(--font-read)" }}>All of {parent.label} →</Link> : undefined}
+                  action={parent ? <Link href={href(parent.path)} className="p-link" style={{ font: "600 14.5px/1.3 var(--font-read)" }}>All of {parent.label} <ForwardArrow /></Link> : undefined}
                 />
               ) : (
                 <ol className="p-print grid grid-cols-[minmax(0,1fr)] gap-3">

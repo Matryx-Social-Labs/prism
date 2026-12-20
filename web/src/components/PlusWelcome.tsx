@@ -11,6 +11,7 @@ import { fetchMySubscription, rupees, type MySubscription } from "@/lib/billing"
 import { billingDay } from "@/lib/dateline";
 import { safeNext } from "@/lib/next";
 import { useSession } from "@/lib/session";
+import { ForwardArrow } from "@/components/icons";
 
 // Where a reader lands the moment they have paid (Design System v2 · money
 // board, Welcome): told plainly that Plus is on, what changed, when the next
@@ -78,7 +79,7 @@ export function PlusWelcome() {
         <Link href={next} className={`${big} p-btn--primary`}>{next.startsWith("/story/") ? "Back to the story" : "Continue reading"}</Link>
         <Link href="/account" className={`${big} p-btn--secondary`}>Your account</Link>
       </div>
-      {next !== "/feed" && <Link href="/feed" className="p-link inline-flex min-h-[44px] items-center justify-self-start" style={{ font: "600 14.5px/1 var(--font-read)" }}>Continue reading today&rsquo;s stories →</Link>}
+      {next !== "/feed" && <Link href="/feed" className="p-link inline-flex min-h-[44px] items-center gap-1 justify-self-start" style={{ font: "600 14.5px/1 var(--font-read)" }}>Continue reading today&rsquo;s stories <ForwardArrow /></Link>}
     </div>
   );
 }

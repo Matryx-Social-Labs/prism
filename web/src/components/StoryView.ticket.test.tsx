@@ -92,7 +92,7 @@ describe("the record — the header", () => {
 
   it("sends the reader back to /feed — never to /, which is the landing for a first visitor", () => {
     render(<StoryView event={event()} />);
-    for (const a of [...screen.getAllByRole("link", { name: /back to today/i }), ...screen.getAllByRole("link", { name: /^← Today$/ })]) {
+    for (const a of [...screen.getAllByRole("link", { name: /back to today/i }), ...screen.getAllByRole("link", { name: /^Today$/ })]) {
       expect(a).toHaveAttribute("href", "/feed");
     }
   });

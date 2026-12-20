@@ -16,7 +16,7 @@ import { markBlocks } from "@/lib/entities";
 
 function pickVoice(synth: SpeechSynthesis): SpeechSynthesisVoice | null {
   const voices = synth.getVoices();
-  if (!voices.length) return null; // not loaded yet → browser default
+  if (!voices.length) return null; // not loaded yet: browser default
   const pool = voices.filter((v) => v.lang?.toLowerCase().startsWith("en"));
   const from = pool.length ? pool : voices;
   return (

@@ -106,7 +106,7 @@ describe("the note for a first visit by a shared link", () => {
     window.history.replaceState(null, "", "/story/e1?s=story");
     render(<ArrivalNote />);
     expect(await screen.findByRole("note")).toHaveTextContent("one story per news event");
-    expect(screen.getByRole("link", { name: "Today →" })).toHaveAttribute("href", "/feed");
+    expect(screen.getByRole("link", { name: "Today" })).toHaveAttribute("href", "/feed");
     await userEvent.click(screen.getByRole("button", { name: "Close this note" }));
     expect(screen.queryByRole("note")).toBeNull();
     cleanup();

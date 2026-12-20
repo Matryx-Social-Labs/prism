@@ -29,6 +29,7 @@ import { RowListSkeleton } from "@/components/Skeletons";
 import { FEED_WINDOW } from "@/lib/feedWindow";
 import { useScrollRestore } from "@/lib/useScrollRestore";
 import { useStateName } from "@/lib/useStateName";
+import { ForwardArrow } from "@/components/icons";
 
 /**
  * Today: the day's records, the same list for everyone (D2). FOR YOU appears
@@ -270,7 +271,7 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
                 ) : ready && !group ? (
                   // No interests yet: For you is an invitation, never a gate (04 P2-2).
                   // Subjects are picked on /you (/interests redirects there and drops ?next=).
-                  <Link href="/you" className="p-chip min-h-8 px-3 text-[13px]">For you · pick subjects →</Link>
+                  <Link href="/you" className="p-chip min-h-8 px-3 text-[13px]">For you · pick subjects <ForwardArrow /></Link>
                 ) : undefined
               }
             />
@@ -305,7 +306,7 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
               <span className="p-count">{tally}</span>
               {/* Where a reader goes next once today runs out: the day before. */}
               {!group && yesterday && (
-                <Link href={`/feed/${yesterday.date}`} prefetch={false} className="p-link ml-auto">Yesterday&rsquo;s stories →</Link>
+                <Link href={`/feed/${yesterday.date}`} prefetch={false} className="p-link ml-auto">Yesterday&rsquo;s stories <ForwardArrow /></Link>
               )}
               {/* Peak-end, inline (04 P2-7); the numbers are common/quota.py's, via lib/billing. */}
               {!signedIn && (

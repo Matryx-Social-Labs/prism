@@ -7,6 +7,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { Alert, BackBar, EmptyState } from "@/components/ui";
 import { fetchCorrections } from "@/lib/api";
 import { shortDate } from "@/lib/dateline";
+import { ForwardArrow } from "@/components/icons";
 
 // The public corrections log: every correction Prism has made to a record,
 // newest first, with the reason and what was wrong. Publishing the mistakes is
@@ -64,7 +65,7 @@ export default async function CorrectionsPage() {
                 <p style={{ font: "var(--t-body-s)" }}>{c.note}</p>
                 {c.event_id && (
                   <Link href={`/story/${c.event_id}#history`} className="p-link justify-self-start" style={{ font: "600 13.5px/1.3 var(--font-read)" }}>
-                    Earlier versions →
+                    Earlier versions <ForwardArrow />
                   </Link>
                 )}
               </li>

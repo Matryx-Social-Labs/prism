@@ -11,7 +11,7 @@ import { useStateNames } from "@/lib/useStateName";
 import { useRouter } from "next/navigation";
 
 import { lensMeta, useLenses } from "@/lib/lenses";
-import { ArrowDown, ArrowLeft, ArrowUp, Dash } from "@/components/icons";
+import { ArrowDown, ArrowLeft, ArrowUp, Dash, ForwardArrow, BackArrow } from "@/components/icons";
 import { useSession } from "@/lib/session";
 import { loadProfile } from "@/lib/profile";
 import { AskPanel } from "@/components/AskPanel";
@@ -730,9 +730,9 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
           <div id="story-foot-slot" className="z-20 hidden pt-3 empty:hidden lg:sticky lg:bottom-4 lg:block" />
 
           <p className="flex flex-wrap justify-between gap-4 pb-6 pt-7 text-[14.5px] font-semibold">
-            <Link href="/feed" style={{ color: "var(--accent)" }}>← Today</Link>
+            <Link href="/feed" style={{ color: "var(--accent)" }}><BackArrow /> Today</Link>
             {event.story_slug && (
-              <Link href={`/trending/${event.story_slug}`} rel={routeStory ? followRel(boundaryVerified) : undefined} style={{ color: "var(--accent)" }}>{boundaryVerified ? "The whole story" : "Open the grouping"} →</Link>
+              <Link href={`/trending/${event.story_slug}`} rel={routeStory ? followRel(boundaryVerified) : undefined} style={{ color: "var(--accent)" }}>{boundaryVerified ? "The whole story" : "Open the grouping"} <ForwardArrow /></Link>
             )}
           </p>
         </article>

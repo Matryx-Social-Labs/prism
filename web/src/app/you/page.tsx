@@ -16,6 +16,7 @@ import { lensMeta } from "@/lib/lenses";
 import { loadProfile, saveProfile } from "@/lib/profile";
 import { clearSession, useSession } from "@/lib/session";
 import { getWatchlist, watchlistEvents, type WatchEvent, type WatchItem } from "@/lib/watchlist";
+import { ForwardArrow } from "@/components/icons";
 
 /**
  * You (Design System v2 · Accounts board, flow 04): your profile — state,
@@ -145,7 +146,7 @@ export default function YouPage() {
         id="following-title"
         title="Following"
         sub={session && followedCount ? `${followedCount} followed` : undefined}
-        right={session ? <Link href="/watchlist" className={`p-link ${LINK} text-[13.5px]`}>Watchlist →</Link> : undefined}
+        right={session ? <Link href="/watchlist" className={`p-link ${LINK} gap-1 text-[13.5px]`}>Watchlist <ForwardArrow /></Link> : undefined}
       />
       {session ? (
         <>

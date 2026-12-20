@@ -12,6 +12,7 @@ import { istTime, shortDate } from "@/lib/dateline";
 import { confidenceWords } from "@/lib/reading";
 import { useSession, type Session } from "@/lib/session";
 import { follow, getWatchlist, unfollow, type WatchItem } from "@/lib/watchlist";
+import { ForwardArrow } from "@/components/icons";
 
 /**
  * Market Pulse (founder decision 1, 2026-09-27): a ticker board of the last 24
@@ -59,7 +60,7 @@ export default function PulsePage() {
         </div>
       ) : !board ? (
         <div className="pt-6">
-          <EmptyState title="Market Pulse could not load" action={<Link href="/feed" className="p-link">Read today&rsquo;s stories →</Link>}>
+          <EmptyState title="Market Pulse could not load" action={<Link href="/feed" className="p-link">Read today&rsquo;s stories <ForwardArrow /></Link>}>
             The board is rebuilt every half hour. Try again in a minute.
           </EmptyState>
         </div>
