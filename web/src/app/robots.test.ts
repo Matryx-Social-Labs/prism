@@ -19,6 +19,8 @@ describe("robots", () => {
 
   it("refuses Exa's image crawler everything", () => {
     expect(list(group("ExaSearchBot-Images")?.disallow)).toEqual(["/"]);
+    // A matcher taking the first group whose name is a substring of the agent must reach the image group first.
+    expect(rules.findIndex((r) => "ExaSearchBot-Images".includes(String(r.userAgent)))).toBe(rules.indexOf(group("ExaSearchBot-Images")!));
   });
 
   it("keeps story and trending pages open to Exa", () => {

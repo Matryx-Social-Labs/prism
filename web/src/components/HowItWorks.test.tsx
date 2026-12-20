@@ -106,6 +106,18 @@ describe("HowItWorks — a failed feed", () => {
     expect(screen.getByText("A live row is not available in the current window.")).toBeInTheDocument();
   });
 
+  it("fails a refresh whose every record failed, so the cache keeps the last good /about", async () => {
+    fetchEvent.mockReset().mockRejectedValue(new Error("event failed: 503"));
+    await expect(HowItWorks()).rejects.toThrow("no record");
+  });
+
+  it("prints the fallback when every record fails during a build", async () => {
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    fetchEvent.mockReset().mockRejectedValue(new Error("event failed: 503"));
+    render(await HowItWorks());
+    expect(screen.getByText("A live row is not available in the current window.")).toBeInTheDocument();
+  });
+
   it("prints the fallback for an empty feed", async () => {
     fetchFeed.mockReset().mockResolvedValue([]);
     render(await HowItWorks());

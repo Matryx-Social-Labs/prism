@@ -45,8 +45,9 @@ export default function robots(): MetadataRoute.Robots {
       // 2026-12-19/20): entity pages, quote pages, entity share images and story pages. A cited
       // answer lands on a story, so Exa keeps story and trending pages; entity stubs, quote
       // pages and share images are refused (T-092, 2026-12-20).
-      { userAgent: "ExaSearchBot", allow: "/", disallow: [...PRIVATE, "/entity/", "/story/*/quote/"] },
+      // Images first: a matcher that takes the first group whose name is a substring would give it ExaSearchBot's.
       { userAgent: "ExaSearchBot-Images", disallow: "/" },
+      { userAgent: "ExaSearchBot", allow: "/", disallow: [...PRIVATE, "/entity/", "/story/*/quote/"] },
     ],
     sitemap: [`${SITE_URL}/sitemap.xml`, `${SITE_URL}/news-sitemap.xml`, `${SITE_URL}/records-sitemap.xml`, `${SITE_URL}/entities-sitemap.xml`],
     host: SITE_URL,
