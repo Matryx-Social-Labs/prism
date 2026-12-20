@@ -88,9 +88,10 @@ async def _record(members: list[tuple[str, list[float] | None]]):
             await s.execute(
                 text(
                     "INSERT INTO articles (id, raw_item_id, clean_text, retrieval_tier, word_count, gist_embedding) "
-                    "VALUES (:a, :r, :c, 'direct', 2, CAST(:g AS vector))"
+                    "VALUES (:a, :r, :c, 'direct', :w, CAST(:g AS vector))"
                 ),
-                {"a": str(art), "r": str(rid), "c": body, "g": _lit(gist) if gist else None},
+                # word_count as both writers compute it (enrichment/consumer.py, tools/repair.py).
+                {"a": str(art), "r": str(rid), "c": body, "w": len(body.split()), "g": _lit(gist) if gist else None},
             )
             await s.execute(
                 text(
@@ -237,6 +238,14 @@ async def test_ask_embeds_at_most_the_passage_cap(db, embedded, monkeypatch):
 async def test_a_member_without_text_is_skipped(db, embedded, monkeypatch):
     monkeypatch.setattr(rag, "TOP_K", 1)  # the empty member is newer: it must not take the slot
     async with _record([("beta report", None), ("   ", None)]) as (ev, _):
+        chunks, _, _ = await rag.retrieve_grounding(ev, "q")
+    assert [c.text for c in chunks] == ["beta report"]
+
+
+async def test_a_member_of_tabs_and_newlines_only_does_not_take_a_slot(db, embedded, monkeypatch):
+    # btrim strips spaces only: "\n\t" passed it and took the newest slot with no passage.
+    monkeypatch.setattr(rag, "TOP_K", 1)
+    async with _record([("beta report", None), ("\n\t\n", None)]) as (ev, _):
         chunks, _, _ = await rag.retrieve_grounding(ev, "q")
     assert [c.text for c in chunks] == ["beta report"]
 

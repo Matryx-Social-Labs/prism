@@ -119,3 +119,127 @@ async def test_the_plan_decides_the_scope(monkeypatch):
     for plan in ("free", "plus"):
         _ = [e async for e in rag.answer_stream(event_id=uuid.uuid4(), session_id=uuid.uuid4(), question="q", plan=plan)]
     assert seen == [False, True]
+
+
+# T-091 follow-up (2): the story-wide member query is bounded. Past the bound Ask answers
+# from this development and says so first — never a silently smaller answer — and the
+# timeout is not an error (no error event, no statement-timeout count).
+async def _slow_members(session, *_a, **_kw):
+    await session.execute(text("SELECT pg_sleep(1)"))
+    return []
+
+
+@pytest.fixture
+def counted(monkeypatch):
+    names: list[str] = []
+
+    async def _count(name, n=1):
+        names.append(name)
+
+    from common import timings
+
+    monkeypatch.setattr(timings, "count", _count)
+    return names
+
+
+async def test_a_story_wide_read_past_the_bound_is_out_of_time_and_not_counted(story, counted, monkeypatch):
+    ev_a, *_ = story
+    monkeypatch.setattr(rag, "STORY_MEMBERS_TIMEOUT", "50ms")
+    monkeypatch.setattr(rag, "_member_rows", _slow_members)
+    with pytest.raises(rag.StoryOutOfTime):
+        await rag.retrieve_grounding(ev_a, "q", story_wide=True)
+    assert "db.statement_timeout" not in counted
+
+
+async def test_the_bound_is_the_story_wide_query_only(story, monkeypatch):
+    ev_a, *_ = story
+    monkeypatch.setattr(rag, "STORY_MEMBERS_TIMEOUT", "50ms")
+    monkeypatch.setattr(rag, "_member_rows", _slow_members)  # 1 s, past the bound: free is not cut
+    chunks, _, _ = await rag.retrieve_grounding(ev_a, "q")
+    assert chunks == []
+
+
+async def test_out_of_time_answers_from_this_development_and_says_so_first(monkeypatch):
+    from tests.test_rag import _allow, _grounded, _Prompt, _Streaming, chunk
+
+    scopes: list[bool] = []
+    turns: list = []
+
+    async def _retrieve(_e, _q, *, story_wide=False):
+        scopes.append(story_wide)
+        if story_wide:
+            raise rag.StoryOutOfTime
+        return await _grounded([chunk(1)])
+
+    async def _persist(_sid, _q, answer, cited):
+        turns.append((answer, cited))
+
+    monkeypatch.setattr(rag, "guard_question", _allow())
+    monkeypatch.setattr(rag, "retrieve_grounding", _retrieve)
+    monkeypatch.setattr(rag, "get_llm", lambda: _Streaming("It closed [1]."))
+    monkeypatch.setattr(rag, "fetch_prompt", lambda _n: _Prompt())
+    monkeypatch.setattr(rag, "_persist_turn", _persist)
+    events = [e async for e in rag.answer_stream(event_id=uuid.uuid4(), session_id=uuid.uuid4(), question="q", plan="plus")]
+    tokens = [e["text"] for e in events if e["type"] == "token"]
+    assert scopes == [True, False]
+    assert tokens[0] == rag.NARROWED_NOTE and "this development" in rag.NARROWED_NOTE
+    assert "".join(tokens) == rag.NARROWED_NOTE + "It closed [1]."
+    assert not [e for e in events if e["type"] == "error"]
+    assert [len(e["citations"]) for e in events if e["type"] == "citations"] == [1]
+    assert [(answer, len(cited)) for answer, cited in turns] == [(rag.NARROWED_NOTE + "It closed [1].", 1)]
+
+
+async def test_out_of_time_with_no_sources_here_either_says_both(monkeypatch):
+    from tests.test_rag import _allow, _grounded
+
+    async def _retrieve(_e, _q, *, story_wide=False):
+        if story_wide:
+            raise rag.StoryOutOfTime
+        return await _grounded([])
+
+    async def _persist(*_a):
+        return None
+
+    monkeypatch.setattr(rag, "guard_question", _allow())
+    monkeypatch.setattr(rag, "retrieve_grounding", _retrieve)
+    monkeypatch.setattr(rag, "_persist_turn", _persist)
+    events = [e async for e in rag.answer_stream(event_id=uuid.uuid4(), session_id=uuid.uuid4(), question="q", plan="plus")]
+    assert events[0]["type"] == "token" and events[0]["text"].startswith(rag.NARROWED_NOTE)
+    assert events[0]["text"].endswith("This development has no retrievable sources yet, so I can't answer grounded questions about it.")
+    assert events[-1] == {"type": "done"}
+
+
+async def test_a_member_query_that_fails_otherwise_is_not_out_of_time(story, monkeypatch):
+    ev_a, *_ = story
+
+    async def _broken(session, *_a, **_kw):
+        await session.execute(text("SELECT no_such_column FROM events LIMIT 1"))
+
+    monkeypatch.setattr(rag, "_member_rows", _broken)
+    with pytest.raises(Exception) as caught:
+        await rag.retrieve_grounding(ev_a, "q", story_wide=True)
+    assert not isinstance(caught.value, rag.StoryOutOfTime)
+
+
+async def test_a_cancel_by_hand_is_not_out_of_time(story, monkeypatch):
+    # pg_cancel_backend raises 57014 as the timeout does; it is someone's decision, not slowness.
+    ev_a, *_ = story
+
+    async def _cancelled(session, *_a, **_kw):
+        await session.execute(text("SELECT pg_cancel_backend(pg_backend_pid()), pg_sleep(1)"))
+
+    monkeypatch.setattr(rag, "_member_rows", _cancelled)
+    with pytest.raises(Exception) as caught:
+        await rag.retrieve_grounding(ev_a, "q", story_wide=True)
+    assert not isinstance(caught.value, rag.StoryOutOfTime)
+    assert "user request" in str(caught.value)
+
+
+async def test_the_transaction_lives_on_after_the_bound_fires(story, monkeypatch):
+    ev_a, *_ = story
+    monkeypatch.setattr(rag, "STORY_MEMBERS_TIMEOUT", "50ms")
+    monkeypatch.setattr(rag, "_member_rows", _slow_members)
+    async with session_scope() as s:
+        assert await rag._bounded_member_rows(s, ev_a, "[0]", limit=1) is None
+        # The cancel and the 50 ms setting rolled back with the savepoint.
+        assert (await s.execute(text("SELECT current_setting('statement_timeout')"))).scalar_one() != "50ms"

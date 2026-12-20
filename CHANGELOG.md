@@ -3,6 +3,21 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.239] - 2026-12-20
+
+### Changed — Ask's whole-story read is bounded, and says so when it falls back (T-091 follow-up 2)
+- A Plus question reads every development's reports. On the largest stories that read could take several seconds
+  in the database before any answer began. It now runs under a 4-second statement timeout, in a savepoint.
+- Past the bound, Ask answers from this development's reports and says so before anything else: "I couldn't
+  search all of this story's reports in time just now, so this answer draws on this development's reports only."
+  A Plus reader never gets less than a free one, and never a silently smaller answer.
+- It is not an error: no error event, no statement-timeout count, one info log line (`ask_story_out_of_time`). A
+  cancel by hand (`pg_cancel_backend`, also SQLSTATE 57014) is still an error.
+- The member filter reads `word_count > 0` instead of trimming every member's full text; both writers set it from
+  the text. On the largest served story the two filters keep the same members (0 differ), and the read is about a
+  third faster warm. Text of tabs or newlines only no longer takes a slot.
+- `tools/eval_ask.py` builds the judge's sources after the answer, in the scope the answer used.
+- No migration, no flag, no API or web change.
 ## [0.0.141.237] - 2026-12-20
 
 ### Changed — Exa's crawler keeps the story pages and is refused the rest; /about refreshes hourly (T-092)
