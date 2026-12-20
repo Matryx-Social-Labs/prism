@@ -48,7 +48,7 @@ top bar since phase 3a: the record, the story and Today's single-story view and 
 |---|---|
 | Share | button.md's quiet control with icon in the top bar (`.tb`): the share icon (never mirrored) and `Share` |
 | status line | `span.share-st` `role="status"`, in the bar from load, empty; on every page with a top bar (record, story, Today's single-story view and End) it hangs under the bar at its inline end (`position: absolute; top: 100%`), so it moves the page 0 px; `semantic.role.small`, `ink-2`; `Link copied` in the page's language. It clears the first heading: at 320 with 200% text by 20 / 16 / 9 px (en / hi / ur; `.rc-top`'s top padding is at least 1.75rem), at 390 and 768 by 11 / 8 / 5 |
-| failure | a `role="alert"` line of its own under Share, from load, empty (Open 8), `ink`, with the info icon: `Could not copy the link` (Open: string for T-046) |
+| failure | a `role="alert"` line of its own under Share, from load, empty (Open 8), `ink`, weight 500 (`primitive.fontWeight.mid`), with the info icon: `Could not copy the link` (Open: string for T-046) |
 | card | `.cd`: `component.card.pad` (64) margin, the theme's `ground`, `ink`; no rule, no frame, no photograph |
 | headline | the record voice, `component.card.head` (88) at 1200 × 630, fitted down by 2 px to `component.card.head-min` (40); leading 1.06 in Latin, the script's headline leading otherwise (`--lh-head-in`, `--lh-head-ur`), `text-wrap: balance`; Urdu 400, aligned by `match-parent` |
 | quote | the headline's place: the words verbatim in curly marks, italic in Latin only, the opening mark hung |

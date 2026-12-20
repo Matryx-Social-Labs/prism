@@ -83,7 +83,7 @@ on `--t-fade` · `--ease-out`; a press gives in `--t-squash`, returns in `--t-pr
 |---|---|---|
 | default | `Follow`, outlined: the edge `--outline` in `--ink`, no fill | the `follow` block |
 | hover | gated to `(hover: hover) and (pointer: fine)`. `Follow`: the ink flood at `--flood-hover`. `Following`: no flood; the rim's weakest arc rises from `--rim-lo` to `--rim-hover` (full) | [hover](../interaction/prototype.html?pin=follow:hover) |
-| pressed | `Follow`: the ink flood at `--flood-press` and the scale to `--press-scale`. `Following`: the scale only, no flood; the press opens its panel. Under reduced motion `--press-scale` is 1: `Follow`'s press is the tone alone | [pressed](../interaction/prototype.html?pin=follow:pressed) |
+| pressed | `Follow`: the ink flood at `--flood-press` and the scale to `--press-scale`. `Following`: the scale only, no flood; the press opens its panel. Under reduced motion `--press-scale` is 1: `Follow`'s press is the tone alone; `Following`'s is the static rim change, the weakest arc to `--rim-hover` at once (colour, not motion), so the press is still answered | [pressed](../interaction/prototype.html?pin=follow:pressed) |
 | focus | the `--ring` ink ring, offset `--ring-offset`, corners `--r-ring`, with its `--ring-halo` ground halo | [focus](../interaction/prototype.html?pin=follow:focus) |
 | disabled | does not apply on its own: the control is only `aria-disabled` while busy (README 20) | |
 | busy | `Following…` or `Unfollowing…` in the same box, `aria-busy="true"` and `aria-disabled="true"`; focus stays; a second press is ignored. The seat's ring runs once toward `--busy-reach` over `--t-busy` and rests where it stopped; under reduced motion it stands at its reach. While the follow state has not loaded, `Follow`, busy (spec 02; drawn under the control in the block) | [busy](../interaction/prototype.html?pin=follow:busy) |
@@ -174,7 +174,8 @@ before the check joined `Following` (decision 116); the widths are re-measured w
 | modal sheet face: `raised-2` on the scrimmed page (non-text; required in light) | 1.21 | 3.08 | DESIGN.md (token check) |
 | modal sheet edge: `ink-3` on the scrimmed page (non-text; required in dark) | 6.07 | 1.91 | DESIGN.md (token check) |
 
-- **Reduced motion.** `Follow`'s press is the tone only and `Following`'s shows no scale; the lit rim lights at once;
+- **Reduced motion.** `Follow`'s press is the tone only; `Following`'s shows no scale, so its weakest arc lifts to
+  `component.seat.rim-hover` at once instead (colour, not motion; every press is answered); the lit rim lights at once;
   the modal sheet appears without sliding; the anchored panel appears in place; the switch moves at once.
 
 ## Right and wrong uses

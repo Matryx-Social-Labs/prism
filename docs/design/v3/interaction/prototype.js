@@ -39,7 +39,7 @@ addEventListener('pointerdown', () => { kbd = false; }, true);
    exists. An English fallback inside another script's page carries lang="en" ---- */
 const X = {
   notSaved: ['That did not save. Try again.'], whoError: ['Who reported it could not load. Check the connection, then Try again.'], copyFailed: ['Could not copy the link', 'लिंक कॉपी नहीं हो सका', null, 'لنک کاپی نہیں ہو سکا'],
-  unfollow: ['Unfollow'], unfollowed: ['Unfollowed'], save: ['Save'], saving: ['Saving…'], email: ['Email'], emailBad: ['Enter a valid email address.'],
+  unfollow: ['Unfollow'], unfollowed: ['Unfollowed.'], save: ['Save'], saving: ['Saving…'], email: ['Email'], emailBad: ['Enter a valid email address.'],
   comeTo: ['These will come to {address}.'], swDaily: ['The daily edition'], swStories: ['Stories you follow'], tStory: ['Get told when this story moves'],
   subjects: ['Subjects'], lens: ['Lens'], tryDone: ['Loaded'], olderShown: ['Older developments shown']
 };
@@ -508,7 +508,6 @@ $('#shareBtn').onclick = async () => {
   catch { alertLine($('#err-share'), 'copyFailed'); } // a blocked or missing clipboard says so; never a false "copied"
   b.removeAttribute('aria-disabled');
 };
-$('#iconBtn').onclick = async () => { $('#err-icon').textContent = ''; try { await copyLink(); toast('linkCopied'); } catch { alertLine($('#err-icon'), 'copyFailed'); } };
 
 /* ---- Menu: a sheet under 600, an anchored glass panel from 600; its rows are the destinations and the footer's pages ---- */
 function openMenu(btn) {
@@ -624,7 +623,6 @@ const menuRow = fn => async () => { kbd = true; $('#popEl').dataset.pinned = '1'
 const PIN_EL = {
   'outlined-button': { done: () => { freeze($('#shareBtn')); shareDone(true); seatOf($('#shareBtn')).setAttribute('data-done', ''); }, error: () => put($('#err-share'), 'copyFailed') },
   'quiet-icon-control': { selected: el => el.setAttribute('aria-expanded', 'true') },
-  'icon-button': { done: () => toast('linkCopied', true) },
   follow: { selected: () => paintFollow('on'), busy: el => { freeze(el); paintFollow('busyOn'); }, done: el => { freeze(el); paintFollow('on'); seatOf(el).setAttribute('data-done', ''); } },
   chip: { done: el => { freeze(el); choose(el); S.subj = el.dataset.v; renderRows(); sayCount(); } },
   tabs: { done: el => { freeze(el); chooseTab(el); } },

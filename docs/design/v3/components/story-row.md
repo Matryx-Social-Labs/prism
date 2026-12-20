@@ -81,7 +81,7 @@ motion: every duration 0, so the Read mark and the selected row appear at once.
 | focus | the `--ring` ink ring, offset `--ring-offset`, corners `--r-ring`, with its `--ring-halo` ground halo, round the row, not the link (`.ri:has(a.open:focus-visible)`) | [focus](../interaction/prototype.html?pin=story-row:focus) |
 | disabled | does not apply: no reading component is ever disabled (README 20); a row that cannot open is left out (DESIGN.md Numbers) | |
 | busy | does not apply: rows arrive with their list; while it loads the list is the skeleton ([`skeleton.md`](skeleton.md)) | |
-| selected | search with the pane on (from 1280) only: `--flood-hover` over the row and an inset `--rule` ink edge round it (ink on ground 16.63 · 16.30); `aria-current="true"` on the row's link, never on the `li` | [selected](../interaction/prototype.html?pin=story-row:selected) |
+| selected | search with the pane on (from 1280) only: `--flood-hover` over the row and the `--rule` ink edge at its inline start (mirrored in Urdu; DESIGN.md Lines; ink on ground 16.63 · 16.30); `aria-current="true"` on the row's link, never on the `li` | [selected](../interaction/prototype.html?pin=story-row:selected) |
 | done | a row opened in this visit: the check and "Read" print on it (`--t-fade`) and stay for the visit | [done](../interaction/prototype.html?pin=story-row:done) |
 | empty | a list with no rows draws no rows: Today prints "No edition today." and no edition list | D's `?state=empty` |
 | error | does not apply on its own: the row fails with its list; a failed load draws no rows, only its error line and Try again ([`empty-and-error.md`](empty-and-error.md)) | D's `?state=error` |
