@@ -1,8 +1,8 @@
 # The story page's data, as counts (T-083-a, D-40)
 
 Read from production Postgres on 2026-12-20, read-only (`default_transaction_read_only`, 5 s statement timeout), in
-two passes: 15:10:13 to 15:10:25 UTC and 15:11:28 to 15:11:38 UTC. 22 aggregate statements, none slower than 2.2 s,
-so nothing below is "not measured". Window announced and closed by `prog note`. Only counts are kept here: no row, no
+three passes: 15:10:13 to 15:10:25, 15:11:28 to 15:11:38 and 15:33:28 to 15:33:36 UTC. 27 aggregate statements; 24
+answered (none slower than 2.2 s) and 3 are marked "not measured" below. Each window was announced and closed by `prog note`. Only counts are kept here: no row, no
 story name, no address.
 
 ## What is counted
@@ -54,7 +54,7 @@ story name, no address.
 | Reports a development holds | 1 | 3 | 13 | 177 (n = 94,838 developments) |
 | Languages a story holds | 2 | 4 | 9 | 13 |
 
-- Developments with one report: 68,102 of 94,838 (72%).
+- Developments with one report: 68,102 of the 94,838 that have a report attached (72%).
 - The three largest stories hold 6,146, 2,195 and 1,927 developments with reports attached (6,149 counted by
   membership alone: three of the largest story's developments have no report), over 87, 85 and 34 days, with a
   development on 87, 85 and 33 of those days, in 13, 12 and 13 languages.
@@ -64,11 +64,12 @@ story name, no address.
 1. **The common story is short.** The median story with a timeline holds 2 developments and runs 5 days; 90% hold 6
    developments or fewer. The first screen at 390 must work for a story of 2 developments with 1 report each, without looking empty
    and without a control that has nothing to do (a date jump on a 2-entry line).
-2. **The common development is one report.** 72% of the developments on a multi-development story have one report.
+2. **The common development is one report.** 72% of the developments with a report on a multi-development story
+   have one report.
    So "one source so far" is the normal entry, not an edge state, and showing a development's reports on the line
    costs one row for most entries.
-3. **The tail is real and is the stories people follow.** 65 stories hold 100 or more developments; one holds 6,149
-   over 87 days (about 70 a day, 425 on its busiest day). The line must page by day and jump by day and by month, and
+3. **The tail is real.** 65 stories hold 100 or more developments; one holds 6,149
+   over 87 days (about 70 a day; the busiest single day of any story held 425). The line must page by day and jump by day and by month, and
    one day can hold hundreds of entries.
 4. **A development's reports range from 1 to 177.** p99 is 13 on a multi-development story. "All {k} reports" needs a
    cut-off near the p90 to p99 range (3 to 13), and a development of 177 must not push its neighbours off the screen.
@@ -77,5 +78,26 @@ story name, no address.
 6. **Quiet is the normal state of the archive.** 97% of served stories have been quiet 7 days or more, so the quiet
    form of the page ("Nothing new in {d} days") is what a reader arriving from search sees most.
 
-The two status facts (all `dormant`; nothing newer than 2026-12-15) are recorded as read, not explained here; they
-are for the pipeline lane, not the page.
+## A third pass (15:33:28 to 15:33:36 UTC)
+
+| | count |
+|---|---|
+| Reports on served stories | 339,225 |
+| of which with no publication time | 267 (0.08%) |
+| Developments with two or more reports | 44,622 |
+| of which the first two published in the same minute | 942 (2.1%) |
+| of which the first report has no publication time | 167 |
+| Story follows, and how large the followed stories are | not measured: the read-only role has no access to readers' follows |
+| Developments with a quote extracted from one of their reports | not measured: the statement passed the 5 s limit |
+
+So "who reported first" can be printed for almost every development; a tie in the same minute (2.1%) and an undated
+first report (167) need a designed form.
+
+## Caveats
+
+- The two status facts (all `dormant`; nothing newer than 2026-12-15) are recorded as read, not explained here; they
+  are for the pipeline lane. If the pipeline has stalled since 2026-12-15, the share of quiet stories is higher today
+  than it would be in normal running; 52,518 stories (36%) had a development in the last 30 days.
+- Whether the largest stories are one story or a topic grouped as one was not checked.
+- Which stories readers follow was not measured, so nothing here says the long stories are the followed ones.
+- 26 served stories have no report attached; the page needs a form for them.

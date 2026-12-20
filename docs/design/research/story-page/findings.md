@@ -2,16 +2,17 @@
 
 Seven products, one story or topic page each, read on 2026-12-20 between 15:08 and 15:22 UTC, signed out, as a
 single fresh visit, at phone width (390) and desktop width (1440). Text was read with a plain headless fetch; layout
-with a headless browser. Nothing was signed into, no form was sent, no paywall was crossed. The descriptions are ours;
+with a headless browser (Perplexity's text too, as the plain fetch returned only a cookie notice; Ground News as
+text only, see Not read). Nothing was signed into, no form was sent, no paywall was crossed. The descriptions are ours;
 no screenshot or text from these pages is in this repository (the raw notes and images stay on the programme's
 machine, `~/prism-program/design-refs/story-page/products.md`).
 
-Where possible the same running Indian story was read everywhere: a coal-mine explosion in West Bengal on
+Where possible the same running Indian story was read everywhere: a mine explosion in West Bengal on
 2026-12-13, with rescue and its consequences still reported a week later. Two products had no page for it that we
 could reach in a few loads, so another running story was read there (marked below).
 
-**Why these seven.** The founder named Particle. Google News is the default aggregator for Indian readers, and its
-one-story page is the nearest thing to a story page in it. Ground News is the best-known product built around
+**Why these seven.** The founder named Particle. Google News is widely used by Indian readers, and its
+one-story page is the nearest thing to a story page in it. Ground News is a product built around
 showing every outlet's report on one story, and it reads Indian and non-English outlets. Inshorts and Dailyhunt are
 the large Indian news apps, English and Hindi, and fourteen Indian languages. A live blog from The Hindu is a big
 Indian outlet's own form for a running story, and a timeline by design. Perplexity's news page is where a reader
@@ -22,15 +23,15 @@ about the product's app, its signed-in features or its other pages.
 
 ## The table
 
-| Product | Page read | 1. A timeline | 2. The reports on it, and their order | 3. Follow it | 4. New since the last visit | 5. A long story | 6. Languages |
+| Product | Read (UTC) and page | 1. A timeline | 2. The reports on it, and their order | 3. Follow it | 4. New since the last visit | 5. A long story | 6. Languages |
 |---|---|---|---|---|---|---|---|
-| Particle | story page (a cluster of articles) on a running US and Iran story, plus one topic page | partly: none on the story page; the topic page lists the topic's story clusters newest first, and it is compiled by a person | yes: outlet, its own headline, a relative age, a link out; order not stated | no: the web page points to the app | no | a few on the page, the rest in a drawer | English only on the pages read |
-| Google News | its one-story page, India English edition | partly: no timeline; a sort by date | yes: outlet, own headline, relative age, link out; ranked by relevance by default, newest first when sorted by date | no, signed out | no | cut off: about 50 rows a view; sorted by date, the list reached only about three hours back on a week-old story | one language per edition |
-| Ground News | story page | partly: the first outlet and its date are named, and related story pages are dated; the running story was split over at least four separate story pages | yes: outlet, own headline, relative age, link out; newest first; can be filtered by the outlets' political lean | no: signing up is needed, and it follows topics, not the story | no: only when the page itself was updated | a control loads more rows (what it loads was not read; see "Not read") | other-language reports are listed with a machine-translated headline |
-| Inshorts | a single short news card | no | no: one source per card | no on the web | no | a deck of cards; unrelated items below | separate English and Hindi editions; no link between them |
-| The Hindu | live blog, one day of the same story | yes, within one day: timestamped entries, newest first | no: the outlet's own updates, not other outlets' reports | no | no | one page per day; no index of the days on the page read | English, one outlet |
-| Dailyhunt | a single article page, on a running Bangladesh story | no | no: one publisher's article | the publisher, not the story | no | not applicable | separate editions for each language; no link between them |
-| Perplexity | machine-written story page | no | partly: outlet, own headline, a link; no time on any source; order not stated | no | no | the list of sources scrolls | English only on the page read |
+| Particle | 15:08 to 15:10 · story page (a cluster of articles) on a running US and Iran story, plus one topic page | partly: none on the story page; the topic page lists the topic's story clusters newest first, and it is compiled by a person | yes: outlet, its own headline, a relative age, a link out; order not stated (a small story ran oldest first) | no: the web page points to the app | no | a few on the page, the rest in a drawer | English only on the pages read |
+| Google News | 15:11 to 15:13 · its one-story page, India English edition | partly: no timeline; a sort by date | yes: outlet, own headline, relative age, link out; ranked by relevance by default, newest first when sorted by date | no, signed out | no | cut off: about 50 rows a view; sorted by date, the list reached only about three hours back on a week-old story | one language per edition |
+| Ground News | 15:12 to 15:16 · story page (text only) | partly: the first outlet and its date are named, and related story pages are dated; the running story was split over at least four separate story pages | yes: outlet, own headline, relative age, link out; newest first; can be filtered by the outlets' political lean | no: signing up is needed, and it follows topics, not the story | no: only when the page itself was updated | a control loads more rows (what it loads was not read; see "Not read") | other-language reports are listed with a machine-translated headline |
+| Inshorts | 15:16 · a single short news card | no | no: one source per card | no on the web | no | a deck of cards; unrelated items below | separate English and Hindi editions; no link between them |
+| The Hindu | 15:17 to 15:18 · live blog, one day of the same story | yes, within one day: timestamped entries, newest first | no: the outlet's own updates, not other outlets' reports | no | no | one page per day; no index of the days on the page read | English, one outlet |
+| Dailyhunt | 15:19 · a single article page, on a running Bangladesh story | no | no: one publisher's article | the publisher, not the story | no | not applicable | separate editions for each language; no link between them |
+| Perplexity | 15:20 to 15:22 · machine-written story page | no | partly: outlet, own headline, a link; no time on any source; order not stated | no | no | the list of sources scrolls | English only on the page read |
 
 ## Not read
 
@@ -39,8 +40,8 @@ about the product's app, its signed-in features or its other pages.
 - Anything signed in or paid: follows, "for you", saved items, premium panels.
 - "New since the last visit" could not be truly tested: each read was a single fresh visit with no cookies, so a
   marker that appears only on a second visit would not have been seen.
-- Ground News refused the headless browser. Its page was read with the plain fetch only, which was not refused; the
-  browser's screenshots, and what its "more" control loads, were discarded and are not used here.
+- Ground News did not serve the headless browser; only its plain-fetch text is used here, so there is no layout read
+  of it and what its "more" control loads was not read.
 - The Hindu's earlier daily blogs; Google News in an Indian-language edition; Particle on an Indian story (none was
   reachable).
 - Apple News, SmartNews and Semafor were not attempted.

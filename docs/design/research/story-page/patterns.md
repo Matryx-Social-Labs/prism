@@ -9,7 +9,8 @@ same day by generic words (9 searches, search only, no code copied).
 Every reference below is described in our own words. The screens, their links and their images stay on the
 programme's machine (`~/prism-program/design-refs/story-page/patterns-refs.md`, `images/story-page/`, and the Mobbin
 collections "News redesign · story page · mobile" and "· desktop"); none is in this repository. Counts: 19 iPhone
-references from 18 products and 22 web references from 22 products; at least three a row on each platform, from at
+references from 18 products (one screen serves two rows) and 22 web references from 21 products (Notion's mail app
+and its documents counted as one); at least three a row on each platform, from at
 least two products. Where Mobbin had nothing, the source is said to be memory.
 
 Rules applied to every "does not fit": a state is never carried by hue alone; times are provenance and a record
@@ -41,7 +42,7 @@ Canva (version histories), Basecamp (a team's activity).
 
 ## 2. An entry that opens to its items in place
 
-**References.** iPhone: Fiverr (an order's history), LinkedIn (a dated history), Grab (activity grouped by month).
+**References.** iPhone: Fiverr (an order's history), LinkedIn (a dated history), Grab (activity split into ongoing and past).
 Web: ClickUp (a grouped team feed), Superhuman (version groups), Literal (a collapsed group with "show all"),
 Workable (a child entry indented under its parent).
 
@@ -51,15 +52,17 @@ Workable (a child entry indented under its parent).
 - The closed entry carries the size of what it holds, so the reader knows before opening whether it is one item or
   forty.
 - A group shows its first item or few, then a counted way to all of them.
-- Recent groups open by default and older periods fold under month rows that open in place.
+- Recent groups open by default and older ones fold under rows that open in place (folding by month is our extension;
+  the reference folds ongoing and past).
 
 **What does not fit a news story.**
 - A chevron alone, with no count: Prism prints the number of reports on the closed entry.
 - Opening every item of a large group at once: a development can hold 177 reports (data.md), so the open entry shows
   a few and "All {k} reports".
 - Avatars, type icons and a card border around each group: a hairline and the indent are enough.
-- Which report shows first is a choice for us: the earliest report shows who reported first, which is what D-40 asks
-  the reader to see; the products read show the newest.
+- Which report shows first is set by T-083's D-40 section: a development's reports in the order they were published,
+  so the reader sees who reported first. Of the products read, most show the newest first or a ranked order
+  (findings.md); one small Particle story ran oldest first.
 
 ## 3. A pane beside the line (from 1024)
 
@@ -68,7 +71,7 @@ the list's edge in view), Revolut Business (a sheet whose header states what it 
 (a list at left, the chosen item at right), Airwallex (a side panel holding its own dated steps), Notion's version
 history flow (a narrow dated column beside a wide reading pane). A tablet split view is not on Mobbin (its iOS set
 is iPhone only); from memory: the system mail app on a tablet keeps the list and the message side by side in
-landscape and puts the list in a slide-over in portrait.
+landscape and pushes the message to the full screen in portrait.
 
 **What it teaches.**
 - From desktop width the line is a narrow column and the chosen entry opens in a wide pane; the column keeps its
@@ -151,6 +154,5 @@ Plenty of timeline parts, nearly all short marketing blocks of four to six entri
 entries, a sticky day header over a long list, or a working jump to a date; master and detail is almost absent. The
 most installed timeline is a scroll-filled gradient beam, which the no-beams ruling excludes. Structural parts worth
 studying on a later day, when a code copy is left on the free plan: a timeline with day headings, a count per day
-and a row that opens in place; a family of list dividers (a day heading, a "you left off here" line, an "{n} new"
-line). The long-list behaviour (paging, sticky day, jump) is ours to design. The ledger and the search notes are on
+and a row that opens in place; a family of list dividers (a day heading, a last-read line, a count of new items). The long-list behaviour (paging, sticky day, jump) is ours to design. The ledger and the search notes are on
 the programme's machine (`design-refs/21st-usage.md`, `design-refs/story-page/21st.md`).
