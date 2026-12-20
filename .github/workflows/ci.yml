@@ -69,7 +69,7 @@ jobs:
 
       - name: Lint (ruff)
         run: uv run ruff check .
-      - name: Design tokens → globals.css is current
+      - name: Design tokens → globals.css and packages/tokens are current
         run: uv run python design/gen_css.py --check
       - name: OpenAPI schema is current and typed (api/openapi.json)
         run: uv run python -m api.contract --check
@@ -139,7 +139,7 @@ jobs:
       - name: Packages (lint + typecheck; core without DOM types)
         # packages/core is shared with the app: no React, Next or browser global.
         working-directory: .
-        run: npm run lint -w @prism/core && npm run typecheck -w @prism/core && npm run lint -w @prism/api-client && npm run typecheck -w @prism/api-client
+        run: npm run lint -w @prism/core && npm run typecheck -w @prism/core && npm run lint -w @prism/api-client && npm run typecheck -w @prism/api-client && npm run typecheck -w @prism/tokens
 
       - name: API types match api/openapi.json
         # src/schema.d.ts is generated and committed (Vercel builds without
@@ -162,6 +162,11 @@ jobs:
           NEXT_PUBLIC_API_URL: 'http://localhost:8000'
         # Retries only a next/font Google fetch failure (scripts/retry-next-font.sh).
         run: ./scripts/retry-next-font.sh npm run build
+
+      - name: Design values only fall in reader code; tokens.v3.json matches direction D
+        # scripts/check-token-ratchet.mjs (counts may only fall) and docs/design/v3/tokens-check.mjs
+        # (the v3 tokens against D's tokens.css, and every contrast pair in both themes).
+        run: npm run check:tokens
 
       - name: No labelling guide in the public bundle
         # The guides are served by the API to applicants and a batch's own

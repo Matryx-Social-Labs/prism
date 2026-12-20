@@ -3,6 +3,22 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.236] - 2026-12-20
+
+### Added — Design System v3 tokens are generated beside v2, behind a preview switch (T-040)
+- `design/gen_css.py` now walks `design/tokens.v3.json` into a new package, `packages/tokens`: `tokens.css` with
+  every rule under `:root[data-ds="v3"]`, `src/tokens.ts` (typed light and dark values for the app) and
+  `src/tailwind-preset.ts`, whose classes are named after the custom properties (`bg-ground`, `p-s-6`,
+  `text-fs-4`, `rounded-r-record`, `duration-t-press`, `z-z-dock`). A new token group flows through with no
+  generator change, and `--check` covers all three files.
+- Preview: `?ds=v3` turns v3 on for that browser (`localStorage` key `prism.ds`) and `?ds=v2` turns it off. It is
+  not linked from anywhere, and the server never reads it.
+- With no switch set, readers see no change: the existing CSS files from `next build` are byte-identical, and one
+  v3 file is added.
+- CI: `npm run check:tokens` runs a ratchet on raw px (555), hex colours (37), arbitrary spacing (116) and inline
+  colour styles (494) in reader code, whose counts may only fall, plus `docs/design/v3/tokens-check.mjs`.
+- Fixed during review: the `prefers-contrast: more` override now reaches a light-themed `<html>`.
+- No migration, no flag, no API change.
 ## [0.0.141.234] - 2026-12-20
 
 ### Added — a kNN latency study: can search's gist nearest-neighbour step answer inside production's memory? (T-037 phase 3e-2a)

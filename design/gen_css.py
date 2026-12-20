@@ -1,7 +1,9 @@
-"""Write the token block of web/src/app/globals.css from design/tokens.json.
+"""Write the token block of web/src/app/globals.css from design/tokens.json, and the v3 tokens package.
 
-    uv run python design/gen_css.py          # rewrites the block between the markers
-    uv run python design/gen_css.py --check  # exit 1 if globals.css is stale (CI)
+    uv run python design/gen_css.py          # rewrites the block between the markers and packages/tokens
+    uv run python design/gen_css.py --check  # exit 1 if any output is stale (CI)
+
+v3 (design/tokens.v3.json → packages/tokens) is at the end of this file.
 
 tokens.json is the single source for the web and the future React Native theme;
 nobody edits the generated block by hand.
@@ -18,6 +20,7 @@ that were not rebuilt still read (--bg-elevated, --ink-muted …).
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -182,15 +185,226 @@ def main() -> int:
     if a < 0 or b < 0:
         print("markers not found in globals.css", file=sys.stderr)
         return 2
-    new = css[:a] + render(t) + css[b + len(END):]
+    outputs = {CSS: css[:a] + render(t) + css[b + len(END):], **render_v3(json.loads(TOKENS_V3.read_text()))}
+    stale = [p for p, text in outputs.items() if not p.exists() or p.read_text() != text]
     if "--check" in sys.argv:
-        if new != css:
-            print("globals.css token block is stale — run: uv run python design/gen_css.py", file=sys.stderr)
-            return 1
-        return 0
-    CSS.write_text(new)
-    print("wrote token block →", CSS.relative_to(ROOT))
+        for p in stale:
+            print(f"{p.relative_to(ROOT)} is stale — run: uv run python design/gen_css.py", file=sys.stderr)
+        return 1 if stale else 0
+    for p in stale:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(outputs[p])
+        print("wrote →", p.relative_to(ROOT))
     return 0
+
+
+# ── v3: design/tokens.v3.json → packages/tokens (T-040) ──────────────────────────────────────────────────────────
+# Built beside v2: every selector sits under :root[data-ds="v3"], which only the preview switch sets (layout.tsx),
+# so a reader sees nothing. The walk is generic: a token with $extensions.prism.css-var is written in its scope and
+# in each of its overrides, so a new token GROUP needs no change here. A new SCOPE is one row of V3_SCOPES.
+# Not tokens, so not here (T-041 ports them from D's tokens.css): the [data-lens] short names (--lh/--lr/--lo),
+# the @property registrations and the base element rules.
+
+TOKENS_V3 = ROOT / "design" / "tokens.v3.json"
+V3_DIR = ROOT / "packages" / "tokens"
+LAYOUT = ROOT / "web" / "src" / "app" / "layout.tsx"
+V3 = ':root[data-ds="v3"]'
+_INDIC = ":is(" + ", ".join(f":lang({x})" for x in ("hi", "mr", "kn", "or", "as", "bn", "ta", "te", "ml", "gu", "pa")) + ")"
+
+
+def _on_root_and_below(sel: str) -> list[str]:
+    """`data-theme` and `lang` sit on <html> itself as well as on islands below it: match both."""
+    return [V3 + sel, f"{V3} {sel}"]
+
+
+# scope → (wrapping at-rule or None, selectors, extra declarations). The scopes are D's (tokens-check.mjs SCOPES).
+V3_SCOPES: dict[str, tuple[str | None, list[str], list[str]]] = {
+    "root": (None, [V3], []),
+    "dark": (None, [V3, f'{V3} [data-theme="dark"]'], ["color-scheme: dark;"]),  # dark is v3's first theme
+    "light": (None, _on_root_and_below('[data-theme="light"]'), ["color-scheme: light;"]),
+    "linear": ("@supports (transition-timing-function: linear(0, 1))", [V3], []),
+    "p3": ("@media (color-gamut: p3)", [f'{V3}:not([data-theme="light"])', f'{V3} [data-theme="dark"]'], []),
+    "contrast-more": ("@media (prefers-contrast: more)", [V3, *_on_root_and_below("[data-theme]")], []),
+    "reduced-motion": ("@media (prefers-reduced-motion: reduce)", [V3], []),
+    "indic": (None, _on_root_and_below(_INDIC), []),
+    "urdu": (None, _on_root_and_below(":lang(ur)"), []),
+    "latin": (None, _on_root_and_below("[lang]:lang(en)"), []),
+    "narrow": ("@container page (max-width: 374px)", [f"{V3} .bar"], []),
+    ".node": (None, [f"{V3} .node"], []),
+}
+_PX_PER = {"px": 1, "rem": 16}  # native values: lengths in px at a 16 px root, times in ms
+_MS_PER = {"ms": 1, "s": 1000}
+
+
+def v3_leaves(t: dict) -> list[tuple[str, dict, str | None]]:
+    """(path, node, inherited $type) for every token, in file order."""
+    out: list[tuple[str, dict, str | None]] = []
+
+    def walk(node: dict, path: list[str], typ: str | None) -> None:
+        typ = node.get("$type", typ)
+        if "$value" in node:
+            out.append((".".join(path), node, typ))
+            return
+        for k, v in node.items():
+            if not k.startswith("$") and isinstance(v, dict):
+                walk(v, [*path, k], typ)
+
+    walk(t, [], None)
+    return out
+
+
+def _prism(node: dict) -> dict:
+    return node.get("$extensions", {}).get("prism", {})
+
+
+def _alias(v: object) -> str | None:
+    return v[1:-1] if isinstance(v, str) and v.startswith("{") and v.endswith("}") else None
+
+
+def _num(x: float) -> str:
+    return str(int(x)) if float(x).is_integer() else str(x)
+
+
+def _families(layout: str) -> set[str]:
+    return set(re.findall(r'variable: "(--font-[\w-]+)"', layout))
+
+
+def _family(name: str, loaded: set[str]) -> str:
+    if name in GENERIC or name == "ui-monospace":
+        return name
+    var = slug(name)
+    if var not in loaded:
+        raise ValueError(f"font family {name!r}: web/src/app/layout.tsx loads no {var}")
+    return f"var({var})"
+
+
+class _V3:
+    def __init__(self, t: dict, loaded_fonts: set[str] | None = None):
+        self.leaves = v3_leaves(t)
+        self.by_path = {p: (n, typ) for p, n, typ in self.leaves}
+        self.fonts = _families(LAYOUT.read_text()) if loaded_fonts is None else loaded_fonts
+
+    def target(self, path: str) -> tuple[dict, str | None]:
+        if path not in self.by_path:
+            raise ValueError(f"unresolved alias {{{path}}}")
+        return self.by_path[path]
+
+    # CSS: an alias is var() of its target's custom property, so a theme or script override of the target carries
+    # through; the literal when the target has none, or when it is the token's own property (var(--x) in --x is a cycle).
+    def css(self, v: object, typ: str | None, own: str | None = None) -> str:
+        if (a := _alias(v)) is not None:
+            node, ttyp = self.target(a)
+            var = _prism(node).get("css-var")
+            return f"var({var})" if var and var != own else self.css(node["$value"], ttyp)
+        if isinstance(v, dict) and "unit" in v:
+            return f"{_num(v['value'])}{v['unit']}"
+        if typ == "cubicBezier" and isinstance(v, list):
+            return "cubic-bezier(" + ", ".join(self.css(x, "number") for x in v) + ")"
+        if typ == "fontFamily":
+            return ", ".join(_family(f, self.fonts) for f in ([v] if isinstance(v, str) else v))
+        if typ == "shadow":
+            return ", ".join(self._shadow(s) for s in (v if isinstance(v, list) else [v]))
+        if typ == "transition" and isinstance(v, dict):
+            return " ".join(self.css(v[k], kt) for k, kt in (("duration", "duration"), ("timingFunction", "cubicBezier"), ("delay", "duration")))
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return _num(v)
+        if isinstance(v, str):
+            return v
+        raise ValueError(f"no CSS form for {v!r} ({typ})")
+
+    def _shadow(self, s: dict) -> str:
+        spread = s.get("spread")
+        parts = ["inset"] if s.get("inset") else []
+        parts += [self.css(s["offsetX"], "dimension"), self.css(s["offsetY"], "dimension"), self.css(s["blur"], "dimension")]
+        if spread and _alias(spread) is None and spread.get("value"):
+            parts.append(self.css(spread, "dimension"))
+        return " ".join([*parts, self.css(s["color"], "color")])
+
+    # Native: the resolved value, lengths as px numbers and times as ms numbers, for the app and share images.
+    def native(self, v: object) -> object:
+        if (a := _alias(v)) is not None:
+            return self.native(self.target(a)[0]["$value"])
+        if isinstance(v, dict) and "unit" in v:
+            unit, n = v["unit"], v["value"]
+            if unit in _PX_PER or unit in _MS_PER:
+                x = n * {**_PX_PER, **_MS_PER}[unit]
+                return int(x) if float(x).is_integer() else x
+            raise ValueError(f"unknown unit {unit!r}")
+        if isinstance(v, dict):
+            return {k: self.native(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [self.native(x) for x in v]
+        return v
+
+    def declarations(self) -> dict[str, dict[str, str]]:
+        """scope → {custom property → value}. Two tokens may claim one property in one scope only with one value."""
+        out: dict[str, dict[str, str]] = {}
+        for path, node, typ in self.leaves:
+            p = _prism(node)
+            if not (var := p.get("css-var")):
+                continue
+            for scope, raw in [(p.get("scope", "root"), node["$value"]), *p.get("overrides", {}).items()]:
+                if scope not in V3_SCOPES:
+                    raise ValueError(f"{path}: scope {scope!r} has no selector — add a row to V3_SCOPES")
+                value = self.css(raw, typ, own=var)
+                got = out.setdefault(scope, {}).setdefault(var, value)
+                if got != value:
+                    raise ValueError(f"{path}: {var} in {scope} is both {got} and {value}")
+        return out
+
+
+def render_v3_css(t: dict, loaded_fonts: set[str] | None = None) -> str:
+    decls = _V3(t, loaded_fonts).declarations()
+    blocks = []
+    for scope, (wrap, sels, extra) in V3_SCOPES.items():  # table order is cascade order: D's order
+        if scope not in decls:
+            continue
+        body = [f"  {k}: {v};" for k, v in decls[scope].items()] + [f"  {x}" for x in extra]
+        block = ",\n".join(sels) + " {\n" + "\n".join(body) + "\n}"
+        blocks.append(f"{wrap} {{\n" + "\n".join("  " + line for line in block.splitlines()) + "\n}" if wrap else block)
+    head = "/* Design System v3 tokens — generated from design/tokens.v3.json by design/gen_css.py; do not edit.\n   Inert until <html data-ds=\"v3\"> (the ?ds=v3 preview switch, web/src/app/layout.tsx). */"
+    return head + "\n" + "\n".join(blocks) + "\n"
+
+
+def render_v3_ts(t: dict) -> str:
+    v3 = _V3(t, loaded_fonts=set())
+    tree: dict = {}
+    for path, node, _ in v3.leaves:
+        *parents, leaf = path.split(".")
+        cur = tree
+        for k in parents:
+            cur = cur.setdefault(k, {})
+        cur[leaf] = v3.native(node["$value"])
+    return ("// Design System v3 tokens, resolved — generated from design/tokens.v3.json by design/gen_css.py; do not edit.\n"
+            "// Lengths are px at a 16 px root, times are ms. Dark is semantic.dark, light is semantic.light.\n"
+            f"export const tokens = {json.dumps(tree, indent=2, ensure_ascii=False)} as const;\n\n"
+            "export type Tokens = typeof tokens;\n")
+
+
+# Tailwind: one theme key per kind, the class named after D's own custom property (bg-ground, p-s-6, text-fs-4,
+# rounded-r-record, duration-t-press), so it never meets Tailwind's defaults (p-6) and needs no rename at T-084.
+# No screens: D's size classes are @container page queries; Tailwind 3 screens are viewport media.
+_TW_BY_GROUP = {"primitive.space.": "spacing", "primitive.fontSize.": "fontSize", "primitive.radius.": "borderRadius"}
+_TW_BY_TYPE = {"color": "colors", "duration": "transitionDuration", "cubicBezier": "transitionTimingFunction"}
+
+
+def render_v3_preset(t: dict) -> str:
+    extend: dict[str, dict[str, str]] = {}
+    for path, node, typ in v3_leaves(t):
+        var = _prism(node).get("css-var")
+        key = next((k for g, k in _TW_BY_GROUP.items() if path.startswith(g)), _TW_BY_TYPE.get(typ or ""))
+        if var and key:
+            extend.setdefault(key, {})[var[2:]] = f"var({var})"
+        elif path.startswith("primitive.z."):
+            extend.setdefault("zIndex", {})["z-" + path.rsplit(".", 1)[1]] = _num(node["$value"])
+    return ("// Tailwind preset for Design System v3 — generated from design/tokens.v3.json by design/gen_css.py; do not edit.\n"
+            "// Each class reads a custom property that exists only under <html data-ds=\"v3\">.\n"
+            f"const preset = {{ theme: {{ extend: {json.dumps(extend, indent=2)} }} }};\n\nexport default preset;\n")
+
+
+def render_v3(t: dict) -> dict[Path, str]:
+    return {V3_DIR / "tokens.css": render_v3_css(t), V3_DIR / "src" / "tokens.ts": render_v3_ts(t),
+            V3_DIR / "src" / "tailwind-preset.ts": render_v3_preset(t)}
 
 
 if __name__ == "__main__":

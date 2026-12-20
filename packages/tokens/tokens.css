@@ -1,0 +1,338 @@
+/* Design System v3 tokens — generated from design/tokens.v3.json by design/gen_css.py; do not edit.
+   Inert until <html data-ds="v3"> (the ?ds=v3 preview switch, web/src/app/layout.tsx). */
+:root[data-ds="v3"] {
+  --fs-1: 0.8125rem;
+  --fs-2: 0.9375rem;
+  --fs-3: 1rem;
+  --fs-4: 1.1875rem;
+  --fs-5: 1.4375rem;
+  --fs-6: 1.75rem;
+  --fs-7: 2.1875rem;
+  --fs-8: 2.75rem;
+  --fs-9: 3.625rem;
+  --fs-hero: 7.5rem;
+  --fs-hero-bare: 11.5rem;
+  --fs-hero-d: 11rem;
+  --f-record: var(--font-newsreader), var(--font-noto-serif-devanagari), var(--font-noto-serif-kannada), var(--font-noto-serif-tamil), var(--font-noto-serif-telugu), var(--font-noto-serif-bengali), var(--font-noto-serif-gujarati), var(--font-noto-serif-gurmukhi), var(--font-noto-serif-malayalam), var(--font-noto-serif-oriya), var(--font-noto-nastaliq-urdu), Georgia, serif;
+  --f-text: var(--font-anek-latin), var(--font-anek-devanagari), var(--font-anek-kannada), var(--font-anek-tamil), var(--font-anek-telugu), var(--font-anek-bangla), var(--font-anek-gujarati), var(--font-anek-gurmukhi), var(--font-anek-malayalam), var(--font-anek-odia), var(--font-noto-nastaliq-urdu), sans-serif;
+  --f-mono: var(--font-geist-mono), ui-monospace, Menlo, monospace;
+  --f-mono-ur: var(--font-geist-mono), var(--font-noto-nastaliq-urdu), serif;
+  --lh-head-in: 1.42;
+  --lh-head-in-d: 1.35;
+  --lh-row-in: 1.55;
+  --lh-head-ur: 2.2;
+  --lh-quote-ur: 2.3;
+  --lh-rep-ur: 2.35;
+  --lh-head-ur-d: 2;
+  --w-light: 300;
+  --w-text: 400;
+  --w-mid: 500;
+  --w-strong: 600;
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 28px;
+  --s-7: 40px;
+  --s-8: 48px;
+  --s-9: 72px;
+  --r-record: 2px;
+  --r-toast: 12px;
+  --r-sheet: 16px;
+  --r-control: 22px;
+  --r-seat: 23px;
+  --r-bar: 28px;
+  --r-field: 24px;
+  --r-ring: 6px;
+  --hairline: 1px;
+  --rule: 2px;
+  --outline: 1.5px;
+  --ring: 2px;
+  --ring-offset: 2px;
+  --ring-halo: 1px;
+  --underline: 1px;
+  --underline-offset: 0.2em;
+  --icon-stroke: 1.75;
+  --target: 44px;
+  --icon: 20px;
+  --icon-s: 16px;
+  --blur: 18px;
+  --t-press: 120ms;
+  --t-seat: 380ms;
+  --t-magnify: 300ms;
+  --t-hue: 200ms;
+  --t-squash: 90ms;
+  --t-scope: 260ms;
+  --t-lread: 300ms;
+  --t-ink: 420ms;
+  --t-diffuse: 560ms;
+  --t-sheet: 320ms;
+  --t-toast-in: 400ms;
+  --t-toast-out: 200ms;
+  --t-fade: 160ms;
+  --t-step: 240ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-diffuse: cubic-bezier(0.25, 0.6, 0.2, 1);
+  --ease-seat: cubic-bezier(0.3, 1.1, 0.4, 1);
+  --ease-magnify: cubic-bezier(0.34, 1.3, 0.5, 1);
+  --fs-mono-min: var(--fs-1);
+  --fs-mono: var(--fs-1);
+  --fs-meta: var(--fs-1);
+  --fs-small: var(--fs-2);
+  --fs-ui: var(--fs-2);
+  --fs-body: var(--fs-3);
+  --fs-src: var(--fs-3);
+  --fs-brief: var(--fs-4);
+  --fs-row: var(--fs-4);
+  --fs-quote: var(--fs-5);
+  --fs-row-n: var(--fs-7);
+  --fs-head-rec: var(--fs-7);
+  --fs-head: var(--fs-7);
+  --fs-head-bare: var(--fs-7);
+  --fs-fig: var(--fs-hero);
+  --fs-fig-bare: var(--fs-hero-bare);
+  --fs-quote-d: var(--fs-5);
+  --fs-head-d: var(--fs-9);
+  --fs-fig-d: var(--fs-hero-d);
+  --gutter: 20px;
+  --page-x: 72px;
+  --mast-h: 3rem;
+  --mast-h-d: 5.5rem;
+  --tbar-x: 12px;
+  --column: 680px;
+  --col-search: 760px;
+  --rail: 264px;
+  --detail: 400px;
+  --margin-m: 40px;
+  --mast-h-m: 3.5rem;
+  --shell-max: 1600px;
+  --bar-pad: 5px;
+  --bar-max-d: 404px;
+  --glass-sat: 1.5;
+  --lk-w: 7rem;
+  --lk-h: 2.875rem;
+  --lk-gap: 10px;
+  --pane: 22px;
+  --pane-s: 14px;
+  --pane-b: 18px;
+  --ri-col: 4rem;
+  --cover-t: 620px;
+  --cv-h: 248px;
+  --cv-h-d: 540px;
+  --cv-h-pane: 280px;
+  --cv-h-m: 360px;
+  --mask-cover-d: linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%);
+  --mask-cover-d-rtl: linear-gradient(to left, transparent 0, rgb(0 0 0 / 0.3) 16%, rgb(0 0 0 / 0.78) 36%, #000 56%), linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0, #000 18%, #000 40%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.12) 66%, transparent 74%);
+  --mask-mast-d: linear-gradient(to bottom, rgb(0 0 0 / 0.25) 0, rgb(0 0 0 / 0.25) var(--mast-h-d), #000 calc(var(--mast-h-d) + 100px));
+  --ph-band: 240px;
+  --ph-band-d: 360px;
+  --mask-band: linear-gradient(to bottom, transparent 0, #000 22%, #000 58%, rgb(0 0 0 / 0.4) 80%, transparent);
+  --mask-band-d: linear-gradient(to right, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent);
+  --mask-band-d-rtl: linear-gradient(to left, transparent 0, #000 34%), linear-gradient(to bottom, transparent 0, #000 16%, #000 56%, rgb(0 0 0 / 0.3) 80%, transparent);
+  --state-ring: 10px;
+  --diffuse-edge: 72px;
+  --rep-gutter: 3.25rem;
+  --day-gutter: 136px;
+  --node: 11px;
+  --press-scale: 0.97;
+  --sheet-w: 520px;
+  --sheet-anchor-w: 360px;
+  --sheet-max-h-centred: 720px;
+  --sheet-shift: 100%;
+  --settings-row: var(--s-3);
+  --settings-group: var(--s-7);
+  --transcript-max: 150px;
+  --card-pad: 64px;
+  --card-label: 44px;
+  --card-head: 88px;
+  --card-head-min: 40px;
+  --card-mark: 36px;
+  --card-tall: 1.4;
+  --card-ig-top: 250px;
+  --card-ig-foot: 340px;
+  --toast-w: 420px;
+  --toast-shift: 12px;
+}
+:root[data-ds="v3"],
+:root[data-ds="v3"] [data-theme="dark"] {
+  --ground: #0B0A09;
+  --raised: #171614;
+  --raised-2: #1E1C1A;
+  --ink: #EEEBE5;
+  --ink-2: #ADA8A0;
+  --ink-3: #8F8B84;
+  --hair: #EEEBE51F;
+  --scrim: #000000A8;
+  --img: brightness(0.86) saturate(0.92);
+  --lens-health: #FFC7DA;
+  --lens-health-rim: #FFE2EB;
+  --on-lens-health: #FFE2EB;
+  --lens-policy: #DF8A3B;
+  --lens-policy-rim: #F3BB8E;
+  --on-lens-policy: #F3BB8E;
+  --lens-markets: #67D98C;
+  --lens-markets-rim: #B4F3C8;
+  --on-lens-markets: #B4F3C8;
+  --lens-slot-5: #36EDF7;
+  --lens-slot-5-rim: #9DF9FF;
+  --on-lens-slot-5: #9DF9FF;
+  --lens-slot-6: #389EE3;
+  --lens-slot-6-rim: #8FC9F6;
+  --on-lens-slot-6: #8FC9F6;
+  --lens-cyber: #C7B1FA;
+  --lens-cyber-rim: #E0D4FF;
+  --on-lens-cyber: #E0D4FF;
+  --clear-rim: #FFFFFF9E;
+  --clear-fill: #FFFFFF;
+  --pane-a: 0.38;
+  --clear-a: 0.1;
+  --hi-a: 0.6;
+  --glass: #181614B8;
+  --glass-solid: #1E1C1A;
+  --glass-rim: #FFFFFF1C;
+  --glass-top: #FFFFFF29;
+  --glass-sheen: #FFFFFF0B;
+  --glass-tone: brightness(0.55);
+  --on-glass: #EEEBE5;
+  --on-glass-2: #CBC6BE;
+  --drop: 0px 12px 28px #00000080;
+  --flood-reader: 11%;
+  --seat-shade: #0000006B;
+  --seat-contact: #00000099;
+  --seat-base: #FFFFFF08;
+  --seat-spec: #FFFFFF;
+  color-scheme: dark;
+}
+:root[data-ds="v3"][data-theme="light"],
+:root[data-ds="v3"] [data-theme="light"] {
+  --ground: #F3F2EF;
+  --raised: #FBFAF8;
+  --raised-2: #FFFFFF;
+  --ink: #161513;
+  --ink-2: #56534D;
+  --ink-3: #67645E;
+  --hair: #1615131F;
+  --scrim: #1615136E;
+  --img: saturate(0.96);
+  --lens-health: #BA2B71;
+  --lens-health-rim: #D63D85;
+  --on-lens-health: #95225A;
+  --lens-policy: #6F3B00;
+  --lens-policy-rim: #914F01;
+  --on-lens-policy: #6F3B00;
+  --lens-markets: #007A19;
+  --lens-markets-rim: #00921C;
+  --on-lens-markets: #005F13;
+  --lens-slot-5: #00565A;
+  --lens-slot-5-rim: #006F75;
+  --on-lens-slot-5: #00565A;
+  --lens-slot-6: #016BA4;
+  --lens-slot-6-rim: #0181C6;
+  --on-lens-slot-6: #015683;
+  --lens-cyber: #7444B8;
+  --lens-cyber-rim: #7D4DBE;
+  --on-lens-cyber: #643A9E;
+  --clear-rim: #16151380;
+  --clear-fill: #000000;
+  --pane-a: 0.2;
+  --clear-a: 0.05;
+  --hi-a: 0.85;
+  --glass: #FBFAF8B8;
+  --glass-solid: #FFFFFF;
+  --glass-rim: #1615131A;
+  --glass-top: #FFFFFFE6;
+  --glass-sheen: #FFFFFF0B;
+  --glass-tone: contrast(0.4) brightness(1.6);
+  --on-glass: #161513;
+  --on-glass-2: #4A4741;
+  --drop: 0px 10px 24px #1615131F;
+  --flood-reader: 7%;
+  --seat-shade: #28221C17;
+  --seat-contact: #1615134D;
+  --seat-base: #FFFFFF00;
+  --seat-spec: #FFFFFF;
+  color-scheme: light;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root[data-ds="v3"] {
+    --t-seat: 346ms;
+    --t-magnify: 408ms;
+    --ease-seat: linear(0, 0.0621, 0.1808, 0.3182, 0.4526, 0.5732, 0.6754, 0.7586, 0.8243, 0.8747, 0.9126, 0.9404, 0.9604, 0.9745, 0.9842, 0.9907, 0.9950, 0.9977, 0.9993, 1.0002, 1.0006, 1);
+    --ease-magnify: linear(0, 0.1113, 0.3162, 0.5362, 0.7276, 0.8726, 0.9693, 1.0248, 1.0497, 1.0545, 1.0480, 1.0367, 1.0247, 1.0144, 1.0066, 1.0015, 0.9985, 0.9972, 0.9970, 0.9974, 0.9980, 0.9987, 0.9992, 0.9997, 0.9999, 1);
+  }
+}
+@media (color-gamut: p3) {
+  :root[data-ds="v3"]:not([data-theme="light"]),
+  :root[data-ds="v3"] [data-theme="dark"] {
+    --lens-markets-rim: color(display-p3 0.72 0.96 0.78);
+    --lens-cyber-rim: color(display-p3 0.88 0.83 1);
+  }
+}
+@media (prefers-contrast: more) {
+  :root[data-ds="v3"],
+  :root[data-ds="v3"][data-theme],
+  :root[data-ds="v3"] [data-theme] {
+    --ink-3: var(--ink-2);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-ds="v3"] {
+    --t-press: 0ms;
+    --t-seat: 0ms;
+    --t-magnify: 0ms;
+    --t-hue: 0ms;
+    --t-squash: 0ms;
+    --t-scope: 0ms;
+    --t-lread: 0ms;
+    --t-ink: 0ms;
+    --t-diffuse: 0ms;
+    --t-sheet: 0ms;
+    --t-toast-in: 0ms;
+    --t-toast-out: 0ms;
+    --t-fade: 0ms;
+    --t-step: 0ms;
+    --press-scale: 1;
+    --sheet-shift: 0px;
+    --toast-shift: 0px;
+  }
+}
+:root[data-ds="v3"]:is(:lang(hi), :lang(mr), :lang(kn), :lang(or), :lang(as), :lang(bn), :lang(ta), :lang(te), :lang(ml), :lang(gu), :lang(pa)),
+:root[data-ds="v3"] :is(:lang(hi), :lang(mr), :lang(kn), :lang(or), :lang(as), :lang(bn), :lang(ta), :lang(te), :lang(ml), :lang(gu), :lang(pa)) {
+  --fs-1: var(--fs-2);
+  --lh-b: 1.6;
+  --fs-mono-min: var(--fs-2);
+  --fs-mono: var(--fs-2);
+  --fs-meta: var(--fs-2);
+}
+:root[data-ds="v3"]:lang(ur),
+:root[data-ds="v3"] :lang(ur) {
+  --fs-1: var(--fs-3);
+  --fs-2: var(--fs-3);
+  --lh-b: 1.9;
+  --fs-mono-min: var(--fs-3);
+  --fs-mono: var(--fs-3);
+  --fs-meta: var(--fs-3);
+  --fs-small: var(--fs-3);
+  --fs-ui: var(--fs-3);
+}
+:root[data-ds="v3"][lang]:lang(en),
+:root[data-ds="v3"] [lang]:lang(en) {
+  --fs-1: 0.8125rem;
+  --fs-2: 0.9375rem;
+  --lh-b: initial;
+  --fs-mono-min: var(--fs-1);
+  --fs-mono: var(--fs-1);
+  --fs-meta: var(--fs-1);
+  --fs-small: var(--fs-2);
+  --fs-ui: var(--fs-2);
+}
+@container page (max-width: 374px) {
+  :root[data-ds="v3"] .bar {
+    --lk-w: 5rem;
+  }
+}
+:root[data-ds="v3"] .node {
+  --off: calc(-1 * var(--s-5) - 6px);
+}
