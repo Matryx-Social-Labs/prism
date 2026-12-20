@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>C — one family through the seat · controls comp · Prism v3</title>
+<title>C — the pick · controls comp · Prism v3</title>
 <meta name="description" content="T-082-i comp C: every control answers hover, press, focus, selected, busy and done; the family is made one by the lens bar's seat, and blur is spent only on the one band that floats.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230B0A09'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -50,6 +50,8 @@
   --seat-shade: rgb(0 0 0 / 0.42); --seat-contact: rgb(0 0 0 / 0.6); --seat-spec: #FFFFFF;
   /* C: the control seat's rim, ink from its dim top-left (55%, 5.0:1 on ground) to its hot lower-right (100%) */
   --rim-lo: 55%;
+  --flood-press: 18%; /* from A: the press, a step past the hover */
+  --drop-lo: 54%; /* the drop rim's weakest arc (lit top-left); measured >= 3:1 on the glass */
   color-scheme: dark;
 }
 [data-theme="light"] {
@@ -62,6 +64,8 @@
   --glass-sheen: rgb(255 255 255 / 0.045); --on-glass: #161513; --on-glass-2: #4A4741; --drop: 0 10px 24px rgb(22 21 19 / 0.12);
   --seat-shade: rgb(40 34 28 / 0.09); --seat-contact: rgb(22 21 19 / 0.3); --seat-spec: #FFFFFF;
   --rim-lo: 62%; /* 4.0:1 on the light ground */
+  --flood-press: 12%;
+  --drop-lo: 66%; /* measured: weakest arc >= 3:1 on the light glass */
   color-scheme: light;
 }
 @media (prefers-contrast: more) { :root, [data-theme] { --ink-3: var(--ink-2); --rim-lo: 100%; } }
@@ -76,7 +80,8 @@ html[data-motion="reduce"] { --t-seat: 0ms; --t-magnify: 0ms; --t-hue: 0ms; --t-
 :lang(hi) { --fs-1: var(--fs-2); }
 :lang(ur) { --fs-1: var(--fs-3); --fs-2: var(--fs-3); }
 [lang]:lang(en) { --fs-1: 0.8125rem; --fs-2: 0.9375rem; }
-:lang(ur) :is(b, strong, .btn, .chip, .dest, .lk) { font-weight: 400 !important; }
+*:lang(ur) { font-weight: 400 !important; }
+*:lang(ur):not(.ed, .ht, .h) { line-height: 1.9 !important; }
 
 /* ---------- Ground ---------- */
 *, *::before, *::after { box-sizing: border-box; }
@@ -89,7 +94,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 a { color: inherit; }
 svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 svg.i.s { width: 16px; height: 16px; }
-[dir="rtl"] svg.i.dir { transform: scaleX(-1); }
+svg.i.dir:dir(rtl) { transform: scaleX(-1); }
 .mono { font: 500 var(--fs-1)/1.45 var(--f-mono); font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 [hidden] { display: none !important; }
@@ -106,8 +111,7 @@ svg.i.s { width: 16px; height: 16px; }
   opacity: 0; scale: 0.92; --sh: var(--ink); --sr: var(--ink);
   background: radial-gradient(46% 70% at 80% 92%, color-mix(in oklab, var(--sr) 12%, transparent), transparent 72%), color-mix(in oklab, var(--ink) var(--flood), transparent);
   box-shadow: inset 5px 6px 9px -5px var(--seat-shade), inset -3px -4px 5px -3px color-mix(in oklab, var(--sr) 35%, transparent), 0 0 0 0.6px var(--seat-contact);
-  transition: translate var(--t-seat) var(--ease-seat), width var(--t-seat) var(--ease-seat), height var(--t-seat) var(--ease-seat),
-    opacity var(--t-fade) ease-out, scale var(--t-magnify) var(--ease-magnify), --sh var(--t-hue) ease-out, --sr var(--t-hue) ease-out; }
+  transition: transform var(--t-seat) var(--ease-seat), opacity var(--t-fade) ease-out, scale var(--t-magnify) var(--ease-magnify), --sh var(--t-hue) ease-out, --sr var(--t-hue) ease-out; }
 .seat.on { opacity: 1; scale: 1; }
 .seat.now { transition: none !important; }
 /* the rim: dim along the lit top-left, hottest at the lower-right cap; never under 3:1 on its ground */
@@ -128,7 +132,7 @@ svg.i.s { width: 16px; height: 16px; }
 .seat[data-busy] .fill { opacity: 1; --p: 88%; transition: opacity var(--t-fade) ease, --p var(--t-busy) var(--ease-out); }
 .seat[data-done] .fill { opacity: 1; --p: 100%; transition: opacity var(--t-fade) ease, --p var(--t-fade) var(--ease-out); }
 /* pressed on the chosen item: the seat squashes against its ground and springs back on release */
-.grp:has(> [aria-current="page"][data-pressed], > [aria-pressed="true"][data-pressed], > [aria-checked="true"][data-pressed]) > .seat { scale: 1.03 0.92; transition-duration: var(--t-seat), var(--t-seat), var(--t-seat), var(--t-fade), var(--t-squash); }
+.grp:has(> [aria-current="page"][data-pressed], > [aria-pressed="true"][data-pressed], > [aria-checked="true"][data-pressed]) > .seat { scale: 1.03 0.92; transition-duration: var(--t-seat), var(--t-fade), var(--t-squash), var(--t-hue), var(--t-hue); }
 
 /* ---------- Press, hover (fine pointer only), the shared answer of every pressable thing ---------- */
 .press { transition: scale var(--t-press) var(--ease-out), background-color var(--t-fade) ease, color var(--t-fade) ease, border-color var(--t-fade) ease; }
@@ -161,10 +165,10 @@ svg.i.s { width: 16px; height: 16px; }
   .lk:hover:not([aria-checked="true"]) { color: var(--on-glass); }
   .lk:hover .pane .pb { fill-opacity: calc(var(--pane-a) + 0.1); }
 }
-.btn.out:is(:active, [data-pressed]), .q:is(:active, [data-pressed]), .chip:is(:active, [data-pressed]) { background-color: color-mix(in oklab, var(--ink) var(--flood), transparent); }
+.btn.out:is(:active, [data-pressed]), .q:is(:active, [data-pressed]), .chip:is(:active, [data-pressed]) { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
 
 /* ---------- Comp strip ---------- */
-.strip { border-bottom: var(--hairline) solid var(--hair); padding: var(--s-4) var(--gutter) var(--s-5); display: grid; gap: var(--s-3); }
+.strip { border-bottom: var(--hairline) solid var(--hair); padding: var(--s-4) var(--gutter) var(--s-5); display: grid; gap: var(--s-3); line-height: 1.5; }
 .strip h1 { margin: 0; font: 600 var(--fs-3)/1.3 var(--f-text); }
 .strip .idea { margin: 0; color: var(--ink-2); font-size: var(--fs-2); max-width: 70ch; text-wrap: pretty; }
 .strip summary { width: fit-content; cursor: pointer; color: var(--ink-2); font-size: var(--fs-1); }
@@ -185,7 +189,7 @@ svg.i.s { width: 16px; height: 16px; }
 .dest { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; min-width: var(--target);
   flex: 1; padding: var(--s-1) var(--s-1); border-radius: var(--r-seat); color: var(--on-glass-2); text-decoration: none; font-size: var(--fs-1); line-height: 1.3; white-space: nowrap; }
 .dest[aria-current="page"] { color: var(--on-glass); font-weight: 600; }
-.dest:is(:active, [data-pressed]):not([aria-current]) { background-color: color-mix(in oklab, var(--ink) var(--flood), transparent); }
+.dest:is(:active, [data-pressed]):not([aria-current]) { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); color: var(--ink-2); }
 
 /* ---------- The lens bar (DESIGN.md Material); the drop is the seat with the lens's hue ---------- */
 .bar { border-radius: var(--r-bar); }
@@ -200,6 +204,11 @@ svg.i.s { width: 16px; height: 16px; }
 .lk[aria-checked="true"] .pane { scale: 1.12; transition: scale var(--t-magnify) var(--ease-magnify) calc(var(--t-seat) * 0.35); }
 .lk[aria-checked="true"] .pane .pb { fill-opacity: calc(var(--pane-a) + 0.12); stroke-opacity: 1; }
 .bar .seat { --sh: var(--lh); --sr: var(--lr); background: radial-gradient(46% 70% at 80% 92%, color-mix(in oklab, var(--sr) 16%, transparent), transparent 72%), rgb(255 255 255 / 0.03); }
+.bar .seat { box-shadow: inset 5px 6px 9px -5px var(--seat-shade), inset -3px -4px 5px -3px color-mix(in oklab, var(--sr) 75%, transparent), 0 0 0 0.6px var(--seat-contact),
+  0 4px 6px -4px color-mix(in oklab, var(--sh) 45%, transparent); }
+.bar .seat::after { background: conic-gradient(from 0deg, color-mix(in oklab, var(--sh) calc(var(--drop-lo) + 8%), transparent) 0deg, color-mix(in oklab, var(--sh) 72%, transparent) 70deg,
+  var(--sr) 125deg, color-mix(in oklab, var(--sh) 82%, transparent) 170deg, color-mix(in oklab, var(--sh) calc(var(--drop-lo) + 6%), transparent) 235deg,
+  color-mix(in oklab, var(--sh) var(--drop-lo), transparent) 300deg, color-mix(in oklab, var(--sh) calc(var(--drop-lo) + 8%), transparent) 360deg); }
 .bar[data-lens="reader"] .seat { --sh: var(--ink); --sr: var(--clear-rim); }
 .bar .lk:focus-visible { outline-offset: -6px; border-radius: 18px; box-shadow: inset 0 0 0 3px var(--ground); }
 
@@ -296,7 +305,7 @@ main { padding: var(--s-6) var(--gutter) 200px; max-width: calc(var(--column) + 
 .trk .seat { top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 12px; opacity: 1; scale: 1; z-index: 0; transition: translate var(--t-seat) var(--ease-seat), scale var(--t-squash) var(--ease-out); }
 .trk .seat::before { left: 5px; top: 5px; width: 5px; }
 .sw[aria-checked="true"] .trk .seat { translate: 32px 0; }
-[dir="rtl"] .trk .seat { left: auto; right: 4px; } [dir="rtl"] .sw[aria-checked="true"] .trk .seat { translate: -32px 0; }
+.trk .seat:dir(rtl) { left: auto; right: 4px; } .sw[aria-checked="true"] .trk .seat:dir(rtl) { translate: -32px 0; }
 .sw:is(:active, [data-pressed]) .trk .seat { scale: 1.12 0.9; }
 .ctrls .sw { grid-row: auto; grid-column: auto; gap: var(--s-2); }
 .st { font-size: var(--fs-1); color: var(--ink-2); }
@@ -347,15 +356,14 @@ dialog.anch.in { opacity: 1; scale: 1; }
 @media (min-width: 1024px) {
   :root { --gutter: 72px; }
   .mast { min-height: 5.5rem; gap: var(--s-6); }
-  .mast .dests, .mast .bar { display: flex; }
+  .mast .dests { display: flex; }
   .mast .dests { flex: none; gap: var(--s-1); }
   .mast .dest { flex-direction: row; min-height: var(--target); padding: 0 var(--s-4); font-size: var(--fs-2); color: var(--ink-2); }
   .mast .dest[aria-current="page"] { color: var(--ink); }
   .mast .dest svg { display: none; }
-  .mast .bar { padding: var(--bar-pad); background: var(--glass-solid); border: var(--hairline) solid var(--glass-rim); box-shadow: inset 0 1px 0 var(--glass-top); }
-  .band { display: none; }
-  main { display: grid; grid-template-columns: minmax(0, var(--column)) minmax(0, 360px); gap: var(--s-9); max-width: none; padding-bottom: var(--s-9); }
-  .toast { inset-inline: var(--gutter) auto; bottom: var(--s-6); margin: 0; }
+  .band { inset-inline: 0; width: fit-content; max-width: none; bottom: var(--s-6); }
+  main { display: grid; grid-template-columns: minmax(0, var(--column)) minmax(0, 360px); gap: var(--s-9); max-width: none; padding-bottom: calc(var(--s-9) + var(--lk-h) + var(--s-6)); }
+  .toast { inset-inline: var(--gutter) auto; bottom: calc(var(--s-6) + var(--lk-h) + 2 * var(--bar-pad) + 2px + var(--s-3)); margin: 0; }
   .aside { display: grid; align-content: start; gap: var(--s-3); position: sticky; top: calc(5.5rem + var(--s-6)); }
 }
 @media (max-width: 1023px) { .aside { display: none; } }
@@ -364,7 +372,7 @@ dialog.anch.in { opacity: 1; scale: 1; }
 /* forced colours: system colours, the seat becomes an outline in Highlight */
 @media (forced-colors: active) {
   .seat { background: none; box-shadow: none; outline: 2px solid Highlight; } .seat::after, .seat::before { display: none; }
-  .band, .mast .bar { background: Canvas; border: 1px solid CanvasText; backdrop-filter: none; }
+  .band { background: Canvas; border: 1px solid CanvasText; backdrop-filter: none; }
   .pane .pb { stroke: CanvasText; fill: none; }
   :focus-visible { outline: 2px solid CanvasText; }
 }
@@ -373,10 +381,11 @@ dialog.anch.in { opacity: 1; scale: 1; }
 <body>
 <a class="skip" href="#main" data-t="skip">Skip to the content</a>
 
-<header class="strip" aria-label="Comp controls" data-open-string>
+<header class="strip" aria-label="Comp controls" lang="en" dir="ltr" data-open-string>
   <div>
-    <h1 lang="en">C — one family through the seat</h1>
-    <p class="idea" lang="en">Every selected, current, on, busy and done state is the lens bar's lit clear seat at control scale, with no hue, travelling like the drop; blur is spent once, on the one band that floats over the feed on a phone.</p>
+    <h1>C — the pick</h1>
+    <p class="idea">Every selected, current, on, busy and done state is the lens bar's lit clear seat at control scale, with no hue, travelling like the drop; blur is spent once, on the one band that floats over the feed.</p>
+    <p class="idea">From A: the lens bar floating as glass at 1440, the drop's rim hottest at the lower right, the masthead's press tone, Urdu at weight 400 and leading 1.9. From B: the weak-device gate (memory or cores 4 and under, or Save-Data, start solid). Toast, sheets and masthead stay solid.</p>
   </div>
   <div class="ctrls" lang="en" dir="ltr">
     <span><span class="ctrl-l" id="l-theme">Theme</span><span class="grp" role="group" aria-labelledby="l-theme" data-k="theme"><button class="chip press" data-v="dark" aria-pressed="true">Dark</button><button class="chip press" data-v="light" aria-pressed="false">Light</button><span class="seat"></span></span></span>
@@ -387,7 +396,7 @@ dialog.anch.in { opacity: 1; scale: 1; }
   </div>
   <details id="why" lang="en"><summary class="q t press">Research that shaped C</summary>
   <ol>
-    <li>craft.md §4: blur costs per frame by radius and area, worst on cheap Android over scrolling lists → one blurred surface on a phone, 12 px, never animated; the band turns solid while a sheet is open, so the budget stays 1; desktop spends 0.</li>
+    <li>craft.md §4: blur costs per frame by radius and area, worst on cheap Android over scrolling lists → one blurred surface on a phone, 12 px, never animated; the band turns solid while a sheet is open, so the budget stays 1; desktop spends 1 too, on the floating lens bar.</li>
     <li>material.md: glass earns its blur only where content moves under it, and is grey mud over flat black → masthead, docked bar, toast, sheets and fields stay solid.</li>
     <li>navigation.md, chips-and-tabs.md: one marker that travels, marked twice (marker and weight) → the seat moves between destinations, chips, rows and the switch, and the word goes to 600.</li>
     <li>buttons.md, follow-toggle.md: busy in the same box with a word, no layout shift; the control in place is the undo → words share one cell, the seat's rim fills once while a request is out, closes on done, drains on failure.</li>
@@ -396,7 +405,7 @@ dialog.anch.in { opacity: 1; scale: 1; }
 </header>
 
 <header class="mast">
-  <span class="wm" aria-label="readPrism.news">read<b>Prism</b>.news</span>
+  <span class="wm" lang="en" aria-label="readPrism.news">read<b>Prism</b>.news</span>
   <span class="slot-mast"></span>
   <button class="q press" id="menuBtn" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span data-t="menu">Menu</span></button>
 </header>
@@ -481,7 +490,7 @@ const NET_MS = 700, HOLD_MS = 1500, TOAST_MS = 5000, PRESS_MIN_MS = 100;
 /* ---- state: the allowlisted query parameters, validated; nothing from the URL is ever written into the DOM ---- */
 const ALLOW = { theme: ['dark', 'light'], lang: ['en', 'hi', 'ur'], motion: ['full', 'reduce'], glass: ['on', 'solid'] };
 const S = { theme: 'dark', lang: 'en', motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'full',
-  glass: navigator.deviceMemory && navigator.deviceMemory <= 4 ? 'solid' : 'on', // craft.md §4: a coarse weak-device gate, solid first
+  glass: (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) || navigator.connection?.saveData ? 'solid' : 'on', // from B: a coarse weak-device gate, solid first
   fail: false, dest: 'today', subj: 'all', extra: null, lens: 'reader', followed: false, alerts: false, read: new Set(), sw: { daily: true, stories: false } };
 const qs = new URLSearchParams(location.search);
 for (const k in ALLOW) { const v = qs.get(k); if (ALLOW[k].includes(v)) S[k] = v; }
@@ -519,9 +528,11 @@ function seatTo(grp, item, instant) {
   if (!item) { s.classList.remove('on'); return; }
   const g = grp.getBoundingClientRect(), r = item.getBoundingClientRect();
   const jump = instant || kbd || !s.classList.contains('on');
-  if (jump) s.classList.add('now');
+  const o = jump ? null : s.getBoundingClientRect(); // where it is on screen now, mid-flight included
+  s.classList.add('now'); // size and place it at the target at once, then let a transform carry it there (FLIP: no layout per frame)
   s.style.width = r.width + 'px'; s.style.height = r.height + 'px'; s.style.translate = (r.left - g.left) + 'px ' + (r.top - g.top) + 'px';
-  if (jump) { s.getBoundingClientRect(); s.classList.remove('now'); }
+  s.style.transform = o ? `translate(${o.left + o.width / 2 - r.left - r.width / 2}px, ${o.top + o.height / 2 - r.top - r.height / 2}px) scale(${o.width / r.width}, ${o.height / r.height})` : '';
+  s.getBoundingClientRect(); s.classList.remove('now'); s.style.transform = '';
   s.classList.add('on');
 }
 function chosenOf(grp) { return grp.querySelector(':scope > [aria-pressed="true"], :scope > [aria-current="page"], :scope > [aria-checked="true"]'); }
@@ -570,14 +581,14 @@ function closeBtn(fn) { const b = h('button', { class: 'q press', type: 'button'
 
 /* ---- the band: on a phone and at medium the destinations and the lens bar share it; from 1024 the masthead takes them ---- */
 const wide = matchMedia('(min-width: 1024px)');
-function dock() { const nav = $('#dests'), bar = $('#bar'); if (wide.matches) $('.slot-mast').replaceWith(h('span', { class: 'slot-mast', style: 'display:contents' }, nav, bar)); else $('#band').append(bar, nav); requestAnimationFrame(replaceAll); }
+function dock() { const nav = $('#dests'), bar = $('#bar'); $('#band').append(bar); if (wide.matches) $('.slot-mast').replaceWith(h('span', { class: 'slot-mast', style: 'display:contents' }, nav)); else $('#band').append(nav); requestAnimationFrame(replaceAll); }
 wide.addEventListener('change', dock);
 
 /* ---- destinations ---- */
 function renderDests() {
   const nav = $('#dests'); $$('.dest', nav).forEach(n => n.remove());
   nav.setAttribute('aria-label', t('navLabel').s);
-  DESTS.forEach(([id, k]) => { const a = h('a', { class: 'dest', href: '#p-' + id, 'data-d': id, 'aria-current': S.dest === id ? 'page' : null }, icon(id), h('span', { k: [k] })); nav.prepend(a); });
+  DESTS.forEach(([id, k]) => { const a = h('a', { class: 'dest press', href: '#p-' + id, 'data-d': id, 'aria-current': S.dest === id ? 'page' : null }, icon(id), h('span', { k: [k] })); nav.prepend(a); });
   nav.append(...$$('.dest', nav).reverse()); nav.append(nav.querySelector('.seat'));
 }
 $('#dests').addEventListener('click', e => { const a = e.target.closest('.dest'); if (!a) return; e.preventDefault(); go(a.dataset.d); });
@@ -700,7 +711,7 @@ function paintFollow(b, st) {
   $$('.lbl > span', b).forEach(x => x.classList.toggle('cur', x.dataset.s === st));
   const s = $('.seat', b), name = ED[0][4];
   s.classList.toggle('on', st !== 'off'); busy(s, st.startsWith('busy'));
-  b.toggleAttribute('aria-busy', st.startsWith('busy')); b.setAttribute('aria-disabled', String(st.startsWith('busy')));
+  if (st.startsWith('busy')) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy'); b.setAttribute('aria-disabled', String(st.startsWith('busy')));
   b.setAttribute('aria-label', (st === 'on' || st === 'busyOff' ? 'Following ' : 'Follow ') + name);
   if (st === 'on') { b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-expanded', String($('#fpanel').open)); } else { b.removeAttribute('aria-haspopup'); b.removeAttribute('aria-expanded'); }
   b.dataset.st = st;

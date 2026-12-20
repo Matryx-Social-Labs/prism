@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Controls family — three comps and the pick</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,400..500&family=Anek+Latin:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ground:#0B0A09;--raised:#171614;--ink:#EEEBE5;--ink-2:#ADA8A0;--ink-3:#8F8B84;--rule:#8F8B84}
+@media (prefers-color-scheme:light){:root{--ground:#F3F2EF;--raised:#FBFAF8;--ink:#161513;--ink-2:#56534D;--ink-3:#67645E;--rule:#67645E}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 1rem/1.65 "Anek Latin",system-ui,sans-serif}
+main{max-width:42rem;margin:0 auto;padding:2rem 1.25rem 4rem}
+h1,h2{font-family:Newsreader,Georgia,serif;font-weight:500;margin:0}
+h1{font-size:1.75rem;line-height:1.25;padding-top:.75rem;border-top:3px solid var(--ink)}
+h2{font-size:1.1875rem;margin:2.25rem 0 .75rem}
+p{margin:.75rem 0}
+.q{font-family:Newsreader,Georgia,serif;font-size:1.1875rem;line-height:1.5}
+.sub{color:var(--ink-2)}
+ul{list-style:none;margin:0;padding:0}
+.links li+li{margin-top:.75rem}
+.links a{display:block;min-height:44px;padding:.75rem 1rem;background:var(--raised);color:var(--ink);text-decoration:none;border:1px solid var(--rule);border-radius:8px}
+.links a b{display:block;font-weight:600;font-size:1.1875rem}
+.links a span{display:block;color:var(--ink-2);font-size:.9375rem;line-height:1.5}
+.links li:first-child a{border-width:2px;border-color:var(--ink)}
+a:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+@media (hover:hover) and (pointer:fine){.links a:hover{background:var(--ground)}}
+.links a:active{background:var(--ground)}
+.try li{padding:.25rem 0 .25rem 1.25rem;position:relative}
+.try li::before{content:"–";position:absolute;left:0;color:var(--ink-3)}
+</style>
+</head>
+<body>
+<main>
+<h1>Controls family — three comps and the pick</h1>
+<p class="sub">Task T-082-i, unit 1. Each comp draws the same controls, the same screens and the same copy. They differ in how the controls are made.</p>
+
+<h2>The question</h2>
+<p class="q">With the glass band switched on, then off, do these controls read as one family with the lens bar, or do you want glass itself on more surfaces, as in B?</p>
+
+<h2>Open</h2>
+<ul class="links">
+<li><a href="comps/c.html"><b>C — the pick</b><span>One family through the seat: every selected, current, on, busy and done state is the lens bar's lit clear seat at control scale; blur is spent once, on one floating band.</span></a></li>
+<li><a href="comps/a.html"><b>A — D as it is, with full feedback</b><span>Glass stays on the lens bar alone; every other control is solid ink and answers in one motion and tone vocabulary.</span></a></li>
+<li><a href="comps/b.html"><b>B — the lens bar's material, carried to the controls</b><span>Glass wherever a control floats over content, and the lens bar's drop travels to every chosen state.</span></a></li>
+</ul>
+
+<h2>What to try</h2>
+<ul class="try">
+<li>Press and hold a button, a chip and a destination; the answer comes at once.</li>
+<li>Hover with a mouse (desktop only; a phone has no hover).</li>
+<li>Tab through the page with a keyboard; the ring follows.</li>
+<li>Switch Follow on a story: it shows Saving, then Following, and the toast undoes it.</li>
+<li>Turn on "fail the next action", then Follow, to see the error answer.</li>
+<li>Switch the glass band on and off, and look at the lens bar and the controls each time.</li>
+<li>Switch dark and light.</li>
+<li>Switch to Urdu (a draft, right to left) and watch the seat travel.</li>
+</ul>
+</main>
+</body>
+</html>
