@@ -7,13 +7,17 @@ httpx.MockTransport, and the guard's DNS lookup for one that passes *.test hosts
 import csv
 import io
 from datetime import datetime
+from pathlib import Path
+from types import SimpleNamespace
 from urllib.parse import urlsplit
 
 import httpx
 import pytest
+import structlog
 
 from common import db, imagehash
 from common.config import get_settings
+from common.logging import get_logger
 from enrichment import fulltext
 from tools import fetch_probe
 
@@ -77,7 +81,7 @@ def _ok(request):
 
 async def _probe(clock, *urls, extra=None):
     rows = [{"source": "s", "url": u, **(extra or {})} for u in urls]
-    return await fetch_probe.probe(rows, clock=clock, sleep=clock.sleep)
+    return [row async for row in fetch_probe.probe(rows, clock=clock, sleep=clock.sleep)]
 
 
 def _pages(seen):
@@ -219,26 +223,31 @@ async def test_fetch_client_is_productions_client(web):
     assert {r.headers["user-agent"] for _, r in seen} == {"Prism/1.0 (+readprism.news)"}
 
 
-async def test_fetch_client_settings_and_vetted_transport():
+async def test_fetch_client_settings_and_vetted_transport(monkeypatch):
+    vetted = httpx.MockTransport(_ok)
+    monkeypatch.setattr(fulltext, "public_transport", lambda: vetted)
     async with fulltext.fetch_client() as client:
         assert client.headers["user-agent"] == "Prism/1.0 (+readprism.news)"
         assert client.timeout == httpx.Timeout(30)
         assert client.follow_redirects is True
         assert client.event_hooks["request"] == [imagehash.refuse_non_public]
-        assert isinstance(client._transport._pool._network_backend, imagehash._VettedAddressBackend)
+        assert client._transport is vetted
 
 
 async def test_the_real_guard_refuses_loopback():
     clock = FakeClock()
 
-    [row] = await fetch_probe.probe(
-        [{"source": "s", "url": "http://127.0.0.1:1/"}], clock=clock, sleep=clock.sleep
-    )
+    [row] = [
+        r
+        async for r in fetch_probe.probe(
+            [{"source": "s", "url": "http://127.0.0.1:1/"}], clock=clock, sleep=clock.sleep
+        )
+    ]
 
     assert (row["error"], row["status"], row["robots_allowed"]) == ("RequestError", "", "unknown")
 
 
-@pytest.mark.parametrize("mode", ["off", "on"])
+@pytest.mark.parametrize("mode", ["off", "shadow", "on"])
 async def test_extract_page_is_what_retrieve_fulltext_stores_without_a_feed_body(
     web, monkeypatch, mode
 ):
@@ -293,4 +302,97 @@ def test_main_reads_stdin_and_refuses_a_file_without_url(web, monkeypatch, capsy
 
 
 def test_no_browser_like_user_agent_anywhere():
-    assert "Mozilla" not in open(fetch_probe.__file__).read()
+    for module in (fetch_probe, fulltext):
+        assert "Mozilla" not in Path(module.__file__).read_text()
+
+
+@pytest.fixture(autouse=True)
+def restore_structlog():
+    """main() points structlog at stderr as it starts in a fresh process, from
+    structlog's defaults; no later test inherits it."""
+    config = structlog.get_config()
+    structlog.reset_defaults()
+    yield
+    structlog.configure(**config)
+
+
+def test_log_lines_never_reach_the_csv(web, monkeypatch, capsys):
+    web(_ok)
+    markup = SimpleNamespace(text="<p>one</p><p>two</p> " + PROSE, image=None)
+    monkeypatch.setattr(fulltext.trafilatura, "bare_extraction", lambda *a, **kw: markup)
+    # A fresh logger: the module's own may be cached by an earlier test's configuration.
+    monkeypatch.setattr(fulltext, "logger", get_logger("enrichment.fulltext"))
+    monkeypatch.setattr("sys.stdin", io.StringIO("source,url\nx,https://a.example.test/1\n"))
+
+    assert fetch_probe.main(["-"]) == 0
+
+    captured = capsys.readouterr()
+    assert "fulltext_markup_leaked" in captured.err
+    rows = list(csv.DictReader(io.StringIO(captured.out)))
+    assert [r["url"] for r in rows] == ["https://a.example.test/1"]
+
+
+class Crash(BaseException):
+    pass
+
+
+def test_rows_stream_so_a_crash_keeps_the_rows_done(web, monkeypatch, capsys):
+    def handler(request):
+        if request.url.host == "b.example.test":
+            raise Crash
+        return _ok(request)
+
+    web(handler)
+    monkeypatch.setattr(
+        "sys.stdin",
+        io.StringIO("source,url\nx,https://a.example.test/1\ny,https://b.example.test/1\n"),
+    )
+
+    with pytest.raises(Crash):
+        fetch_probe.main(["-"])
+
+    rows = list(csv.DictReader(io.StringIO(capsys.readouterr().out)))
+    assert [(r["url"], r["status"]) for r in rows] == [("https://a.example.test/1", "200")]
+
+
+async def test_a_row_without_a_url_is_an_error_row(web):
+    clock, seen = web(_ok)
+
+    rows = [
+        r
+        async for r in fetch_probe.probe(
+            [{"source": "x", "url": " "}, {"source": "y"}], clock=clock, sleep=clock.sleep
+        )
+    ]
+
+    assert [(r["source"], r["error"]) for r in rows] == [("x", "no_url"), ("y", "no_url")]
+    assert seen == []
+
+
+async def test_robots_is_read_per_scheme_and_host(web):
+    clock, seen = web(_ok)
+
+    await _probe(clock, "https://a.example.test/1", "http://a.example.test/2")
+
+    assert [(r.url.scheme, r.url.path) for _, r in seen] == [
+        ("https", "/robots.txt"),
+        ("https", "/1"),
+        ("http", "/robots.txt"),
+        ("http", "/2"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("page", "want"),
+    [
+        ('<title lang="en">Kept</title>', "Kept"),
+        ("<titlebar>Not a title</titlebar>", ""),
+        (" " * 70_000 + "<title>Too far down</title>", ""),
+    ],
+)
+async def test_the_title_is_a_real_title_tag_near_the_top(web, page, want):
+    clock, _ = web(lambda r: httpx.Response(200, text=page))
+
+    [row] = await _probe(clock, "https://a.example.test/1")
+
+    assert row["page_title"] == want

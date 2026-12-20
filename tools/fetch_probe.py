@@ -11,8 +11,12 @@ is recorded, not obeyed, because the question is what production meets.
   uv run python -m tools.fetch_probe urls.csv > probe.csv     # or `-` for stdin
 
 Input CSV: source,url (required), stored_tier,stored_words (optional, passed
-through). Output CSV on stdout, one row a URL. No database, no model, nothing
-written to disk.
+through). Output CSV on stdout, one row a URL, each written as it completes;
+log lines go to stderr. No database, no model, nothing written to disk.
+
+`words` is the page's text as production extracts it, BEFORE the feed-dependent
+guards (off-title, headline list, shorter than the feed summary; a feed body of
+1,500+ characters skips the fetch): an upper bound on what production stores.
 """
 
 import asyncio
@@ -24,6 +28,8 @@ import time
 import urllib.robotparser
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
+
+import structlog
 
 from enrichment.fulltext import extract_page, fetch_client
 from ingestion.rss import USER_AGENT
@@ -46,8 +52,9 @@ PROBE_COLUMNS = (
 )
 HOST_GAP_S = 0.5
 TITLE_CHARS = 80
+TITLE_SCAN_CHARS = 64 * 1024
 EDGE_HEADERS = ("server", "via", "x-cache", "cf-ray")
-_TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+_TITLE = re.compile(r"<title(?:\s[^>]*)?>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 
 
 def _edge(headers) -> str:
@@ -57,7 +64,7 @@ def _edge(headers) -> str:
 
 
 def _title(page: str) -> str:
-    match = _TITLE.search(page)
+    match = _TITLE.search(page, 0, TITLE_SCAN_CHARS)
     return " ".join(html.unescape(match.group(1)).split())[:TITLE_CHARS] if match else ""
 
 
@@ -114,18 +121,23 @@ async def _page(url: str, row: dict, clock) -> None:
     row["elapsed_s"] = round(clock() - started, 3)
 
 
-async def probe(rows: list[dict], *, clock=time.monotonic, sleep=asyncio.sleep) -> list[dict]:
-    throttle, robots, out = _Throttle(clock, sleep), {}, []
+async def probe(rows: list[dict], *, clock=time.monotonic, sleep=asyncio.sleep):
+    """One output row a given row, yielded as each completes."""
+    throttle, robots = _Throttle(clock, sleep), {}
     for given in rows:
-        url = given["url"]
-        host = urlsplit(url).hostname or ""
-        if host not in robots:
-            robots[host] = await _robots(url, throttle)
-        parser, robots_status = robots[host]
         row = {
             **{k: given[k] for k in INPUT_COLUMNS if k in given},
             **dict.fromkeys(PROBE_COLUMNS, ""),
         }
+        url = (given.get("url") or "").strip()
+        if not url:
+            yield {**row, "error": "no_url"}
+            continue
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+        if (parts.scheme, parts.netloc) not in robots:
+            robots[parts.scheme, parts.netloc] = await _robots(url, throttle)
+        parser, robots_status = robots[parts.scheme, parts.netloc]
         row.update(
             host=host,
             robots_status=robots_status,
@@ -134,13 +146,21 @@ async def probe(rows: list[dict], *, clock=time.monotonic, sleep=asyncio.sleep) 
             else ("yes" if parser.can_fetch(USER_AGENT, url) else "no"),
             fetched_at=datetime.now(UTC).isoformat(timespec="seconds"),
         )
+        # Spaced per input host only: redirect hops are not, as production does not space them.
         await throttle.wait(host)
         await _page(url, row, clock)
-        out.append(row)
-    return out
+        yield row
+
+
+async def _write(rows: list[dict], writer: csv.DictWriter) -> None:
+    async for row in probe(rows):
+        writer.writerow(row)
+        sys.stdout.flush()
 
 
 def main(argv: list[str] | None = None) -> int:
+    # stdout is the CSV: every structlog line goes to stderr.
+    structlog.configure(logger_factory=structlog.PrintLoggerFactory(sys.stderr))
     args = sys.argv[1:] if argv is None else argv
     if len(args) != 1:
         print("usage: python -m tools.fetch_probe <file.csv | ->", file=sys.stderr)
@@ -154,7 +174,8 @@ def main(argv: list[str] | None = None) -> int:
         rows = [{k: r[k] for k in columns if k in r} for r in reader]
     writer = csv.DictWriter(sys.stdout, fieldnames=columns)
     writer.writeheader()
-    writer.writerows(asyncio.run(probe(rows)))
+    sys.stdout.flush()
+    asyncio.run(_write(rows, writer))
     return 0
 
 
