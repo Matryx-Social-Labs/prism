@@ -85,6 +85,8 @@ Menu, the way back and Share are [`button.md`](button.md)'s quiet control with i
 | empty | the top bar's middle is empty for a record outside the edition; a rail with nothing in it is left out | drawn (`record.html?one=1`) |
 | error | does not apply: the frame is not loaded data; a page's error sits in `main` while the frame stays usable | |
 
+Forced colours: the band and the masthead are `Canvas` with a 1 px `CanvasText` border and no glass; the current destination's seat is a 2 px `Highlight` outline, its word still at 600 with `aria-current`; the ring is `CanvasText`, so no state rests on a tone.
+
 ## Sizes per size class
 
 | class | rule |

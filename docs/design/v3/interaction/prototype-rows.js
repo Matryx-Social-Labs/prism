@@ -46,7 +46,7 @@ const ticked = grp => $$('.c-opt[aria-checked="true"]', grp);
 
 /* ---- Share, quiet in the top bar, and the icon button (share-card.md; ruling R1): "Link copied" in its own status line
    for --t-hold, in place, never a toast; a refusal says so ---- */
-function copied(st, on) { st.textContent = ''; if (on) put(st, 'linkCopied').prepend(icon('check', true)); }
+function copied(st, on) { st.textContent = ''; if (on) requestAnimationFrame(() => put(st, 'linkCopied').prepend(icon('check', true))); } // set on the next frame, so a repeat copy is a fresh mutation and is re-announced
 function copyIn(b, st, err) {
   let hold; // a second copy restarts the hold, so the first copy's timer cannot clear the second's line
   b.onclick = async () => { err.textContent = ''; try { await K.copyLink(); copied(st, true); clearTimeout(hold); hold = setTimeout(() => copied(st, false), ms('--t-hold')); } catch { say(err, 'copyFailed'); } };

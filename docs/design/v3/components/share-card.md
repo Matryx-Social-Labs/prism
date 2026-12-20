@@ -95,6 +95,8 @@ scale 1; `--t-hold` is a reading time and keeps its value.
 | error | the copy refused or no clipboard: `Could not copy the link` in the `role="alert"` line under Share (`--ink` words with the info icon, `--fs-2`; Open 2); dismissing the system sheet shows nothing | [error](../interaction/prototype.html?pin=share-quiet:error) |
 | card fitted | the headline steps down to fit; a quote that cannot fit whole falls back to card a | D's `qx` |
 
+Forced colours: Share's ring is `CanvasText`; done is the check and `Link copied`, error the info icon and its words, all in system colours: words carry every state, never a tone.
+
 Arrive and leave do not apply: Share sits in the top bar.
 
 ## Sizes per size class

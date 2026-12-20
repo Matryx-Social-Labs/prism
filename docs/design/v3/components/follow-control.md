@@ -92,6 +92,8 @@ on `--t-fade` · `--ease-out`; a press gives in `--t-squash`, returns in `--t-pr
 | empty | does not apply: the control always carries its word | |
 | error | could not save: the control returns to its earlier word, and a state line says so in place, never a toast (ruling C1): "That did not save. Try again." (spec 02's words), `--ink` words with the info icon at `--fs-2`, `role="alert"`, under it in a story's head, beside or under it in a row; the control is the retry (Open 3). Follow state failed to load: `Follow` at rest, nothing said (spec 02) | [error](../interaction/prototype.html?pin=follow:error) |
 
+Forced colours: `Follow`'s edge is a 1 px `CanvasText` outline and `Following`'s lit rim a 2 px `Highlight` outline (`--seat-rim-c`); `Following`'s press doubles that outline at once, so the press is answered without the rim tone or the scale.
+
 The panel `Following` opens: a modal sheet under 600, the anchored glass panel from 600 ([`dialog.md`](dialog.md),
 [`sheet.md`](sheet.md)). One row each for the two forms where they differ.
 

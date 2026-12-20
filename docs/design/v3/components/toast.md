@@ -82,6 +82,8 @@ no toast with a title.
 | empty | at rest the live region is in the page, empty and invisible; its text is removed when a message leaves, so browse mode never reads stale words | before any message, and after one leaves |
 | error | does not apply: an error is never a toast. It is one line in the page with Try again (`role="alert"`). A failed action shows no toast; it shows its alert line in place. A Follow that did not save returns to its earlier word and "That did not save. Try again." appears beside or under it as a `role="alert"` state line, in a story's head and in a row alike; the control is the retry (ruling C1) | |
 
+Forced colours: `Canvas` with a 1 px `CanvasText` border, the check and the words in `CanvasText`; the message is said in words and the check, never by colour. Reduced transparency: the static form at once in every tier, opaque `--glass-solid` with no backdrop blur (DESIGN.md Material, reader settings).
+
 ## Sizes per size class
 
 | class | form |

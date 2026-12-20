@@ -398,6 +398,7 @@ dialog.c-pop.now { transition: none; } /* opened by keyboard: instant */
 .c-el.is-focus, .c-el.is-done { outline: none; box-shadow: none; } /* a block that is its own pin target never takes the ring */
 .c-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .c-acts:has(> .c-q + .c-st) { align-items: center; } /* "Link copied" sits on the 44 px control's centre line (Share quiet, icon button) */
+.c-st:has(> .i) { display: inline-flex; align-items: center; gap: var(--s-1); } /* its check on the words' centre, not their baseline */
 .c-skel { display: grid; gap: var(--s-5); padding-block: var(--s-4); }
 .c-skel > span { display: grid; } .c-skel .skel:nth-child(1) { width: 92%; height: 1.4em; } .c-skel .skel:nth-child(2) { width: 64%; height: 1.4em; margin-top: 6px; } .c-skel .skel:nth-child(3) { width: 40%; margin-top: 12px; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -480,4 +481,6 @@ dialog.c-pop.now { transition: none; } /* opened by keyboard: instant */
   .c-btn.main { outline: var(--hairline) solid ButtonText; }
   :is(.c-fld, .c-btn.main) > .c-seat { outline: none; } /* these seats only hold the busy ring; Highlight stays for seats that mark a state */
   .c-trk .c-seat { outline-color: CanvasText; }
+  .c-btn.out[data-st="on"]:is(:active, [data-pressed], .is-pressed) > .c-seat { outline-width: calc(2 * var(--seat-rim-c)); } /* Following's press: the rim tone is gone here, so the outline doubles at once (follow-control.md) */
+  .c-row:has(.c-open[aria-current]) { border-inline-start: var(--rule) solid Highlight; padding-inline-start: calc(var(--s-2) - var(--rule)); } /* the selected result's edge: box-shadow is dropped here */
 }

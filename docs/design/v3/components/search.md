@@ -85,6 +85,8 @@ The field and the rows sit in place: neither arrives nor leaves. Hover answers o
 | empty | the placeholder, nothing below | `Nothing found for "{q}".` and no chips, no groups, no pane ([`empty-and-error.md`](empty-and-error.md)) | the default block, an empty query |
 | error | holds the query | `Search could not load.` in an alert with Try again: the info icon, then the words in `--ink` at `--fs-2`; on success focus goes to the first group's heading. A row has no error of its own: it fails with its search | [field](../interaction/prototype.html?pin=search-field:error) |
 
+Forced colours: the field's edge is a 1 px `CanvasText` outline and the ring `CanvasText`; the selected row's edge is a `--rule` `Highlight` border at its inline start (a box-shadow is dropped there), with `aria-current` on its link, so the selection never rests on the wash.
+
 ## Sizes per size class
 
 | class | rule |
