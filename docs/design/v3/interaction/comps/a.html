@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="dark" data-motion="full" data-glass="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A — D as it is, with full feedback · T-082-i controls comp</title>
+<meta name="description" content="Direction D's controls family, every control answering hover, press, focus, selected, busy and done. Comp A of T-082-i.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,400..500&family=Anek+Latin:wght@400;500;600&family=Anek+Devanagari:wght@400;500;600&family=Anek+Kannada:wght@400;500;600&family=Anek+Bangla:wght@400;500;600&family=Anek+Gujarati:wght@400;500;600&family=Anek+Gurmukhi:wght@400;500;600&family=Anek+Malayalam:wght@400;500;600&family=Anek+Odia:wght@400;500;600&family=Anek+Tamil:wght@400;500;600&family=Anek+Telugu:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Serif+Devanagari:wght@400;500&family=Noto+Serif+Kannada:wght@400;500&family=Noto+Serif+Bengali:wght@400;500&family=Noto+Serif+Gujarati:wght@400;500&family=Noto+Serif+Gurmukhi:wght@400;500&family=Noto+Serif+Malayalam:wght@400;500&family=Noto+Serif+Oriya:wght@400;500&family=Noto+Serif+Tamil:wght@400;500&family=Noto+Serif+Telugu:wght@400;500&family=Noto+Nastaliq+Urdu:wght@400&display=swap">
+<style>
+/* Comp A (T-082-i): direction D kept as it is on dev — glass on the lens bar only, every other control solid ink on the
+   near-black ground — and every control given its answers. Tokens are D's (directions/d/tokens.css); the four marked
+   "A:" are this comp's proposals. */
+:root {
+  --f-record: "Newsreader", "Noto Serif Devanagari", "Noto Nastaliq Urdu", Georgia, serif;
+  --f-text: "Anek Latin", "Anek Devanagari", "Noto Nastaliq Urdu", sans-serif;
+  --f-mono: "Geist Mono", ui-monospace, Menlo, monospace; --f-mono-ur: "Geist Mono", "Noto Nastaliq Urdu", serif;
+  --fs-1: .8125rem; --fs-2: .9375rem; --fs-3: 1rem; --fs-4: 1.1875rem; --fs-5: 1.4375rem; --fs-6: 1.75rem; --fs-7: 2.1875rem; --fs-8: 2.75rem;
+  --fs-meta: var(--fs-1); --fs-ui: var(--fs-2); --fs-small: var(--fs-2);
+  --w-light: 300; --w-text: 400; --w-mid: 500; --w-strong: 600;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 28px; --s-7: 40px; --s-8: 48px; --s-9: 72px;
+  --gutter: 20px; --column: 680px; --aside: 360px;
+  --r-record: 2px; --r-toast: 12px; --r-sheet: 16px; --r-control: 22px; --r-seat: 23px; --r-bar: 28px; --r-field: 24px; --r-ring: 6px;
+  --hairline: 1px; --rule: 2px; --outline: 1.5px; --ring: 2px; --ring-offset: 2px; --ring-halo: 1px; --target: 44px;
+  --underline: 1px; --underline-offset: .2em; --icon: 20px; --icon-s: 16px; --icon-stroke: 1.75;
+  --pane: 22px; --pane-s: 14px; --lk-w: 7rem; --lk-h: 2.875rem; --lk-gap: 10px; --bar-pad: 5px; --bar-max-d: 404px;
+  --sheet-w: 520px; --sheet-anchor-w: 360px; --toast-w: 420px; --ri-col: 4rem; --tabbar: 64px;
+  --blur: 18px; --glass-sat: 1.5;
+  --ease-out: cubic-bezier(.23, 1, .32, 1); --ease-drawer: cubic-bezier(.32, .72, 0, 1);
+  --t-seat: 380ms; --ease-seat: cubic-bezier(.3, 1.1, .4, 1); --t-magnify: 300ms; --ease-magnify: cubic-bezier(.34, 1.3, .5, 1);
+  --t-hue: 200ms; --t-squash: 90ms; --t-press: 120ms; --t-scope: 260ms;
+  --t-sheet: 320ms; --t-toast-in: 400ms; --t-toast-out: 200ms; --t-fade: 160ms;
+  --press-scale: .97; --sheet-shift: 100%; --toast-shift: 12px;
+  /* A: the busy fill's one travel toward 90% (a request rarely outlasts it; it completes on done, never loops) */
+  --t-busy: 2400ms; --ease-busy: cubic-bezier(.12, .7, .2, 1);
+  /* A: the flood grows from this scale (hover, chosen); 1 under reduced motion, so nothing moves */
+  --flood-from: .92;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --t-seat: 346ms; --t-magnify: 408ms;
+    --ease-seat: linear(0, .0621, .1808, .3182, .4526, .5732, .6754, .7586, .8243, .8747, .9126, .9404, .9604, .9745, .9842, .9907, .9950, .9977, .9993, 1.0002, 1.0006, 1);
+    --ease-magnify: linear(0, .1113, .3162, .5362, .7276, .8726, .9693, 1.0248, 1.0497, 1.0545, 1.0480, 1.0367, 1.0247, 1.0144, 1.0066, 1.0015, .9985, .9972, .9970, .9974, .9980, .9987, .9992, .9997, .9999, 1); }
+}
+:root, [data-theme="dark"] {
+  --ground: #0B0A09; --raised: #171614; --raised-2: #1E1C1A; --ink: #EEEBE5; --ink-2: #ADA8A0; --ink-3: #8F8B84;
+  --hair: rgb(238 235 229 / .12); --scrim: rgb(0 0 0 / .66);
+  --lens-markets: #67D98C; --lens-markets-rim: #B4F3C8; --on-lens-markets: #B4F3C8;
+  --lens-cyber: #C7B1FA; --lens-cyber-rim: #E0D4FF; --on-lens-cyber: #E0D4FF;
+  --clear-rim: rgb(255 255 255 / .62); --clear-fill: #FFFFFF; --pane-a: .38; --clear-a: .10; --hi-a: .6;
+  --glass: rgb(24 22 20 / .72); --glass-tone: brightness(.55); --glass-solid: #1E1C1A; --glass-rim: rgb(255 255 255 / .11); --glass-top: rgb(255 255 255 / .16);
+  --glass-sheen: rgb(255 255 255 / .045); --on-glass: #EEEBE5; --on-glass-2: #CBC6BE; --drop: 0 12px 28px rgb(0 0 0 / .5);
+  --flood-reader: 11%;
+  --flood-press: 18%; /* A: the press, a step past the hover (button.md: "no token") */
+  --flood-row: 6%;    /* story-row.md's row press, used here as the row's hover */
+  --seat-shade: rgb(0 0 0 / .42); --seat-contact: rgb(0 0 0 / .6); --seat-base: rgb(255 255 255 / .03); --seat-spec: #FFFFFF;
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --ground: #F3F2EF; --raised: #FBFAF8; --raised-2: #FFFFFF; --ink: #161513; --ink-2: #56534D; --ink-3: #67645E;
+  --hair: rgb(22 21 19 / .12); --scrim: rgb(22 21 19 / .43);
+  --lens-markets: #007A19; --lens-markets-rim: #00921C; --on-lens-markets: #005F13;
+  --lens-cyber: #7444B8; --lens-cyber-rim: #7D4DBE; --on-lens-cyber: #643A9E;
+  --clear-rim: rgb(22 21 19 / .5); --clear-fill: #000000; --pane-a: .20; --clear-a: .05; --hi-a: .85;
+  --glass: rgb(251 250 248 / .72); --glass-tone: contrast(.4) brightness(1.6); --glass-solid: #FFFFFF; --glass-rim: rgb(22 21 19 / .10); --glass-top: rgb(255 255 255 / .9);
+  --on-glass: #161513; --on-glass-2: #4A4741; --drop: 0 10px 24px rgb(22 21 19 / .12);
+  --flood-reader: 7%; --flood-press: 12%; --flood-row: 4%;
+  --seat-shade: rgb(40 34 28 / .09); --seat-contact: rgb(22 21 19 / .3); --seat-base: rgb(255 255 255 / 0); --seat-spec: #FFFFFF;
+  color-scheme: light;
+}
+@media (prefers-contrast: more) { :root, [data-theme] { --ink-3: var(--ink-2); } }
+/* Reduced motion, the real query and the comp's switch: every duration 0, no give, no growth — colour alone changes */
+@media (prefers-reduced-motion: reduce) {
+  :root { --t-press: 0ms; --t-seat: 0ms; --t-magnify: 0ms; --t-hue: 0ms; --t-squash: 0ms; --t-scope: 0ms; --t-sheet: 0ms; --t-toast-in: 0ms;
+    --t-toast-out: 0ms; --t-fade: 0ms; --t-busy: 0ms; --press-scale: 1; --sheet-shift: 0px; --toast-shift: 0px; --flood-from: 1; }
+}
+html[data-motion="reduce"] { --t-press: 0ms; --t-seat: 0ms; --t-magnify: 0ms; --t-hue: 0ms; --t-squash: 0ms; --t-scope: 0ms; --t-sheet: 0ms; --t-toast-in: 0ms;
+  --t-toast-out: 0ms; --t-fade: 0ms; --t-busy: 0ms; --press-scale: 1; --sheet-shift: 0px; --toast-shift: 0px; --flood-from: 1; }
+
+[data-lens] { --lh: var(--ink); --lr: var(--clear-rim); --lo: var(--on-glass); }
+[data-lens="markets"] { --lh: var(--lens-markets); --lr: var(--lens-markets-rim); --lo: var(--on-lens-markets); }
+[data-lens="cyber"] { --lh: var(--lens-cyber); --lr: var(--lens-cyber-rim); --lo: var(--on-lens-cyber); }
+
+/* per script: Indian scripts never under 14 px, taller; Urdu never under 16, weight 400 at every role */
+:lang(hi) { --lh-b: 1.6; --fs-1: var(--fs-2); --fs-meta: var(--fs-2); }
+:lang(ur) { --lh-b: 1.9; --fs-1: var(--fs-3); --fs-2: var(--fs-3); --fs-meta: var(--fs-3); --fs-ui: var(--fs-3); --fs-small: var(--fs-3); }
+[lang]:lang(en) { --lh-b: initial; --fs-1: .8125rem; --fs-2: .9375rem; --fs-meta: var(--fs-1); --fs-ui: var(--fs-2); --fs-small: var(--fs-2); }
+:lang(ur) :is(b, strong, .btn, .chip, .dest, .sw-l, .ch, .label, .sec-h, .tb, .lk[aria-checked="true"]) { font-weight: var(--w-text) !important; }
+:lang(ur) .mono { font-family: var(--f-mono-ur); }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--ground); color: var(--ink); -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased;
+  scroll-padding-block-end: calc(var(--tabbar) + var(--lk-h) + 2 * var(--bar-pad) + 2px + var(--s-3) * 2 + 9px); }
+body { margin: 0; font: var(--w-text) var(--fs-3)/var(--lh-b, 1.65) var(--f-text); padding-bottom: calc(var(--tabbar) + var(--lk-h) + 2 * var(--bar-pad) + var(--s-8) + env(safe-area-inset-bottom)); }
+h1, h2, h3, p, ol, ul { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+svg { flex: none; }
+.i { width: var(--icon); height: var(--icon); fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
+.i--s { width: var(--icon-s); height: var(--icon-s); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+::selection { background: var(--ink); color: var(--ground); }
+/* focus: a 2 px ink ring, offset 2, a ground halo 1 px past it; instant (keyboard wants an answer, not a show) */
+:focus-visible { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset);
+  box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
+:focus:not(:focus-visible) { outline: none; }
+.skip { position: absolute; inset-inline-start: var(--s-2); top: var(--s-2); z-index: 60; padding: var(--s-3) var(--s-4); background: var(--raised-2); border-radius: var(--r-control); transform: translateY(-200%); }
+.skip:focus { transform: none; }
+.mono { font: var(--w-mid) var(--fs-meta)/1.3 var(--f-mono); font-variant-numeric: tabular-nums; }
+.snap, .snap *, .snap::before, .snap::after { transition: none !important; }
+
+/* ---- The comp's strip: names the comp; its controls set theme, language, motion, glass and a failing next save ---- */
+.strip { padding: var(--s-4) var(--gutter); border-bottom: var(--hairline) solid var(--hair); color: var(--ink-2); font-size: var(--fs-2); line-height: 1.45; }
+.strip b { color: var(--ink); font-weight: var(--w-strong); }
+.strip p + p { margin-top: var(--s-1); }
+.strip-c { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); margin-top: var(--s-3); }
+.strip-c [role="group"] { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.strip-c .gl { font-size: var(--fs-1); color: var(--ink-3); margin-inline-end: var(--s-1); }
+
+/* ---- A's one vocabulary. Every solid control (.fx) has two layers under its words:
+   ::before the FLOOD — ink at flood-reader on hover (grown from 92%, faded in), at flood-press on press, instant;
+   ::after  the FILL — busy: one travel from the start edge toward 90% over --t-busy; done: completes, then fades.
+   A filled control (the main button) floods with the ground instead of ink (--fx). ---- */
+.fx { position: relative; isolation: isolate; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.fx::before, .fx::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; }
+.fx::before { background: color-mix(in oklab, var(--fx, var(--ink)) var(--flood-reader), transparent); opacity: 0; scale: var(--flood-from);
+  transition: opacity var(--t-fade) ease, scale var(--t-press) var(--ease-out); }
+.fx::after { --cut: 100%; background: color-mix(in oklab, var(--fx, var(--ink)) var(--flood-press), transparent); opacity: 0; clip-path: inset(0 var(--cut) 0 0); }
+[dir="rtl"] .fx::after { clip-path: inset(0 0 0 var(--cut)); }
+@media (hover: hover) and (pointer: fine) { .fx:not([aria-busy="true"]):hover::before { opacity: 1; scale: 1; } }
+.fx:is([data-pressed], :active):not([aria-busy="true"])::before { opacity: 1; scale: 1; transition: none;
+  background: color-mix(in oklab, var(--fx, var(--ink)) var(--flood-press), transparent); }
+@property --cut { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+.fx[aria-busy="true"]::after { opacity: 1; --cut: 10%; transition: --cut var(--t-busy) var(--ease-busy); }
+.fx[data-done]::after { opacity: 0; --cut: 0%; transition: --cut var(--t-fade) var(--ease-out), opacity var(--t-fade) ease var(--t-fade); }
+.fx[data-fail]::after { opacity: 0; --cut: 100%; transition: --cut var(--t-fade) var(--ease-out), opacity var(--t-fade) ease; }
+[aria-busy="true"] { cursor: progress; }
+
+/* ---- Buttons: capsules in ink; filled ink is the main action and nothing else ---- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: var(--target); min-width: var(--target);
+  padding: 0 var(--s-5); border: var(--outline) solid var(--ink); border-radius: var(--r-control); color: var(--ink);
+  font: var(--w-strong) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text); text-align: center; transition: transform var(--t-press) var(--ease-out); }
+.btn--main { background: var(--ink); color: var(--ground); --fx: var(--ground); }
+.btn:is([data-pressed], :active):not([aria-busy="true"]) { transform: scale(var(--press-scale)); }
+.btn--s { min-height: var(--target); padding: 0 var(--s-4); }
+/* the words of a control stacked in one cell: as wide as its longest, so busy and done move nothing */
+.fw { display: inline-grid; justify-items: center; }
+.fw > span { grid-area: 1 / 1; visibility: hidden; }
+.fw > .on { visibility: visible; }
+/* the quiet control with icon (Menu, Close): words and an icon, no edge; the flood is its whole answer */
+.tb { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--target); min-width: var(--target); padding: 0 var(--s-3);
+  border-radius: var(--r-control); color: var(--ink); font: var(--w-strong) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text); }
+.tb[aria-expanded="true"]::before { opacity: 1; scale: 1; } /* Menu open: held in its flood while its sheet is up */
+/* the quiet text control (Clear): pressable words, underlined; flood behind them */
+.linkish { min-height: var(--target); min-width: var(--target); padding: 0 var(--s-4); border-radius: var(--r-control);
+  text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); font-size: var(--fs-ui); }
+@media (hover: hover) and (pointer: fine) { .linkish:hover { text-decoration-color: currentColor; } }
+
+/* ---- Chips: hairline capsules; chosen = 2 px ink edge, ink, 600, and the flood held (it grows in) ---- */
+.chips { --rr: calc(var(--ring-offset) + var(--ring) + var(--ring-halo)); display: flex; gap: var(--s-2); padding: var(--rr); margin: calc(-1 * var(--rr)); overflow: hidden; }
+.chip { flex: none; min-height: var(--target); min-width: var(--target); padding: 0 var(--s-4); border: var(--hairline) solid var(--ink-3); border-radius: var(--r-control);
+  color: var(--ink-2); font: var(--w-text) var(--fs-small)/var(--lh-b, 1.3) var(--f-text); white-space: nowrap; transition: transform var(--t-press) var(--ease-out); }
+.chip[aria-pressed="true"] { border: calc(2 * var(--hairline)) solid var(--ink); padding-inline: calc(var(--s-4) - var(--hairline)); color: var(--ink); font-weight: var(--w-strong); }
+.chip[aria-pressed="true"]::before { opacity: 1; scale: 1; }
+.chip:is([data-pressed], :active) { transform: scale(var(--press-scale)); }
+.chip[hidden] { display: none; }
+.strip .chip { min-height: 36px; padding-inline: var(--s-3); font-size: var(--fs-1); } /* comp chrome only: not a product control */
+.strip .chip[aria-pressed="true"] { padding-inline: calc(var(--s-3) - var(--hairline)); }
+
+/* ---- Masthead: wordmark, the five, Menu (phone), the lens bar (docked from 1024) ---- */
+.mast { position: relative; z-index: 20; padding: 0 var(--gutter); }
+.mast-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 3.5rem; }
+.wm { font: var(--w-strong) var(--fs-4)/1 "Newsreader", Georgia, serif; color: var(--ink); white-space: nowrap; }
+.wm .q { font-weight: var(--w-text); color: var(--ink-2); }
+.dests { position: relative; display: flex; }
+.dest { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-1); min-height: var(--target); min-width: var(--target);
+  padding: 0 var(--s-2); border-radius: var(--r-control); color: var(--ink-2); font: var(--w-text) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text); white-space: nowrap; }
+.dest .i { display: none; }
+.dest[aria-current="page"] { color: var(--ink); font-weight: var(--w-strong); }
+.dest:is([data-pressed], :active)::before { transition: none; }
+/* the current marker: ONE element that travels on the drop's spring; an ink underline from 600, an ink pill on the phone bar */
+.mk { position: absolute; left: 0; bottom: 2px; height: var(--rule); width: 100px; background: var(--ink); border-radius: 1px; pointer-events: none; z-index: 1;
+  transform-origin: 0 50%; transition: translate var(--t-seat) var(--ease-seat), scale var(--t-seat) var(--ease-seat); }
+.mast-menu { display: none; }
+
+/* ---- The lens bar: the one glass. Floats at the foot under 1024, docks in the masthead from 1024 ---- */
+.dock { position: fixed; z-index: 30; left: 0; right: 0; bottom: calc(var(--s-3) + 16px); display: flex; justify-content: center; pointer-events: none; padding: 0 var(--s-3); }
+.bar { pointer-events: auto; position: relative; max-width: 100%; padding: var(--bar-pad); border-radius: var(--r-bar);
+  background: var(--glass-solid); border: var(--hairline) solid var(--glass-rim); box-shadow: inset 0 1px 0 var(--glass-top), var(--drop); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-glass="on"] .bar { background: linear-gradient(180deg, var(--glass-sheen), transparent 50%), var(--glass);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--glass-sat)) var(--glass-tone); backdrop-filter: blur(var(--blur)) saturate(var(--glass-sat)) var(--glass-tone); }
+}
+@media (prefers-reduced-transparency: reduce) { .bar { background: var(--glass-solid) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
+.track { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(var(--lk-w), auto); border-radius: var(--r-seat); }
+.lk { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: var(--lk-gap); height: var(--lk-h); min-width: var(--target);
+  padding: 0 var(--s-3) 0 11px; border-radius: var(--r-seat); color: var(--on-glass-2); white-space: nowrap; font: var(--w-text) var(--fs-ui)/1 var(--f-text);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: color var(--t-fade) ease; }
+@media (hover: hover) and (pointer: fine) {
+  .lk:hover:not([aria-checked="true"]) { color: var(--on-glass); }
+  .lk:hover .pane .pb { fill-opacity: calc(var(--pane-a) + .1); stroke-opacity: 1; }
+}
+.lk:focus-visible { outline-offset: -6px; border-radius: 18px; box-shadow: none; }
+.lk:focus-visible::before, .lk:focus-visible::after { content: ""; position: absolute; inset: 3px; border-radius: 15px; box-shadow: inset 0 0 0 var(--ring-halo) var(--ground); pointer-events: none; }
+.lk:focus-visible::after { inset: 6px; border-radius: 12px; }
+.pane { width: var(--pane); height: var(--pane); overflow: visible; }
+.pane.s { width: var(--pane-s); height: var(--pane-s); }
+.pane .pb { fill: var(--lh); fill-opacity: var(--pane-a); stroke: var(--lr); stroke-width: 1; }
+.pane .ph { fill: url(#pane-hi); opacity: var(--hi-a); }
+.pane.s .ph { display: none; }
+.lk .pane { transition: transform var(--t-squash) var(--ease-out); }
+.lk .pane .pb { stroke-opacity: .85; transition: fill-opacity var(--t-fade) ease, stroke-opacity var(--t-fade) ease; }
+.lk:is(:active, [data-pressed]):not([aria-checked="true"]) .pane { transform: scale(.9); }
+@property --seat-h { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --seat-r { syntax: "<color>"; inherits: true; initial-value: transparent; }
+.seat { position: absolute; left: 0; top: 0; width: var(--lk-w); height: var(--lk-h); border-radius: var(--r-seat); pointer-events: none; z-index: 0;
+  transform-origin: 50% 60%; --seat-h: var(--lh); --seat-r: var(--lr);
+  background: radial-gradient(46% 70% at 80% 92%, color-mix(in oklab, var(--seat-r) 16%, transparent), transparent 72%), var(--seat-base);
+  box-shadow: inset 5px 6px 9px -5px var(--seat-shade), inset -3px -4px 5px -3px color-mix(in oklab, var(--seat-r) 75%, transparent),
+    0 0 0 .6px var(--seat-contact), 0 4px 6px -4px color-mix(in oklab, var(--seat-h) 45%, transparent), 0 0 2px color-mix(in oklab, var(--seat-h) 22%, transparent); }
+.seat::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.25px;
+  background: conic-gradient(from 0deg at 50% 50%, color-mix(in oklab, var(--seat-h) 18%, transparent) 0deg, color-mix(in oklab, var(--seat-h) 50%, transparent) 70deg,
+    var(--seat-r) 118deg, color-mix(in oklab, var(--seat-h) 70%, transparent) 160deg, color-mix(in oklab, var(--seat-h) 26%, transparent) 230deg,
+    color-mix(in oklab, var(--seat-h) 10%, transparent) 300deg, color-mix(in oklab, var(--seat-h) 18%, transparent) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.seat::before { content: ""; position: absolute; left: 15px; top: 7px; width: 6px; height: 2px; border-radius: 50%; transform: rotate(-16deg); opacity: .7;
+  background: radial-gradient(closest-side, var(--seat-spec), rgb(255 255 255 / .4) 45%, transparent); }
+.bar.placed .seat { transition: translate var(--t-seat) var(--ease-seat), scale var(--t-magnify) var(--ease-magnify),
+  --seat-h var(--t-hue) ease-out calc(var(--t-seat) * .3), --seat-r var(--t-hue) ease-out calc(var(--t-seat) * .3); }
+.bar:has(.lk[aria-checked="true"]:is(:active, [data-pressed])) .seat { scale: 1.04 .9; }
+.lk[aria-checked="true"] { color: var(--lo); font-weight: var(--w-strong); transition: color var(--t-hue) ease-out calc(var(--t-seat) * .35); }
+.lk[aria-checked="true"] .pane { transform: scale(1.12); transition: transform var(--t-magnify) var(--ease-magnify) calc(var(--t-seat) * .35); }
+.lk[aria-checked="true"]:not([data-lens="reader"]) .pane .pb { fill-opacity: calc(var(--pane-a) + .12); stroke-opacity: 1; }
+@media (prefers-contrast: more) { .bar { background: var(--ground) !important; backdrop-filter: none !important; border-color: var(--ink); } .lk { color: var(--ink); }
+  .lk[aria-checked="true"] { box-shadow: inset 0 0 0 var(--outline) var(--ink); } }
+@media (forced-colors: active) { .seat { display: none; } .lk[aria-checked="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
+
+/* ---- The page: the edition, its chips and rows; the alerts beside it from 1024 ---- */
+main { padding: var(--s-4) var(--gutter) 0; }
+.cols { display: grid; gap: var(--s-8); }
+.cols > * { min-width: 0; }
+.ed-h { padding-top: var(--s-3); border-top: var(--rule) solid var(--ink); }
+.head { font: var(--w-mid) var(--fs-6)/1.12 var(--f-record); letter-spacing: -.01em; text-wrap: balance; }
+.head:not(:lang(en)) { line-height: 1.42; letter-spacing: 0; }
+.head:lang(ur) { line-height: 2.2; font-weight: var(--w-text); }
+.scope { position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 28px; margin-top: var(--s-1); padding: 0 var(--s-2);
+  margin-inline-start: calc(-1 * var(--s-2)); border-radius: var(--r-control); color: var(--ink-2); font: var(--w-text) var(--fs-ui)/var(--lh-b, 1.4) var(--f-text); }
+.scope > .w { display: inline-flex; align-items: center; gap: var(--s-2); transition: opacity var(--t-scope) var(--ease-out); }
+.scope.swap > .w { opacity: 0; transition-duration: 0ms; }
+.scope b { color: var(--lh); font-weight: var(--w-strong); }
+.chips-w { margin-top: var(--s-5); }
+.chip-st { margin-top: var(--s-2); color: var(--ink-3); font: var(--w-text) var(--fs-meta)/var(--lh-b, 1.4) var(--f-text); min-height: 1.4em; }
+
+.rows { margin-top: var(--s-3); border-top: var(--hairline) solid var(--hair); display: grid; grid-template-columns: minmax(var(--ri-col), max-content) minmax(0, 1fr); }
+.ri { position: relative; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; padding: var(--s-4) var(--s-2) var(--s-3); margin-inline: calc(-1 * var(--s-2));
+  border-radius: var(--r-ring); -webkit-tap-highlight-color: transparent; }
+.ri[hidden] { display: none; }
+.ri::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: color-mix(in oklab, var(--ink) var(--flood-row), transparent); opacity: 0;
+  transition: opacity var(--t-fade) ease; pointer-events: none; }
+@media (hover: hover) and (pointer: fine) {
+  .ri:has(a.open:hover)::before { opacity: 1; }
+  .ri a.open:hover .row-h { text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); }
+}
+.ri:is([data-pressed], :has(a.open:active))::before { opacity: 1; transition: none; background: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
+.ri:has(a.open:focus-visible) { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
+.ri a.open:focus-visible { outline: none; box-shadow: none; }
+.ri a.open::after { content: ""; position: absolute; inset: 0; z-index: 1; } /* the row is the link's target */
+.ri-c { position: relative; z-index: 2; grid-column: 1; align-self: start; display: grid; justify-items: start; min-width: var(--target); min-height: var(--target);
+  margin: -6px calc(var(--s-3) - 6px) 0 -6px; padding: 6px; border-radius: var(--r-ring); text-align: start; }
+.ri-n { font: var(--w-light) var(--fs-7)/.9 var(--f-record); letter-spacing: -.03em; color: var(--ink); }
+.ri-u { max-width: var(--ri-col); margin-top: var(--s-1); font: var(--w-text) var(--fs-meta)/1.2 var(--f-text); color: var(--ink-3); text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); }
+@media (hover: hover) and (pointer: fine) { .ri-c:hover .ri-u { color: var(--ink); text-decoration-color: currentColor; } }
+.ri-b { grid-column: 2; min-width: 0; }
+.row-h { font: var(--w-mid) var(--fs-4)/1.26 var(--f-record); text-wrap: balance; color: var(--ink); }
+.row-h:not(:lang(en)) { font-size: var(--fs-3); line-height: 1.55; }
+.row-h:lang(ur) { line-height: 2.2; font-weight: var(--w-text); }
+.whose { margin-top: var(--s-1); font: var(--w-text) var(--fs-meta)/var(--lh-b, 1.4) var(--f-text); color: var(--ink-3); }
+.ri-m { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-3); margin-top: var(--s-2);
+  font: var(--w-text) var(--fs-meta)/var(--lh-b, 1.4) var(--f-text); color: var(--ink-3); }
+.ri-m .btn { z-index: 2; }
+.ri-m .anchor { z-index: 5; }
+.ri-f { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); }
+.read { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--ink-2); transition: opacity var(--t-fade) ease; }
+.read[hidden] { display: none; }
+.read.pre { opacity: 0; }
+.al { color: var(--ink); font: var(--w-text) var(--fs-small)/var(--lh-b, 1.45) var(--f-text); }
+.al:empty, .st:empty { display: none; }
+.al:not(:empty)::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-inline-end: var(--s-2); border: var(--outline) solid currentColor; border-radius: 50%; vertical-align: -1px; }
+.st { color: var(--ink-2); font: var(--w-text) var(--fs-small)/var(--lh-b, 1.45) var(--f-text); transition: opacity var(--t-fade) ease; }
+.ri .al { position: relative; z-index: 2; margin-top: var(--s-2); }
+.ri-in { animation: in var(--t-fade) var(--ease-out); }
+@keyframes in { from { opacity: 0; } }
+
+.end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); margin-top: var(--s-6); padding-top: var(--s-4); border-top: var(--hairline) solid var(--hair); }
+
+/* ---- Get told: a switch, a select, a text field and the main action ---- */
+.tell { display: grid; gap: var(--s-4); align-content: start; }
+.sec-h { padding-top: var(--s-3); border-top: var(--rule) solid var(--ink); font: var(--w-strong) var(--fs-4)/1.3 var(--f-text); }
+.sw { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-1) var(--s-4); width: calc(100% + 2 * var(--s-2)); min-height: var(--target);
+  margin-inline: calc(-1 * var(--s-2)); padding: var(--s-2); border-radius: var(--r-ring); text-align: start; }
+.sw-l { font: var(--w-strong) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text); }
+.sw-d { grid-column: 1; font: var(--w-text) var(--fs-meta)/var(--lh-b, 1.45) var(--f-text); color: var(--ink-2); transition: opacity var(--t-fade) ease; }
+.sw-c { grid-column: 2; grid-row: 1 / span 2; display: inline-flex; align-items: center; gap: var(--s-2); }
+.sw-w { display: inline-grid; justify-items: end; font: var(--w-text) var(--fs-meta)/var(--lh-b, 1.3) var(--f-text); color: var(--ink-2); }
+.sw-w > span { grid-area: 1 / 1; visibility: hidden; }
+.sw[aria-checked="false"] .sw-w > .off, .sw[aria-checked="true"] .sw-w > .on { visibility: visible; }
+.sw-t { position: relative; flex: none; width: var(--target); height: var(--s-6); border: var(--outline) solid var(--ink-3); border-radius: var(--r-control);
+  transition: background-color var(--t-press) ease, border-color var(--t-press) ease; }
+.sw-t::after { content: ""; position: absolute; top: 50%; inset-inline-start: var(--s-1); width: var(--s-4); height: var(--s-4); border-radius: 50%; background: var(--ink-2);
+  translate: 0 -50%; transition: translate var(--t-press) var(--ease-out), background-color var(--t-press) ease; }
+.sw[aria-checked="true"] .sw-w { color: var(--ink); }
+.sw[aria-checked="true"] .sw-t { background: var(--ink); border-color: var(--ink); }
+.sw[aria-checked="true"] .sw-t::after { background: var(--ground); translate: calc(var(--target) - 2 * var(--outline) - 2 * var(--s-1) - var(--s-4)) -50%; }
+[dir="rtl"] .sw[aria-checked="true"] .sw-t::after { translate: calc(-1 * (var(--target) - 2 * var(--outline) - 2 * var(--s-1) - var(--s-4))) -50%; }
+.sw:is([data-pressed], :active) .sw-t::after { scale: 1.12 .88; } /* the knob gives under the press */
+.label { font: var(--w-strong) var(--fs-meta)/var(--lh-b, 1.45) var(--f-text); color: var(--ink); }
+.sel-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+.sel { display: inline-grid; border: var(--hairline) solid var(--ink-3); border-radius: var(--r-field); background: var(--raised); transition: border-color var(--t-fade) var(--ease-out); }
+.sel select { appearance: none; min-height: var(--target); padding: 0 calc(var(--s-4) + var(--icon-s) + var(--s-2)) 0 var(--s-4); border: 0; border-radius: inherit; background: none;
+  font: var(--w-mid) var(--fs-3)/1.3 var(--f-mono); cursor: pointer; }
+[dir="rtl"] .sel select { padding: 0 var(--s-4) 0 calc(var(--s-4) + var(--icon-s) + var(--s-2)); }
+.sel .i { grid-area: 1 / 1; align-self: center; justify-self: end; margin-inline-end: var(--s-4); pointer-events: none; color: var(--ink-2); }
+.sel select { grid-area: 1 / 1; }
+.sel:has(select:focus-visible), .field:focus-within { border-color: var(--ink); }
+.sel select:focus-visible { outline-offset: calc(var(--ring-offset) + var(--hairline)); }
+@media (hover: hover) and (pointer: fine) { .sel:hover, .field:hover { border-color: var(--ink-2); } }
+.tf { display: grid; gap: var(--s-1); }
+.tf-h { font: var(--w-text) var(--fs-meta)/var(--lh-b, 1.45) var(--f-text); color: var(--ink-2); }
+.field { display: flex; align-items: center; gap: var(--s-1); min-height: 48px; margin-top: var(--s-1); padding-inline: var(--s-4) var(--s-1); border: var(--hairline) solid var(--ink-3);
+  border-radius: var(--r-field); background: var(--raised); transition: border-color var(--t-fade) var(--ease-out); }
+.field:focus-within { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
+.field input { flex: 1; min-width: var(--target); min-height: var(--target); border: 0; background: none; font-size: var(--fs-3); outline: none; box-shadow: none; }
+.field input:focus-visible { outline: none; box-shadow: none; }
+[dir="rtl"] .field input { text-align: right; }
+.field input::placeholder { color: var(--ink-3); }
+.field .linkish[hidden] { display: none; }
+.send-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
+
+footer p { line-height: var(--lh-b, 1.45); }
+footer { margin-top: var(--s-8); padding: var(--s-4) var(--gutter); border-top: var(--hairline) solid var(--hair); color: var(--ink-3); font: var(--w-text) var(--fs-meta)/var(--lh-b, 1.45) var(--f-text); }
+
+/* ---- Sheets (Menu, Who reported it, the rest of the chips, Follow's panel under 600): raised-2, an ink-3 edge,
+   from the foot on the drawer curve under 1024, fading in centred from 1024 ---- */
+dialog.sheet { position: fixed; inset: auto 0 0 0; width: min(100%, var(--sheet-w)); max-width: 100%; max-height: min(85dvh, 720px); margin: 0 auto; padding: 0;
+  border: var(--hairline) solid var(--ink-3); border-bottom: 0; border-radius: var(--r-sheet) var(--r-sheet) 0 0; background: var(--raised-2); color: var(--ink);
+  translate: 0 var(--sheet-shift); transition: translate var(--t-sheet) var(--ease-drawer); overflow: hidden; }
+dialog.sheet.in { translate: 0 0; }
+dialog.sheet::backdrop { background: var(--scrim); opacity: 0; transition: opacity var(--t-sheet) var(--ease-drawer); }
+dialog.sheet.in::backdrop { opacity: 1; }
+.sh-in { display: flex; flex-direction: column; max-height: inherit; }
+.sh-hd { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) var(--s-2) var(--s-2) var(--s-5); border-bottom: var(--hairline) solid var(--hair); }
+[dir="rtl"] .sh-hd { padding: var(--s-2) var(--s-5) var(--s-2) var(--s-2); }
+.sh-t { font: var(--w-strong) var(--fs-4)/1.3 var(--f-text); padding: var(--s-2) 0; border-radius: var(--r-ring); }
+.sh-t:focus-visible { box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--raised-2); }
+.sh-b { overflow: auto; overscroll-behavior: contain; padding: var(--s-3) var(--s-5) calc(var(--s-5) + env(safe-area-inset-bottom)); }
+.sh-sub { color: var(--ink-2); font-size: var(--fs-small); margin-bottom: var(--s-2); }
+.sheet :focus-visible { box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--raised-2); }
+/* a sheet's rows: the row is the target; chosen/current = 2 px ink edge, ink, 600 and the held flood */
+.ch { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: var(--target); padding: var(--s-2) var(--s-3); border-radius: var(--r-record);
+  color: var(--ink-2); font: var(--w-text) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text); text-align: start; }
+.ch + .ch, li + li > .ch { border-top: var(--hairline) solid var(--hair); }
+.ch .i { color: var(--ink); visibility: hidden; margin-inline-start: auto; }
+.ch:is([aria-current="page"], [aria-pressed="true"]) { color: var(--ink); font-weight: var(--w-strong); box-shadow: inset 0 0 0 calc(2 * var(--hairline)) var(--ink); }
+.ch:is([aria-current="page"], [aria-pressed="true"])::before { opacity: 1; scale: 1; }
+.ch:is([aria-current="page"], [aria-pressed="true"]) .i { visibility: visible; }
+.reps { display: grid; grid-template-columns: minmax(3.25rem, min-content) minmax(0, 1fr); }
+.reps > li { position: relative; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; padding: 14px var(--s-2); margin-inline: calc(-1 * var(--s-2));
+  border-bottom: var(--hairline) solid var(--hair); border-radius: var(--r-record); }
+.reps > li::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: color-mix(in oklab, var(--ink) var(--flood-row), transparent); opacity: 0; transition: opacity var(--t-fade) ease; pointer-events: none; }
+@media (hover: hover) and (pointer: fine) { .reps > li:has(a:hover)::before { opacity: 1; } .reps a:hover .t { text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); } }
+.reps > li:is([data-pressed], :has(a:active))::before { opacity: 1; transition: none; background: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
+.reps > li:has(a:focus-visible) { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--raised-2); }
+.reps a:focus-visible { outline: none; box-shadow: none !important; }
+.reps a::after { content: ""; position: absolute; inset: 0; }
+.reps .mono { color: var(--ink-3); padding-top: 3px; padding-inline-end: var(--s-2); }
+.reps .o { font: var(--w-text) var(--fs-meta)/1.4 var(--f-text); color: var(--ink); }
+.reps .t { display: block; margin-top: 2px; font: var(--w-text) var(--fs-3)/1.4 var(--f-record); text-wrap: pretty; }
+.reps .t:not(:lang(en)) { line-height: 1.65; }
+.reps .t:lang(ur) { line-height: 2.35; }
+/* Follow's panel: the switch, then Unfollow */
+.fp { display: grid; gap: var(--s-4); }
+.fp-h { font: var(--w-mid) var(--fs-4)/1.3 var(--f-record); }
+/* from 600 the panel is anchored under its control: no scrim, no Close, next in the tab order; it grows from the control's edge */
+.anchor { position: absolute; top: calc(100% + var(--s-2)); inset-inline-end: 0; width: min(var(--sheet-anchor-w), calc(100vw - 2 * var(--gutter))); padding: var(--s-4) var(--s-5) var(--s-5);
+  border: var(--hairline) solid var(--ink-3); border-radius: var(--r-sheet); background: var(--raised-2); color: var(--ink); text-align: start;
+  transform-origin: 100% 0; opacity: 0; scale: .97; translate: 0 -4px; transition: opacity var(--t-press) ease, scale var(--t-press) var(--ease-out), translate var(--t-press) var(--ease-out); }
+[dir="rtl"] .anchor { transform-origin: 0 0; }
+.anchor.in { opacity: 1; scale: 1; translate: 0 0; transition-duration: var(--t-fade); }
+.anchor :focus-visible { box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--raised-2); }
+html[data-motion="reduce"] .anchor, html[data-motion="reduce"] .toast { scale: 1; translate: 0 0; }
+
+/* ---- Toast: says a finished follow or unfollow; no control, never takes focus; rises 12 px and fades, leaves faster ---- */
+.toast { position: fixed; z-index: 40; left: 50%; bottom: calc(var(--tabbar) + var(--lk-h) + 2 * var(--bar-pad) + 2px + var(--s-3) * 2 + 16px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: var(--s-2); width: max-content; max-width: min(var(--toast-w), calc(100vw - 2 * var(--s-3))); min-height: var(--target); padding: var(--s-2) var(--s-4);
+  border: var(--hairline) solid var(--ink-3); border-radius: var(--r-toast); background: var(--raised-2); color: var(--ink); font: var(--w-strong) var(--fs-ui)/var(--lh-b, 1.3) var(--f-text);
+  pointer-events: none; opacity: 0; translate: -50% var(--toast-shift); transition: opacity var(--t-toast-out) var(--ease-out), translate var(--t-toast-out) var(--ease-out); }
+.toast.in { opacity: 1; translate: -50% 0; transition-duration: var(--t-toast-in); }
+.toast:empty { visibility: hidden; }
+
+/* ---- Phone (under 600): the five at the foot, Menu in the masthead, the bar floating above the five ---- */
+@media (max-width: 599px) {
+  .mast-menu { display: inline-flex; margin-inline-end: calc(-1 * var(--s-3)); }
+  .nav5 { position: fixed; z-index: 25; left: 0; right: 0; bottom: 0; padding: var(--s-1) var(--s-1) calc(var(--s-1) + env(safe-area-inset-bottom)); background: var(--ground); border-top: var(--hairline) solid var(--hair); }
+  .nav5 .dests { justify-content: space-between; }
+  .nav5 li { flex: 1 1 0; min-width: 0; }
+  .dest { flex-direction: column; gap: 2px; width: 100%; min-height: 56px; padding: var(--s-1) 2px; font-size: var(--fs-1); }
+  .dest .i { display: block; }
+  .dest > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .mk { bottom: auto; top: 0; height: 56px; background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); border: var(--rule) solid var(--ink); border-radius: var(--r-control); z-index: 0; }
+  .dest { z-index: 1; }
+  .dock { bottom: calc(var(--tabbar) + var(--s-3) + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 374px) { .bar { --lk-w: 5rem; } .lk { gap: 6px; padding: 0 var(--s-2); } }
+/* ---- Medium (600 to 1023): the five as words in the masthead, the bar at the foot ---- */
+@media (min-width: 600px) {
+  :root { --gutter: 40px; }
+  html { scroll-padding-block-end: calc(var(--lk-h) + 2 * var(--bar-pad) + 2px + var(--s-3) + 16px + 9px); }
+  body { padding-bottom: calc(var(--lk-h) + 2 * var(--bar-pad) + var(--s-8)); }
+  .mast-row { min-height: 4rem; }
+  .nav5 { margin-inline-end: calc(-1 * var(--s-2)); }
+  .dests { gap: var(--s-1); }
+  .toast { bottom: calc(var(--lk-h) + 2 * var(--bar-pad) + 2px + var(--s-3) + 16px + var(--s-3)); }
+  .head { font-size: var(--fs-7); }
+}
+/* ---- Desktop (from 1024): the bar docks at the masthead's end; the alerts take a column; sheets fade in centred ---- */
+@media (min-width: 1024px) {
+  :root { --gutter: 72px; }
+  html { scroll-padding-block-end: 0; }
+  body { padding-bottom: 0; }
+  .mast-row { min-height: 5.5rem; gap: var(--s-6); }
+  .wm { margin-inline-end: auto; }
+  .dock { position: static; display: block; padding: 0; max-width: var(--bar-max-d); }
+  .cols { grid-template-columns: minmax(0, var(--column)) var(--aside); justify-content: space-between; column-gap: var(--s-9); max-width: calc(var(--column) + var(--aside) + 2 * var(--s-9)); }
+  .tell { position: sticky; top: var(--s-6); }
+  .toast { bottom: var(--s-6); }
+  .head { font-size: var(--fs-8); line-height: 1.05; }
+  .head:not(:lang(en)) { line-height: 1.35; } .head:lang(ur) { line-height: 2; }
+  dialog.sheet { inset: 0; height: fit-content; margin: auto; border-bottom: var(--hairline) solid var(--ink-3); border-radius: var(--r-sheet); translate: none; opacity: 0;
+    transition: opacity var(--t-fade) var(--ease-out); }
+  dialog.sheet.in { opacity: 1; }
+  dialog.sheet::backdrop { transition-duration: var(--t-fade); }
+}
+@media (forced-colors: active) { :focus-visible { outline: 2px solid Highlight; box-shadow: none; } .fx::before, .fx::after { display: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="pane-hi" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0.14" stop-color="#fff" stop-opacity="0"/><stop offset="0.27" stop-color="#fff" stop-opacity="0.7"/><stop offset="0.36" stop-color="#fff" stop-opacity="0.18"/><stop offset="0.48" stop-color="#fff" stop-opacity="0"/>
+</linearGradient></defs></svg>
+<a class="skip" href="#main" data-t="skip">Skip to the content</a>
+
+<header class="strip" lang="en" dir="ltr" data-open-string>
+  <p><b>A — D as it is, with full feedback.</b> Glass stays on the lens bar alone; every other control is solid ink, and every one answers in one vocabulary: an ink flood that grows in, a 3% give, a 2 px ring, a marker that travels on the drop's spring, busy as a one-shot fill that completes on done.</p>
+  <div class="strip-c">
+    <div role="group" aria-label="Theme"><span class="gl" aria-hidden="true">Theme</span>
+      <button type="button" class="chip fx" data-set="theme" data-v="dark">Dark</button><button type="button" class="chip fx" data-set="theme" data-v="light">Light</button></div>
+    <div role="group" aria-label="Language"><span class="gl" aria-hidden="true">Language</span>
+      <button type="button" class="chip fx" data-set="lang" data-v="en">English</button><button type="button" class="chip fx" data-set="lang" data-v="hi"><span lang="hi">हिंदी</span>&nbsp;· draft</button><button type="button" class="chip fx" data-set="lang" data-v="ur"><span lang="ur" dir="rtl">اردو</span>&nbsp;· draft</button></div>
+    <div role="group" aria-label="Motion"><span class="gl" aria-hidden="true">Motion</span>
+      <button type="button" class="chip fx" data-set="motion" data-v="full">Full</button><button type="button" class="chip fx" data-set="motion" data-v="reduce">Reduced</button></div>
+    <div role="group" aria-label="Lens bar material"><span class="gl" aria-hidden="true">Bar</span>
+      <button type="button" class="chip fx" data-set="glass" data-v="on">Glass</button><button type="button" class="chip fx" data-set="glass" data-v="off">Solid</button></div>
+    <div role="group" aria-label="Network"><span class="gl" aria-hidden="true">Network</span>
+      <button type="button" class="chip fx" id="fail-next" aria-pressed="false">Fail the next save</button></div>
+  </div>
+</header>
+
+<header class="mast">
+  <div class="mast-row">
+    <span class="wm" role="img" aria-label="readPrism.news"><span class="q">read</span>Prism<span class="q">.news</span></span>
+    <nav class="nav5" data-t-label="navLabel" aria-label="Primary"><ul class="dests" id="dests"></ul></nav>
+    <button type="button" class="tb fx mast-menu" id="menu-open" aria-haspopup="dialog" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span data-t="menu">Menu</span></button>
+    <div class="dock"><div class="bar" id="bar"><div class="track" role="radiogroup" id="track" data-t-label="lens" aria-label="Lens"><span class="seat" aria-hidden="true"></span></div></div></div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="cols">
+    <section class="ed" aria-labelledby="ed-h">
+      <div class="ed-h">
+        <h1 class="head" id="ed-h"></h1>
+        <p class="scope" id="scope" aria-live="polite"><span class="w"></span></p>
+      </div>
+      <div class="chips-w">
+        <div class="chips" id="chips" role="group" data-t-label="sortSubject" aria-label="Subjects"></div>
+        <p class="chip-st" id="chip-st" role="status"></p>
+      </div>
+      <ol class="rows" id="rows"></ol>
+      <div class="end">
+        <button type="button" class="btn fx" id="share"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/></svg><span data-t="shareEdition">Share today's edition</span></button>
+        <p class="st" id="share-st" role="status"></p><p class="al" id="share-al" role="alert"></p>
+      </div>
+    </section>
+
+    <section class="tell" aria-labelledby="tell-h">
+      <h2 class="sec-h" id="tell-h" data-t="tEdition">Get told when the edition is ready</h2>
+      <div>
+        <button type="button" class="sw fx" role="switch" aria-checked="false" id="sw-daily" aria-describedby="daily-d">
+          <span class="sw-l" data-t="swDaily">The daily edition</span><span class="sw-d" id="daily-d"></span>
+          <span class="sw-c"><span class="sw-w"><span class="on" data-t="on">On</span><span class="off" data-t="off">Off</span></span><span class="sw-t"></span></span>
+        </button>
+        <p class="st" id="sw-daily-st" role="status"></p><p class="al" id="sw-daily-al" role="alert"></p>
+      </div>
+      <div>
+        <div class="sel-row"><label class="label" for="time" data-t="time">Time</label><span class="sel fx"><select id="time" aria-describedby="time-st"></select><svg class="i i--s" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span><span class="mono">IST</span></div>
+        <p class="st" id="time-st" role="status"></p><p class="al" id="time-al" role="alert"></p>
+      </div>
+      <form id="email-f" novalidate>
+        <div class="tf">
+          <label class="label" for="email" data-t="email">Email</label>
+          <p class="tf-h" id="email-h" data-t="dailyS">Today's edition by email, at the time above.</p>
+          <div class="field fx"><input id="email" type="email" inputmode="email" autocomplete="email" spellcheck="false" aria-describedby="email-h email-al" dir="ltr">
+            <button type="button" class="linkish fx" id="clear" hidden data-t="clear">Clear</button></div>
+          <p class="al" id="email-al" role="alert"></p>
+        </div>
+        <div class="send-row" style="margin-top: var(--s-4)">
+          <button type="submit" class="btn btn--main fx" id="send"><span class="fw"><span class="on" data-t="sendEmail">Send by email</span><span data-t="sending">Sending…</span></span></button>
+        </div>
+        <p class="st" id="send-st" role="status" style="margin-top: var(--s-2)"></p><p class="al" id="send-al" role="alert"></p>
+      </form>
+    </section>
+  </div>
+</main>
+<footer><p id="foot"></p><p lang="en" dir="ltr" data-open-string style="margin-top:var(--s-2)">Comp notes: no tabs in v3, the subject chips and the lens bar carry that job. The phone puts the five at the foot as briefed (navigation.md has them in the masthead row). A toast holds no control: the Follow control in place is the undo. Destinations, report rows and story rows go nowhere in this comp: a destination becomes current, a row shows Read.</p></footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<dialog class="sheet" id="sh-menu" aria-labelledby="sh-menu-t"><div class="sh-in">
+  <div class="sh-hd"><h2 class="sh-t" id="sh-menu-t" tabindex="-1" data-t="menu">Menu</h2><button type="button" class="tb fx" data-close><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span data-t="close">Close</span></button></div>
+  <div class="sh-b"><nav data-t-label="menu" aria-label="Menu"><ul id="menu-list"></ul></nav></div></div></dialog>
+<dialog class="sheet" id="sh-who" aria-labelledby="sh-who-t"><div class="sh-in">
+  <div class="sh-hd"><h2 class="sh-t" id="sh-who-t" tabindex="-1" data-t="whoReported">Who reported it</h2><button type="button" class="tb fx" data-close><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span data-t="close">Close</span></button></div>
+  <div class="sh-b"><p class="sh-sub" id="who-sub"></p><ol class="reps" id="who-list"></ol></div></div></dialog>
+<dialog class="sheet" id="sh-more" aria-labelledby="sh-more-t"><div class="sh-in">
+  <div class="sh-hd"><h2 class="sh-t" id="sh-more-t" tabindex="-1" data-t="subjects">Subjects</h2><button type="button" class="tb fx" data-close><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span data-t="close">Close</span></button></div>
+  <div class="sh-b"><div id="more-list" role="group" aria-labelledby="sh-more-t"></div></div></div></dialog>
+<dialog class="sheet" id="sh-follow" aria-labelledby="sh-follow-t"><div class="sh-in">
+  <div class="sh-hd"><h2 class="sh-t fp-h" id="sh-follow-t" tabindex="-1"></h2><button type="button" class="tb fx" data-close><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span data-t="close">Close</span></button></div>
+  <div class="sh-b" id="sh-follow-b"></div></div></dialog>
+
+<script>
+(function () {
+'use strict';
+// Real records: directions/shared/data.js (public API, pulled 2026-12-04 08:51 UTC), the edition's six items, verbatim;
+// times converted to IST. [time, outlet, language, headline as printed].
+var ED = [{"id": "25a95033", "sector": "politics", "outlets": 21, "langs": 11, "latest": "14:01", "title": "Amarinder Singh returns to Congress party after five years", "reps": [["01:47", "Amar Ujala", "hi", "पंजाब चुनाव: कैप्टन अमरिंदर बने कांग्रेसी, राहुल बोले-जी आयां नूं!: जाखड़ ने कहा-सम्मान तो आज भी नहीं मिला"], ["11:29", "The Economic Times", "en", "Ex-Punjab CM Capt Amarinder Singh rejoins Congress"], ["11:37", "The Indian Express", "en", "Capt Amarinder Singh set for Congress return after 5 years, meets Sonia Gandhi in Delhi"], ["11:44", "Maharashtra Times", "mr", "मोठी राजकीय घडामोड! माजी मुख्यमंत्र्यांची घरवापसी, कॅप्टन अमरिंदर सिंग पुन्हा काँग्रेसमध्ये प्रवेश करणार"], ["11:50", "Madhyamam", "ml", "ബി.ജെ.പി വിട്ട് അമരീന്ദർ സിങ് കോൺഗ്രസിൽ തിരിച്ചെത്തുന്നു"], ["11:50", "Navbharat Times", "hi", "पंजाब चुनाव से पहले कैप्टन अमरिंदर सिंह कांग्रेस में करने जा रहे वापसी, बीजेपी को बड़ा झटका"], ["11:59", "Sambad", "or", "Captain AmarinderSingh: କଂଗ୍ରେସରେ ଯୋଗଦେ‌ବେ ପଞ୍ଜାବର ପୂର୍ବତନ ମୁଖ୍ୟମନ୍ତ୍ରୀ କ୍ୟାପଟେନ୍ ଅମରିନ୍ଦର ସିଂହ"], ["12:04", "Dharitri", "or", "ବାହୁଡ଼ିବେ କ୍ୟାପଟେନ ଅମରିନ୍ଦର ସିଂହ, ପଞ୍ଜାବ ନିର୍ବାଚନ ପୂର୍ବରୁ କଂଗ୍ରେସରେ ଯୋଗଦେବେ, ହେଲାଣି ଆଲୋଚନା"], ["12:27", "Asomiya Pratidin", "as", "আজি কংগ্ৰেছত যোগদান কৰিব পঞ্জাৱৰ প্ৰাক্তন মুখ্যমন্ত্ৰী কেপ্টেইন অমৰিন্দৰ সিঙে"], ["12:30", "The Times of India", "en", "Homecoming for Captain: Amarinder Singh quits BJP, returns to Congress ahead Punjab polls"], ["12:53", "NDTV", "en", "Captain Amarinder Singh Returns To Congress After Five Years Ahead Of Punjab Polls"], ["12:58", "Dinamani", "ta", "பாஜகவிலிருந்து விலகி மீண்டும் காங்கிரஸில் இணைந்தார் அமரீந்தர் சிங்!"], ["12:58", "BBC News Punjabi", "pa", "ਕੈਪਟਨ ਅਮਰਿੰਦਰ ਸਿੰਘ ਮੁੜ ਕਾਂਗਰਸ 'ਚ ਸ਼ਾਮਿਲ, ਕਦੋਂ-ਕਦੋਂ ਅਤੇ ਕਿਉਂ ਬਦਲੀਆਂ ਪਾਰਟੀਆਂ"], ["12:59", "TV9 Kannada", "kn", "Amarinder Singh Joins Congress: ಪಂಜಾಬ್ ಚುನಾವಣೆಗೂ ಮುನ್ನ ಬಿಜೆಪಿ ತೊರೆದು ಮತ್ತೆ ಕಾಂಗ್ರೆಸ್​ಗೆ ಸೇರ್ಪಡೆಯಾದ ಅಮಿರಿಂದರ್ ಸಿಂಗ್"], ["13:03", "The Hindu", "en", "Former Punjab CM Captain Amarinder Singh quits BJP, returns to Congress"], ["13:07", "Scroll.in", "en", "Punjab: Amarinder Singh rejoins Congress after five years"], ["13:10", "The Hindu BusinessLine", "en", "Captain Amarinder Singh quits BJP, returns to Congress ahead of Punjab polls"], ["13:22", "Prajavani", "kn", "Punjab: ಚುನಾವಣೆ ಹೊಸ್ತಿಲಲ್ಲಿ ಕ್ಯಾ.ಅಮರಿಂದರ್ ಸಿಂಗ್ ಕಾಂಗ್ರೆಸ್‌ಗೆ ಸೇರ್ಪಡೆ"], ["13:25", "Sakshi", "te", "2027 ఎన్నికల్లో పోటీకి దూరం : మాజీ సీఎం సంచలన  ప్రకటన"], ["13:28", "Hindustan Times", "en", "‘Welcome home, Captain Sahab’: Rahul Gandhi’s message to Amarinder Singh after he rejoins Congress"], ["13:42", "Qaumi Awaz", "ur", "پنجاب انتخاب سے قبل امرندر سنگھ نے بی جے پی چھوڑ کر کانگریس کا دامن تھاما، راہل گاندھی نے کہا ’ویلکم بیک انکل!‘"]]}, {"id": "05b2ef3e", "sector": "business", "outlets": 19, "langs": 9, "latest": "12:08", "title": "RBI increases repo rate leading to higher loan EMI", "reps": [["10:03", "NDTV", "en", "MPC Raises Repo Rate By 50 Bps To 6% In Stronger Push To Curb Inflation"], ["10:04", "Maharashtra Times", "mr", "कर्जदार असाल तर रहा खबरदार; RBI कडून सलग दुसरी व्याज दरवाढ, रेपो रेट अर्धा टक्क्यानं वाढवला, तुमच्या कर्जाचा हप्ता किती वाढणार?"], ["10:04", "The Economic Times", "en", "RBI MPC: 50 bps repo hike to 6%; key takeaways"], ["10:04", "Navbharat Times", "hi", "रेपो रेट में 50 BPS की भारी बढ़ोतरी, महंगाई डायन को रोकने के लिए RBI ने चलाया ब्रह्मास्त्र, बढ़ जाएगी लोन की किस्त"], ["10:04", "Aaj Tak", "hi", "RBI ने रेपो रेट बढ़ाया... अब बढ़ जाएगी आपके होम-कार लोन की EMI!"], ["10:05", "Sakshi", "te", "మరోసారి ఆర్‌బీఐ వడ్డీ రేట్ల పెంపు"], ["10:06", "Mathrubhumi", "ml", "നിരക്കിൽ വൻ വർധന: ഉയർത്തിയത് അര ശതമാനം, വായ്പാ പലിശ കൂടും, റിപ്പോ 6 ശതമാനമായി"], ["10:08", "Deccan Herald", "en", "RBI MPC Meeting: Repo rate hiked by 50 bps to 6%"], ["10:18", "Sambad", "or", "Reserve Bank: ମୁଦ୍ରାସ୍ଫୀତି ରୋକିବା ପାଇଁ ଆରବିଆଇ ବ୍ୟବହାର କଲା ବ୍ରହ୍ମାସ୍ତ୍ର!; ଋଣ କିସ୍ତି ହେବ ବୃଦ୍ଧି"], ["10:20", "Dharitri", "or", "୫୨ ମାସ ପରେ RBIର ବଡ଼ ଘୋଷଣା: ସାଧାରଣ ଲୋକଙ୍କ ପକେଟ୍‌କୁ ମହଙ୍ଗା ମାଡ଼! ବଢ଼ିବ EMI ବୋଝ"], ["10:27", "Scroll.in", "en", "RBI raises repo rate by 50 basis points to 6%"], ["10:32", "TV9 Kannada", "kn", "ರೆಪೋ ದರ 50 ಮೂಲಾಂಕಗಳಷ್ಟು ಭರ್ಜರಿ ಏರಿಸಿದ ಆರ್​ಬಿಐ; ಜಿಡಿಪಿ ದರದ ಬಗ್ಗೆ ಹೆಚ್ಚು ಆಶಾದಾಯಕ"], ["10:33", "Dinamani", "ta", "ரெப்போ வட்டி விகிதம் 6% ஆக உயர்வு: ரிசர்வ் வங்கி அறிவிப்பு"], ["10:35", "Deccan Chronicle", "en", "RBI Hikes Repo Rate By 50 Basis Points To 6 Pc To Tame Inflation"], ["10:39", "The Times of India", "en", "RBI bites the bullet; raises repo rate by 50 bps; hikes growth, inflation forecasts"], ["10:40", "Qaumi Awaz", "ur", "قرضداروں کو آر بی آئی نے دیا زوردار جھٹکا، ریپو ریٹ 50 بیسس پوائنٹس بڑھانے کا اعلان"], ["10:40", "Madhyamam", "ml", "റിപ്പോ നിരക്ക് കൂട്ടി ആർ.ബി.ഐ; വായ്പയെടുത്തവർക്ക് പലിശ നിരക്കുകൾ കുത്തനെ ഉയരും"], ["10:48", "Telangana Today", "en", "RBI hikes repo rate by 50 bps to 6pc amid inflation concerns"], ["10:50", "Prajavani", "kn", "ರೆಪೊ ದರ ಶೇ 6ರಷ್ಟು ಹೆಚ್ಚಳ; 50 ಮೂಲಾಂಶದಷ್ಟು ಏರಿಕೆ: ಆರ್‌ಬಿಐ"]]}, {"id": "9bdb03a0", "sector": "business", "outlets": 16, "langs": 8, "latest": "05:03", "title": "Walmart names Rohit Bhagat as Flipkart CEO", "reps": [["10:23", "ETtech", "en", "Walmart appoints Rohit Bhagat as Flipkart group CEO"], ["10:29", "Inc42", "en", "Flipkart Picks PhonePe Chair Rohit Bhagat To Succeed Kalyan Krishnamurthy"], ["10:30", "Mint", "en", "Walmart names Rohit Bhagat as Flipkart CEO"], ["10:33", "NDTV", "en", "Who Is Rohit Bhagat? Flipkart Appoints New CEO Effective Late February 2027"], ["10:41", "Entrackr", "en", "Flipkart appoints Rohit Bhagat as executive chair and CEO"], ["11:31", "Deccan Herald", "en", "Flipkart appoints Rohit Bhagat as new CEO"], ["11:41", "Telangana Today", "en", "Flipkart names Rohit Bhagat as new CEO"], ["12:21", "Madhyamam", "ml", "ഫ്ലിപ്കാർട്ടിന്റെ പുതിയ ഗ്രൂപ്പ് സി.ഇ.ഒ ആയി രോഹിത് ഭഗത്"], ["12:33", "Dinamani", "ta", "ஃபிளிப்கார்ட் புதிய சிஇஓ-வாக ரோஹித் பகத் நியமனம்!"], ["12:38", "TV9 Kannada", "kn", "ಫ್ಲಿಪ್​ಕಾರ್ಟ್ ನೂತನ ಸಿಇಒ ಅಗಿ ರೋಹಿತ್ ಭಗತ್ ನೇಮಕ; ಕಲ್ಯಾಣ್ ಕೃಷ್ಣಮೂರ್ತಿ ಅವಧಿ ಡಿ. 4ಕ್ಕೆ ಅಂತ್ಯ"], ["14:33", "MediaNama", "en", "Flipkart appoints former BlackRock exec Rohit Bhagat as new CEO"], ["15:54", "Navbharat Times", "hi", "कल्याण कृष्णमूर्ति की 13 साल बाद फ्लिपकार्ट से विदाई, रोहित भगत को मिली सीईओ की जिम्मेदारी"], ["21:44", "The Hindu BusinessLine", "en", "Flipkart taps financial services veteran Rohit Bhagat to steer growth"], ["22:01", "Maharashtra Times", "mr", "फ्लिपकार्टच्या नेतृत्वाचा चेहरा समोर! कंपनीची धुरा नव्या प्रमुखांच्या हाती, कोण आहेत रोहित भगत?"], ["01:00", "Sambad", "or", "Flipkart new CEO: ରୋହିତ ଭଗତ ଫ୍ଲିପ୍‌କାର୍ଟର ନୂଆ ସିଇଓ"], ["05:03", "Sakshi", "te", "ఫ్లిప్‌కార్ట్‌ కొత్త బాస్‌ రోహిత్‌ భగత్‌"]]}, {"id": "d0428515", "sector": "sports", "outlets": 15, "langs": 8, "latest": "13:01", "title": "IPL 2027 auction features 282 players in Goa", "reps": [["21:03", "The Times of India", "en", "IPL 2027 auction: 282 players to go under the hammer on December 16"], ["21:13", "The Economic Times", "en", "IPL 2027 auction: 282 players shortlisted"], ["21:15", "Navbharat Times", "hi", "IPL 2027 Auction: 282 खिलाड़ियों की फाइनल लिस्ट जारी, 16 दिसंबर को गोवा में लगेगी बोली, 66 स्लॉट खाली"], ["21:19", "TV9 Kannada", "kn", "ಐಪಿಎಲ್ 2027 ಹರಾಜಿಗೆ 282 ಆಟಗಾರರ ಪಟ್ಟಿ ಫೈನಲ್; ಬಾಂಗ್ಲಾ ಆಟಗಾರರಿಗೆ ಬಿಗ್ ಶಾಕ್"], ["21:47", "ESPNcricinfo", "en", "IPL 2027 mini-auction - 282 players set to go under the hammer for 66 available slots"], ["21:50", "Aaj Tak", "hi", "IPL ऑक्शन में सहवाग के बेटे की एंट्री, 282 खिलाड़ियों की लिस्ट में आया नाम"], ["22:09", "Dharitri", "or", "IPL 2027 ନିଲାମରେ ୨୮୨ ଜଣ ଖେଳାଳିଙ୍କ ଉପରେ ଲାଗିବ ବୋଲି, ୨ କୋଟି ଟଙ୍କା ବର୍ଗରେ ଅଛନ୍ତି ୨୫ ଜଣ ଖେଳାଳି"], ["22:18", "Sakshi", "te", "ఐపీఎల్‌ 2027 వేలం తుది జాబితా ఖరారు.. బంగ్లాదేశ్‌ ఆటగాళ్లకు నిరాశ"], ["22:24", "Sambad", "or", "IPL ନିଲାମୀ ତାଲିକାରେ ବୀରେନ୍ଦ୍ର ସେ‌ହୱାଗଙ୍କ ପୁଅ; ୨୮୨ ଖେଳାଳିଙ୍କ ତାଲିକାରେ ‌ହେଲେ ସାମିଲ"], ["22:39", "Deccan Herald", "en", "IPL auction gets its 282, but not a single Bangladesh player makes the cut"], ["03:27", "Maharashtra Times", "mr", "IPL 2027 Mini Auction साठी अंतिम यादी जाहीर, 1220 पैकी 282 खेळाडूंवर लागणार बोली, सर्वाधिक बेस प्राईज कुणाची?"], ["06:10", "Prajavani", "kn", "ನವದೆಹಲಿ: ಐಪಿಎಲ್ ಹರಾಜು ಪಟ್ಟಿಯಿಂದ ಬಾಂಗ್ಲಾದೇಶ ಆಟಗಾರರು ಹೊರಕ್ಕೆ"], ["09:29", "Mathrubhumi", "ml", "ഐപിഎൽ താരലേലം: അന്തിമ പട്ടിക പുറത്ത്, ബെൻ സ്റ്റോക്സും ആര്യവീറും പട്ടികയിൽ"], ["11:24", "Dinamani", "ta", "ஐபிஎல் ஏலத்தில் 282 வீரர்கள்! வங்கதேச வீரர்கள் புறக்கணிப்பு!"], ["12:58", "Deccan Chronicle", "en", "282 Players Finalised For IPL 2027 Auction, No Bangladesh Players Included"]]}, {"id": "5a621b09", "sector": "politics", "outlets": 13, "langs": 8, "latest": "14:03", "title": "Lalu Prasad Yadav issues show-cause notice to three MPs over cross-voting", "reps": [["22:04", "Navbharat Times", "hi", "क्रॉस वोटिंग के बाद एक्शन में आए लालू प्रसाद यादव, बेटी मीसा समेत तीनों सांसदों को भेजा नोटिस"], ["23:11", "Aaj Tak", "hi", "लालू यादव ने बेटी मीसा समेत RJD के तीन सांसदों को भेजा नोटिस, क्रॉस वोटिंग पर मांगा जवाब"], ["23:53", "The Times of India", "en", "Cross-voting row: Lalu issues notices to 3 MPs, including daughter Misa Bharti"], ["08:03", "Qaumi Awaz", "ur", "لالو یادو نے آر جے ڈی کے تینوں ارکان پارلیمنٹ کو کراس ووٹنگ کے لیے نوٹس جاری کیا"], ["08:14", "NDTV", "en", "Lalu Yadav's Notice To Daughter Misa Bharti, 2 RJD MPs Over Cross-Voting"], ["08:52", "Prajavani", "kn", "ಅಡ್ಡಮತದಾನ: ಪುತ್ರಿ ಸೇರಿ ಮೂವರು ಆರ್‌ಜೆಡಿ ಸಂಸದರಿಗೆ ಲಾಲು ಪ್ರಸಾದ್ ನೋಟಿಸ್"], ["10:47", "Mathrubhumi", "ml", "'പേര് പരസ്യമാകുമെന്ന് കരുതിയില്ല'; RJD എംപിമാർ മാധ്യമങ്ങളെ കണ്ടേക്കും; അതൃപ്തിയുമായി ലാലു, കാരണം കാണിക്കൽ നോട്ടീസ്"], ["10:59", "Hindustan Times", "en", "RJD issues notices to 3 of its MPs for violating whip, voting for delimitation-linked bills"], ["11:54", "Malayala Manorama", "ml", "ആർജെഡി വോട്ടുമറിക്കൽ: 3 എംപിമാർക്കും ലാലുവിന്റെ നോട്ടിസ്"], ["12:04", "Sakshi", "te", "సొంత కూతురికే లాలూ షాక్.. మీసా భారతికి షోకాజ్ నోటీసులు"], ["12:23", "Dinamani", "ta", "தொகுதி மறுசீரமைப்பில் மாற்றி வாக்களிப்பு! மகள் மிசா பாரதிக்கு லாலு பிரசாத் நோட்டீஸ்!"], ["12:30", "Sambad", "or", "Cross Voting: କ୍ରସ୍ ଭୋଟିଂ ବିବାଦ: ତିନି ସାଂସଦଙ୍କୁ କାରଣ ଦର୍ଶାଅ ନୋଟିସ୍ ଜାରି କଲା ଆରଜେଡି"], ["14:03", "Deccan Herald", "en", "Lalu cracks the whip on cross voters; issues show-cause to daughter Misa Bharti and two other RJD MPs"]]}, {"id": "bc209ce0", "sector": "sports", "outlets": 12, "langs": 5, "latest": "14:11", "title": "Vaibhav Sooryavanshi signs landmark multi-year deal with PUMA", "reps": [["11:09", "The Economic Times", "en", "PUMA signs cricket prodigy Vaibhav Sooryavanshi"], ["13:10", "Telangana Today", "en", "Vaibhav Sooryavanshi signs landmark multi-year deal with PUMA"], ["13:45", "NDTV", "en", "Puma Bets Big On Vaibhav Sooryavanshi 20 Months After Virat Kohli's Exit"], ["14:57", "Deccan Chronicle", "en", "Teenage Sensation Vaibhav Sooryavanshi Signs Multi-Year Deal With PUMA"], ["15:30", "Dharitri", "or", "ମାତ୍ର ୧୫ ବର୍ଷ ବୟସରେ ବଡ଼ ଡିଲ୍‌ କଲେ ବୈଭବ ସୂର୍ଯ୍ୟବଂଶୀ: କୋହଲିଙ୍କ ପରେ ଏବେ କୋଟି କୋଟି ଟଙ୍କା…"], ["16:44", "Mathrubhumi", "ml", "അന്ന് കോലി 300 കോടിയുടെ ഓഫർ നിരസിച്ചു, വൈഭവുമായി പ്യൂമയുടെ പുതിയ കരാർ"], ["16:55", "Madhyamam", "ml", "കോഹ്‌ലി പോയി , വൈഭവ് എത്തി; പ്യൂമയുമായി 28 കോടിയുടെ കരാർ"], ["16:59", "TV9 Kannada", "kn", "ಕೊಹ್ಲಿ ತಿರಸ್ಕರಿಸಿದ 300 ಕೋಟಿ ರೂ. ಆಫರ್ ಬಳಿಕ PUMA ಜೊತೆ ಕೈಜೋಡಿಸಿದ ವೈಭವ್"], ["17:01", "The Hindu BusinessLine", "en", "Puma ropes in Vaibhav Sooryavanshi as brand ambassador in multi-year deal"], ["05:00", "Navbharat Times", "hi", "वैभव सूर्यवंशी 15 की उम्र में बन गए ग्लोबल स्टार, इंटरनेशनल ब्रांड के साथ साइन की डील"], ["06:30", "Prajavani", "kn", "ಬೆಂಗಳೂರು: ಕ್ರೀಡಾ ಉತ್ಪನ್ನಗಳ ಸಂಸ್ಥೆ ‘ಪೂಮಾ’ ರಾಯಭಾರಿಯಾಗಿ ವೈಭವ್ ಸೂರ್ಯವಂಶಿ ಒಪ್ಪಂದ"], ["09:26", "Sambad", "or", "Vaibhav Suryavanshi: ୧୫ ବର୍ଷ ବୟସରେ ତାରକା ହେଲେ ବୈଭବ ସୂର୍ଯ୍ୟବଂଶୀ, ଅନ୍ତର୍ଜାତୀୟ ବ୍ରାଣ୍ଡ ସହିତ କଲେ ଚୁକ୍ତି ସ୍ୱାକ୍ଷର"]]}];
+var MONITORED = 41, PULLED = '14:21', DAY = '2026-12-04T08:51:51Z';
+var ICON = { today: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/>',
+  stories: '<path d="M4 19V5M4 12h7M4 5h11M11 12l4-3M15 5l5 3"/><circle cx="20" cy="8" r="1.5" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.5" fill="currentColor" stroke="none"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', following: '<path d="M4 16l5-5 4 4 7-8"/><path d="M15 7h5v5"/>',
+  you: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>', check: '<path d="m5 12 4 4L19 6"/>' };
+var SHAPE = { markets: ['<circle cx="11" cy="11" r="9.5"/>', '<circle cx="11" cy="11" r="8"/>'],
+  cyber: ['<rect x="3.5" y="3.5" width="15" height="15" rx="1.5"/>', '<rect x="5" y="5" width="12" height="12" rx="0.5"/>'] };
+// /api/v1/lenses (data-readings.js): Reader first, then the API's order. No edition item carries a reading in the fixture.
+var LENSES = [['reader', 'Reader'], ['cyber', 'Cyber'], ['markets', 'Markets']];
+
+// Strings: [English (the specs'), Hindi, Urdu] from directions/shared/lib.js and d/ui.js; Hindi and Urdu are drafts.
+// One entry = English only: the web has no translation, so it is set lang="en" inside a Hindi or Urdu page (ruling X3).
+var S = {
+  skip: ['Skip to the content', 'सामग्री पर जाएँ', 'مواد پر جائیں'],
+  editionHead: ['Today · {date}', 'आज · {date}', 'آج · {date}'],
+  editionLine: ['{n} {n:story|stories} · updated {time}', '{n} {n:ख़बर|ख़बरें} · अद्यतन {time}', '{n} {n:خبر|خبریں} · تازہ کاری {time}'],
+  kOfN: ['{k} of {n}', '{n} में से {k}', '{n} میں سے {k}'],
+  all: ['All', 'सभी', 'سب'], more: ['{n} more', '{n} और', '{n} مزید'],
+  subject_politics: ['Politics', 'राजनीति', 'سیاست'], subject_business: ['Business & Markets', 'कारोबार और बाज़ार', 'کاروبار اور بازار'], subject_sports: ['Sports', 'खेल', 'کھیل'],
+  countSentence: ['Reported by {k} {k:outlet|outlets} in {l} {l:language|languages}', '{k} {k:समाचार संस्थान|समाचार संस्थानों} ने {l} {l:भाषा|भाषाओं} में रिपोर्ट किया', '{k} {k:ادارے|اداروں} نے {l} {l:زبان|زبانوں} میں رپورٹ کیا'],
+  figOutlets: ['{n:outlet|outlets}', 'समाचार संस्थान', '{n:ادارہ|ادارے}'], figLanguages: ['{n} {n:language|languages}', '{n} {n:भाषा|भाषाएँ}', '{n} {n:زبان|زبانیں}'],
+  latest: ['Latest', 'ताज़ा', 'تازہ ترین'], read: ['Read', 'पढ़ा गया', 'پڑھا گیا'],
+  headPrism: ["{brand}'s headline, from {k} {k:report|reports}", '{brand} की हेडलाइन, {k} {k:रिपोर्ट|रिपोर्टों} से', '{brand} کی سرخی، {k} {k:رپورٹ|رپورٹوں} سے'],
+  headOutlet: ["{outlet}'s headline", '{outlet} की हेडलाइन', '{outlet} کی سرخی'],
+  follow: ['Follow', 'नज़र रखें', 'نظر رکھیں'], followingState: ['Following', 'नज़र रखी जा रही है', 'نظر رکھی جا رہی ہے'],
+  followBusy: ['Following…', 'नज़र रखी जा रही है…', 'نظر رکھی جا رہی ہے…'], unfollowBusy: ['Unfollowing…', 'नज़र हटाई जा रही है…', 'نظر ہٹائی جا رہی ہے…'],
+  navToday: ['Today', 'आज', 'آج'], navStories: ['Stories', 'ख़बरें', 'خبریں'], navSearch: ['Search', 'खोजें', 'تلاش'], navFollowing: ['Following', 'नज़र में', 'زیرِ نظر'], navYou: ['You', 'आप', 'آپ'],
+  navLabel: ['Primary', 'मुख्य', 'مرکزی'], menu: ['Menu', 'सूची', 'فہرست'], close: ['Close', 'बंद करें', 'بند کریں'],
+  shareEdition: ["Share today's edition", 'आज का संस्करण साझा करें', 'آج کا شمارہ دوسروں کو بھیجیں'],
+  linkCopied: ['Link copied', 'लिंक कॉपी हो गया', 'لنک کاپی ہو گیا'], copyFailed: ['Could not copy the link', 'लिंक कॉपी नहीं हो सका', 'لنک کاپی نہیں ہو سکا'],
+  whoReported: ['Who reported it', 'किसने रिपोर्ट किया', 'کس نے رپورٹ کیا'],
+  outletsOfN: ['{k} of the {N} outlets {brand} reads', '{brand} जिन {N} समाचार संस्थानों को पढ़ता है, उनमें से {k}', '{brand} جن {N} اداروں کو پڑھتا ہے، ان میں سے {k}'],
+  lens: ['Lens', 'लेंस', 'لینس'], noneToday: ['No {lens} reading today', 'आज कोई {lens} पढ़ाई नहीं', 'آج کوئی {lens} مطالعہ نہیں'], loading: ['Loading', 'लोड हो रहा है', 'لوڈ ہو رہا ہے'],
+  clear: ['Clear', 'मिटाएँ', 'صاف کریں'],
+  footLine: ['Real records from the public API, pulled {when}. Interface text in Hindi, Kannada and Urdu is a draft for testing type, not a reviewed translation.', 'सार्वजनिक API से असली रिकॉर्ड, {when} को लिए गए। हिन्दी, कन्नड़ और उर्दू में इंटरफ़ेस का पाठ टाइप जाँचने के लिए मसौदा है, समीक्षित अनुवाद नहीं।', 'عوامی API سے اصل ریکارڈ، {when} کو حاصل کیے گئے۔ ہندی، کنڑ اور اردو میں انٹرفیس کا متن ٹائپ جانچنے کے لیے مسودہ ہے، نظرثانی شدہ ترجمہ نہیں۔'],
+  sortSubject: ['Subjects'], subjects: ['Subjects'],
+  alertsStory: ['Alerts for this story'], alertsWhen: ['When a development is reported by 2 or more outlets. At most 3 a day.'], unfollow: ['Unfollow'], unfollowed: ['Unfollowed.'],
+  notSaved: ['That did not save. Try again.'], on: ['On'], off: ['Off'], saving: ['Saving…'],
+  tEdition: ['Get told when the edition is ready'], swDaily: ['The daily edition'], swDailyS: ['Arrives at {time} IST, or as soon as the edition is ready.'],
+  time: ['Time'], email: ['Email'], dailyS: ["Today's edition by email, at the time above."], sendEmail: ['Send by email'], sending: ['Sending…'],
+  emailBad: ['Enter a valid email address.'], checkConfirm: ['Check {address} and confirm. Nothing else is sent until you do.']
+};
+var LANGS = ['en', 'hi', 'ur'], LANG = 'en';
+function fmt(s, v) {
+  return s.replace(/\{(\w+):([^|}]*)\|([^}]*)\}/g, function (_, k, one, other) { return v[k] === 1 ? one : other; })
+    .replace(/\{(\w+)\}/g, function (_, k) { return v[k] == null ? '' : v[k]; });
+}
+// t: the string in the page's language, and the language it is really in (English where no draft exists)
+function t(key, v) {
+  var row = S[key], i = LANGS.indexOf(LANG), s = row[i] != null ? row[i] : row[0];
+  return { s: fmt(s, Object.assign({ brand: '\u2068Prism\u2069' }, v || {})), lang: row[i] != null ? LANG : 'en' };
+}
+function put(el, key, v) { var x = t(key, v); el.textContent = x.s; mark(el, x.lang); return el; }
+function mark(el, lang) {
+  if (lang !== LANG) { el.setAttribute('lang', lang); el.setAttribute('dir', lang === 'ur' ? 'rtl' : 'ltr'); }
+  else { el.removeAttribute('lang'); el.removeAttribute('dir'); }
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function span(key, v, cls, ready) { var x = ready || t(key, v); return '<span' + (cls ? ' class="' + cls + '"' : '') + (x.lang !== LANG ? ' lang="' + x.lang + '" dir="' + (x.lang === 'ur' ? 'rtl' : 'ltr') + '"' : '') + '>' + esc(x.s) + '</span>'; }
+function icon(name, s) { return '<svg class="i' + (s ? ' i--s' : '') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + ICON[name] + '</svg>'; }
+function pane(slug, small) { var sh = SHAPE[slug]; if (!sh) return '';
+  return '<svg class="pane' + (small ? ' s' : '') + '" data-lens="' + slug + '" viewBox="0 0 22 22" aria-hidden="true" focusable="false">' + sh[0].replace('/>', ' class="pb"/>') + sh[1].replace('/>', ' class="ph"/>') + '</svg>'; }
+var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+var root = document.documentElement;
+
+// ---- motion helpers: durations come from the tokens, so reduced motion (query or switch) makes every wait 0 ----
+function ms(name) { var v = getComputedStyle(root).getPropertyValue(name).trim(); return v.endsWith('ms') ? parseFloat(v) : parseFloat(v) * 1000 || 0; }
+function reduced() { return root.dataset.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches; }
+function snap(el, fn) { el.classList.add('snap'); fn(); void el.offsetWidth; requestAnimationFrame(function () { el.classList.remove('snap'); }); }
+
+// ---- the network: ~700 ms, and the comp's "Fail the next save" makes the next one fail (then turns itself off) ----
+var NET = 700, failBtn = $('#fail-next');
+function save() {
+  var fail = failBtn.getAttribute('aria-pressed') === 'true';
+  if (fail) failBtn.setAttribute('aria-pressed', 'false');
+  return new Promise(function (ok, no) { setTimeout(fail ? no : ok, NET); });
+}
+// busy: same box, aria-busy + aria-disabled, the fill travels; done: it completes and fades; fail: it drains
+function busy(el, on) { if (on) { el.removeAttribute('data-done'); el.removeAttribute('data-fail'); el.setAttribute('aria-busy', 'true'); el.setAttribute('aria-disabled', 'true'); }
+  else { el.removeAttribute('aria-busy'); el.removeAttribute('aria-disabled'); } }
+function land(el, ok) { busy(el, false); el.setAttribute(ok ? 'data-done' : 'data-fail', '');
+  setTimeout(function () { el.removeAttribute('data-done'); el.removeAttribute('data-fail'); }, 2 * ms('--t-fade') + 40); }
+function words(el, key) { $$('.fw > span', el).forEach(function (s) { s.classList.toggle('on', s.dataset.k === key); }); }
+
+// ---- press: answered on pointerdown (touch included), held at least 100 ms so a quick tap still shows ----
+document.addEventListener('pointerdown', function (e) {
+  if (e.button > 0) return;
+  var el = e.target.closest('a.open, .reps a, .fx, .lk');
+  if (!el || el.getAttribute('aria-busy') === 'true') return;
+  if (el.matches('a.open')) el = el.closest('.ri'); else if (el.matches('.reps a')) el = el.closest('li');
+  el.setAttribute('data-pressed', '');
+  var t0 = performance.now();
+  function end(hold) { removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); el.removeEventListener('pointerleave', cancel);
+    setTimeout(function () { el.removeAttribute('data-pressed'); }, hold); }
+  function up() { end(Math.max(0, 100 - (performance.now() - t0))); }
+  function cancel() { end(0); }
+  addEventListener('pointerup', up); addEventListener('pointercancel', cancel); el.addEventListener('pointerleave', cancel);
+}, { passive: true });
+
+// ---- toast: role=status, 5 s, no control; a second one retargets the first ----
+var toastEl = $('#toast'), toastT;
+function toast(key) {
+  clearTimeout(toastT);
+  var x = t(key); toastEl.innerHTML = icon('check', 1) + '<span' + (x.lang !== LANG ? ' lang="en" dir="ltr"' : '') + '>' + esc(x.s) + '</span>';
+  void toastEl.offsetWidth; toastEl.classList.add('in');
+  toastT = setTimeout(hideToast, 5000);
+}
+function hideToast() { toastEl.classList.remove('in'); toastT = setTimeout(function () { toastEl.textContent = ''; }, ms('--t-toast-out') + 20); }
+document.addEventListener('visibilitychange', function () { if (document.hidden) clearTimeout(toastT); else if (toastEl.classList.contains('in')) toastT = setTimeout(hideToast, 5000); });
+
+// ---- sheets: native modal dialogs; arrive and leave on the same path; Escape, Close and a press on the scrim close ----
+var opener = null;
+function openSheet(d, from) {
+  opener = from || document.activeElement;
+  if (from && from.hasAttribute('aria-expanded')) from.setAttribute('aria-expanded', 'true');
+  d.showModal(); $('.sh-t', d).focus({ preventScroll: true });
+  requestAnimationFrame(function () { requestAnimationFrame(function () { d.classList.add('in'); }); });
+}
+function closeSheet(d, then) {
+  if (!d.open || d.dataset.closing) return;
+  d.dataset.closing = '1'; d.classList.remove('in');
+  setTimeout(function () { d.close(); delete d.dataset.closing; var o = opener; opener = null;
+    if (o && o.hasAttribute('aria-expanded')) o.setAttribute('aria-expanded', 'false');
+    if (o && o.isConnected) o.focus({ preventScroll: true }); if (then) then(o); }, matchMedia('(min-width: 1024px)').matches ? ms('--t-fade') : ms('--t-sheet'));
+}
+$$('dialog.sheet').forEach(function (d) {
+  d.addEventListener('cancel', function (e) { e.preventDefault(); closeSheet(d); });
+  var downOnScrim = false;
+  d.addEventListener('pointerdown', function (e) { downOnScrim = e.target === d; });
+  d.addEventListener('click', function (e) { if (e.target === d && downOnScrim) closeSheet(d); if (e.target.closest('[data-close]')) closeSheet(d); });
+});
+
+// ---- the five: one current marker that travels (an ink underline from 600, an ink pill at the foot under 600) ----
+var DESTS = [['today', 'navToday'], ['stories', 'navStories'], ['search', 'navSearch'], ['following', 'navFollowing'], ['you', 'navYou']], CUR = 'today';
+function renderDests() {
+  $('#dests').innerHTML = '<li aria-hidden="true" style="display:contents"><span class="mk" id="mk"></span></li>' + DESTS.map(function (d) {
+    return '<li><a class="dest fx" href="#' + d[0] + '" data-dest="' + d[0] + '"' + (d[0] === CUR ? ' aria-current="page"' : '') + '>' + icon(d[0]) + span(d[1]) + '</a></li>'; }).join('');
+  $('#menu-list').innerHTML = DESTS.map(function (d) {
+    return '<li><a class="ch fx" href="#' + d[0] + '" data-dest="' + d[0] + '"' + (d[0] === CUR ? ' aria-current="page"' : '') + '>' + span(d[1]) + icon('check') + '</a></li>'; }).join('');
+}
+function placeMarker(instant) {
+  var a = $('.dest[aria-current]'), mk = $('#mk'); if (!a || !mk) return;
+  var ul = $('#dests').getBoundingClientRect(), r = a.getBoundingClientRect(), phone = matchMedia('(max-width: 599px)').matches;
+  var w = phone ? r.width : r.width - 2 * 8, x = r.left - ul.left + (phone ? 0 : 8);
+  // the underline travels by transform alone (a 100 px line scaled to the word); the pill's five are equal, so only its translate moves
+  var go = function () { mk.style.width = phone ? w + 'px' : ''; mk.style.scale = phone ? '' : (w / 100) + ' 1'; mk.style.translate = x + 'px 0'; };
+  instant ? snap(mk, go) : go();
+}
+function setDest(id, instant) {
+  CUR = id;
+  $$('[data-dest]').forEach(function (a) { if (a.dataset.dest === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  placeMarker(instant || reduced());
+}
+document.addEventListener('click', function (e) {
+  var a = e.target.closest('[data-dest]'); if (!a) return;
+  e.preventDefault(); // the comp has one page: the destination becomes current, the marker travels to it
+  var kb = e.detail === 0;
+  if (a.closest('dialog')) closeSheet($('#sh-menu'), function () { setDest(a.dataset.dest, true); });
+  else setDest(a.dataset.dest, kb);
+});
+$('#menu-open').addEventListener('click', function () { openSheet($('#sh-menu'), this); });
+
+// ---- the lens bar: a radio group, one Tab stop; arrows move and choose at once; a click sends the drop ----
+var LENS = 'reader', bar = $('#bar'), track = $('#track'), seat = $('.seat', track);
+function renderBar() {
+  $$('.lk', track).forEach(function (n) { n.remove(); });
+  LENSES.forEach(function (l) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'lk'; b.setAttribute('role', 'radio'); b.dataset.lens = l[0];
+    b.setAttribute('aria-checked', String(l[0] === LENS)); b.tabIndex = l[0] === LENS ? 0 : -1;
+    b.innerHTML = pane(l[0]) + '<span lang="en" dir="ltr">' + l[1] + '</span>'; track.appendChild(b);
+  });
+  bar.dataset.lens = LENS;
+}
+function placeSeat(instant, stretch) {
+  var b = $('.lk[aria-checked="true"]', track); if (!b) return;
+  var go = function () { seat.style.width = b.offsetWidth + 'px'; seat.style.translate = b.offsetLeft + 'px 0'; };
+  if (instant) { snap(bar, go); return; }
+  go();
+  if (stretch && !reduced() && seat.animate) seat.animate([{ scale: '1 1' }, { scale: '1.07 .94', offset: .4 }, { scale: '1 1' }], { duration: ms('--t-seat'), easing: 'ease-out' });
+}
+var lensReq = 0;
+function chooseLens(slug, instant) {
+  if (slug === LENS) return;
+  LENS = slug; bar.dataset.lens = slug;
+  $$('.lk', track).forEach(function (b) { var on = b.dataset.lens === slug; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
+  placeSeat(instant || reduced(), !instant);
+  // busy: the scope line says Loading in its fill; done: its words change in place (the lens set comes with the edition, so no failure here)
+  var sc = $('#scope'), req = ++lensReq;
+  if (slug === 'reader') { renderScope(); return; }
+  sc.classList.add('fx'); busy(sc, true); scopeWords(span('loading'));
+  setTimeout(function () { if (req !== lensReq) return; land(sc, true); renderScope(); }, NET);
+}
+track.addEventListener('click', function (e) { var b = e.target.closest('.lk'); if (b) chooseLens(b.dataset.lens, e.detail === 0); });
+track.addEventListener('keydown', function (e) {
+  var all = $$('.lk', track), i = all.indexOf(document.activeElement), rtl = root.dir === 'rtl', n = i;
+  if (e.key === 'ArrowRight') n = i + (rtl ? -1 : 1); else if (e.key === 'ArrowLeft') n = i + (rtl ? 1 : -1);
+  else if (e.key === 'ArrowDown') n = i + 1; else if (e.key === 'ArrowUp') n = i - 1;
+  else if (e.key === 'Home') n = 0; else if (e.key === 'End') n = all.length - 1; else return;
+  e.preventDefault(); n = (n + all.length) % all.length; all[n].focus(); chooseLens(all[n].dataset.lens, true);
+});
+function scopeWords(html) { var sc = $('#scope'), w = $('.w', sc); sc.classList.add('swap'); w.innerHTML = html; void w.offsetWidth; sc.classList.remove('swap'); }
+function renderScope() {
+  var sc = $('#scope');
+  if (LENS === 'reader') { sc.removeAttribute('data-lens'); scopeWords(span('editionLine', { n: ED.length, time: PULLED })); return; }
+  sc.dataset.lens = LENS; var name = LENSES.filter(function (l) { return l[0] === LENS; })[0][1];
+  var x = t('noneToday', { lens: '\u0000' }), parts = x.s.split('\u0000');
+  scopeWords(pane(LENS, 1) + '<span>' + esc(parts[0]) + '<b lang="en" dir="ltr">' + name + '</b>' + esc(parts[1] || '') + '</span>');
+}
+
+// ---- chips: All, then the subjects the rows have, most rows first; those that do not fit wait behind "{n} more" ----
+var SUBJ = 'all';
+function subjects() { var c = {}; ED.forEach(function (e) { c[e.sector] = (c[e.sector] || 0) + 1; });
+  return Object.keys(c).sort(function (a, b) { return c[b] - c[a]; }); }
+function renderChips() {
+  var ch = $('#chips');
+  ch.innerHTML = ['all'].concat(subjects()).map(function (s) {
+    return '<button type="button" class="chip fx" data-subj="' + s + '" aria-pressed="' + (s === SUBJ) + '">' + span(s === 'all' ? 'all' : 'subject_' + s) + '</button>'; }).join('') +
+    '<button type="button" class="chip fx" id="more" aria-haspopup="dialog" hidden></button>';
+  fitChips();
+}
+function fitChips() {
+  var ch = $('#chips'), more = $('#more'), list = $$('[data-subj]', ch);
+  list.forEach(function (c) { c.hidden = false; }); more.hidden = true;
+  var fits = function () { return ch.scrollWidth <= ch.clientWidth + 1; };
+  if (fits()) return;
+  more.hidden = false;
+  for (var i = list.length - 1; i > 0 && !fits(); i--) { list[i].hidden = true; put(more, 'more', { n: list.length - i }); }
+  put(more, 'more', { n: list.filter(function (c) { return c.hidden; }).length });
+}
+function chooseSubj(s) {
+  SUBJ = s; $$('[data-subj]').forEach(function (c) { c.setAttribute('aria-pressed', String(c.dataset.subj === s)); });
+  var k = 0;
+  $$('.ri').forEach(function (r) { var show = s === 'all' || r.dataset.sector === s; if (show) k++;
+    if (show && r.hidden) { r.hidden = false; r.classList.remove('ri-in'); void r.offsetWidth; r.classList.add('ri-in'); } else if (!show) r.hidden = true; });
+  put($('#chip-st'), 'kOfN', { k: k, n: ED.length });
+}
+document.addEventListener('click', function (e) {
+  var c = e.target.closest('[data-subj]'); if (!c) return;
+  if (c.closest('dialog')) { chooseSubj(c.dataset.subj); closeSheet($('#sh-more')); return; }
+  chooseSubj(c.dataset.subj);
+});
+document.addEventListener('click', function (e) {
+  if (!e.target.closest('#more')) return;
+  var hidden = $$('#chips [data-subj]').filter(function (c) { return c.hidden; });
+  $('#more-list').innerHTML = hidden.map(function (c) { var s = c.dataset.subj;
+    return '<button type="button" class="ch fx" data-subj="' + s + '" aria-pressed="' + (s === SUBJ) + '">' + span('subject_' + s) + icon('check') + '</button>'; }).join('');
+  openSheet($('#sh-more'), $('#more'));
+});
+
+// ---- rows: the headline in the page's language when an outlet printed one, else Prism's, said whose it is ----
+var FOL = {}; // id -> { on, alerts }
+function headline(e) {
+  var r = LANG === 'en' ? null : e.reps.filter(function (x) { return x[2] === LANG; })[0];
+  if (r) return { text: r[3], lang: LANG, whose: t('headOutlet', { outlet: '\u2068' + r[1] + '\u2069' }) };
+  return { text: e.title, lang: 'en', whose: t('headPrism', { k: e.reps.length }) };
+}
+function followWords(id) {
+  return '<span class="fw">' + ['follow', 'followingState', 'followBusy', 'unfollowBusy'].map(function (k) {
+    var on = (FOL[id] && FOL[id].on ? 'followingState' : 'follow') === k; return '<span data-k="' + k + '"' + (on ? ' class="on"' : '') + '>' + esc(t(k).s) + '</span>'; }).join('') + '</span>';
+}
+function renderRows() {
+  $('#rows').innerHTML = ED.map(function (e, i) {
+    var h = headline(e), on = FOL[e.id] && FOL[e.id].on, cs = t('countSentence', { k: e.outlets, l: e.langs });
+    return '<li class="ri" data-sector="' + e.sector + '" data-i="' + i + '"' + (SUBJ !== 'all' && SUBJ !== e.sector ? ' hidden' : '') + '>' +
+      '<button type="button" class="ri-c" aria-haspopup="dialog" data-who="' + i + '" aria-label="' + esc(cs.s) + '"' + (cs.lang !== LANG ? ' lang="en"' : '') + '>' +
+        '<span class="ri-n" dir="ltr">' + e.outlets + '</span>' + span('figOutlets', { n: e.outlets }, 'ri-u') + '</button>' +
+      '<div class="ri-b"><h2 class="row-h" lang="' + h.lang + '" dir="' + (h.lang === 'ur' ? 'rtl' : 'ltr') + '"><a class="open" href="#r' + e.id + '" id="h' + e.id + '">' + esc(h.text) + '</a></h2>' +
+        '<p class="whose">' + span(null, null, null, h.whose) + '</p>' +
+        '<div class="ri-m"><span class="ri-f">' + span('figLanguages', { n: e.langs }) + '<span>' + span('latest') + ' <time class="mono" dir="ltr">' + e.latest + '</time></span>' +
+          '<span class="read" hidden>' + icon('check', 1) + span('read') + '</span></span>' +
+          '<button type="button" class="btn btn--s fx fl" data-fol="' + i + '"' + (on ? ' aria-haspopup="dialog" aria-expanded="false"' : '') + '>' + followWords(e.id) + '<span class="vh" lang="' + h.lang + '"> ' + esc(h.text) + '</span></button></div>' +
+        '<p class="al" role="alert"></p></div></li>';
+  }).join('');
+  if (SUBJ !== 'all') chooseSubj(SUBJ); else $('#chip-st').textContent = '';
+}
+// a row opens its story: the comp has none to open, so it shows the row's done state, Read
+document.addEventListener('click', function (e) {
+  var a = e.target.closest('a.open'); if (!a) return; e.preventDefault();
+  var r = $('.read', a.closest('.ri')); if (!r.hidden) return;
+  r.hidden = false; r.classList.add('pre'); void r.offsetWidth; r.classList.remove('pre');
+});
+// the count opens Who reported it
+document.addEventListener('click', function (e) {
+  var c = e.target.closest('[data-who]'); if (!c) return;
+  var ev = ED[+c.dataset.who];
+  put($('#who-sub'), 'outletsOfN', { k: ev.outlets, N: MONITORED });
+  $('#who-list').innerHTML = ev.reps.map(function (r) {
+    return '<li><time class="mono" dir="ltr">' + r[0] + '</time><div><span class="o" lang="en" dir="ltr">' + esc(r[1]) + '</span>' +
+      '<a href="#rep" data-rep><span class="t" lang="' + r[2] + '" dir="' + (r[2] === 'ur' ? 'rtl' : 'ltr') + '">' + esc(r[3]) + '</span></a></div></li>'; }).join('');
+  openSheet($('#sh-who'), c);
+});
+document.addEventListener('click', function (e) { if (e.target.closest('[data-rep]')) e.preventDefault(); }); // opens the publisher's report in the product
+
+// ---- Follow: off → Following… → Following (toast); Following opens its panel; Unfollow → Unfollowing… → Follow (toast) ----
+function rowOf(i) { return $('.ri[data-i="' + i + '"]'); }
+function setFollowAttrs(btn, on) { if (on) { btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false'); } else { btn.removeAttribute('aria-haspopup'); btn.removeAttribute('aria-expanded'); } }
+document.addEventListener('click', function (e) {
+  var btn = e.target.closest('[data-fol]'); if (!btn || btn.getAttribute('aria-busy') === 'true') return;
+  var i = +btn.dataset.fol, ev = ED[i], st = FOL[ev.id] || (FOL[ev.id] = { on: false, alerts: false }), al = $('.al', rowOf(i));
+  if (st.on) { togglePanel(i, btn); return; }
+  al.textContent = ''; words(btn, 'followBusy'); busy(btn, true);
+  save().then(function () { st.on = true; words(btn, 'followingState'); land(btn, true); setFollowAttrs(btn, true); toast('followingState'); },
+    function () { words(btn, 'follow'); land(btn, false); put(al, 'notSaved'); });
+});
+var panel = null; // the open anchored panel
+function panelBody(i) {
+  var ev = ED[i], st = FOL[ev.id];
+  return '<div class="fp"><div><button type="button" class="sw fx" role="switch" aria-checked="' + st.alerts + '" data-alerts="' + i + '" aria-describedby="fp-d' + i + '">' +
+    span('alertsStory', null, 'sw-l') + '<span class="sw-d" id="fp-d' + i + '">' + span('alertsWhen') + '</span>' +
+    '<span class="sw-c"><span class="sw-w"><span class="on">' + span('on') + '</span><span class="off">' + span('off') + '</span></span><span class="sw-t"></span></span></button>' +
+    '<p class="st" role="status"></p><p class="al" role="alert"></p></div>' +
+    '<div><button type="button" class="btn fx" data-unfollow="' + i + '">' + span('unfollow') + '</button></div></div>';
+}
+function togglePanel(i, btn) {
+  if (panel) { var same = panel.dataset.i == i; closePanel(true); if (same) return; }
+  var ev = ED[i], h = headline(ev);
+  if (matchMedia('(max-width: 599px)').matches) { // compact: the modal sheet, named by the story, with Close
+    var t1 = $('#sh-follow-t'); t1.textContent = h.text; t1.setAttribute('lang', h.lang); t1.dir = h.lang === 'ur' ? 'rtl' : 'ltr';
+    $('#sh-follow-b').innerHTML = panelBody(i); openSheet($('#sh-follow'), btn); return;
+  }
+  // from 600: anchored under the control, next in the tab order, no scrim, no Close
+  var p = document.createElement('div'); p.className = 'anchor'; p.setAttribute('role', 'dialog'); p.dataset.i = i; p.id = 'fp' + i;
+  p.setAttribute('aria-labelledby', 'fpt' + i);
+  p.innerHTML = '<p class="fp-h" id="fpt' + i + '" lang="' + h.lang + '" dir="' + (h.lang === 'ur' ? 'rtl' : 'ltr') + '" style="margin-bottom:var(--s-3)">' + esc(h.text) + '</p>' + panelBody(i);
+  btn.after(p); btn.setAttribute('aria-expanded', 'true'); panel = p;
+  void p.offsetWidth; p.classList.add('in');
+  $('.sw', p).focus({ preventScroll: true });
+}
+function closePanel(focusBack) {
+  var p = panel; if (!p) return; panel = null;
+  var btn = p.previousElementSibling; btn.setAttribute('aria-expanded', 'false');
+  p.classList.remove('in'); setTimeout(function () { p.remove(); }, ms('--t-press') + 20);
+  if (focusBack) btn.focus({ preventScroll: true });
+}
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && panel) { e.preventDefault(); closePanel(true); } });
+document.addEventListener('pointerdown', function (e) { if (panel && !panel.contains(e.target) && !panel.previousElementSibling.contains(e.target)) closePanel(false); });
+document.addEventListener('focusin', function (e) { if (panel && !panel.contains(e.target) && !panel.previousElementSibling.contains(e.target)) closePanel(false); });
+document.addEventListener('click', function (e) {
+  var u = e.target.closest('[data-unfollow]'); if (!u) return;
+  var i = +u.dataset.unfollow, ev = ED[i], st = FOL[ev.id], btn = $('[data-fol="' + i + '"]'), al = $('.al', rowOf(i));
+  var go = function () {
+    al.textContent = ''; words(btn, 'unfollowBusy'); busy(btn, true); setFollowAttrs(btn, false);
+    save().then(function () { st.on = false; words(btn, 'follow'); land(btn, true); toast('unfollowed'); },
+      function () { words(btn, 'followingState'); land(btn, false); setFollowAttrs(btn, true); put(al, 'notSaved'); });
+  };
+  if (u.closest('dialog')) closeSheet($('#sh-follow'), go); else { closePanel(true); go(); }
+});
+
+// ---- switches: the press takes effect at once (the knob moves), Saving… in its line, then done or put back ----
+function switchSave(sw, st, al, after) {
+  if (sw.getAttribute('aria-busy') === 'true') return;
+  var was = sw.getAttribute('aria-checked') === 'true';
+  sw.setAttribute('aria-checked', String(!was)); al.textContent = ''; busy(sw, true); put(st, 'saving');
+  save().then(function () { land(sw, true); st.textContent = ''; if (after) after(!was); },
+    function () { sw.setAttribute('aria-checked', String(was)); land(sw, false); st.textContent = ''; put(al, 'notSaved'); });
+}
+document.addEventListener('click', function (e) {
+  var sw = e.target.closest('[data-alerts]'); if (!sw) return;
+  var box = sw.parentNode, ev = ED[+sw.dataset.alerts];
+  switchSave(sw, $('.st', box), $('.al', box), function (v) { FOL[ev.id].alerts = v; });
+});
+$('#sw-daily').addEventListener('click', function () { switchSave(this, $('#sw-daily-st'), $('#sw-daily-al')); });
+
+// ---- the select: the platform's own picker; Saving… on change, then the daily sentence takes the new time ----
+var TIME = '07:30', sel = $('#time');
+(function () { var o = ''; for (var m = 7 * 60; m <= 21 * 60 + 30; m += 30) { var x = ('0' + Math.floor(m / 60)).slice(-2) + ':' + (m % 60 ? '30' : '00'); o += '<option value="' + x + '"' + (x === TIME ? ' selected' : '') + '>' + x + '</option>'; } sel.innerHTML = o; })();
+function dailySentence() { var d = $('#daily-d'); put(d, 'swDailyS', { time: TIME }); }
+sel.addEventListener('change', function () {
+  var box = sel.parentNode, v = sel.value; $('#time-al').textContent = ''; busy(box, true); sel.setAttribute('aria-busy', 'true'); put($('#time-st'), 'saving');
+  save().then(function () { TIME = v; land(box, true); sel.removeAttribute('aria-busy'); $('#time-st').textContent = ''; var d = $('#daily-d'); d.style.opacity = 0; dailySentence(); void d.offsetWidth; d.style.opacity = ''; },
+    function () { sel.value = TIME; land(box, false); sel.removeAttribute('aria-busy'); $('#time-st').textContent = ''; put($('#time-al'), 'notSaved'); });
+});
+
+// ---- the text field: Clear when it holds words; the error is words under it, never the chosen edge ----
+var email = $('#email'), clearBtn = $('#clear'), send = $('#send');
+email.addEventListener('input', function () { clearBtn.hidden = !email.value; if (email.getAttribute('aria-invalid')) { email.removeAttribute('aria-invalid'); $('#email-al').textContent = ''; } });
+clearBtn.addEventListener('click', function () { email.value = ''; clearBtn.hidden = true; email.removeAttribute('aria-invalid'); $('#email-al').textContent = ''; email.focus(); });
+$('#email-f').addEventListener('submit', function (e) {
+  e.preventDefault(); if (send.getAttribute('aria-busy') === 'true') return;
+  var v = email.value.trim(); $('#send-al').textContent = ''; $('#send-st').textContent = '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || v.length > 254) { email.setAttribute('aria-invalid', 'true'); put($('#email-al'), 'emailBad'); email.focus(); return; }
+  words(send, 'sending'); busy(send, true); email.readOnly = true;
+  save().then(function () { words(send, 'sendEmail'); land(send, true); email.readOnly = false; put($('#send-st'), 'checkConfirm', { address: v }); },
+    function () { words(send, 'sendEmail'); land(send, false); email.readOnly = false; put($('#send-al'), 'notSaved'); });
+});
+$$('.fw > span', send).forEach(function (s) { s.dataset.k = s.dataset.t; });
+
+// ---- Share: copies the edition's address; says so in its own line, never a toast ----
+$('#share').addEventListener('click', function () {
+  var b = this; if (b.getAttribute('aria-busy') === 'true') return;
+  $('#share-st').textContent = ''; $('#share-al').textContent = ''; busy(b, true);
+  var copy = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(location.href.split('?')[0]) : Promise.reject();
+  Promise.all([copy, save()]).then(function () { land(b, true); put($('#share-st'), 'linkCopied'); setTimeout(function () { $('#share-st').textContent = ''; }, 5000); },
+    function () { land(b, false); put($('#share-al'), 'copyFailed'); });
+});
+
+// ---- the comp's own controls; state from the address only through this allowlist ----
+var ALLOW = { theme: ['dark', 'light'], lang: LANGS, motion: ['full', 'reduce'], glass: ['on', 'off'] };
+var STATE = { theme: 'dark', lang: 'en', motion: 'full', glass: 'on' };
+var q = new URLSearchParams(location.search);
+Object.keys(ALLOW).forEach(function (k) { var v = q.get(k); if (v && ALLOW[k].indexOf(v) >= 0) STATE[k] = v; });
+function apply(k, v) {
+  STATE[k] = v;
+  if (k === 'theme') root.dataset.theme = v;
+  if (k === 'motion') root.dataset.motion = v;
+  if (k === 'glass') root.dataset.glass = v;
+  if (k === 'lang') { LANG = v; root.lang = v; root.dir = v === 'ur' ? 'rtl' : 'ltr'; closePanel(false); renderText(); }
+  $$('[data-set="' + k + '"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === v)); });
+}
+document.addEventListener('click', function (e) { var b = e.target.closest('[data-set]'); if (b) apply(b.dataset.set, b.dataset.v); });
+failBtn.addEventListener('click', function () { this.setAttribute('aria-pressed', String(this.getAttribute('aria-pressed') !== 'true')); });
+
+function renderText() {
+  $$('[data-t]').forEach(function (el) { if (S[el.dataset.t]) put(el, el.dataset.t); });
+  $$('[data-t-label]').forEach(function (el) { el.setAttribute('aria-label', t(el.dataset.tLabel).s); });
+  var date = new Intl.DateTimeFormat(LANG + '-IN-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' }).format(new Date(DAY));
+  put($('#ed-h'), 'editionHead', { date: date });
+  put($('#foot'), 'footLine', { when: '2026-12-04 14:21 IST' });
+  dailySentence(); renderDests(); renderBar(); renderScope(); renderChips(); renderRows();
+  requestAnimationFrame(function () { placeMarker(true); placeSeat(true); fitChips(); });
+}
+Object.keys(STATE).forEach(function (k) { apply(k, STATE[k]); });
+bar.classList.add('placed');
+new ResizeObserver(function () { placeMarker(true); placeSeat(true); fitChips(); }).observe(document.body);
+if (document.fonts) document.fonts.ready.then(function () { placeMarker(true); placeSeat(true); fitChips(); });
+})();
+</script>
+</body>
+</html>

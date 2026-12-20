@@ -1,0 +1,1026 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-glass="full" data-motion="full">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>B — The lens bar's material, carried to the controls · T-082-i</title>
+<meta name="description" content="Comp B of the controls family for Prism, Design System v3 direction D.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,400..500&family=Anek+Latin:wght@400;500;600&family=Anek+Devanagari:wght@400;500;600&family=Anek+Kannada:wght@400;500;600&family=Anek+Bangla:wght@400;500;600&family=Anek+Gujarati:wght@400;500;600&family=Anek+Gurmukhi:wght@400;500;600&family=Anek+Malayalam:wght@400;500;600&family=Anek+Odia:wght@400;500;600&family=Anek+Tamil:wght@400;500;600&family=Anek+Telugu:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Serif+Devanagari:wght@400;500&family=Noto+Serif+Kannada:wght@400;500&family=Noto+Serif+Bengali:wght@400;500&family=Noto+Serif+Gujarati:wght@400;500&family=Noto+Serif+Gurmukhi:wght@400;500&family=Noto+Serif+Malayalam:wght@400;500&family=Noto+Serif+Oriya:wght@400;500&family=Noto+Serif+Tamil:wght@400;500&family=Noto+Serif+Telugu:wght@400;500&family=Noto+Nastaliq+Urdu:wght@400&display=swap">
+<!--
+  Comp B, T-082-i. Glass (the lens bar's recipe) wherever a control floats over content; solid wherever it sits on flat
+  ground; every chosen or current state is the bar's drop, travelling to what was chosen. Busy is the drop forming for a
+  control that ends chosen (Follow, a switch) and a one-shot fill for an action that ends done (Send by email, Theme).
+  Tabs: none drawn (tabs.md): the chips and the lens bar are where a tab would point. Undo: the control in place is the
+  undo (follow-control.md, toast.md), so the toasts hold no control. Tokens: docs/design/v3/directions/d/tokens.css.
+  Blur budget (craft.md §4), per screen, glass Full: phone Today 3 steady (lens bar 18 px, navigation 12, the photograph's
+  controls 12) and the toast's 12 for 5 s; a sheet open: 1 (the sheet's 12; everything under the scrim goes solid);
+  desktop 2 steady (masthead 12, the bar docked in it unblurred, photograph's controls 12) + the anchored panel or the toast, never more than 3.
+  Lean (the weak-device path, chosen at load when the device reports ≤4 GB, ≤4 cores or Save-Data): the lens bar
+  alone keeps its blur (1 layer, 18 px, DESIGN.md's token); every other glass takes its solid form. Solid: 0.
+  The page reads its own count: "Blurred layers on screen" in the strip.
+-->
+<style>
+:root {
+  --f-record: "Newsreader", "Noto Serif Devanagari", "Noto Serif Kannada", "Noto Serif Tamil", "Noto Serif Telugu", "Noto Serif Bengali",
+    "Noto Serif Gujarati", "Noto Serif Gurmukhi", "Noto Serif Malayalam", "Noto Serif Oriya", "Noto Nastaliq Urdu", Georgia, serif;
+  --f-text: "Anek Latin", "Anek Devanagari", "Anek Kannada", "Anek Tamil", "Anek Telugu", "Anek Bangla", "Anek Gujarati", "Anek Gurmukhi",
+    "Anek Malayalam", "Anek Odia", "Noto Nastaliq Urdu", sans-serif;
+  --f-mono: "Geist Mono", ui-monospace, Menlo, monospace; --f-mono-ur: "Geist Mono", "Noto Nastaliq Urdu", serif;
+  --fs-1: 0.8125rem; --fs-2: 0.9375rem; --fs-3: 1rem; --fs-4: 1.1875rem; --fs-5: 1.4375rem; --fs-6: 1.75rem; --fs-7: 2.1875rem;
+  --lh-b: 1.65; --lh-h: 1.3; --lh-row: 1.35;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 28px; --s-7: 40px; --s-8: 48px; --s-9: 72px;
+  --gutter: 20px; --page-x: 72px;
+  --r-record: 2px; --r-toast: 12px; --r-sheet: 16px; --r-control: 22px; --r-seat: 23px; --r-bar: 28px; --r-field: 24px;
+  --hairline: 1px; --outline: 1.5px; --ring: 2px; --ring-offset: 2px; --ring-halo: 1px; --target: 44px;
+  --pane: 22px; --lk-w: 7rem; --lk-h: 2.875rem; --lk-gap: 10px; --bar-pad: 5px; --bar-max-d: 404px; --sheet-w: 520px; --toast-w: 420px;
+  --blur: 18px; --blur-b: 12px; --glass-sat: 1.5; /* the bar keeps DESIGN.md's 18; B's new glass takes craft.md's 12 */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --t-seat: 380ms; --ease-seat: cubic-bezier(0.3, 1.1, 0.4, 1); --t-magnify: 300ms; --ease-magnify: cubic-bezier(0.34, 1.3, 0.5, 1);
+  --t-hue: 200ms; --t-squash: 90ms; --t-press: 120ms; --t-press-in: 40ms; --t-hover: 140ms;
+  --t-sheet: 320ms; --t-sheet-out: 240ms; --t-panel: 160ms; --t-panel-out: 110ms; --t-toast-in: 400ms; --t-toast-out: 200ms; --t-fade: 160ms;
+  --t-busy: 2400ms; --ease-busy: cubic-bezier(0.1, 0.7, 0.2, 1); /* one-shot: eases toward full, never arrives, never loops */
+  --press-scale: 0.97; --sheet-shift: 100%; --toast-shift: 12px; --panel-scale: 0.97;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --t-seat: 346ms; --t-magnify: 408ms;
+    --ease-seat: linear(0, 0.0621, 0.1808, 0.3182, 0.4526, 0.5732, 0.6754, 0.7586, 0.8243, 0.8747, 0.9126, 0.9404, 0.9604, 0.9745, 0.9842, 0.9907, 0.9950, 0.9977, 0.9993, 1.0002, 1.0006, 1);
+    --ease-magnify: linear(0, 0.1113, 0.3162, 0.5362, 0.7276, 0.8726, 0.9693, 1.0248, 1.0497, 1.0545, 1.0480, 1.0367, 1.0247, 1.0144, 1.0066, 1.0015, 0.9985, 0.9972, 0.9970, 0.9974, 0.9980, 0.9987, 0.9992, 0.9997, 0.9999, 1); }
+}
+:root, [data-theme="dark"] {
+  --ground: #0B0A09; --raised: #171614; --raised-2: #1E1C1A; --ink: #EEEBE5; --ink-2: #ADA8A0; --ink-3: #8F8B84;
+  --hair: rgb(238 235 229 / 0.12); --scrim: rgb(0 0 0 / 0.66); --img: brightness(0.86) saturate(0.92);
+  --lens-markets: #67D98C; --lens-markets-rim: #B4F3C8; --on-lens-markets: #B4F3C8;
+  --lens-cyber: #C7B1FA; --lens-cyber-rim: #E0D4FF; --on-lens-cyber: #E0D4FF;
+  --clear-rim: rgb(255 255 255 / 0.62); --clear-fill: #FFFFFF; --pane-a: 0.38; --clear-a: 0.10; --hi-a: 0.6;
+  --glass: rgb(24 22 20 / 0.72); --glass-tone: brightness(0.55); --glass-solid: #1E1C1A; --glass-rim: rgb(255 255 255 / 0.11); --glass-top: rgb(255 255 255 / 0.16);
+  --glass-sheen: rgb(255 255 255 / 0.045); --on-glass: #EEEBE5; --on-glass-2: #CBC6BE; --drop: 0 12px 28px rgb(0 0 0 / 0.5);
+  --surface-glass: rgb(30 28 26 / 0.86); --flood-reader: 11%; --flood-row: 6%;
+  --seat-shade: rgb(0 0 0 / 0.42); --seat-contact: rgb(0 0 0 / 0.6); --seat-base: rgb(255 255 255 / 0.03); --seat-spec: #FFFFFF;
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --ground: #F3F2EF; --raised: #FBFAF8; --raised-2: #FFFFFF; --ink: #161513; --ink-2: #56534D; --ink-3: #67645E;
+  --hair: rgb(22 21 19 / 0.12); --scrim: rgb(22 21 19 / 0.43); --img: saturate(0.96);
+  --lens-markets: #007A19; --lens-markets-rim: #00921C; --on-lens-markets: #005F13;
+  --lens-cyber: #7444B8; --lens-cyber-rim: #7D4DBE; --on-lens-cyber: #643A9E;
+  --clear-rim: rgb(22 21 19 / 0.5); --clear-fill: #000000; --pane-a: 0.20; --clear-a: 0.05; --hi-a: 0.85;
+  --glass: rgb(251 250 248 / 0.72); --glass-tone: contrast(0.4) brightness(1.6); --glass-solid: #FFFFFF; --glass-rim: rgb(22 21 19 / 0.10); --glass-top: rgb(255 255 255 / 0.9);
+  --on-glass: #161513; --on-glass-2: #4A4741; --drop: 0 10px 24px rgb(22 21 19 / 0.12);
+  --surface-glass: rgb(255 255 255 / 0.84); --flood-reader: 7%;
+  --seat-shade: rgb(40 34 28 / 0.09); --seat-contact: rgb(22 21 19 / 0.3); --seat-base: rgb(255 255 255 / 0);
+  color-scheme: light;
+}
+@media (prefers-contrast: more) { :root, [data-theme] { --ink-3: var(--ink-2); } }
+/* Reduced motion, real and simulated: every duration 0, nothing scales or shifts; colour still changes, at once */
+@media (prefers-reduced-motion: reduce) { :root { --t-seat: 0ms; --t-magnify: 0ms; --t-hue: 0ms; --t-squash: 0ms; --t-press: 0ms; --t-press-in: 0ms; --t-hover: 0ms; --t-sheet: 0ms; --t-sheet-out: 0ms;
+  --t-panel: 0ms; --t-panel-out: 0ms; --t-toast-in: 0ms; --t-toast-out: 0ms; --t-fade: 0ms; --t-busy: 0ms; --press-scale: 1; --sheet-shift: 0px; --toast-shift: 0px; --panel-scale: 1; } }
+html[data-motion="reduce"] { --t-seat: 0ms; --t-magnify: 0ms; --t-hue: 0ms; --t-squash: 0ms; --t-press: 0ms; --t-press-in: 0ms; --t-hover: 0ms; --t-sheet: 0ms; --t-sheet-out: 0ms;
+  --t-panel: 0ms; --t-panel-out: 0ms; --t-toast-in: 0ms; --t-toast-out: 0ms; --t-fade: 0ms; --t-busy: 0ms; --press-scale: 1; --sheet-shift: 0px; --toast-shift: 0px; --panel-scale: 1; }
+[data-lens] { --lh: var(--ink); --lr: var(--clear-rim); --lo: var(--on-glass); }
+[data-lens="markets"] { --lh: var(--lens-markets); --lr: var(--lens-markets-rim); --lo: var(--on-lens-markets); }
+[data-lens="cyber"] { --lh: var(--lens-cyber); --lr: var(--lens-cyber-rim); --lo: var(--on-lens-cyber); }
+/* scripts: Indian scripts never under 15 px and taller; Nastaliq 400 at every role, never under 16, leading 1.9 */
+:lang(hi) { --lh-b: 1.6; --lh-h: 1.6; --lh-row: 1.55; --fs-1: var(--fs-2); }
+:lang(ur) { --lh-b: 1.9; --lh-h: 1.9; --lh-row: 2.2; --fs-1: var(--fs-3); --fs-2: var(--fs-3); }
+:lang(ur) :is(b, strong, .btn, .chip, .dest, .lk, .sw, .sw-word, .lr, .rep .o, .mrow, .crow, h1, h2, h3) { font-weight: 400 !important; }
+[lang]:lang(en) { --fs-1: 0.8125rem; --fs-2: 0.9375rem; --lh-b: 1.65; --lh-h: 1.3; }
+:lang(ur) .mono { font-family: var(--f-mono-ur); }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--ground); color: var(--ink); -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased;
+  scroll-padding-block-end: 150px; } /* focus and scrolling stop clear of the floating dock */
+body { margin: 0; font: var(--w, 400) var(--fs-3)/var(--lh-b) var(--f-text); }
+html:has(dialog.sheet[open]:modal) { overflow: hidden; }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: inherit; }
+svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+[dir="rtl"] svg.i[data-dir] { transform: scaleX(-1); }
+.mono { font-family: var(--f-mono); font-weight: 500; font-size: var(--fs-1); font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:is(a, button, input, select, [tabindex]) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+
+/* Focus: 2 px ink ring, 2 px off, its ground drawn either side (halo), so it holds 3:1 over glass, a photograph or the drop */
+:is(a, button, select, [tabindex]):focus-visible, .field:has(:focus-visible) { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset);
+  box-shadow: var(--sh, 0 0 0 0 transparent), 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--ground); }
+:is(input, select):focus-visible { outline: none; box-shadow: none; }
+.row-link:focus-visible { outline: none; box-shadow: none; }
+.row:has(.row-link:focus-visible) { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); }
+
+/* ---- the comp's strip (not the product) ---- */
+.comp { padding: var(--s-4) var(--gutter); border-bottom: var(--hairline) solid var(--hair); background: var(--raised); font-size: var(--fs-2); line-height: 1.45; }
+.comp h1 { margin: 0; font: 600 var(--fs-3)/1.3 var(--f-text); }
+.comp p { margin: var(--s-1) 0 var(--s-3); color: var(--ink-2); max-width: 70ch; }
+[hidden] { display: none !important; }
+.knobs { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); align-items: center; }
+.kn { display: inline-flex; align-items: center; gap: var(--s-2); }
+.kn > span { color: var(--ink-2); }
+.cseg { min-height: var(--target); padding: 0 var(--s-3); border-radius: var(--r-control); box-shadow: inset 0 0 0 var(--hairline) var(--ink-3); --sh: inset 0 0 0 var(--hairline) var(--ink-3); }
+.cseg[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ink); --sh: inset 0 0 0 2px var(--ink); font-weight: 600; }
+.readout { color: var(--ink-2); }
+.readout b { color: var(--ink); font-weight: 600; }
+.skip { position: absolute; inset-inline-start: var(--s-3); top: var(--s-3); z-index: 20; padding: var(--s-3) var(--s-4); background: var(--ground); border-radius: var(--r-control); translate: 0 -200%; }
+.skip:focus-visible { translate: 0 0; }
+
+/* ---- Glass: the lens bar's recipe. Solid is the default and a design of its own (raised-2, the same rim and top light,
+   the same drop); glass only under @supports and data-glass; solid again for reduced transparency ---- */
+.glass, .bar { background: var(--glass-solid); border: var(--hairline) solid var(--glass-rim); box-shadow: inset 0 1px 0 var(--glass-top), var(--drop); --sh: inset 0 1px 0 var(--glass-top), var(--drop); }
+.bar { --gb: var(--blur); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-glass="full"] .glass, html:is([data-glass="full"], [data-glass="lean"]) .bar {
+    background: linear-gradient(180deg, var(--glass-sheen), transparent 50%), var(--gfill, var(--glass));
+    -webkit-backdrop-filter: blur(var(--gb, var(--blur-b))) saturate(var(--glass-sat)) var(--glass-tone);
+    backdrop-filter: blur(var(--gb, var(--blur-b))) saturate(var(--glass-sat)) var(--glass-tone); }
+  /* under an open sheet's scrim nothing else blurs: the sheet is the one live layer */
+  html.modal-open :is(.glass, .bar):not(.surface) { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+.surface { --gfill: var(--surface-glass); }
+@media (prefers-reduced-transparency: reduce) { .glass, .bar { background: var(--glass-solid) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
+@media (prefers-contrast: more) { .glass, .bar { background: var(--ground) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-color: var(--ink) !important; } }
+@media (forced-colors: active) { .glass, .bar { background: Canvas !important; border: 1px solid CanvasText !important; box-shadow: none !important; backdrop-filter: none !important; }
+  .drop, .seat { display: none; } [aria-current], [aria-checked="true"], [aria-pressed="true"] { outline: 2px solid Highlight; } }
+
+/* ---- The drop: the bar's clear seat, at control scale. One per group; it travels (spring) to the chosen or current
+   item and stretches on the way, volume kept. Lit top-left in every direction; rim hottest at the lower-right cap,
+   2 px and never under 55% ink, so the chosen edge holds 3:1 ---- */
+.dgroup { position: relative; isolation: isolate; }
+.drop { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: var(--r-seat); pointer-events: none; z-index: -1; transform-origin: 50% 60%;
+  background: radial-gradient(46% 70% at 80% 92%, color-mix(in oklab, var(--ink) 10%, transparent), transparent 72%), color-mix(in oklab, var(--ink) 7%, transparent);
+  box-shadow: inset 5px 6px 9px -5px var(--seat-shade), inset -3px -4px 5px -3px color-mix(in oklab, var(--ink) 40%, transparent), 0 0 0 0.6px var(--seat-contact); }
+.drop::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2px;
+  background: conic-gradient(from 0deg at 50% 50%, color-mix(in oklab, var(--ink) 58%, transparent) 0deg, color-mix(in oklab, var(--ink) 78%, transparent) 70deg,
+    var(--ink) 118deg, color-mix(in oklab, var(--ink) 86%, transparent) 160deg, color-mix(in oklab, var(--ink) 62%, transparent) 230deg, color-mix(in oklab, var(--ink) 55%, transparent) 300deg,
+    color-mix(in oklab, var(--ink) 58%, transparent) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.drop::before { content: ""; position: absolute; left: 14px; top: 6px; width: 6px; height: 2px; border-radius: 50%; transform: rotate(-16deg); opacity: 0.7;
+  background: radial-gradient(closest-side, var(--seat-spec), rgb(255 255 255 / 0.4) 45%, transparent); }
+.dgroup.placed > .drop { transition: translate var(--t-seat) var(--ease-seat), width var(--t-seat) var(--ease-seat), height var(--t-seat) var(--ease-seat); }
+.dgroup:has(> [aria-current]:is(:active, .is-pressed), > [aria-pressed="true"]:is(:active, .is-pressed)) > .drop { scale: 1.04 0.9; transition: translate var(--t-seat) var(--ease-seat), scale var(--t-squash) var(--ease-out); }
+
+/* ---- Buttons: main (filled ink), outlined, quiet control with icon, quiet text control ---- */
+.btn { position: relative; isolation: isolate; overflow: hidden; display: inline-grid; place-items: center; min-height: var(--target); min-width: var(--target); padding: 0 var(--s-5);
+  border-radius: var(--r-control); font: 600 var(--fs-2)/var(--lh-h) var(--f-text); white-space: nowrap;
+  transition: transform var(--t-press) var(--ease-out), background-color var(--t-hover) ease, box-shadow var(--t-hover) ease, color var(--t-hover) ease; }
+.btn:is(:active, .is-pressed) { transform: scale(var(--press-scale)); transition-duration: var(--t-press-in); }
+.lbl { display: grid; }
+.lbl > * { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); transition: opacity var(--t-fade) ease; }
+.lbl > :not(.on) { opacity: 0; visibility: hidden; }
+.main { background: var(--ink); color: var(--ground); }
+.main:is(:active, .is-pressed) { background: color-mix(in oklab, var(--ink) 82%, var(--ground)); }
+.outlined { color: var(--ink); --sh: inset 0 0 0 var(--outline) var(--ink-3); box-shadow: var(--sh); }
+.outlined:is(:active, .is-pressed) { background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); }
+.qc { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--target); min-width: var(--target); padding: 0 var(--s-3); border-radius: var(--r-control);
+  font: 500 var(--fs-2)/var(--lh-h) var(--f-text); color: var(--ink); transition: background-color var(--t-hover) ease, transform var(--t-press) var(--ease-out); }
+.qc:is(:active, .is-pressed) { background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); transform: scale(var(--press-scale)); transition-duration: var(--t-press-in); }
+.linkish { min-height: var(--target); padding: 0 var(--s-3); border-radius: var(--r-control); font: 500 var(--fs-2)/var(--lh-h) var(--f-text); color: var(--ink-2);
+  text-decoration: underline var(--hairline) var(--ink-3); text-underline-offset: 0.2em; transition: color var(--t-hover) ease, background-color var(--t-hover) ease; }
+.linkish:is(:active, .is-pressed) { color: var(--ink); background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); }
+@media (hover: hover) and (pointer: fine) {
+  .main:hover { background: color-mix(in oklab, var(--ink) 90%, var(--ground)); }
+  .outlined:hover { background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); --sh: inset 0 0 0 var(--outline) var(--ink-2); }
+  .qc:hover, .cseg:hover { background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); }
+  .linkish:hover { color: var(--ink); text-decoration-color: currentColor; }
+}
+/* the one-shot fill: busy on an action that ends done. Eases toward full; on done it completes and clears; on fail it drains */
+.fill { position: absolute; inset: 0; border-radius: inherit; z-index: -1; pointer-events: none; background: color-mix(in oklab, currentColor 18%, transparent);
+  transform: scaleX(0); transform-origin: left center; transition: transform 200ms var(--ease-out), opacity var(--t-fade) ease; }
+[dir="rtl"] .fill { transform-origin: right center; }
+[data-busy="1"] > .fill { transform: scaleX(0.9); transition: transform var(--t-busy) var(--ease-busy); }
+[data-busy="done"] > .fill { transform: scaleX(1); opacity: 0; transition: transform var(--t-fade) var(--ease-out), opacity 240ms ease var(--t-fade); }
+[aria-busy="true"] { cursor: progress; }
+
+/* Follow: outlined; on = the drop seated in it; busy = the drop forming (one-shot), draining on fail or unfollow */
+.follow { --sh: inset 0 0 0 var(--outline) var(--ink-3); }
+.follow > .drop { inset: 3px; width: auto; height: auto; border-radius: 19px; opacity: 0; scale: 0.72; transition: opacity 200ms ease, scale 200ms var(--ease-out); }
+.follow[data-state="busy-on"] > .drop { opacity: 0.5; scale: 0.94; transition: opacity var(--t-fade) ease, scale var(--t-busy) var(--ease-busy); }
+.follow[data-state="on"] > .drop { opacity: 1; scale: 1; transition: opacity var(--t-fade) ease, scale var(--t-seat) var(--ease-seat); }
+.follow[data-state="busy-off"] > .drop { opacity: 0.4; scale: 0.86; transition: opacity var(--t-busy) var(--ease-busy), scale var(--t-busy) var(--ease-busy); }
+.follow:is([data-state="on"], [data-state="busy-off"]) { --sh: inset 0 0 0 0 transparent; }
+.follow[data-state="on"]:is(:active, .is-pressed) > .drop { scale: 1.03 0.88; transition: scale var(--t-squash) var(--ease-out); }
+
+/* ---- on glass: names in the bar's on-glass tones; outlined edge from them ---- */
+.glass :is(.qc, .outlined, .dest) { color: var(--on-glass); }
+.glass .outlined { --sh: inset 0 0 0 var(--outline) var(--on-glass-2); }
+@media (hover: hover) and (pointer: fine) { .glass :is(.qc, .outlined):hover { background: color-mix(in oklab, var(--on-glass) 8%, transparent); } }
+
+/* ---- Masthead: plain on a phone; from 1024 sticky glass while the page scrolls under it ---- */
+.app { position: relative; min-height: 100vh; }
+.mast { display: flex; align-items: center; gap: var(--s-4); min-height: 3.5rem; padding: var(--s-2) calc(var(--gutter) - var(--s-3)) var(--s-2) var(--gutter); border: 0; border-radius: 0; box-shadow: none; }
+[dir="rtl"] .mast { padding: var(--s-2) var(--gutter) var(--s-2) calc(var(--gutter) - var(--s-3)); }
+.wm { margin-inline-end: auto; display: inline-flex; min-height: var(--target); align-items: center; font: 400 var(--fs-4)/1 var(--f-text); text-decoration: none; border-radius: var(--r-record); }
+.wm b { font-weight: 600; } .wm .q { color: var(--ink-2); }
+.dests-d, .mast-bar { display: none; }
+@media (max-width: 1023px) { .mast { background: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; --sh: none; } }
+@media (min-width: 1024px) {
+  .mast { position: sticky; top: 0; z-index: 6; min-height: 5.5rem; padding: 0 var(--page-x); gap: var(--s-5); border-bottom: var(--hairline) solid var(--glass-rim); --sh: inset 0 -1px 0 var(--glass-rim); box-shadow: var(--sh); }
+  html:not([data-glass="full"]) .mast { background: var(--ground); }
+  .wm { margin-inline-end: 0; }
+  .dests-d { display: block; margin-inline-end: auto; }
+  .mast-bar { display: block; min-width: 0; max-width: var(--bar-max-d); }
+  html[data-glass="full"] .mast .bar { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(180deg, var(--glass-sheen), transparent 50%); box-shadow: inset 0 1px 0 var(--glass-top); --sh: inset 0 1px 0 var(--glass-top); }
+  .mast .menu-btn .ml { display: inline; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) { :root { --page-x: 40px; } .mast { gap: var(--s-4); } .mast .bar { --lk-w: 5.75rem; } .dests-d .dest { padding: 0 var(--s-3); } }
+.dlist { display: flex; gap: 0; padding: 0; margin: 0; list-style: none; }
+.dest { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-1); min-height: var(--target); min-width: var(--target); padding: 0 var(--s-4);
+  border-radius: var(--r-seat); text-decoration: none; color: var(--ink-2); font: 400 var(--fs-2)/var(--lh-h) var(--f-text); white-space: nowrap; transition: color var(--t-hover) ease; }
+.dest .w { display: grid; } .dest .w::after { content: attr(data-text); grid-area: 1 / 1; font-weight: 600; visibility: hidden; height: 0; } /* reserves the chosen weight's width */
+.dest .w > span { grid-area: 1 / 1; }
+.dest[aria-current] { color: var(--ink); font-weight: 600; }
+.glass .dest { color: var(--on-glass-2); } .glass .dest[aria-current] { color: var(--on-glass); }
+.dest:is(:active, .is-pressed) { background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); }
+@media (hover: hover) and (pointer: fine) { .dest:not([aria-current]):hover { color: var(--ink); background: color-mix(in oklab, var(--ink) 6%, transparent); } .glass .dest:not([aria-current]):hover { color: var(--on-glass); } }
+
+/* ---- The page ---- */
+.grid { display: grid; gap: var(--s-7); padding: var(--s-2) var(--gutter) var(--s-6); }
+@media (min-width: 1024px) { .grid { grid-template-columns: minmax(0, 680px) minmax(0, 400px); justify-content: center; gap: var(--s-9); padding: var(--s-7) var(--page-x) var(--s-9); } }
+.day { margin: 0; font: 400 var(--fs-7)/1.15 var(--f-record); letter-spacing: -0.01em; }
+:lang(hi) .day, :lang(ur) .day { letter-spacing: 0; line-height: var(--lh-h); }
+.scope { display: flex; align-items: center; gap: var(--s-2); min-height: 28px; margin: var(--s-2) 0 var(--s-4); font-size: var(--fs-2); color: var(--ink-2); }
+.scope .pane { width: 14px; height: 14px; }
+.scope .lr { color: var(--lh); font-weight: 600; }
+.scope .ld { position: relative; isolation: isolate; overflow: hidden; padding: 0 var(--s-2); border-radius: var(--r-record); }
+
+/* the photograph: a stand-in (the comp loads nothing but its fonts) with a dark and a near-white region, so glass is
+   tried over both extremes; neutral greys only, because a hue is a lens */
+.photo { position: relative; z-index: 1; margin: 0 0 var(--s-4); aspect-ratio: 16 / 10; border-radius: var(--r-record); overflow: hidden; }
+.photo::before { content: ""; position: absolute; inset: 0; filter: var(--img); /* the filter on a layer of its own, so it never dims the controls on it */
+  background: radial-gradient(55% 75% at 78% 88%, #F4F3F0 0, #D9D6D0 30%, transparent 62%), radial-gradient(60% 90% at 12% 96%, #050505 0, #161514 45%, transparent 75%),
+    radial-gradient(45% 55% at 30% 20%, #BDB9B2 0, transparent 70%), linear-gradient(165deg, #6E6B66 0, #3A3835 55%, #1B1A18 100%); }
+.photo .note { position: absolute; inset-inline-start: var(--s-3); top: var(--s-3); max-width: 24ch; margin: 0; padding: var(--s-1) var(--s-2); border-radius: var(--r-record);
+  background: rgb(11 10 9 / 0.8); color: #EEEBE5; font: 400 var(--fs-1)/1.45 var(--f-text); }
+.cluster { position: absolute; inset-inline-end: var(--s-3); bottom: var(--s-3); display: flex; gap: var(--s-1); padding: var(--bar-pad); border-radius: var(--r-bar); }
+.inline-st { display: flex; align-items: center; gap: var(--s-2); min-height: 24px; margin: 0 0 var(--s-2); font-size: var(--fs-2); color: var(--ink); }
+
+/* chips: solid on flat ground; the chosen chip is the drop */
+.chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-5) 0 var(--s-2); padding: 0; }
+.chip { position: relative; min-height: var(--target); padding: 0 var(--s-4); border-radius: var(--r-control); color: var(--ink-2); font: 400 var(--fs-2)/var(--lh-h) var(--f-text);
+  --sh: inset 0 0 0 var(--hairline) var(--ink-3); box-shadow: var(--sh); transition: color var(--t-hover) ease, background-color var(--t-hover) ease, transform var(--t-press) var(--ease-out); }
+.chip .w { display: grid; } .chip .w::after { content: attr(data-text); grid-area: 1 / 1; font-weight: 600; visibility: hidden; height: 0; } .chip .w > span { grid-area: 1 / 1; }
+.chip[aria-pressed="true"] { color: var(--ink); font-weight: 600; --sh: inset 0 0 0 0 transparent; }
+.chip:is(:active, .is-pressed) { transform: scale(var(--press-scale)); background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); transition-duration: var(--t-press-in); }
+.chip.more { color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .chip:not([aria-pressed="true"]):hover { color: var(--ink); background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); --sh: inset 0 0 0 var(--hairline) var(--ink-2); } }
+
+/* rows: no fill behind a row; the headline underlines on a fine pointer; a press is 6% ink at once */
+.rows { list-style: none; margin: 0; padding: 0; }
+.row { position: relative; padding: var(--s-4) var(--s-2); margin-inline: calc(-1 * var(--s-2)); border-top: var(--hairline) solid var(--hair); border-radius: var(--r-record); }
+.row.lead { border-top: 0; padding-top: var(--s-2); }
+.row.is-pressed { background: color-mix(in oklab, var(--ink) var(--flood-row), transparent); }
+.rh { margin: 0; font: 400 var(--fs-4)/var(--lh-row) var(--f-record); }
+.lead .rh { font-size: var(--fs-6); line-height: 1.2; }
+:lang(hi) .lead .rh { line-height: 1.42; } :lang(ur) .lead .rh { line-height: 2.2; }
+[lang]:lang(en) .rh { line-height: 1.35; } .lead [lang]:lang(en).rh, .lead .rh[lang="en"] { line-height: 1.2; }
+.row-link { text-decoration: underline var(--hairline) transparent; text-underline-offset: 0.18em; transition: text-decoration-color var(--t-hover) ease; }
+.row-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+@media (hover: hover) and (pointer: fine) { .row-link:hover { text-decoration-color: currentColor; } }
+.src { margin: var(--s-1) 0 0; font-size: var(--fs-1); color: var(--ink-2); }
+.rf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); margin-top: var(--s-2); }
+.facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); margin: 0; font-size: var(--fs-1); line-height: 1.45; color: var(--ink-2); }
+.facts .k { font-variant-numeric: tabular-nums; }
+.count { position: relative; z-index: 1; min-height: var(--target); margin-inline: calc(-1 * var(--s-2)); padding: 0 var(--s-2); border-radius: var(--r-control); text-align: start;
+  text-decoration: underline var(--hairline) var(--ink-3); text-underline-offset: 0.2em; color: var(--ink-2); transition: color var(--t-hover) ease; }
+.count:is(:active, .is-pressed) { background: color-mix(in oklab, var(--ink) var(--flood-reader), transparent); color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .count:hover { color: var(--ink); text-decoration-color: currentColor; } }
+.read { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--ink); }
+.read svg.i { width: 16px; height: 16px; }
+.rf .follow, .cluster .btn, .count { position: relative; z-index: 1; }
+.alert { margin: var(--s-2) 0 0; font-size: var(--fs-2); color: var(--ink); }
+.alert:empty, .inline-st:empty { display: none; }
+.empty { padding: var(--s-6) 0; margin: 0; color: var(--ink-2); border-top: var(--hairline) solid var(--hair); }
+.edition-share { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); padding-top: var(--s-5); border-top: var(--hairline) solid var(--hair); }
+
+/* ---- Settings on flat ground: all solid ---- */
+.side h2 { margin: 0 0 var(--s-4); font: 600 var(--fs-4)/var(--lh-h) var(--f-text); }
+.side h3 { margin: 0 0 var(--s-3); font: 600 var(--fs-3)/var(--lh-h) var(--f-text); }
+.side section + section { margin-top: var(--s-7); }
+.flabel { display: block; margin-bottom: var(--s-2); font-size: var(--fs-2); font-weight: 500; }
+.field { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; min-height: 48px; border-radius: var(--r-field); background: var(--raised);
+  --sh: inset 0 0 0 var(--hairline) var(--ink-3); box-shadow: var(--sh); transition: box-shadow var(--t-hover) ease; }
+.field input, .field select { flex: 1; min-width: 0; min-height: 48px; padding: 0 var(--s-5); border: 0; background: none; font-size: var(--fs-3); color: var(--ink); outline: none; }
+.field select { appearance: none; -webkit-appearance: none; padding-inline-end: 48px; cursor: pointer; }
+.field .chev { position: absolute; inset-inline-end: var(--s-4); pointer-events: none; color: var(--ink-2); }
+.field:has(:focus-visible) { --sh: inset 0 0 0 var(--ring) var(--ink); }
+.field:has([aria-invalid="true"]) { --sh: inset 0 0 0 var(--ring) var(--ink); }
+.field[aria-busy="true"] input { color: var(--ink-2); }
+@media (hover: hover) and (pointer: fine) { .field:hover:not(:has(:focus-visible)) { --sh: inset 0 0 0 var(--hairline) var(--ink-2); } }
+.fhelp { margin: var(--s-2) 0 0; font-size: var(--fs-2); color: var(--ink-2); min-height: 1.45em; }
+.fhelp:empty { min-height: 0; margin: 0; }
+.factions { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-3); }
+.factions .main svg.i { width: 18px; height: 18px; }
+.swrow { display: flex; width: 100%; align-items: center; gap: var(--s-4); min-height: 56px; padding: var(--s-2) var(--s-2); margin-inline: calc(-1 * var(--s-2)); width: calc(100% + 2 * var(--s-2));
+  border-radius: var(--r-record); text-align: start; border-top: var(--hairline) solid var(--hair); }
+.swrow .sl { flex: 1; }
+.swrow:is(:active, .is-pressed) { background: color-mix(in oklab, var(--ink) var(--flood-row), transparent); }
+@media (hover: hover) and (pointer: fine) { .swrow:hover { background: color-mix(in oklab, var(--ink) 4%, transparent); } .swrow:hover .track { --tsh: inset 0 0 0 var(--outline) var(--ink-2); } }
+.sw-word { min-width: 4.5em; text-align: end; font-size: var(--fs-2); font-weight: 600; }
+.track { position: relative; flex: none; width: 52px; height: 32px; border-radius: 16px; background: var(--raised); box-shadow: var(--tsh, inset 0 0 0 var(--outline) var(--ink-3));
+  transition: background-color var(--t-hue) ease-out; }
+.knob { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--ground);
+  box-shadow: inset 3px 4px 6px -4px var(--seat-shade), 0 0 0 0.6px var(--seat-contact), 0 1px 3px rgb(0 0 0 / 0.3);
+  transition: translate var(--t-seat) var(--ease-seat), scale var(--t-squash) var(--ease-out); }
+.knob::after { content: ""; position: absolute; inset: 0; border-radius: 50%; padding: 1.5px; background: conic-gradient(color-mix(in oklab, var(--ink) 58%, transparent), var(--ink) 118deg, color-mix(in oklab, var(--ink) 58%, transparent));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.knob::before { content: ""; position: absolute; left: 6px; top: 5px; width: 5px; height: 2px; border-radius: 50%; transform: rotate(-30deg); opacity: 0.8; background: radial-gradient(closest-side, var(--seat-spec), transparent); }
+.swrow[aria-checked="true"] .track { background: var(--ink); --tsh: inset 0 0 0 0 transparent; }
+.swrow[aria-checked="true"] .knob { translate: 20px 0; }
+[dir="rtl"] .knob { left: auto; right: 3px; } [dir="rtl"] .swrow[aria-checked="true"] .knob { translate: -20px 0; }
+.swrow:is(:active, .is-pressed) .knob { scale: 1.12 0.9; }
+
+/* ---- The lens bar (DESIGN.md Material; tokens.css SEAM). One radio group, one Tab stop ---- */
+.bar { position: relative; display: block; min-width: 0; max-width: 100%; padding: var(--bar-pad); border-radius: var(--r-bar); }
+.track-l { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(var(--lk-w), auto); border-radius: var(--r-seat); }
+.lk { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: var(--lk-gap); height: var(--lk-h); min-width: var(--target);
+  padding: 0 var(--s-3) 0 11px; border-radius: var(--r-seat); color: var(--on-glass-2); white-space: nowrap; font: 400 var(--fs-2)/1 var(--f-text); transition: color var(--t-fade) ease; }
+.lk:focus-visible { outline-offset: -6px; box-shadow: inset 0 0 0 9px transparent, 0 0 0 0 transparent; }
+.lk:focus-visible::before { content: ""; position: absolute; inset: 3px; border-radius: 18px; box-shadow: inset 0 0 0 var(--ring-halo) var(--ground); pointer-events: none; }
+.pane { width: var(--pane); height: var(--pane); overflow: visible; }
+.pane .pb { fill: var(--lh); fill-opacity: var(--pane-a); stroke: var(--lr); stroke-width: 1; stroke-opacity: 0.85; transition: fill-opacity var(--t-fade) ease; }
+.pane .ph { fill: url(#pane-hi); opacity: var(--hi-a); }
+.lk .pane { transition: transform var(--t-squash) var(--ease-out); }
+.lk:is(:active, .is-pressed):not([aria-checked="true"]) .pane { transform: scale(0.9); }
+@media (hover: hover) and (pointer: fine) { .lk:not([aria-checked="true"]):hover { color: var(--on-glass); } .lk:hover .pane .pb { fill-opacity: calc(var(--pane-a) + 0.1); stroke-opacity: 1; } }
+@property --seat-h { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --seat-r { syntax: "<color>"; inherits: true; initial-value: transparent; }
+.seat { position: absolute; left: 0; top: 0; width: var(--lk-w); height: var(--lk-h); border-radius: var(--r-seat); pointer-events: none; z-index: 0; transform-origin: 50% 60%; --seat-h: var(--lh); --seat-r: var(--lr);
+  background: radial-gradient(46% 70% at 80% 92%, color-mix(in oklab, var(--seat-r) 16%, transparent), transparent 72%), var(--seat-base);
+  box-shadow: inset 5px 6px 9px -5px var(--seat-shade), inset -3px -4px 5px -3px color-mix(in oklab, var(--seat-r) 75%, transparent),
+    0 0 0 0.6px var(--seat-contact), 0 4px 6px -4px color-mix(in oklab, var(--seat-h) 45%, transparent), 0 0 2px color-mix(in oklab, var(--seat-h) 22%, transparent); }
+.seat::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.25px;
+  background: conic-gradient(from 0deg at 50% 50%, color-mix(in oklab, var(--seat-h) 18%, transparent) 0deg, color-mix(in oklab, var(--seat-h) 50%, transparent) 70deg,
+    var(--seat-r) 118deg, color-mix(in oklab, var(--seat-h) 70%, transparent) 160deg, color-mix(in oklab, var(--seat-h) 26%, transparent) 230deg,
+    color-mix(in oklab, var(--seat-h) 10%, transparent) 300deg, color-mix(in oklab, var(--seat-h) 18%, transparent) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.seat::before { content: ""; position: absolute; left: 15px; top: 7px; width: 6px; height: 2px; border-radius: 50%; transform: rotate(-16deg); opacity: 0.7;
+  background: radial-gradient(closest-side, var(--seat-spec), rgb(255 255 255 / 0.4) 45%, transparent); }
+.track-l.placed .seat { transition: translate var(--t-seat) var(--ease-seat), width var(--t-seat) var(--ease-seat), scale var(--t-magnify) var(--ease-magnify),
+  --seat-h var(--t-hue) ease-out calc(var(--t-seat) * 0.3), --seat-r var(--t-hue) ease-out calc(var(--t-seat) * 0.3), opacity var(--t-fade) ease; }
+/* busy: the drop has landed but is still forming (half lit, the name not yet lit) until the reading loads */
+.bar[aria-busy="true"] .seat { opacity: 0.5; } .seat { transition: opacity var(--t-fade) ease; }
+.bar[aria-busy="true"] .lk[aria-checked="true"] { color: var(--on-glass-2); }
+.track-l:has(.lk[aria-checked="true"]:is(:active, .is-pressed)) .seat { scale: 1.04 0.9; transition: translate var(--t-seat) var(--ease-seat), scale var(--t-squash) var(--ease-out); }
+.lk[aria-checked="true"] { color: var(--lo); font-weight: 600; transition: color var(--t-hue) ease-out calc(var(--t-seat) * 0.35); }
+.lk[aria-checked="true"] .pane { transform: scale(1.12); transition: transform var(--t-magnify) var(--ease-magnify) calc(var(--t-seat) * 0.35); }
+.lk[aria-checked="true"] .pane .pb { fill-opacity: calc(var(--pane-a) + 0.12); stroke-opacity: 1; }
+@media (prefers-contrast: more) { .lk { color: var(--ink); } .lk[aria-checked="true"] { box-shadow: inset 0 0 0 var(--outline) var(--ink); } }
+
+/* ---- The dock: lens bar over the five, two glass capsules floating at the foot (under 1024) ---- */
+.dock { position: sticky; bottom: max(var(--s-4), env(safe-area-inset-bottom)); z-index: 5; display: grid; justify-items: center; gap: var(--s-2); padding: 0 var(--s-3); pointer-events: none; }
+.dock > * { pointer-events: auto; max-width: 100%; }
+.navcap { width: min(100%, 420px); padding: var(--bar-pad); border-radius: var(--r-bar); }
+.navcap .dlist { justify-content: space-between; }
+.navcap .dlist > li { flex: 1; min-width: 0; display: flex; }
+.navcap .dest { flex: 1; flex-direction: column; gap: 2px; min-height: 52px; padding: var(--s-1) 2px; font-size: var(--fs-1); }
+.navcap .dest svg.i { width: 20px; height: 20px; }
+@media (max-width: 374px) { .bar { --lk-w: 5rem; } .lk { gap: 6px; padding: 0 var(--s-2); } }
+@media (min-width: 1024px) { .dock { display: none; } }
+@media (max-height: 479px) { .dock { position: static; } }
+
+/* ---- Sheets (Menu, Who reported it, the chip rest, Follow's panel): glass over the dimmed feed. From the foot under
+   1024, fading in the centre from 1024; Follow's panel anchors under its control from 600, no scrim ---- */
+dialog { color: var(--ink); }
+.sheet { position: fixed; inset: auto 0 0 0; margin: 0 auto; padding: 0; width: min(100%, var(--sheet-w)); max-width: 100%; max-height: 86dvh; border: 0; background: none; overflow: visible; }
+.sheet::backdrop { background: rgb(0 0 0 / 0); transition: background-color var(--t-sheet-out) ease; }
+.sheet.open::backdrop { background: var(--scrim); transition-duration: var(--t-sheet); }
+.surface { display: flex; flex-direction: column; max-height: 86dvh; border-radius: var(--r-sheet) var(--r-sheet) 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom);
+  transform: translateY(var(--sheet-shift)); transition: transform var(--t-sheet-out) var(--ease-out); }
+.sheet.open .surface { transform: none; transition: transform var(--t-sheet) var(--ease-drawer); }
+.sh-head { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-3) var(--s-2) var(--s-2) var(--s-5); }
+[dir="rtl"] .sh-head { padding: var(--s-3) var(--s-5) var(--s-2) var(--s-2); }
+.sh-head h2 { flex: 1; margin: 0; font: 600 var(--fs-4)/var(--lh-h) var(--f-text); }
+.sh-body { overflow: auto; padding: 0 var(--s-5) var(--s-5); overscroll-behavior: contain; }
+.sh-body > p { margin: 0 0 var(--s-3); color: var(--ink-2); font-size: var(--fs-2); }
+.surface :is(.qc) { color: var(--ink); }
+@media (min-width: 1024px) {
+  .sheet { inset: 0; margin: auto; height: fit-content; }
+  .surface { border-radius: var(--r-sheet); border-bottom: var(--hairline) solid var(--glass-rim); transform: none; opacity: 0; transition: opacity var(--t-sheet-out) var(--ease-out); max-height: 80dvh; }
+  .sheet.open .surface { opacity: 1; transition: opacity var(--t-fade) var(--ease-out); }
+}
+.sheet.anchored { position: absolute; z-index: 8; inset: auto; margin: 0; width: min(360px, calc(100vw - 24px)); }
+.sheet.anchored .surface { border-radius: var(--r-sheet); border-bottom: var(--hairline) solid var(--glass-rim); opacity: 0; transform: scale(var(--panel-scale)) translateY(-4px); transform-origin: var(--origin, top left);
+  transition: opacity var(--t-panel-out) var(--ease-out), transform var(--t-panel-out) var(--ease-out); }
+.sheet.anchored.open .surface { opacity: 1; transform: none; transition: opacity var(--t-panel) var(--ease-out), transform var(--t-panel) var(--ease-out); }
+.sheet.anchored .sh-close { display: none; }
+.sheet.anchored .sh-head { padding-top: var(--s-4); }
+.mrow, .crow, .rep { position: relative; display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 52px; padding: var(--s-2) var(--s-3); border-radius: var(--r-seat);
+  text-decoration: none; text-align: start; color: var(--ink); transition: background-color var(--t-hover) ease; }
+.mrow + .mrow, .crow + .crow { margin-top: 2px; }
+.mrow[aria-current], .crow[aria-pressed="true"] { font-weight: 600; }
+.mrow > .drop, .crow > .drop { inset: 0; width: auto; height: auto; }
+.mrow:not([aria-current]) > .drop, .crow:not([aria-pressed="true"]) > .drop { display: none; }
+.mrow .ck, .crow .ck { margin-inline-start: auto; }
+:is(.mrow, .crow, .rep):is(:active, .is-pressed) { background: color-mix(in oklab, var(--ink) var(--flood-row), transparent); }
+@media (hover: hover) and (pointer: fine) { :is(.mrow, .crow, .rep):hover { background: color-mix(in oklab, var(--ink) 6%, transparent); } }
+.reps { list-style: none; margin: 0; padding: 0; }
+.reps li + li { border-top: var(--hairline) solid var(--hair); }
+.rep { display: block; border-radius: var(--r-record); padding: var(--s-3) var(--s-2); }
+.rep .o { display: flex; gap: var(--s-2); font-weight: 600; font-size: var(--fs-2); }
+.rep .o .ln { font-weight: 400; color: var(--ink-2); }
+.rep .t { display: block; margin-top: 2px; font: 400 var(--fs-3)/1.45 var(--f-record); }
+.rep .t:lang(ur) { line-height: 2.2; } .rep .t:is(:lang(hi), :lang(mr), :lang(ml), :lang(te), :lang(ta), :lang(kn), :lang(or)) { line-height: 1.6; }
+.panel-sw { border-top: 0; }
+.panel-actions { display: flex; gap: var(--s-2); margin-top: var(--s-3); }
+
+/* ---- Toast: glass, above the dock (or bottom centre), rises 12 px, leaves faster; no control, never focus ---- */
+.toast { position: fixed; left: 50%; bottom: var(--toast-b, 24px); z-index: 9; display: flex; align-items: center; gap: var(--s-2); width: max-content; max-width: min(var(--toast-w), calc(100vw - 24px));
+  padding: var(--s-3) var(--s-5) var(--s-3) var(--s-4); border-radius: var(--r-toast); color: var(--on-glass); font: 500 var(--fs-2)/var(--lh-h) var(--f-text); pointer-events: none;
+  opacity: 0; transform: translate(-50%, var(--toast-shift)); visibility: hidden;
+  transition: opacity var(--t-toast-out) var(--ease-out), transform var(--t-toast-out) var(--ease-out), visibility 0s linear var(--t-toast-out); }
+.toast.in { opacity: 1; transform: translate(-50%, 0); visibility: visible; transition: opacity var(--t-toast-in) var(--ease-out), transform var(--t-toast-in) var(--ease-out), visibility 0s; }
+.toast:empty { padding: 0; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main" data-t="skip">Skip to the content</a>
+<header class="comp" data-open-string>
+  <h1>B — The lens bar's material, carried to the controls</h1>
+  <p>Glass wherever a control floats over content, solid wherever it sits on flat ground, and every chosen or current state is the bar's drop travelling to what was chosen.</p>
+  <div class="knobs" id="knobs">
+    <div class="kn" role="group" aria-labelledby="k-theme"><span id="k-theme">Theme</span><button class="cseg" data-k="theme" data-v="dark">Dark</button><button class="cseg" data-k="theme" data-v="light">Light</button></div>
+    <div class="kn" role="group" aria-labelledby="k-lang"><span id="k-lang">Language</span><button class="cseg" data-k="lang" data-v="en">English</button><button class="cseg" data-k="lang" data-v="hi"><span lang="hi">हिन्दी</span> draft</button><button class="cseg" data-k="lang" data-v="ur"><span lang="ur" dir="rtl">اردو</span> draft</button></div>
+    <div class="kn" role="group" aria-labelledby="k-motion"><span id="k-motion">Motion</span><button class="cseg" data-k="motion" data-v="full">Full</button><button class="cseg" data-k="motion" data-v="reduce">Reduced</button></div>
+    <div class="kn" role="group" aria-labelledby="k-glass"><span id="k-glass">Glass</span><button class="cseg" data-k="glass" data-v="full">Full</button><button class="cseg" data-k="glass" data-v="lean">Lean</button><button class="cseg" data-k="glass" data-v="solid">Solid</button></div>
+    <button class="cseg" id="failNext" aria-pressed="false">Make the next action fail</button>
+    <span class="readout" id="readout" aria-live="off"></span>
+  </div>
+  <p id="draftNote" hidden>Interface text in Hindi, Kannada and Urdu is a draft for testing type, not a reviewed translation.</p>
+</header>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="pane-hi" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.55"/><stop offset="0.45" stop-color="#fff" stop-opacity="0"/></linearGradient></defs></svg>
+
+<div class="app" id="app" lang="en" dir="ltr">
+  <header class="mast glass" id="mast">
+    <a class="wm" href="#main" aria-label="readPrism.news" dir="ltr"><span class="q">read</span><b>Prism</b><span class="q">.news</span></a>
+    <nav class="dests-d" data-t-aria="navLabel"><ul class="dlist dgroup" id="navD"><span class="drop" aria-hidden="true"></span></ul></nav>
+    <div class="mast-bar" id="mastBar"></div>
+    <button class="qc menu-btn" id="menuBtn" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="ml" data-t="menu"></span></button>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="grid">
+      <section class="col" aria-labelledby="today-h">
+        <h1 class="day" id="today-h"></h1>
+        <p class="scope" id="scope" aria-live="polite"></p>
+        <div class="chips dgroup" id="chips" role="group" data-t-aria="subjects"><span class="drop" aria-hidden="true"></span></div>
+        <p class="sr" id="chipStatus" role="status"></p>
+        <ol class="rows" id="rows"></ol>
+        <p class="empty" id="empty" hidden data-open-string></p>
+        <div class="edition-share">
+          <button class="btn outlined" id="shareEd"><span class="lbl"><span class="on" data-t="shareEdition"></span></span></button>
+          <p class="inline-st" id="shareEdSt" role="status"></p>
+        </div>
+      </section>
+
+      <aside class="side" aria-labelledby="side-h">
+        <h2 id="side-h" data-t="notifications"></h2>
+        <section aria-labelledby="em-h">
+          <h3 id="em-h" data-t="tEmail"></h3>
+          <form id="emailForm" novalidate>
+            <label class="flabel" for="email" data-t="email"></label>
+            <div class="field" id="emailField">
+              <input id="email" name="email" type="email" inputmode="email" autocomplete="email" aria-describedby="emailMsg emailSt" dir="ltr">
+              <button type="button" class="linkish" id="clearBtn" hidden data-t="clear"></button>
+            </div>
+            <p class="fhelp" id="emailMsg" role="alert"></p>
+            <div class="factions"><button class="btn main" id="sendBtn" type="submit"><span class="fill" aria-hidden="true"></span><span class="lbl"><span class="on" data-l="rest" data-t="sendEmail"></span><span data-l="busy" data-t="sending"></span><span data-l="done"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span data-t="done"></span></span></span></button></div>
+            <p class="fhelp" id="emailSt" role="status"></p>
+          </form>
+        </section>
+        <section aria-labelledby="side-h">
+          <div id="switches"></div>
+        </section>
+        <section aria-labelledby="th-h">
+          <label class="flabel" id="th-h" for="themeSel" data-t="theme"></label>
+          <div class="field" id="themeField"><span class="fill" aria-hidden="true"></span>
+            <select id="themeSel" aria-describedby="themeSt"><option value="system" data-t="system"></option><option value="light" data-t="light"></option><option value="dark" data-t="dark"></option></select>
+            <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </div>
+          <p class="fhelp" id="themeSt" role="status" aria-live="polite"></p>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <div class="dock" id="dock">
+    <div class="bar" id="lensbar" role="radiogroup" aria-label="Lens">
+      <div class="track-l" id="lensTrack"><span class="seat" aria-hidden="true"></span></div>
+    </div>
+    <nav class="navcap glass" data-t-aria="navLabel"><ul class="dlist dgroup" id="navP"><span class="drop" aria-hidden="true"></span></ul></nav>
+  </div>
+
+  <div class="toast glass" id="toast" role="status" aria-live="polite"></div>
+
+  <dialog class="sheet" id="sheetMenu" aria-labelledby="menu-h"><div class="surface glass">
+    <div class="sh-head"><h2 id="menu-h" data-t="menu"></h2><button class="qc sh-close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span data-t="close"></span></button></div>
+    <div class="sh-body"><nav data-t-aria="navLabel"><div id="menuRows"></div></nav></div></div></dialog>
+  <dialog class="sheet" id="sheetWho" aria-labelledby="who-h"><div class="surface glass">
+    <div class="sh-head"><h2 id="who-h" data-t="whoReported"></h2><button class="qc sh-close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span data-t="close"></span></button></div>
+    <div class="sh-body"><p id="whoN"></p><ul class="reps" id="reps"></ul></div></div></dialog>
+  <dialog class="sheet" id="sheetMore" aria-labelledby="more-h"><div class="surface glass">
+    <div class="sh-head"><h2 id="more-h" data-t="subjects"></h2><button class="qc sh-close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span data-t="close"></span></button></div>
+    <div class="sh-body"><div id="moreRows" role="group" aria-labelledby="more-h"></div></div></div></dialog>
+  <dialog class="sheet" id="followPanel" aria-labelledby="fp-h"><div class="surface glass">
+    <div class="sh-head"><h2 id="fp-h"></h2><button class="qc sh-close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span data-t="close"></span></button></div>
+    <div class="sh-body"><div id="fpSwitch"></div>
+      <div class="panel-actions"><button class="btn outlined" id="unfollowBtn"><span class="fill" aria-hidden="true"></span><span class="lbl"><span class="on" data-t="unfollow"></span></span></button></div>
+      <p class="alert" id="fpAlert" role="alert"></p></div></div></dialog>
+</div>
+
+<script>
+'use strict';
+// Real records, verbatim, from docs/design/v3/directions/shared/data.js (pulled 2026-12-04) and lib.js strings (hi, ur drafts).
+// Rows without a person named in them, by the public-repo rule.
+const STR={"navToday":["Today","आज","آج"],"navStories":["Stories","ख़बरें","خبریں"],"navSearch":["Search","खोजें","تلاش"],"navFollowing":["Following","नज़र में","زیرِ نظر"],"navYou":["You","आप","آپ"],"navLabel":["Primary","मुख्य","مرکزی"],"menu":["Menu","सूची","فہرست"],"close":["Close","बंद करें","بند کریں"],"share":["Share","साझा करें","دوسروں کو بھیجیں"],"linkCopied":["Link copied","लिंक कॉपी हो गया","لنک کاپی ہو گیا"],"follow":["Follow","नज़र रखें","نظر رکھیں"],"followingState":["Following","नज़र रखी जा रही है","نظر رکھی جا رہی ہے"],"followBusy":["Following…","नज़र रखी जा रही है…","نظر رکھی جا رہی ہے…"],"unfollowBusy":["Unfollowing…","नज़र हटाई जा रही है…","نظر ہٹائی جا رہی ہے…"],"whoReported":["Who reported it","किसने रिपोर्ट किया","کس نے رپورٹ کیا"],"outletsOfN":["{k} of the {N} outlets {brand} reads","{brand} जिन {N} समाचार संस्थानों को पढ़ता है, उनमें से {k}","{brand} جن {N} اداروں کو پڑھتا ہے، ان میں سے {k}"],"countSentence":["Reported by {k} {k:outlet|outlets} in {l} {l:language|languages}","{k} {k:समाचार संस्थान|समाचार संस्थानों} ने {l} {l:भाषा|भाषाओं} में रिपोर्ट किया","{k} {k:ادارے|اداروں} نے {l} {l:زبان|زبانوں} میں رپورٹ کیا"],"read":["Read","पढ़ा गया","پڑھا گیا"],"latest":["Latest","ताज़ा","تازہ ترین"],"all":["All","सभी","سب"],"more":["{n} more","{n} और","{n} مزید"],"tryAgain":["Try again","फिर कोशिश करें","دوبارہ کوشش کریں"],"clear":["Clear","मिटाएँ","صاف کریں"],"editionHead":["Today · {date}","आज · {date}","آج · {date}"],"headOutlet":["{outlet}'s headline","{outlet} की हेडलाइन","{outlet} کی سرخی"],"loading":["Loading","लोड हो रहा है","لوڈ ہو رہا ہے"],"subject_politics":["Politics","राजनीति","سیاست"],"subject_business":["Business & Markets","कारोबार और बाज़ार","کاروبار اور بازار"],"subject_sports":["Sports","खेल","کھیل"],"subject_tech":["Tech & Cyber","टेक और साइबर","ٹیک اور سائبر"],"subject_health":["Health & Science","स्वास्थ्य और विज्ञान","صحت اور سائنس"],"subject_entertainment":["Entertainment","मनोरंजन","تفریح"],"subject_education":["Education","शिक्षा","تعلیم"],"subject_civic":["Civic & Safety","नागरिक और सुरक्षा","شہری امور اور تحفظ"],"shareEdition":["Share today's edition","आज का संस्करण साझा करें","آج کا شمارہ دوسروں کو بھیجیں"],"skip":["Skip to the content","सामग्री पर जाएँ","مواد پر جائیں"]};
+const ROWS=[{"id":"rbi","sector":"business","k":19,"l":9,"at":"2026-12-04T06:38:52+00:00","en":"RBI increases repo rate causing higher EMI for home and car loans","hi":["Aaj Tak","RBI ने रेपो रेट बढ़ाया... अब बढ़ जाएगी आपके होम-कार लोन की EMI!"],"ur":["Qaumi Awaz","قرضداروں کو آر بی آئی نے دیا زوردار جھٹکا، ریپو ریٹ 50 بیسس پوائنٹس بڑھانے کا اعلان"]},{"id":"ipl","sector":"sports","k":15,"l":8,"at":"2026-12-04T07:31:06+00:00","en":"IPL 2027 auction features 282 players in Goa","hi":["Navbharat Times","IPL 2027 Auction: 282 खिलाड़ियों की फाइनल लिस्ट जारी, 16 दिसंबर को गोवा में लगेगी बोली, 66 स्लॉट खाली"]},{"id":"delim","sector":"politics","k":13,"l":8,"at":"2026-12-04T08:33:15+00:00","en":"Delimitation Bill passes in Lok Sabha"},{"id":"iran","sector":"politics","k":9,"l":5,"at":"2026-12-04T08:46:03+00:00","en":"The Iran war"},{"id":"elnino","sector":"health","k":8,"l":5,"at":"2026-12-04T04:39:00+00:00","en":"Powerful El Niño to continue in 2027 causing food insecurity"}];
+const REPORTS=[["NDTV","en","MPC Raises Repo Rate By 50 Bps To 6% In Stronger Push To Curb Inflation"],["Maharashtra Times","mr","कर्जदार असाल तर रहा खबरदार; RBI कडून सलग दुसरी व्याज दरवाढ, रेपो रेट अर्धा टक्क्यानं वाढवला, तुमच्या कर्जाचा हप्ता किती वाढणार?"],["The Economic Times","en","RBI MPC: 50 bps repo hike to 6%; key takeaways"],["Navbharat Times","hi","रेपो रेट में 50 BPS की भारी बढ़ोतरी, महंगाई डायन को रोकने के लिए RBI ने चलाया ब्रह्मास्त्र, बढ़ जाएगी लोन की किस्त"],["Aaj Tak","hi","RBI ने रेपो रेट बढ़ाया... अब बढ़ जाएगी आपके होम-कार लोन की EMI!"],["Sakshi","te","మరోసారి ఆర్‌బీఐ వడ్డీ రేట్ల పెంపు"],["Mathrubhumi","ml","നിരക്കിൽ വൻ വർധന: ഉയർത്തിയത് അര ശതമാനം, വായ്പാ പലിശ കൂടും, റിപ്പോ 6 ശതമാനമായി"],["Deccan Herald","en","RBI MPC Meeting: Repo rate hiked by 50 bps to 6%"],["Sambad","or","Reserve Bank: ମୁଦ୍ରାସ୍ଫୀତି ରୋକିବା ପାଇଁ ଆରବିଆଇ ବ୍ୟବହାର କଲା ବ୍ରହ୍ମାସ୍ତ୍ର!; ଋଣ କିସ୍ତି ହେବ ବୃଦ୍ଧି"],["Dharitri","or","୫୨ ମାସ ପରେ RBIର ବଡ଼ ଘୋଷଣା: ସାଧାରଣ ଲୋକଙ୍କ ପକେଟ୍‌କୁ ମହଙ୍ଗା ମାଡ଼! ବଢ଼ିବ EMI ବୋଝ"],["Scroll.in","en","RBI raises repo rate by 50 basis points to 6%"],["TV9 Kannada","kn","ರೆಪೋ ದರ 50 ಮೂಲಾಂಕಗಳಷ್ಟು ಭರ್ಜರಿ ಏರಿಸಿದ ಆರ್​ಬಿಐ; ಜಿಡಿಪಿ ದರದ ಬಗ್ಗೆ ಹೆಚ್ಚು ಆಶಾದಾಯಕ"],["Dinamani","ta","ரெப்போ வட்டி விகிதம் 6% ஆக உயர்வு: ரிசர்வ் வங்கி அறிவிப்பு"],["Deccan Chronicle","en","RBI Hikes Repo Rate By 50 Basis Points To 6 Pc To Tame Inflation"],["The Times of India","en","RBI bites the bullet; raises repo rate by 50 bps; hikes growth, inflation forecasts"],["Qaumi Awaz","ur","قرضداروں کو آر بی آئی نے دیا زوردار جھٹکا، ریپو ریٹ 50 بیسس پوائنٹس بڑھانے کا اعلان"],["Madhyamam","ml","റിപ്പോ നിരക്ക് കൂട്ടി ആർ.ബി.ഐ; വായ്പയെടുത്തവർക്ക് പലിശ നിരക്കുകൾ കുത്തനെ ഉയരും"],["Telangana Today","en","RBI hikes repo rate by 50 bps to 6pc amid inflation concerns"],["Prajavani","kn","ರೆಪೊ ದರ ಶೇ 6ರಷ್ಟು ಹೆಚ್ಚಳ; 50 ಮೂಲಾಂಶದಷ್ಟು ಏರಿಕೆ: ಆರ್‌ಬಿಐ"]];
+const LANGNAME={"en":"English","hi":"हिन्दी","kn":"ಕನ್ನಡ","ur":"اردو","ta":"தமிழ்","te":"తెలుగు","ml":"മലയാളം","mr":"मराठी","bn":"বাংলা","gu":"ગુજરાતી","or":"ଓଡ଼ିଆ","pa":"ਪੰਜਾਬੀ","as":"অসমীয়া"};
+const OUTLETS_READ=41;
+const DAY="2026-12-04";
+const OPEN = { /* words from neither source (data-open-string) */
+  subjects: 'Subjects', showing: 'Showing {k} of {n}', nothingUnder: 'Nothing under {subject} today.', copyFail: 'The link could not be copied.',
+  readingFail: 'That reading did not load. Try again.', stand: 'Stand-in for the lead\u2019s photograph: this comp loads nothing but its fonts.' };
+const EN = { /* the specs' English (ui-2d.js S, follow-control.md, toast.md); no draft translation exists, so they stay English, marked lang="en" */
+  unfollow: 'Unfollow', unfollowed: 'Unfollowed.', email: 'Email', sendEmail: 'Send by email', sending: 'Sending\u2026', emailBad: 'Enter a valid email address.',
+  checkConfirm: 'Check {address} and confirm. Nothing else is sent until you do.', done: 'Done', tEmail: 'Get told by email', notifications: 'Notifications',
+  swDaily: 'The daily edition', swStories: 'Stories you follow', on: 'On', off: 'Off', saving: 'Saving\u2026', notSaved: 'That did not save. Try again.',
+  theme: 'Theme', system: 'System', light: 'Light', dark: 'Dark', tStory: 'Get told when this story moves', lensReading: '{lens} reading' };
+const LANGS = { en: 0, hi: 1, ur: 2 }, NET_MS = 700, TOAST_MS = 5000, DONE_MS = 1500;
+const ICON = { today: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/>',
+  stories: '<path d="M4 19V5M4 12h7M4 5h11M11 12l4-3M15 5l5 3"/><circle cx="20" cy="8" r="1.5" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.5" fill="currentColor" stroke="none"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', following: '<path d="M4 16l5-5 4 4 7-8"/><path d="M15 7h5v5"/>',
+  you: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>', share: '<path d="M12 15V4M7 9l5-5 5 5M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/>',
+  check: '<path d="m5 12 4 4L19 6"/>' };
+const PANE = { markets: ['<circle cx="11" cy="11" r="9.5"/>', '<circle cx="11" cy="11" r="8"/>'], cyber: ['<rect x="3.5" y="3.5" width="15" height="15" rx="1.5"/>', '<rect x="5" y="5" width="12" height="12" rx="0.5"/>'] };
+const LENSES = [['reader', 'Reader'], ['cyber', 'Cyber'], ['markets', 'Markets']]; // Reader first, then /api/v1/lenses' order (data-readings.js)
+const DESTS = ['navToday', 'navStories', 'navSearch', 'navFollowing', 'navYou'], DEST_ICON = ['today', 'stories', 'search', 'following', 'you'];
+const SUBJ_SHOWN = ['politics', 'business', 'sports'], SUBJ_REST = ['tech', 'health', 'entertainment', 'education', 'civic'];
+
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const root = document.documentElement, app = $('#app');
+const S = { lang: 'en', theme: 'dark', motion: 'full', glass: 'full', fail: false, dest: 0, subject: 'all', promoted: null, lens: 'reader', follow: {}, read: {} };
+
+// ---- strings: verbatim from lib.js (drafts in hi/ur); anything without a draft is shown in English and marked so
+function t(key, vars = {}) {
+  let s, en = false;
+  if (STR[key]) s = STR[key][LANGS[S.lang]];
+  else if (key in EN) { s = EN[key]; en = S.lang !== 'en'; }
+  else if (key in OPEN) { s = OPEN[key]; en = S.lang !== 'en'; }
+  else throw new Error('No string: ' + key);
+  const pr = new Intl.PluralRules(en ? 'en' : S.lang);
+  vars = { brand: 'Prism', ...vars };
+  s = s.replace(/\{(\w+):([^|}]*)\|([^}]*)\}/g, (_, n, one, other) => pr.select(vars[n]) === 'one' ? one : other)
+       .replace(/\{(\w+)\}/g, (_, n) => { if (vars[n] == null) throw new Error(key + ': no ' + n); return String(vars[n]); });
+  return { s, en };
+}
+function put(el, key, vars) {
+  const r = t(key, vars); el.textContent = r.s;
+  if (r.en) { el.lang = 'en'; el.dir = 'ltr'; } else { el.removeAttribute('lang'); el.removeAttribute('dir'); }
+  return r.s;
+}
+const say = (key, vars) => t(key, vars).s;
+function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v; else if (k === 'text') el.textContent = v; else el.setAttribute(k, v === true ? '' : v);
+  }
+  kids.flat().forEach(c => c != null && el.append(c));
+  return el;
+}
+function svg(inner, cls = 'i', box = '0 0 24 24') { // static drawings only, never data
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('class', cls); s.setAttribute('viewBox', box); s.setAttribute('aria-hidden', 'true'); s.innerHTML = inner; return s;
+}
+const icon = n => svg(ICON[n]);
+function pane(slug) { const p = PANE[slug]; const s = svg('<path class="pb"/>', 'pane', '0 0 22 22'); s.innerHTML = p[0].replace('/>', ' class="pb"/>') + p[1].replace('/>', ' class="ph"/>'); s.dataset.lens = slug; return s; }
+const fmtTime = iso => new Intl.DateTimeFormat('en-GB-u-nu-latn', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
+const fmtDay = () => new Intl.DateTimeFormat((S.lang === 'en' ? 'en-GB' : S.lang) + '-u-nu-latn', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }).format(new Date(DAY + 'T12:00:00+05:30'));
+
+// ---- time, motion, the simulated network
+const reduced = () => S.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const dur = v => parseFloat(getComputedStyle(root).getPropertyValue(v)) || 0;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function net() { // every save and load takes 700 ms; "Make the next action fail" makes exactly one of them fail
+  return wait(NET_MS).then(() => { if (S.fail) { S.fail = false; syncKnobs(); throw new Error('simulated failure'); } });
+}
+
+// ---- press: answered on pointerdown (touch included), held at least 100 ms so a quick tap is seen
+const PRESS = '.btn, .qc, .chip, .dest, .lk, .linkish, .swrow, .mrow, .crow, .rep, .count, .cseg';
+document.addEventListener('pointerdown', e => {
+  if (e.button > 0) return;
+  const link = e.target.closest('.row-link'), el = link ? link.closest('.row') : e.target.closest(PRESS);
+  if (!el) return;
+  el.classList.add('is-pressed');
+  const t0 = performance.now();
+  const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setTimeout(() => el.classList.remove('is-pressed'), Math.max(0, 100 - (performance.now() - t0))); };
+  addEventListener('pointerup', up); addEventListener('pointercancel', up);
+}, { passive: true });
+let viaKey = false;
+addEventListener('keydown', () => { viaKey = true; }, true);
+addEventListener('pointerdown', () => { viaKey = false; }, true);
+
+// ---- the drop: one per group; travels on the spring, stretches on the way; a keyboard choice is instant
+function place(group, target, animate, drop = $(':scope > .drop, :scope > .seat', group)) {
+  if (!target || !drop) return;
+  const x = target.offsetLeft, y = target.offsetTop, w = target.offsetWidth, hh = target.offsetHeight;
+  const moved = drop.dataset.x != null && (Math.abs(+drop.dataset.x - x) > 1 || Math.abs(+drop.dataset.y - y) > 1);
+  const go = animate && !reduced() && !viaKey;
+  group.classList.toggle('placed', go);
+  drop.style.translate = x + 'px ' + y + 'px'; drop.style.width = w + 'px'; drop.style.height = hh + 'px';
+  drop.dataset.x = x; drop.dataset.y = y;
+  if (go && moved && drop.animate) drop.animate([{ scale: '1 1' }, { scale: '1.1 0.9', offset: 0.4 }, { scale: '1 1' }], { duration: dur('--t-seat'), easing: 'ease-out' });
+}
+const groups = [];
+function watchGroup(group, current) { groups.push([group, current]); new ResizeObserver(() => place(group, current(), false)).observe(group); }
+const placeAll = () => groups.forEach(([g, c]) => place(g, c(), false));
+
+// ---- navigation: the five, phone (dock) and desktop (masthead), and Menu's sheet
+function buildNav() {
+  for (const id of ['navD', 'navP']) {
+    const ul = $('#' + id);
+    DESTS.forEach((k, i) => ul.append(h('li', {}, h('a', { class: 'dest', href: '#', 'data-i': i }, id === 'navP' ? icon(DEST_ICON[i]) : null, h('span', { class: 'w' }, h('span', { 'data-t': k }))))));
+    watchGroup(ul, () => $('[aria-current]', ul)?.closest('li'));
+  }
+  const m = $('#menuRows');
+  DESTS.forEach((k, i) => m.append(h('a', { class: 'mrow', href: '#', 'data-i': i }, h('span', { class: 'drop', 'aria-hidden': 'true' }), icon(DEST_ICON[i]), h('span', { 'data-t': k }))));
+}
+function setDest(i, animate) {
+  S.dest = i;
+  $$('.dest, .mrow').forEach(a => { if (+a.dataset.i === i) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  $$('.mrow').forEach(a => a.querySelector('.ck')?.remove());
+  $$('.mrow[aria-current]').forEach(a => a.append(h('span', { class: 'ck' }, icon('check'))));
+  for (const id of ['navD', 'navP']) place($('#' + id), $('#' + id + ' [aria-current]').closest('li'), animate);
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('.dest, .mrow'); if (!a) return;
+  e.preventDefault();
+  if (a.classList.contains('mrow')) closeSheet($('#sheetMenu')).then(() => setDest(+a.dataset.i, true)); else setDest(+a.dataset.i, true);
+});
+
+// ---- the lens bar: radio group, one Tab stop, arrows move and choose (instant), the drop as specified
+function buildLenses() {
+  const tr = $('#lensTrack');
+  LENSES.forEach(([slug, name], i) => tr.append(h('button', { class: 'lk', role: 'radio', 'aria-checked': i ? 'false' : 'true', tabindex: i ? '-1' : '0', 'data-lens': slug, lang: 'en' },
+    PANE[slug] ? pane(slug) : null, h('span', { text: name }))));
+  watchGroup(tr, () => $('.lk[aria-checked="true"]', tr));
+  tr.addEventListener('click', e => { const b = e.target.closest('.lk'); if (b) chooseLens(b); });
+  tr.addEventListener('keydown', e => {
+    const all = $$('.lk', tr), i = all.indexOf(document.activeElement), rtl = app.dir === 'rtl';
+    const step = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, ArrowDown: 1, ArrowUp: -1 }[e.key];
+    let j = step ? (i + step + all.length) % all.length : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : -1;
+    if (j < 0 || i < 0) return;
+    e.preventDefault(); all[j].focus(); chooseLens(all[j]);
+  });
+}
+function markLens(slug, animate) {
+  const tr = $('#lensTrack');
+  $$('.lk', tr).forEach(b => { const on = b.dataset.lens === slug; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
+  tr.dataset.lens = slug;
+  place(tr, $('.lk[aria-checked="true"]', tr), animate);
+}
+let lensReq = 0;
+async function chooseLens(b) {
+  const slug = b.dataset.lens, prev = S.lens; if (slug === prev) return;
+  S.lens = slug; markLens(slug, true);
+  const sc = $('#scope'), req = ++lensReq;
+  if (slug === 'reader') { sc.replaceChildren(); sc.removeAttribute('aria-busy'); $('#lensbar').removeAttribute('aria-busy'); return; }
+  const ld = h('span', { class: 'ld', 'data-busy': '0' }, h('span', { class: 'fill', 'aria-hidden': 'true' }), h('span', { 'data-t': 'loading' }));
+  put(ld.lastChild, 'loading'); sc.replaceChildren(ld); sc.setAttribute('aria-busy', 'true'); $('#lensbar').setAttribute('aria-busy', 'true');
+  requestAnimationFrame(() => { ld.dataset.busy = '1'; });
+  try {
+    await net(); if (req !== lensReq) return;
+    const name = LENSES.find(l => l[0] === slug)[1], word = h('span', { class: 'lr', 'data-lens': slug });
+    put(word, 'lensReading', { lens: name });
+    sc.replaceChildren(pane(slug), word);
+  } catch {
+    if (req !== lensReq) return;
+    S.lens = prev; markLens(prev, true);
+    const a = h('span', { role: 'alert' }); put(a, 'readingFail'); a.dataset.openString = ''; sc.replaceChildren(a);
+  } finally { if (req === lensReq) { sc.removeAttribute('aria-busy'); $('#lensbar').removeAttribute('aria-busy'); } }
+}
+// the bar docks in the masthead from 1024, floats at the foot below it (one element, one state)
+const wide = matchMedia('(min-width: 1024px)');
+function dockBar() { const bar = $('#lensbar'); (wide.matches ? $('#mastBar') : $('#dock')).prepend(bar); requestAnimationFrame(placeAll); countBlur(); }
+wide.addEventListener('change', dockBar);
+
+// ---- chips: subjects; the chosen chip is the drop; "{n} more" opens the rest as a sheet and is never chosen
+function chipKey(s) { return s === 'all' ? 'all' : 'subject_' + s; }
+function buildChips() {
+  const box = $('#chips'), drop = $(':scope > .drop', box);
+  box.replaceChildren(drop);
+  const shown = ['all', ...SUBJ_SHOWN, ...(S.promoted ? [S.promoted] : [])];
+  shown.forEach(s => {
+    const txt = say(chipKey(s)), b = h('button', { class: 'chip', 'aria-pressed': String(S.subject === s), 'data-s': s }, h('span', { class: 'w', 'data-text': txt }, h('span')));
+    put(b.firstChild.firstChild, chipKey(s)); box.append(b);
+  });
+  const n = SUBJ_REST.length - (S.promoted ? 1 : 0), more = h('button', { class: 'chip more', 'aria-haspopup': 'dialog' }, h('span', { class: 'w' }, h('span')));
+  put(more.firstChild.firstChild, 'more', { n }); more.firstChild.dataset.text = more.textContent; box.append(more);
+  box.setAttribute('aria-label', say('subjects'));
+  place(box, $('[aria-pressed="true"]', box), false);
+}
+function chooseSubject(s, animate) {
+  S.subject = s;
+  if (s !== 'all' && !SUBJ_SHOWN.includes(s)) { S.promoted = s; buildChips(); }
+  $$('#chips .chip:not(.more)').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === s)));
+  place($('#chips'), $('#chips [aria-pressed="true"]'), animate);
+  let k = 0;
+  $$('#rows .row').forEach(li => { const on = s === 'all' || li.dataset.sector === s; li.hidden = !on; k += on; });
+  const empty = $('#empty'); empty.hidden = k > 0; if (!k) put(empty, 'nothingUnder', { subject: say(chipKey(s)) });
+  put($('#chipStatus'), 'showing', { k, n: ROWS.length });
+}
+$('#chips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  if (b.classList.contains('more')) openMore(b); else chooseSubject(b.dataset.s, true);
+});
+function openMore(opener) {
+  const box = $('#moreRows'); box.replaceChildren();
+  SUBJ_REST.forEach(s => { const b = h('button', { class: 'crow', 'aria-pressed': String(S.subject === s), 'data-s': s }, h('span', { class: 'drop', 'aria-hidden': 'true' }), h('span'));
+    put(b.lastChild, chipKey(s)); if (S.subject === s) b.append(h('span', { class: 'ck' }, icon('check'))); box.append(b); });
+  openSheet($('#sheetMore'), opener);
+}
+$('#moreRows').addEventListener('click', e => {
+  const b = e.target.closest('.crow'); if (!b) return;
+  closeSheet($('#sheetMore'), false).then(() => { chooseSubject(b.dataset.s, false); $('#chips [aria-pressed="true"]').focus(); });
+});
+
+// ---- rows: the edition's stories (verbatim); the lead carries the photograph and its glass controls
+function followBtn(r) {
+  const b = h('button', { class: 'btn outlined follow', 'data-id': r.id, 'data-state': 'off' }, h('span', { class: 'drop', 'aria-hidden': 'true' }),
+    h('span', { class: 'lbl' }, ...['off', 'busy-on', 'on', 'busy-off'].map(k => h('span', { 'data-k': k, class: k === 'off' ? 'on' : null }))));
+  return b;
+}
+function rowTitle(r) { const loc = S.lang !== 'en' && r[S.lang]; return loc ? { text: loc[1], lang: S.lang, outlet: loc[0] } : { text: r.en, lang: 'en' }; }
+function buildRows() {
+  const ol = $('#rows');
+  ROWS.forEach((r, i) => {
+    const lead = i === 0, li = h('li', { class: 'row' + (lead ? ' lead' : ''), 'data-id': r.id, 'data-sector': r.sector });
+    if (lead) {
+      li.append(h('figure', { class: 'photo', role: 'img', 'aria-labelledby': 'photoNote' }, h('p', { class: 'note', id: 'photoNote', 'data-open-string': true }),
+        h('div', { class: 'cluster glass' }, h('button', { class: 'qc', id: 'shareLead' }, icon('share'), h('span', { 'data-t': 'share' })), followBtn(r))),
+        h('p', { class: 'inline-st', id: 'shareLeadSt', role: 'status' }));
+    }
+    const facts = h('p', { class: 'facts' }, lead ? h('button', { class: 'count', 'aria-haspopup': 'dialog' }) : h('span', { class: 'cs' }),
+      h('span', {}, h('span', { 'data-t': 'latest' }), ' ', h('time', { class: 'mono', dir: 'ltr', datetime: r.at, text: fmtTime(r.at) })),
+      h('span', { class: 'read', hidden: true }, icon('check'), h('span', { 'data-t': 'read' })));
+    li.append(h('h3', { class: 'rh' }, h('a', { class: 'row-link', href: '#' }, h('span', { class: 'hl' }))), h('p', { class: 'src', hidden: true }),
+      h('div', { class: 'rf' }, facts, lead ? null : followBtn(r)), h('p', { class: 'alert', role: 'alert' }));
+    ol.append(li);
+  });
+}
+function paintRows() {
+  ROWS.forEach(r => {
+    const li = $(`.row[data-id="${r.id}"]`), tt = rowTitle(r), hl = $('.hl', li);
+    hl.textContent = tt.text; hl.lang = tt.lang; hl.dir = tt.lang === 'ur' ? 'rtl' : 'ltr';
+    $('.rh', li).lang = tt.lang;
+    const src = $('.src', li); src.hidden = !tt.outlet; if (tt.outlet) put(src, 'headOutlet', { outlet: tt.outlet });
+    put($('.count, .cs', li), 'countSentence', { k: r.k, l: r.l });
+    $('.read', li).hidden = !S.read[r.id];
+    paintFollow($('.follow', li));
+  });
+  const n = $('#photoNote'); if (n) put(n, 'stand');
+}
+$('#rows').addEventListener('click', e => {
+  const link = e.target.closest('.row-link');
+  if (link) { e.preventDefault(); const li = link.closest('.row'); S.read[li.dataset.id] = true; $('.read', li).hidden = false; return; } // opening a story: the row is Read
+  const f = e.target.closest('.follow'); if (f) return onFollow(f);
+  if (e.target.closest('.count')) return openWho(e.target.closest('.count'));
+  if (e.target.closest('#shareLead')) return copyLink($('#shareLeadSt'));
+});
+
+// ---- Follow: off → Following… (the drop forms) → Following (seated) + toast; pressing Following opens its panel
+const storyOf = id => ROWS.find(r => r.id === id);
+function paintFollow(b) {
+  if (!b) return;
+  const st = b.dataset.state, r = storyOf(b.dataset.id), key = { off: 'follow', 'busy-on': 'followBusy', on: 'followingState', 'busy-off': 'unfollowBusy' };
+  $$('.lbl > span', b).forEach(s => { put(s, key[s.dataset.k]); s.classList.toggle('on', s.dataset.k === st); });
+  b.setAttribute('aria-label', say(key[st]) + ' ' + rowTitle(r).text);
+  const busy = st.startsWith('busy');
+  b.toggleAttribute('aria-busy', busy); if (busy) { b.setAttribute('aria-busy', 'true'); b.setAttribute('aria-disabled', 'true'); } else b.removeAttribute('aria-disabled');
+  if (st === 'on') b.setAttribute('aria-haspopup', 'dialog'); else b.removeAttribute('aria-haspopup');
+}
+const fbtn = id => $(`.follow[data-id="${id}"]`);
+function setFollow(id, st) { S.follow[id] = st; const b = fbtn(id); b.dataset.state = st; paintFollow(b); }
+function rowAlert(id, key) { const a = $(`.row[data-id="${id}"] .alert`); if (key) put(a, key); else a.textContent = ''; }
+async function onFollow(b) {
+  const id = b.dataset.id, st = b.dataset.state;
+  if (st.startsWith('busy')) return;
+  if (st === 'on') return openFollowPanel(b);
+  rowAlert(id); setFollow(id, 'busy-on');
+  try { await net(); setFollow(id, 'on'); toast('followingState'); }
+  catch { setFollow(id, 'off'); rowAlert(id, 'notSaved'); }
+}
+const phoneSheet = matchMedia('(max-width: 599px)');
+function openFollowPanel(b) {
+  const p = $('#followPanel'), id = b.dataset.id; p.dataset.id = id;
+  const ttl = $('#fp-h'), tt = rowTitle(storyOf(id)); ttl.textContent = tt.text; ttl.lang = tt.lang; ttl.dir = tt.lang === 'ur' ? 'rtl' : 'ltr';
+  $('#fpAlert').textContent = '';
+  p.classList.toggle('anchored', !phoneSheet.matches);
+  openSheet(p, b);
+}
+$('#unfollowBtn').addEventListener('click', async () => {
+  const p = $('#followPanel'), id = p.dataset.id, ub = $('#unfollowBtn');
+  if (ub.getAttribute('aria-busy') === 'true') return;
+  $('#fpAlert').textContent = '';
+  busyOn(ub); setFollow(id, 'busy-off');
+  try { await net(); busyDone(ub); await closeSheet(p); setFollow(id, 'off'); toast('unfollowed'); }
+  catch { busyFail(ub); setFollow(id, 'on'); put($('#fpAlert'), 'notSaved'); }
+});
+
+// ---- the busy fill on an action (Send by email, Unfollow, Theme)
+function busyOn(el) { el.setAttribute('aria-busy', 'true'); el.setAttribute('aria-disabled', 'true'); el.dataset.busy = '0'; requestAnimationFrame(() => requestAnimationFrame(() => { el.dataset.busy = '1'; })); }
+function busyDone(el) { el.dataset.busy = 'done'; el.removeAttribute('aria-busy'); el.removeAttribute('aria-disabled'); setTimeout(() => { if (el.dataset.busy === 'done') delete el.dataset.busy; }, 500); }
+function busyFail(el) { delete el.dataset.busy; el.removeAttribute('aria-busy'); el.removeAttribute('aria-disabled'); }
+function label(btn, which) { $$('.lbl > [data-l]', btn).forEach(s => s.classList.toggle('on', s.dataset.l === which)); }
+
+// ---- Share: copies the address, says so in place beside it (never a toast); a failed copy is one alert line
+async function copyText(text) { // the async clipboard first; where it is refused (no permission, an old engine), the selection copy
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* fall through */ }
+  const back = document.activeElement, ta = h('textarea', { readonly: true, 'aria-hidden': 'true', style: 'position:fixed;opacity:0;pointer-events:none' });
+  ta.value = text; document.body.append(ta); ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch { ok = false; }
+  ta.remove(); back?.focus({ preventScroll: true }); return ok;
+}
+async function copyLink(st) {
+  st.replaceChildren(); st.setAttribute('role', 'status');
+  let ok = !S.fail;
+  if (S.fail) { S.fail = false; syncKnobs(); }
+  else ok = await copyText(location.href);
+  if (!ok) { st.setAttribute('role', 'alert'); const a = h('span', { 'data-open-string': true }); put(a, 'copyFail'); st.append(a); return; }
+  const w = h('span'); put(w, 'linkCopied'); st.append(icon('check'), w);
+  clearTimeout(st._t); st._t = setTimeout(() => st.replaceChildren(), 2400);
+}
+$('#shareEd').addEventListener('click', () => copyLink($('#shareEdSt')));
+
+// ---- Email: focus, typing (Clear appears), error in words, busy submit, done
+const email = $('#email'), clearBtn = $('#clearBtn');
+email.addEventListener('input', () => { clearBtn.hidden = !email.value; if (email.getAttribute('aria-invalid')) { email.removeAttribute('aria-invalid'); $('#emailMsg').textContent = ''; } });
+clearBtn.addEventListener('click', () => { email.value = ''; clearBtn.hidden = true; email.focus(); });
+$('#emailForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const send = $('#sendBtn'), msg = $('#emailMsg'), st = $('#emailSt'), v = email.value.trim();
+  if (send.getAttribute('aria-busy') === 'true') return;
+  msg.textContent = ''; st.textContent = '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { email.setAttribute('aria-invalid', 'true'); put(msg, 'emailBad'); email.focus(); return; }
+  label(send, 'busy'); busyOn(send); email.readOnly = true; $('#emailField').setAttribute('aria-busy', 'true');
+  try {
+    await net(); busyDone(send); label(send, 'done'); put(st, 'checkConfirm', { address: v });
+    setTimeout(() => label(send, 'rest'), DONE_MS);
+  } catch { busyFail(send); label(send, 'rest'); put(msg, 'notSaved'); }
+  finally { email.readOnly = false; $('#emailField').removeAttribute('aria-busy'); }
+});
+
+// ---- Switches: the knob is a drop; it moves on the press, the word says Saving… until saved, then On or Off
+function swRow(key, on) {
+  const b = h('button', { class: 'swrow', role: 'switch', 'aria-checked': String(on), 'data-t-key': key },
+    h('span', { class: 'sl' }), h('span', { class: 'track', 'aria-hidden': 'true' }, h('span', { class: 'knob' })),
+    h('span', { class: 'sw-word lbl', 'aria-hidden': 'true' }, h('span', { 'data-w': 'on' }), h('span', { 'data-w': 'off' }), h('span', { 'data-w': 'saving' })));
+  b.addEventListener('click', () => toggleSwitch(b));
+  return b;
+}
+function paintSwitch(b) {
+  put($('.sl', b), b.dataset.tKey);
+  const busy = b.getAttribute('aria-busy') === 'true', on = b.getAttribute('aria-checked') === 'true', w = busy ? 'saving' : on ? 'on' : 'off';
+  $$('.sw-word > span', b).forEach(s => { put(s, s.dataset.w); s.classList.toggle('on', s.dataset.w === w); });
+}
+async function toggleSwitch(b) {
+  if (b.getAttribute('aria-busy') === 'true') return;
+  const was = b.getAttribute('aria-checked') === 'true', a = b.nextElementSibling;
+  if (a?.classList.contains('alert')) a.remove();
+  b.setAttribute('aria-checked', String(!was)); b.setAttribute('aria-busy', 'true'); paintSwitch(b);
+  try { await net(); } catch { b.setAttribute('aria-checked', String(was)); const al = h('p', { class: 'alert', role: 'alert' }); put(al, 'notSaved'); b.after(al); }
+  b.removeAttribute('aria-busy'); paintSwitch(b);
+}
+function buildSwitches() {
+  $('#switches').append(swRow('swDaily', false), swRow('swStories', true));
+  $('#fpSwitch').append(Object.assign(swRow('tStory', true), { className: 'swrow panel-sw' }));
+}
+
+// ---- Theme select: native; saving is the one-shot fill under it; done is the page taking the theme
+const themeSel = $('#themeSel');
+let themePrev = 'dark';
+themeSel.addEventListener('focus', () => { themePrev = themeSel.value; });
+themeSel.addEventListener('change', async () => {
+  const f = $('#themeField'), st = $('#themeSt'), v = themeSel.value;
+  busyOn(f); put(st, 'saving'); themeSel.setAttribute('aria-busy', 'true');
+  try { await net(); busyDone(f); st.textContent = ''; themePrev = v; applyTheme(v); }
+  catch { busyFail(f); themeSel.value = themePrev; st.setAttribute('role', 'alert'); put(st, 'notSaved'); setTimeout(() => st.setAttribute('role', 'status'), 0); }
+  finally { themeSel.removeAttribute('aria-busy'); }
+});
+const darkQ = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(v) { S.theme = v; root.dataset.theme = v === 'system' ? (darkQ.matches ? 'dark' : 'light') : v; syncKnobs(); countBlur(); }
+
+// ---- Sheets and the anchored panel: arrive and leave on tokens; Escape and the scrim close; focus returns
+function openSheet(d, opener) {
+  d._opener = opener;
+  if (toastEl.classList.contains('in')) { clearTimeout(toastT); hideToast(); } // the surface that opens takes over; the blur budget stays at 3
+  if (d.classList.contains('anchored')) {
+    d.show(); const r = opener.getBoundingClientRect(), a = app.getBoundingClientRect(), w = d.offsetWidth, rtl = app.dir === 'rtl';
+    const left = Math.min(Math.max(12, rtl ? r.right - w : r.left), innerWidth - w - 12);
+    d.style.left = left - a.left + 'px'; d.style.top = r.bottom - a.top + 8 + 'px'; // the panel is placed in .app's box, under its control
+    d.style.setProperty('--origin', (rtl ? 'top right' : 'top left'));
+    $('.swrow', d)?.focus({ preventScroll: true });
+  } else { d.style.left = d.style.top = ''; d.showModal(); root.classList.add('modal-open'); }
+  requestAnimationFrame(() => requestAnimationFrame(() => { d.classList.add('open'); countBlur(); }));
+}
+function closeSheet(d, focusBack = true) {
+  if (!d.open) return Promise.resolve();
+  d.classList.remove('open');
+  return wait(dur(d.classList.contains('anchored') ? '--t-panel-out' : '--t-sheet-out')).then(() => {
+    d.close(); root.classList.toggle('modal-open', $$('dialog.sheet[open]').some(x => !x.classList.contains('anchored')));
+    if (focusBack && d._opener && document.contains(d._opener)) d._opener.focus({ preventScroll: true });
+    countBlur();
+  });
+}
+$$('dialog.sheet').forEach(d => {
+  d.addEventListener('cancel', e => { e.preventDefault(); closeSheet(d); });
+  d.addEventListener('keydown', e => { if (e.key === 'Escape' && d.classList.contains('anchored')) { e.preventDefault(); closeSheet(d); } });
+  d.addEventListener('click', e => { if (e.target === d) closeSheet(d); if (e.target.closest('.sh-close')) closeSheet(d); });
+});
+document.addEventListener('pointerdown', e => { const p = $('#followPanel'); if (p.open && p.classList.contains('anchored') && !p.contains(e.target) && !p._opener?.contains(e.target)) closeSheet(p, false); });
+$('#menuBtn').addEventListener('click', e => openSheet($('#sheetMenu'), e.currentTarget));
+function openWho(opener) {
+  const ul = $('#reps'); ul.replaceChildren();
+  REPORTS.forEach(([outlet, lang, title]) => ul.append(h('li', {}, h('a', { class: 'rep', href: '#' },
+    h('span', { class: 'o', lang: 'en', dir: 'ltr' }, outlet, h('span', { class: 'ln', lang, dir: lang === 'ur' ? 'rtl' : 'ltr', text: LANGNAME[lang] })),
+    h('span', { class: 't', lang, dir: lang === 'ur' ? 'rtl' : 'ltr', text: title })))));
+  put($('#whoN'), 'outletsOfN', { k: REPORTS.length, N: OUTLETS_READ });
+  openSheet($('#sheetWho'), opener);
+}
+$('#reps').addEventListener('click', e => { if (e.target.closest('.rep')) e.preventDefault(); }); // a report opens the publisher; the comp stays put
+
+// ---- Toast: "Following" / "Unfollowed." only; 5 s, paused while the tab is hidden; above the dock on a phone
+const toastEl = $('#toast'); let toastT = 0, toastLeft = 0, toastAt = 0;
+function toast(key) {
+  const dock = $('#dock'), r = dock.getBoundingClientRect();
+  toastEl.style.setProperty('--toast-b', (!wide.matches && r.height ? Math.max(24, innerHeight - r.top + 12) : 24) + 'px');
+  const w = h('span'); put(w, key); toastEl.replaceChildren(icon('check'), w);
+  toastEl.classList.add('in'); countBlur();
+  clearTimeout(toastT); toastLeft = TOAST_MS; toastAt = Date.now(); toastT = setTimeout(hideToast, TOAST_MS);
+}
+function hideToast() { toastEl.classList.remove('in'); setTimeout(() => { if (!toastEl.classList.contains('in')) { toastEl.replaceChildren(); countBlur(); } }, dur('--t-toast-out') + 20); }
+document.addEventListener('visibilitychange', () => {
+  if (!toastEl.classList.contains('in')) return;
+  if (document.hidden) { clearTimeout(toastT); toastLeft -= Date.now() - toastAt; } else { toastAt = Date.now(); toastT = setTimeout(hideToast, Math.max(1000, toastLeft)); }
+});
+
+// ---- the blur budget, read from the page: every visible surface with a live backdrop filter
+let blurQueued = false;
+function countBlur() {
+  if (blurQueued) return; blurQueued = true;
+  setTimeout(() => {
+    blurQueued = false; const radii = new Set(); let n = 0;
+    $$('.glass, .bar').forEach(el => {
+      const cs = getComputedStyle(el), bf = cs.backdropFilter || cs.webkitBackdropFilter;
+      if (!bf || bf === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return;
+      const r = el.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight || el.closest('dialog:not([open])')) return;
+      n++; const m = bf.match(/blur\(([\d.]+)px/); if (m) radii.add(m[1]);
+    });
+    $('#readout').replaceChildren('Blurred layers on screen: ', h('b', { text: String(n) }), radii.size ? ' · ' + [...radii].sort().join(' and ') + ' px' : '');
+  }, 60);
+}
+addEventListener('scroll', countBlur, { passive: true }); addEventListener('resize', countBlur);
+
+// ---- the comp's knobs and the allowlisted query (theme, lang, motion, glass); nothing from the address reaches the DOM as HTML
+const ALLOW = { theme: ['dark', 'light'], lang: ['en', 'hi', 'ur'], motion: ['full', 'reduce'], glass: ['full', 'lean', 'solid'] };
+function syncKnobs() {
+  $$('.cseg[data-k]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (b.dataset.k === 'theme' ? root.dataset.theme : S[b.dataset.k]))));
+  $('#failNext').setAttribute('aria-pressed', String(S.fail));
+}
+function applyLang() {
+  app.lang = S.lang; app.dir = S.lang === 'ur' ? 'rtl' : 'ltr';
+  $('.skip').lang = S.lang; $('.skip').dir = app.dir;
+  $('#draftNote').hidden = S.lang === 'en';
+  $$('[data-t]').forEach(el => put(el, el.dataset.t));
+  $$('[data-t-aria]').forEach(el => el.setAttribute('aria-label', say(el.dataset.tAria)));
+  $$('.dest .w, .chip .w').forEach(w => { w.dataset.text = w.textContent; });
+  put($('#today-h'), 'editionHead', { date: fmtDay() });
+  buildChips(); paintRows(); $$('.swrow').forEach(paintSwitch);
+  if (S.lens !== 'reader') { const w = $('#scope .lr'); if (w) put(w, 'lensReading', { lens: LENSES.find(l => l[0] === S.lens)[1] }); }
+  document.fonts.ready.then(() => requestAnimationFrame(placeAll));
+}
+$('#knobs').addEventListener('click', e => {
+  const b = e.target.closest('.cseg'); if (!b) return;
+  if (b.id === 'failNext') { S.fail = !S.fail; return syncKnobs(); }
+  const k = b.dataset.k, v = b.dataset.v;
+  if (k === 'theme') { themeSel.value = v; themePrev = v; applyTheme(v); }
+  if (k === 'lang') { S.lang = v; applyLang(); }
+  if (k === 'motion') { S.motion = v; root.dataset.motion = v; }
+  if (k === 'glass') { S.glass = v; root.dataset.glass = v; countBlur(); }
+  syncKnobs();
+});
+(function init() {
+  const q = new URLSearchParams(location.search), pick = k => ALLOW[k].includes(q.get(k)) ? q.get(k) : null;
+  // Lean is the weak-device path (craft.md §4): ≤4 GB, ≤4 cores or Save-Data, read once at load
+  const weak = (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) || navigator.connection?.saveData;
+  S.glass = pick('glass') || (weak ? 'lean' : 'full'); root.dataset.glass = S.glass;
+  S.motion = pick('motion') || (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'full'); root.dataset.motion = S.motion;
+  S.lang = pick('lang') || 'en';
+  const th = pick('theme') || 'dark'; themeSel.value = th; themePrev = th; applyTheme(th);
+  buildNav(); buildLenses(); buildRows(); buildSwitches();
+  applyLang(); setDest(0, false); markLens('reader', false); chooseSubject('all', false); dockBar(); syncKnobs(); countBlur();
+})();
+</script>
+</body>
+</html>
