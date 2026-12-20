@@ -146,7 +146,7 @@
     },
     "duration": {
       "$type": "duration",
-      "$description": "Every duration is 0 under prefers-reduced-motion: reduce, except hold, a reading time.",
+      "$description": "Every motion duration is 0 under prefers-reduced-motion: reduce. The reading times hold, toast and press-min are not motion and are exempt.",
       "press": { "$value": { "value": 120, "unit": "ms" }, "$extensions": { "prism": { "css-var": "--t-press", "overrides": { "reduced-motion": "0ms" } } } },
       "seat": { "$value": { "value": 380, "unit": "ms" }, "$description": "The drop's travel. 380 ms goes with the cubic-bezier fallback; with linear() support it is the spring's own 346 ms.", "$extensions": { "prism": { "css-var": "--t-seat", "overrides": { "linear": "346ms", "reduced-motion": "0ms" } } } },
       "magnify": { "$value": { "value": 300, "unit": "ms" }, "$description": "The pane under the drop magnifying. 300 ms with the fallback; 408 ms on the spring.", "$extensions": { "prism": { "css-var": "--t-magnify", "overrides": { "linear": "408ms", "reduced-motion": "0ms" } } } },
@@ -436,11 +436,11 @@
     "seat": {
       "$description": "The drop: a segment-sized drop of clear glass over the chosen lens. Its light is semantic.<theme>.seat.",
       "radius": { "$type": "dimension", "$value": "{primitive.radius.seat}" },
-      "rim-width": { "$type": "dimension", "$value": { "value": 1.25, "unit": "px" } },
+      "rim-width": { "$type": "dimension", "$value": { "value": 2, "unit": "px" } },
       "travel": { "$type": "transition", "$value": { "duration": "{primitive.duration.seat}", "delay": { "value": 0, "unit": "ms" }, "timingFunction": "{primitive.easing.seat}" } },
       "magnify": { "$type": "transition", "$value": { "duration": "{primitive.duration.magnify}", "delay": { "value": 0, "unit": "ms" }, "timingFunction": "{primitive.easing.magnify}" } },
       "squash": { "$description": "A press on the chosen item (segment, chip, destination, row): the seat's scale(x y), which no DTCG type holds; 1 under reduced motion.", "$value": "1.04 0.9", "$extensions": { "prism": { "css": "1.04 0.9", "css-var": "--seat-squash", "overrides": { "reduced-motion": "1" } } } },
-      "control-rim-width": { "$type": "dimension", "$value": { "value": 2, "unit": "px" }, "$description": "The seat at control scale (every chosen, current, on and done state: chips, destinations, choice rows, the switch's knob) and Following, whose outline becomes this lit rim (decision 116): its rim band. The lens drop keeps rim-width, which the glass contrast floor was measured with.", "$extensions": { "prism": { "css-var": "--seat-rim-c" } } },
+      "control-rim-width": { "$type": "dimension", "$value": { "value": 2, "unit": "px" }, "$description": "The seat at control scale (every chosen, current, on and done state: chips, destinations, choice rows, the switch's knob) and Following, whose outline becomes this lit rim (decision 116): its rim band. The lens drop's rim-width is 2 px too: at 1.25 px its weakest arc antialiased to 1.72:1 at DPR 1.", "$extensions": { "prism": { "css-var": "--seat-rim-c" } } },
       "entry-scale": { "$type": "number", "$value": 0.92, "$description": "The seat's scale before it first lights (opacity 0), growing to 1 as it seats; 1 under reduced motion.", "$extensions": { "prism": { "css-var": "--seat-from", "overrides": { "reduced-motion": "1" } } } },
       "busy-reach": { "$description": "Busy: how far round the fill runs (a percentage of the ring, which DTCG cannot type); done closes it to 100%.", "$value": "88%", "$extensions": { "prism": { "css": "88%", "css-var": "--busy-reach" } } },
       "rim-hover": { "$description": "Hover on Following: the lit rim's weakest arc taken to this (it replaces semantic.<theme>.rim-lo on the hovered control), so the whole rim shows the unmixed rim colour (decision 116); a color-mix() percentage, both themes; 100% under more contrast.", "$value": "100%", "$extensions": { "prism": { "css": "100%", "css-var": "--rim-hover", "overrides": { "contrast-more": "100%" } } } },

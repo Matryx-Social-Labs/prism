@@ -65,7 +65,7 @@
   --t-sheet: 320ms; --t-toast-in: 400ms; --t-toast-out: 200ms; --t-fade: 160ms; --t-step: 240ms;
   /* busy and done (T-082-i, comp C): the fill runs once toward --busy-reach; a changed label holds (a reading time, kept under reduced motion) */
   --t-busy: 2400ms; --t-hold: 1500ms;
-  /* the seat at control scale: its rim band (the lens drop keeps 1.25px; Following's outline becomes it), its scale before it lights, busy's reach */
+  /* the seat at control scale: its rim band (2px, as the lens drop's; Following's outline becomes it), its scale before it lights, busy's reach */
   --seat-rim-c: 2px; --seat-from: 0.92; --busy-reach: 88%; --rim-hover: 100%; --seat-lag: 0.35;
   /* reading times, kept under reduced motion: a toast on screen; the least a press is held so a quick tap shows it */
   --t-toast: 5000ms; --t-press-min: 100ms;

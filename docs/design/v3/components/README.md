@@ -198,9 +198,10 @@ These are rules, not proposals; DESIGN.md states each one first, and each spec r
 40. **The dialog is the sheet** (R9, B4, B6, M8). A task sheet holds one short job (a few inputs, at most one main
     action); the body is never a long form or a reading. Under 1024 a modal sheet rises from the foot and slides, with
     no opacity fade; from 1024 it is centred, all corners `primitive.radius.sheet`, at most `component.sheet.width`
-    and `min(85vh, component.sheet.max-height-centred)`, and fades in (a media query, not the page's container). One
-    close: a sheet whose actions dismiss it (Not now, Cancel) has no Close and focus starts on its title (its ring
-    shown only when focus came from the keyboard); a press that begins and ends on the scrim closes a modal sheet.
+    and `min(85vh, component.sheet.max-height-centred)` (85vh superseded by decision 129: 80dvh), and fades in
+    (a media query, not the page's container). One close: a sheet whose actions dismiss it (Not now, Cancel) has no
+    Close and focus starts on its title (its ring shown only when focus came from the keyboard); a press that begins
+    and ends on the scrim closes a modal sheet.
     Under 600 the foot sheet is the full width, its bottom corners square. In light the sheet's white face holds
     3:1 against the scrimmed page (the scrim ink at 43%); in dark no scrim can do that, so its `ink-3` hairline does
     (6.07:1). The body is a Tab stop only while it scrolls, and the dialog never scrolls round it. A task sheet's actions stand
@@ -444,24 +445,22 @@ are held by other branches. Each decision below comes from comp D (T-082-i unit 
 119. **One blur radius, 12 px (`--blur`), never animated.** Holds.
 120. **Glass is the seven floating surfaces:** the band (under 1024), the desktop masthead, the sheet lip and the
      dialog lip (64 px, graded to an opaque body), the toast, and the menu or anchored panel. Everything in the
-     reading flow is solid with the lit seat. The tier (`data-glass="full|lean|solid"`) is set before first paint by
-     the memory-only gate, never on Apple; a frame probe (first real scroll, 1 s, median over 24 ms) steps one tier
-     down, is stored in `localStorage`, never steps up in the session and never runs on Apple. Caps: live layers at
-     most 2 under 1024 and 3 from 1024 in full, 1 in lean; live area at most 25% of the viewport; no one live surface
-     over 15%. Priority: modal lip, then band or masthead, then popover, then toast; the loser is drawn static from
-     its first frame, and the static form is always opaque. Reader settings (reduced transparency, more contrast,
-     forced colours) override every tier. The caps and the gate are DESIGN.md rules and code, not tokens.
+     reading flow is solid with the lit seat, and the static form is always opaque. The tiers, the gate, the frame
+     probe, the caps with their priority, and the reader settings above every tier are written once, in
+     [DESIGN.md Material](../../../../DESIGN.md#material) (rules and code, not tokens).
 121. **The prototype links `../directions/d/tokens.css`** (d.html copied a subset) and keeps the Google Fonts link
      like every D page. Holds.
 122. **A resting chip's edge is `--outline` (1.5 px)**, like Follow's, so no arc antialiases below 3:1 at DPR 1
      (closes N3).
-123. **`:lang(ur) .chip` has `padding-block-start: 0.15em`** (closes N4), checked in a real browser at 1024.
+123. **`:lang(ur) .chip` has `padding-block: 0.9em 0`** (closes N4). In Chromium at 1024, light, DPR 2, the keheh's
+     ink in "کھیل" clears the chip's top by 4.0 px, the chip 44.8 px tall; 0.15em and 0.8em still touch.
 124. **The menu and anchored panel radius is `--r-sheet` (16 px).** d.html drew 31 px.
 125. **The light lip keeps d.html's measured grade:** white at .6 on top, then `--surface-glass`, a 70% stop, then
      opaque `--raised-2` (the critic's accepted fix B1). Lip height and stops become tokens, not drifts.
-126. **Reduced motion sets every duration to 0 and every scale to 1** (`--seat-squash`, `--knob-squash`,
+126. **Reduced motion sets every motion duration to 0 and every scale to 1** (`--seat-squash`, `--knob-squash`,
      `--pane-press`, `--anchor-from`, `--press-scale`, the popover's from-scale), and removes every translate
-     (`--toast-shift`, `--sheet-shift`, the popover shift 0). Why: d.html left literal scales.
+     (`--toast-shift`, `--sheet-shift`, the popover shift 0). Reading times (`--t-hold`, `--t-toast`,
+     `--t-press-min`) are not motion and keep their values. Why: d.html left literal scales.
 127. **Floods are tokens.** `--flood-hover` 11% dark, 7% light (d.html's local `--flood`, renamed; `--flood-reader`
      stays Reader's tint). `--flood-press` 18% dark, 12% light, for outlined, quiet, chip, destination and menu choice
      rows. `--flood-row` 6%, for story rows only, on press and instant.

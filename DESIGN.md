@@ -438,8 +438,8 @@ tier = allowlisted(?glass) || stored('prism.glass') || (weak ? 'lean' : 'full');
 - **The Apple guard.** On an iPhone, iPad or Mac (iPadOS reports "Macintosh") neither the guess nor the probe runs: full
   unless the reader's own settings say otherwise.
 - **The frame probe** (never on Apple: Low Power Mode halves the frame rate). In the first 1 s of the first real scroll,
-  a median frame over 24 ms steps one tier down (full to lean, lean to solid), stored in `localStorage` (`prism.glass`);
-  never up in the session.
+  a median frame over 24 ms steps one tier down (full to lean, lean to solid). The step-down is stored across visits
+  in `localStorage` (`prism.glass`), and the probe never steps up.
 
 **Caps** (rules and code, not tokens). Live layers: under 1024 at most 2 in full, 1 in lean; from 1024 at most 3 in
 full, 1 in lean. Live area at most 25% of the screen; no one live surface over 15%. Priority: the modal lip, then the
@@ -466,8 +466,9 @@ pane magnifies to `component.pane.magnify` and rises by `component.pane.chosen-f
   in light and at least 0.26 in dark, so 3:1 holds on any backdrop. Light: hot cap (118–125°) `lens.*.hue`, unlit arcs
   `lens.*.on`, Reader's cap ink 60% with white. Dark: hot cap `lens.*.rim`, weakest arc hue 80% with `glass.solid`.
 - **A seat that marks a state is never below opacity 1**, at rest, in travel or busy. An outlined edge on glass is
-  opaque `on-glass-2`; focus on glass is the ink ring with a `glass.solid` halo. The gradients are D's `tokens.css`
-  ("SEAM (chosen state)", system.md §6); drawn, not sampled, the seat is the same in every tier.
+  opaque `on-glass-2`; focus on glass is the ink ring with a `glass.solid` halo. T-041 builds the seat from D's
+  `tokens.css` "SEAM (chosen state)" (system.md §6), the one recipe: no rim stop mixed with `transparent`, every stop
+  inside the luminance limits above. Drawn, not sampled, the seat is the same in every tier.
 
 **The lens bar** is one capsule: Reader, then each lens in the API's order (`/api/v1/lenses`); segments
 `component.lens-key.width` × `component.lens-key.height` (at least 112 by 46; 80 wide under 375 px) inside
@@ -563,11 +564,12 @@ reference is [`interaction/prototype.html`](docs/design/v3/interaction/prototype
 fade the glass element itself; an ancestor's transform is safe. No `width` or `height` animates. Glass and static swap
 instantly, never crossfaded.
 
-**Reduced motion** (decision 126): every duration 0, every scale 1 (`component.press.scale`, `component.seat.squash`,
-`component.press.knob-squash`, `component.lens-key.pressed-pane-scale`, `component.sheet.anchor-from`,
-`component.seat.entry-scale`), no translate (`component.toast.shift`, `component.sheet.shift`,
-`component.sheet.anchor-shift` 0): surfaces and seats appear in place, a busy ring stands at its reach. Reading times
-(`primitive.duration.hold`, `.toast`, `.press-min`) keep their values. The tokens carry the overrides.
+**Reduced motion** (decision 126): every motion duration 0, every scale 1 (`component.press.scale`,
+`component.seat.squash`, `component.press.knob-squash`, `component.lens-key.pressed-pane-scale`,
+`component.sheet.anchor-from`, `component.seat.entry-scale`), no translate (`component.toast.shift`,
+`component.sheet.shift`, `component.sheet.anchor-shift` 0): surfaces and seats appear in place, a busy ring stands at
+its reach. Reading times (`primitive.duration.hold`, `.toast`, `.press-min`) are not motion and keep their values. The
+tokens carry the overrides.
 
 **The lens bar and the reading.**
 

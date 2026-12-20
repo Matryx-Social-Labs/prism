@@ -24,9 +24,9 @@ surface that can grow past 25% of the screen. The app blurs **only** these, deci
 | the menu, anchored panel (from 600) | glass whole, `primitive.radius.sheet` | full |
 
 Everything else (chips, buttons, Follow, tabs, fields, the switch, rows, the photograph and its credit) is solid and
-never blurs, in every tier. The same caps and priority apply: live layers under 1024 at most 2 in full and 1 in lean,
-from 1024 at most 3 and 1; live area at most 25% of the screen, no one surface over 15%; the modal lip, then band or
-masthead, then menu, then toast. The loser is drawn in its static form from its first frame, and swaps are instant.
+never blurs, in every tier. The caps and their priority are the web's, in
+[DESIGN.md Material](../../../../DESIGN.md#material). The loser is drawn in its static form from its first frame, and
+swaps are instant.
 
 **The static form is ours and opaque**: `glass.solid`, a 1 px `glass.rim`, the top light `glass.top`, the sheen and
 `drop`, drawn as a plain view. Never a platform "fallback" that is a translucent view without a blur: `expo-blur`'s
@@ -74,10 +74,10 @@ in app state. A value the reader's settings or the probe stored wins over the gu
 - **Android, Data Saver on** opens `lean`, the equivalent of the web's Save-Data. The setting is
   `ConnectivityManager.getRestrictBackgroundStatus()` (from memory, not checked; it needs a small native module or a
   library that exposes it).
-- **No cores**, for the web's reason: the class the gate exists for is 4 GB with 8 cores.
-- **The frame probe, Android only.** During the first 1 s of the first real scroll, a median frame over 24 ms steps one
-  tier down (full to lean, lean to solid), stored, never stepped up in the session. Reanimated's `useFrameCallback`
-  gives frame timestamps (from memory, not checked). The 24 ms threshold is the web's and is re-measured on a device.
+- **No cores**, for the web's reason ([DESIGN.md Material](../../../../DESIGN.md#material)).
+- **The frame probe, Android only.** The web's probe ([DESIGN.md Material](../../../../DESIGN.md#material)): one step
+  down, stored across launches in app storage, never a step up. Reanimated's `useFrameCallback` gives frame timestamps
+  (from memory, not checked). Its threshold is re-measured on a device.
 - **Reader settings above every tier, 0 layers:** Reduce Transparency (`AccessibilityInfo.isReduceTransparencyEnabled()`
   and the `reduceTransparencyChanged` event, iOS) makes every surface static; the Expo page warns that
   `isLiquidGlassAvailable()` can be true while the setting limits the glass, so the app checks both. An "increase
@@ -144,9 +144,10 @@ T-070's haptic on reaching the end block stays T-070's. Reduced motion does not 
 
 ## Reduced motion
 
-- Decision 126, applied from the tokens: every duration 0 except the reading times (`primitive.duration.hold`, `.toast`,
-  `.press-min`); every scale 1 (press, seat squash and entry, knob squash, pane press, anchor-from); no translate (toast,
-  sheet and anchor shifts 0). Surfaces and seats appear in place, so the app and the web give the same instant answer.
+- Decision 126, applied from the tokens: every motion duration 0; the reading times (`primitive.duration.hold`,
+  `.toast`, `.press-min`) are not motion and keep their values; every scale 1 (press, seat squash and entry, knob
+  squash, pane press, anchor-from); no translate (toast, sheet and anchor shifts 0). Surfaces and seats appear in place,
+  so the app and the web give the same instant answer.
 - Reanimated's `useReducedMotion()` returns the setting as it was when the app started and does not re-render; also
   subscribe to `AccessibilityInfo.addEventListener('reduceMotionChanged', …)`, with `isReduceMotionEnabled()` for the
   first read. On Android it is also true when "Transition animation scale" is off.

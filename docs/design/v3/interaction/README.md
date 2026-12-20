@@ -159,7 +159,7 @@ Left open:
 
 Written back, in one pass from D:
 
-- **Tokens:** the seat, rim, press, flood, busy and glass-tier tokens (`design/tokens.json` and
+- **Tokens:** the seat, rim, press, flood, busy and glass-tier tokens (`design/tokens.v3.json` and
   `../directions/d/tokens.css`); decisions 116–130 in [`../components/README.md`](../components/README.md).
 - **DESIGN.md:** the Material and Motion sections now describe D (seven glass surfaces, the tier gate and caps, the six
   states, arrive and leave).
@@ -168,10 +168,11 @@ Written back, in one pass from D:
   `prototype-checks.js`): every element row of `states.md` (44) with every state it draws, live and pinned, on D's tokens.
   Parameters: `theme` (dark, light), `glass` (full, lean, solid), `under` (rows, black, white), `script` (en, hi, ur,
   kn), `motion` (reduce) and `pin=<id>:<state>`, which draws that state statically on the element's control. Anything
-  else in the address is ignored. It prints five self-checks, each one PASS or FAIL line on the page and in the
-  console: (a) every `states.md` element has a block and its heading; (b) every pin has a block state, a target and a
+  else in the address is ignored. It prints seven self-checks, each one PASS or FAIL line on the page and in the
+  console: (a) every `states.md` element has a block and its heading; (b) every pin has a block, a target and a
   painter; (c) the tier gate on spoofed devices; (d) `backdrop-filter` only on the glass surfaces; (e) live blur within
-  the caps for the tier and width. Its token table is drawn from the same structure.
+  the caps for the tier and width; (f) `?motion=reduce` restates tokens.css's reduced-motion values exactly; (g) every
+  token the control × state table names resolves. Its token table is drawn from the same structure.
 
 Open:
 

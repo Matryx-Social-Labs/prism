@@ -509,7 +509,7 @@ export const tokens = {
     },
     "seat": {
       "radius": 23,
-      "rim-width": 1.25,
+      "rim-width": 2,
       "travel": {
         "duration": 380,
         "delay": 0,
