@@ -162,7 +162,7 @@ svg.i.s { width: 16px; height: 16px; }
 .btn { position: relative; isolation: isolate; display: inline-grid; grid-auto-flow: column; align-items: center; justify-content: center; gap: var(--s-2);
   min-height: var(--target); padding: 0 var(--s-5); border-radius: var(--r-control); font-weight: 600; font-size: var(--fs-2); line-height: 1.3; white-space: nowrap; }
 .btn.main { background: var(--ink); color: var(--ground); }
-.btn.out { box-shadow: inset 0 0 0 var(--outline) var(--ink); }
+.btn.out { box-shadow: inset 0 0 0 var(--outline) var(--ink); color: var(--ink); }
 .btn .seat { inset: 0; width: auto; height: auto; border-radius: inherit; }
 .btn.main .seat { background: none; box-shadow: none; --fc: var(--ground); opacity: 1; scale: 1; }
 .btn.main .seat::after, .btn.main .seat::before { display: none; }
@@ -180,6 +180,9 @@ svg.i.s { width: 16px; height: 16px; }
 .q.t { padding: 0 var(--s-2); text-decoration: underline var(--hairline) var(--ink-3); text-underline-offset: 0.2em; }
 .btn[aria-disabled="true"], .q[aria-disabled="true"] { cursor: default; }
 [aria-busy="true"] { cursor: progress; }
+/* a chosen or current item does nothing when pressed again, so it does not claim the pointer */
+:is(.lk[aria-checked="true"], .dest[aria-current], .chip[aria-pressed="true"], .opt[aria-current], .opt[aria-checked="true"]) { cursor: default; }
+.q[aria-expanded="true"] { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); } /* the Menu button while its panel is open */
 @media (hover: hover) and (pointer: fine) {
   .btn.out:hover, .q:hover, .chip:hover:not([aria-pressed="true"]), .dest:hover:not([aria-current]), .opt:hover:not([aria-checked="true"], [aria-current]) { background-color: color-mix(in oklab, var(--ink) var(--flood), transparent); }
   .btn.main:hover { background-color: color-mix(in oklab, var(--ink) 86%, var(--ground)); }
@@ -188,8 +191,9 @@ svg.i.s { width: 16px; height: 16px; }
   .dest:hover { color: var(--on-glass); }
   .fld:hover:not(:focus-within) { box-shadow: inset 0 0 0 var(--outline) var(--ink-2); }
   .sw:hover .trk { box-shadow: inset 0 0 0 var(--outline) var(--ink); }
+  .sw[aria-checked="true"]:hover .trk { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
   .open:hover .ht { text-decoration: underline var(--hairline) currentColor; text-underline-offset: 0.2em; }
-  .lk:hover:not([aria-checked="true"]) { color: var(--on-glass); }
+  .lk:hover:not([aria-checked="true"]) { color: var(--on-glass); background-color: color-mix(in oklab, var(--ink) var(--flood), transparent); }
   .lk:hover .pane .pb { fill-opacity: calc(var(--pane-a) + 0.1); }
 }
 /* press: a tone a step past the hover, painted on pointer-down (A: hover and press are two tones) */
@@ -206,6 +210,7 @@ svg.i.s { width: 16px; height: 16px; }
   html[data-glass="full"]:not(.modal-open):not(.pop-open) .toast:not(:empty),
   html[data-glass="full"]:not(.modal-open) dialog.pop[open] {
     background: linear-gradient(180deg, var(--glass-sheen), transparent 50%), var(--gfill, var(--glass)); -webkit-backdrop-filter: var(--bf); backdrop-filter: var(--bf); }
+  html[data-theme="light"]:is([data-glass="full"], [data-glass="lean"]) .lip { background: linear-gradient(180deg, rgb(255 255 255 / 0.6), var(--surface-glass) 70%, var(--raised-2)); }
   html:is([data-glass="full"], [data-glass="lean"]) .lip {
     background: linear-gradient(180deg, var(--surface-glass), var(--raised-2)); -webkit-backdrop-filter: var(--bf); backdrop-filter: var(--bf); }
   @media (min-width: 1024px) {
@@ -259,8 +264,9 @@ html[data-under="black"] .under { display: block; background: #000; } html[data-
 .bar { border-radius: var(--r-bar); }
 .track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(var(--lk-w), 1fr); border-radius: var(--r-seat); }
 .lk { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--lk-gap); height: var(--lk-h); padding-block: 0; padding-inline: 11px var(--s-3);
-  border-radius: var(--r-seat); color: var(--on-glass-2); white-space: nowrap; font: 400 var(--fs-2)/1 var(--f-text); transition: color var(--t-fade) ease; }
+  border-radius: var(--r-seat); color: var(--on-glass-2); white-space: nowrap; font: 400 var(--fs-2)/1 var(--f-text); transition: color var(--t-fade) ease, background-color var(--t-fade) ease; }
 .lk[aria-checked="true"] { color: var(--lo); font-weight: 600; transition: color var(--t-hue) ease-out calc(var(--t-seat) * 0.35); }
+.lk:is(:active, [data-pressed]):not([aria-checked="true"]) { color: var(--on-glass); background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); transition-duration: 0ms; }
 .lk:is(:active, [data-pressed]):not([aria-checked="true"]) .pane { scale: 0.9; }
 .pane { width: var(--pane); height: var(--pane); overflow: visible; transition: scale var(--t-squash) var(--ease-out); }
 .pane .pb { fill: var(--lh); fill-opacity: var(--pane-a); stroke: var(--lr); stroke-width: 1; stroke-opacity: 0.85; transition: fill-opacity var(--t-fade) ease; }
@@ -286,6 +292,7 @@ html[data-under="black"] .under { display: block; background: #000; } html[data-
 .band { position: fixed; z-index: 6; inset-inline: 12px; bottom: max(12px, env(safe-area-inset-bottom)); margin-inline: auto; max-width: 30rem;
   display: grid; gap: var(--s-1); padding: var(--bar-pad); border-radius: var(--r-bar); }
 .band .bar { padding: 0; }
+.band .dest:focus-visible { outline-offset: -2px; box-shadow: inset 0 0 0 1px var(--halo); }
 .band .dests { border-top: var(--hairline) solid var(--glass-rim); padding-top: var(--s-1); }
 
 /* ---------- Main column ---------- */
@@ -322,8 +329,10 @@ main { padding: var(--s-6) var(--gutter) 200px; max-width: calc(var(--column) + 
 .open:focus-visible { outline: none; box-shadow: none; }
 .row.is-read .ht { color: var(--ink-2); }
 .who { margin: 0; color: var(--ink-3); font-size: var(--fs-1); }
-.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-3); color: var(--ink-2); font-size: var(--fs-1); }
-.meta > :is(button, .btn) { position: relative; z-index: 1; }
+.meta, .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-3); color: var(--ink-2); font-size: var(--fs-1); }
+.meta.has-follow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; } /* marking a row read wraps the facts, never moves Follow */
+.facts { min-height: var(--target); }
+.meta :is(button, .btn) { position: relative; z-index: 1; }
 .meta .q.t { min-height: var(--target); padding: 0; color: var(--ink-2); }
 .readmark { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--ink); }
 .meta .btn { margin-inline-start: auto; }
@@ -386,7 +395,8 @@ dialog.sheet.in::backdrop { opacity: 1; transition: opacity var(--t-sheet) var(-
   border-radius: var(--r-sheet) var(--r-sheet) 0 0; border: var(--hairline) solid var(--glass-rim); border-bottom: 0; box-shadow: inset 0 1px 0 var(--glass-top);
   background: var(--raised-2); color: var(--on-glass); --sbg: var(--glass-solid); --halo: var(--glass-solid); }
 .lip::before { content: ""; position: absolute; top: 7px; left: 50%; width: 36px; height: 4px; border-radius: 2px; translate: -50% 0; background: var(--ink-3); } /* the grabber */
-.lip h2, .sh-h h2 { margin: 0; font: 600 var(--fs-3)/1.3 var(--f-text); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lip h2, .sh-h h2 { margin: -0.35em -0.3em; padding: 0.35em 0.3em; font: 600 var(--fs-3)/1.3 var(--f-text); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* the padding widens the clip box so Nastaliq ascenders and a matra are never cut */
+:is(.lip, .sh-h) h2:lang(ur) { margin: -0.6em -0.5em; padding: 0.6em 0.5em; } /* Nastaliq reaches further: its kaf stroke and ascenders */
 .sh-b { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--raised-2); border-inline: var(--hairline) solid var(--glass-rim);
   padding: var(--s-2) var(--s-5) calc(var(--s-6) + env(safe-area-inset-bottom)); display: grid; align-content: start; gap: var(--s-2); --sbg: var(--raised-2); --halo: var(--raised-2); }
 .sh-b .sub { margin: 0 0 var(--s-2); color: var(--ink-2); font-size: var(--fs-1); }
@@ -402,7 +412,7 @@ dialog.sheet.in::backdrop { opacity: 1; transition: opacity var(--t-sheet) var(-
 }
 /* the anchored panel (>=600: Menu, More, Follow's panel): glass whole, non-modal, opens from its trigger; it fades itself */
 dialog.pop { position: absolute; z-index: 8; inset: auto; margin: 0; width: min(var(--sheet-anchor-w), calc(100vw - 24px)); max-height: var(--pop-max-h); overflow: auto; overscroll-behavior: contain;
-  border-radius: var(--r-sheet); padding: var(--s-2); opacity: 0; scale: var(--pop-scale); translate: 0 calc(-1 * var(--pop-shift)); transform-origin: var(--org, left top);
+  border-radius: calc(var(--r-seat) + var(--s-2)); padding: var(--s-2); opacity: 0; scale: var(--pop-scale); translate: 0 calc(-1 * var(--pop-shift)); transform-origin: var(--org, left top);
   transition: opacity var(--t-pop-out) var(--ease-out), scale var(--t-pop-out) var(--ease-out), translate var(--t-pop-out) var(--ease-out); }
 dialog.pop.in { opacity: 1; scale: 1; translate: 0 0; transition-duration: var(--t-pop); }
 dialog.pop.now { transition: none; } /* opened by keyboard: instant */
@@ -414,7 +424,7 @@ dialog.pop.now { transition: none; } /* opened by keyboard: instant */
 .opt[aria-checked="true"], .opt[aria-current="page"] { font-weight: 600; }
 .opt .ck { margin-inline-start: auto; visibility: hidden; } .opt:is([aria-checked="true"], [aria-current="page"]) .ck { visibility: visible; }
 .opt:is(:active, [data-pressed]):not([aria-checked="true"], [aria-current]) { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
-.rep { display: grid; gap: 2px; padding: var(--s-3) 0; border-top: var(--hairline) solid var(--hair); }
+.rep { content-visibility: auto; contain-intrinsic-size: auto 72px; display: grid; gap: 2px; padding: var(--s-3) 0; border-top: var(--hairline) solid var(--hair); }
 .rep .o { display: flex; gap: var(--s-2); align-items: baseline; font-size: var(--fs-2); font-weight: 500; }
 .rep .o .mono { margin-inline-start: auto; color: var(--ink-2); }
 .rep .lg { color: var(--ink-2); font-weight: 400; font-size: var(--fs-1); }
@@ -467,6 +477,11 @@ dialog.pop.now { transition: none; } /* opened by keyboard: instant */
   :is(.gl, .lip, .sh-b, .mast) { background: Canvas !important; border: 1px solid CanvasText !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   .pane .pb { stroke: CanvasText; fill: none; }
   :focus-visible { outline: 2px solid CanvasText; }
+  :is(.chip, .btn.out, .fld, .trk) { outline: 1px solid CanvasText; outline-offset: -1px; }
+  .sw[aria-checked="true"] .trk { outline-width: 2px; outline-offset: -2px; }
+  .btn.main { outline: 1px solid ButtonText; }
+  :is(.fld, .btn.main) > .seat { outline: none; } /* these seats only hold the busy ring; Highlight stays for seats that mark a state */
+  .trk .seat { outline-color: CanvasText; }
 }
 </style>
 </head>
@@ -811,7 +826,7 @@ function storyRow(row, i) {
   const err = h('p', { class: 'err', role: 'alert', id: 'err' + i });
   const art = h('article', { class: 'row' + (read ? ' is-read' : ''), 'data-sector': row[0] },
     h('h3', {}, open), hd.who ? h('p', { class: 'who', k: ['headOutlet', { outlet: hd.who }] }) : null,
-    h('div', { class: 'meta' }, cov, h('time', { class: 'mono', datetime: DAY, text: row[3] }), mark, i === 0 ? followBtn() : null), err);
+    h('div', { class: 'meta' + (i === 0 ? ' has-follow' : '') }, h('span', { class: 'facts' }, cov, h('time', { class: 'mono', datetime: DAY, text: row[3] }), mark), i === 0 ? followBtn() : null), err);
   return art;
 }
 function renderToday() {
