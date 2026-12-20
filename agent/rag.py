@@ -16,12 +16,13 @@ from itertools import zip_longest
 
 import numpy as np
 from sqlalchemy import RowMapping, text
+from sqlalchemy.exc import DBAPIError
 
 from agent.structure import TailSplitter
 from api.schemas import PROJECTION_NOT_SERVED
 from common import spend
 from common.config import get_settings
-from common.db import session_scope
+from common.db import QUERY_CANCELED, session_scope, sqlstate_in_chain
 from common.embeddings import embed_query, embed_texts
 from common.llm import PRIVATE_PROVIDERS, REASONING_OFF, get_llm, reasoning_payload
 from common.logging import get_logger
@@ -50,6 +51,17 @@ MAX_ASK_PASSAGES = 16
 # Passages per embed call: the model lock is released between calls, so a
 # search query waits for at most one slice (~0.5 s locally), not the whole Ask.
 EMBED_SLICE = 4
+# The story-wide member query's bound (T-091): the largest served story (12,661 member
+# articles) read in 9.6 s cold. Past it Ask answers from this development, and says so first.
+STORY_MEMBERS_TIMEOUT = "4s"
+NARROWED_NOTE = (
+    "I couldn't search all of this story's reports in time just now, "
+    "so this answer draws on this development's reports only.\n\n"
+)
+
+
+class StoryOutOfTime(Exception):
+    """The story-wide member query ran past STORY_MEMBERS_TIMEOUT."""
 
 
 @dataclass
@@ -76,18 +88,43 @@ async def retrieve_grounding(
     vector_literal = "[" + ",".join(f"{v:.6f}" for v in query_vec) + "]"
 
     async with session_scope() as session:
-        rows = await _member_rows(session, event_id, vector_literal, story_wide=story_wide, limit=top_k)
-        event_row = (
+        if story_wide:
+            rows = await _bounded_member_rows(session, event_id, vector_literal, limit=top_k)
+        else:
+            rows = await _member_rows(session, event_id, vector_literal, story_wide=False, limit=top_k)
+        event_row = None if rows is None else (
             await session.execute(
                 text("SELECT title, projection FROM events WHERE id = :eid"),
                 {"eid": str(event_id)},
             )
         ).mappings().first()
+    if rows is None:
+        # Raised outside the scope: inside, the cancel in its context would be counted as a timeout error.
+        raise StoryOutOfTime
 
     stored = (event_row or {}).get("projection") or {}
     projection = {k: v for k, v in stored.items() if k not in PROJECTION_NOT_SERVED}
     title = (event_row or {}).get("title") or ""
     return await _ranked_passages(rows, query_vec, top_k), projection, title
+
+
+async def _bounded_member_rows(
+    session, event_id: uuid.UUID, vector_literal: str, *, limit: int
+) -> Sequence[RowMapping] | None:
+    """The story-wide members under STORY_MEMBERS_TIMEOUT; None when it fires. In a savepoint,
+    so a cancel rolls back with the setting and the transaction lives on; on success the
+    setting holds to the end of the transaction (the event-row lookup after it)."""
+    try:
+        async with session.begin_nested():
+            await session.execute(
+                text("SELECT set_config('statement_timeout', :t, true)"), {"t": STORY_MEMBERS_TIMEOUT}
+            )
+            return await _member_rows(session, event_id, vector_literal, story_wide=True, limit=limit)
+    except DBAPIError as exc:
+        # pg_cancel_backend is 57014 too: a cancel by hand is somebody's decision, not slowness.
+        if not (sqlstate_in_chain(exc, {QUERY_CANCELED}) and "statement timeout" in str(exc)):
+            raise
+        return None
 
 
 async def _member_rows(
@@ -114,7 +151,8 @@ async def _member_rows(
             JOIN raw_items ri ON ri.id = a.raw_item_id
             JOIN sources s ON s.id = ri.source_id
             WHERE a.id IN (SELECT em.article_id FROM event_memberships em WHERE {scope})
-              AND btrim(a.clean_text) <> ''
+              -- word_count is written with clean_text (len(text.split())): no text is read to filter.
+              AND a.word_count > 0
             ORDER BY a.gist_embedding <=> CAST(:vec AS vector) NULLS LAST,
                      ri.published_at DESC NULLS LAST, a.id
             LIMIT :n
@@ -165,20 +203,25 @@ async def answer_stream(
     # Guardrail: reject explicit/harmful/injection/spam before spending the agent.
     guard = await guard_question(question)
     if not guard.allowed:
-        await _persist_turn(session_id, question, REFUSAL, [])
-        yield {"type": "token", "text": REFUSAL}
-        yield {"type": "citations", "citations": []}
-        yield {"type": "done"}
+        async for event in _decline(session_id, question, REFUSAL):
+            yield event
         return
 
-    chunks, projection, title = await retrieve_grounding(event_id, question, story_wide=plan == "plus")
+    # A Plus reader never gets less than a free one: past the bound, this development's
+    # reports answer, and the reader is told so before anything else (not an error).
+    note = ""
+    try:
+        chunks, projection, title = await retrieve_grounding(event_id, question, story_wide=plan == "plus")
+    except StoryOutOfTime:
+        logger.info("ask_story_out_of_time", event_id=str(event_id))
+        note = NARROWED_NOTE
+        chunks, projection, title = await retrieve_grounding(event_id, question)
 
     if not chunks:
-        refusal = "This story has no retrievable sources yet, so I can't answer grounded questions about it."
-        await _persist_turn(session_id, question, refusal, [])
-        yield {"type": "token", "text": refusal}
-        yield {"type": "citations", "citations": []}
-        yield {"type": "done"}
+        where = "development" if note else "story"
+        refusal = f"This {where} has no retrievable sources yet, so I can't answer grounded questions about it."
+        async for event in _decline(session_id, question, note + refusal):
+            yield event
         return
 
     # The sources and the projection ride in the reader's turn between
@@ -200,7 +243,9 @@ async def answer_stream(
 
     settings = get_settings()
     client = get_llm()
-    full_text = ""
+    full_text = note
+    if note:
+        yield {"type": "token", "text": note}
     # The prose streams; the JSON tail after `===` is held back and delivered
     # whole (agent/structure.py). `full_text` is the prose only.
     splitter = TailSplitter()
@@ -274,6 +319,14 @@ async def answer_stream(
             for c in cited
         ],
     }
+    yield {"type": "done"}
+
+
+async def _decline(session_id: uuid.UUID, question: str, answer: str) -> AsyncIterator[dict]:
+    """An answer that cites nothing: recorded as the turn, streamed as one token."""
+    await _persist_turn(session_id, question, answer, [])
+    yield {"type": "token", "text": answer}
+    yield {"type": "citations", "citations": []}
     yield {"type": "done"}
 
 
