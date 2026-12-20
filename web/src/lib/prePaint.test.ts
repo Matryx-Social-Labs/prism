@@ -72,4 +72,22 @@ describe("the pre-paint script", () => {
     run("");
     expect(root.dataset.theme).toBe("light");
   });
+
+  // v3's theme-less tokens are dark; v2's theme-less page is light, so the preview without a theme put pale ink on paper.
+  it("opens the v3 preview dark when no theme is saved, without saving one", () => {
+    run("?ds=v3");
+    expect(root.dataset.theme).toBe("dark");
+    expect(localStorage.getItem("prism.theme")).toBeNull();
+  });
+
+  it("keeps a saved light theme under the v3 preview", () => {
+    localStorage.setItem("prism.theme", "light");
+    run("?ds=v3");
+    expect(root.dataset.theme).toBe("light");
+  });
+
+  it("sets no theme on v2 when none is saved", () => {
+    run("");
+    expect(root.hasAttribute("data-theme")).toBe(false);
+  });
 });
