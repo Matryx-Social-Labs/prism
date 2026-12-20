@@ -492,12 +492,15 @@ hour outside 20:00–23:45 UTC; the database is reloaded, never restarted. **Kee
 a second connection passes each check:** a reload never ends it, so it is the way back. Second
 connections: `psql "host=<proxy host> port=<proxy port> user=<admin> dbname=<db> sslmode=verify-full
 sslrootcert=$HOME/prism-program/secrets/prod-db-ca.crt"`, psql prompting for the password (never on a
-command line). Every block below was rehearsed as written on 2026-12-20 on a local
+command line). On the founder's Mac psql is `/opt/homebrew/opt/libpq/bin/psql` (Homebrew's keg-only
+`libpq`, not on PATH); the blocks need psql itself (`\gset`, `\a`, `\t`), not a GUI. Every block below was rehearsed as written on 2026-12-20 on a local
 `pgvector/pgvector:pg18` container (18.7, Debian 13, OpenSSL 3.5) in production's state: each step and
 way back, forward again, renewal, restarts and the escape.
 
 **1. Prechecks.** Must print no `network | f` row (step 4 locks such a client out: find it first),
-then `t`, then `errors` 0.
+then `t`, then `errors` 0. Then **write down** the two paths the last two lines print: the escape below
+needs `data_directory` once the server no longer starts, when nothing can ask it (the read-only role is
+refused both settings).
 ```sql
 SELECT CASE WHEN a.client_addr IS NULL THEN 'unix socket'
             WHEN a.client_addr IN ('127.0.0.1', '::1') THEN 'loopback' ELSE 'network' END AS arrives_by,
@@ -506,6 +509,8 @@ FROM pg_stat_activity a JOIN pg_stat_ssl s USING (pid) WHERE a.backend_type = 'c
 GROUP BY 1, 2 ORDER BY 1, 2;
 SELECT current_setting('hba_file') = current_setting('data_directory') || '/pg_hba.conf' AS hba_in_data_directory;
 SELECT count(*) AS rules, count(*) FILTER (WHERE error IS NOT NULL) AS errors FROM pg_hba_file_rules;
+SHOW data_directory;
+SHOW hba_file;
 ```
 
 **2. The certificates, made on the server.** `COPY … TO PROGRAM` runs as `postgres` in the data
@@ -637,7 +642,7 @@ broken `pg_hba.conf`; Railway can restart it on its own; no shell). Command-line
 files: write down the service's current custom start command (if any) so it can be put back, then set
 it, temporarily, to `postgres -c
 ssl_cert_file=/etc/ssl/certs/ssl-cert-snakeoil.pem -c ssl_key_file=/etc/ssl/private/ssl-cert-snakeoil.key
--c hba_file=/var/lib/postgresql/data/pgdata/pg_hba.conf.before-T-026-c`, redeploy, and as the admin
+-c hba_file=<data_directory written down at step 1>/pg_hba.conf.before-T-026-c`, redeploy, and as the admin
 `ALTER SYSTEM SET` the two settings to a directory from step 2's listing; `SELECT name, setting,
 (pg_stat_file(setting, true)).size AS bytes FROM pg_file_settings WHERE name IN ('ssl_cert_file',
 'ssl_key_file') ORDER BY seqno;` must show bytes on each name's last row; run 4's way back (4b waits:
