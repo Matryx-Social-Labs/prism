@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChartRow } from "@/components/ChartRow";
+import { ChevronRight } from "@/components/icons";
 import { DevelopingRail, MetaLine, PageTitle, ReadingColumns, SubtopicNav } from "@/components/reading/parts";
 import { SectionHead } from "@/components/SectionHead";
 import { SectorStrip } from "@/components/SectorStrip";
@@ -119,7 +120,7 @@ export default async function SubjectPageRoute({ params }: { params: Promise<{ p
                     {ancestors.map((a) => (
                       <li key={a.path} className="flex items-center gap-1.5">
                         <Link href={href(a.path)} className="p-link">{a.label}</Link>
-                        <span aria-hidden="true">›</span>
+                        <ChevronRight size={13} />
                       </li>
                     ))}
                     <li aria-current="page">{node.label}</li>

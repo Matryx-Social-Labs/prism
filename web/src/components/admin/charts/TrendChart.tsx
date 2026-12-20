@@ -9,6 +9,7 @@
  * value and the same day of the period before.
  */
 
+import { hatch } from "@prism/icons/icons";
 import { useId } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
@@ -33,9 +34,9 @@ export const useHatchId = () => `hatch${useId().replace(/:/g, "")}`;
 /** An SVG hatch for a chart's <defs> (the token hatch is a CSS gradient, which SVG cannot fill with). */
 export const hatchDefs = (id: string) => (
   <defs>
-    <pattern id={id} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-      <rect width="8" height="8" fill="var(--viz-uncounted)" />
-      <line x1="0" y1="0" x2="0" y2="8" stroke="var(--line-strong)" strokeWidth="1" />
+    <pattern id={id} width={hatch.size} height={hatch.size} patternUnits="userSpaceOnUse" patternTransform={`rotate(${hatch.rotate})`}>
+      <rect width={hatch.size} height={hatch.size} fill={hatch.ground} />
+      <line x1="0" y1="0" x2="0" y2={hatch.size} stroke={hatch.rule} strokeWidth={hatch.ruleWidth} />
     </pattern>
   </defs>
 );
