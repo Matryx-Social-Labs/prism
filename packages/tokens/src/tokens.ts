@@ -219,7 +219,9 @@ export const tokens = {
       "fade": 160,
       "step": 240,
       "busy": 2400,
-      "hold": 1500
+      "hold": 1500,
+      "toast": 5000,
+      "press-min": 100
     },
     "easing": {
       "out": [
@@ -560,11 +562,15 @@ export const tokens = {
       "node-offset": "calc(-1 * var(--s-5) - 6px)"
     },
     "press": {
-      "scale": 0.97
+      "scale": 0.97,
+      "row-flood": "6%",
+      "main-hover": "86%",
+      "knob-squash": "1.12 0.9"
     },
     "sheet": {
       "width": 520,
       "anchor-width": 360,
+      "anchor-from": 0.97,
       "max-height-centred": 720,
       "shift": "100%"
     },

@@ -162,7 +162,9 @@
       "fade": { "$value": { "value": 160, "unit": "ms" }, "$extensions": { "prism": { "css-var": "--t-fade", "overrides": { "reduced-motion": "0ms" } } } },
       "step": { "$value": { "value": 240, "unit": "ms" }, "$extensions": { "prism": { "css-var": "--t-step", "overrides": { "reduced-motion": "0ms" } } } },
       "busy": { "$value": { "value": 2400, "unit": "ms" }, "$description": "Busy: the seat's fill runs once toward component.seat.busy-reach over this, on ease-out, and never closes until the answer comes (T-082-i comp C).", "$extensions": { "prism": { "css-var": "--t-busy", "overrides": { "reduced-motion": "0ms" } } } },
-      "hold": { "$value": { "value": 1500, "unit": "ms" }, "$description": "Done: how long a changed label stays (Share's \"Link copied\"); the closed ring rests for fade + a third of this. A reading time, not motion: it keeps its length under reduced motion.", "$extensions": { "prism": { "css-var": "--t-hold" } } }
+      "hold": { "$value": { "value": 1500, "unit": "ms" }, "$description": "Done: how long a changed label stays (Share's \"Link copied\"); the closed ring rests for fade + a third of this. A reading time, not motion: it keeps its length under reduced motion.", "$extensions": { "prism": { "css-var": "--t-hold" } } },
+      "toast": { "$value": { "value": 5000, "unit": "ms" }, "$description": "How long a toast stays on screen; the clock waits while the tab is hidden. A reading time, not motion: it keeps its length under reduced motion.", "$extensions": { "prism": { "css-var": "--t-toast" } } },
+      "press-min": { "$value": { "value": 100, "unit": "ms" }, "$description": "The least time a pressed state is held after pointer-down, so a quick tap still shows its press. Kept under reduced motion, where the press is colour only.", "$extensions": { "prism": { "css-var": "--t-press-min" } } }
     },
     "easing": {
       "$type": "cubicBezier",
@@ -412,7 +414,7 @@
       "height": { "$type": "dimension", "$value": { "value": 2.875, "unit": "rem" }, "$description": "46 px at 16.", "$extensions": { "prism": { "css-var": "--lk-h" } } },
       "gap": { "$type": "dimension", "$value": { "value": 10, "unit": "px" }, "$description": "Between a lens's pane and its name: in a segment, in the compact control, and the name column of the sheet of lenses.", "$extensions": { "prism": { "css-var": "--lk-gap" } } },
       "radius": { "$type": "dimension", "$value": "{primitive.radius.seat}" },
-      "pressed-pane-scale": { "$type": "number", "$value": 0.9, "$description": "A press on a segment that is not chosen shrinks its pane." }
+      "pressed-pane-scale": { "$type": "number", "$value": 0.9, "$description": "A press on a segment that is not chosen shrinks its pane; 1 under reduced motion.", "$extensions": { "prism": { "css-var": "--pane-press", "overrides": { "reduced-motion": "1" } } } }
     },
     "pane": {
       "$description": "A flat cut piece of coloured glass in the lens's shape.",
@@ -420,9 +422,9 @@
       "size-small": { "$type": "dimension", "$value": { "value": 14, "unit": "px" }, "$extensions": { "prism": { "css-var": "--pane-s" } } },
       "size-brief": { "$type": "dimension", "$value": { "value": 18, "unit": "px" }, "$description": "Beside a lens's label on its brief.", "$extensions": { "prism": { "css-var": "--pane-b" } } },
       "rim-opacity": { "$type": "number", "$value": 0.85, "$description": "The rim at rest in the bar; full when chosen or hovered." },
-      "magnify": { "$type": "number", "$value": 1.12, "$description": "The pane under the drop." },
-      "chosen-fill-rise": { "$type": "number", "$value": 0.12, "$description": "Added to the pane's fill opacity under the drop (Reader stays clear)." },
-      "hover-fill-rise": { "$type": "number", "$value": 0.1, "$description": "Added to the pane's fill opacity on hover." }
+      "magnify": { "$type": "number", "$value": 1.12, "$description": "The pane under the drop.", "$extensions": { "prism": { "css-var": "--pane-mag" } } },
+      "chosen-fill-rise": { "$type": "number", "$value": 0.12, "$description": "Added to the pane's fill opacity under the drop (Reader stays clear).", "$extensions": { "prism": { "css-var": "--pane-rise" } } },
+      "hover-fill-rise": { "$type": "number", "$value": 0.1, "$description": "Added to the pane's fill opacity on hover.", "$extensions": { "prism": { "css-var": "--pane-hover-rise" } } }
     },
     "seat": {
       "$description": "The drop: a segment-sized drop of clear glass over the chosen lens. Its light is semantic.<theme>.seat.",
@@ -430,7 +432,7 @@
       "rim-width": { "$type": "dimension", "$value": { "value": 1.25, "unit": "px" } },
       "travel": { "$type": "transition", "$value": { "duration": "{primitive.duration.seat}", "delay": { "value": 0, "unit": "ms" }, "timingFunction": "{primitive.easing.seat}" } },
       "magnify": { "$type": "transition", "$value": { "duration": "{primitive.duration.magnify}", "delay": { "value": 0, "unit": "ms" }, "timingFunction": "{primitive.easing.magnify}" } },
-      "squash": { "$description": "A press on the chosen segment: scale(x y), which no DTCG type holds.", "$value": "1.04 0.9", "$extensions": { "prism": { "css": "1.04 0.9" } } },
+      "squash": { "$description": "A press on the chosen item (segment, chip, destination, row): the seat's scale(x y), which no DTCG type holds; 1 under reduced motion.", "$value": "1.04 0.9", "$extensions": { "prism": { "css": "1.04 0.9", "css-var": "--seat-squash", "overrides": { "reduced-motion": "1" } } } },
       "control-rim-width": { "$type": "dimension", "$value": { "value": 2, "unit": "px" }, "$description": "The seat at control scale (every chosen, current, on and done state: chips, destinations, choice rows, the switch's knob, Following): its rim band. The lens drop keeps rim-width, which the glass contrast floor was measured with.", "$extensions": { "prism": { "css-var": "--seat-rim-c" } } },
       "entry-scale": { "$type": "number", "$value": 0.92, "$description": "The seat's scale before it first lights (opacity 0), growing to 1 as it seats.", "$extensions": { "prism": { "css-var": "--seat-from" } } },
       "busy-reach": { "$description": "Busy: how far round the fill runs (a percentage of the ring, which DTCG cannot type); done closes it to 100%.", "$value": "88%", "$extensions": { "prism": { "css": "88%", "css-var": "--busy-reach" } } },
@@ -474,11 +476,15 @@
       "node-offset": { "$description": "A timeline node's offset from the line: a calc() on space.5.", "$value": "calc(-1 * var(--s-5) - 6px)", "$extensions": { "prism": { "css": "calc(-1 * var(--s-5) - 6px)", "css-var": "--off", "scope": ".node" } } }
     },
     "press": {
-      "scale": { "$type": "number", "$value": 0.97, "$description": "A held button or chip; 1 under reduced motion.", "$extensions": { "prism": { "css-var": "--press-scale", "overrides": { "reduced-motion": "1" } } } }
+      "scale": { "$type": "number", "$value": 0.97, "$description": "A held button or chip; 1 under reduced motion.", "$extensions": { "prism": { "css-var": "--press-scale", "overrides": { "reduced-motion": "1" } } } },
+      "row-flood": { "$description": "Pressed: the ink a held row or choice row takes, in both themes (a color-mix() percentage; wide targets take a tone, not a scale).", "$value": "6%", "$extensions": { "prism": { "css": "6%", "css-var": "--flood-row" } } },
+      "main-hover": { "$description": "Hover on the main button: ink mixed with the ground to this (a color-mix() percentage), the ink face easing back a step.", "$value": "86%", "$extensions": { "prism": { "css": "86%", "css-var": "--main-hover" } } },
+      "knob-squash": { "$description": "Pressed: the switch's knob (a seat) squashes to this scale(x y); 1 under reduced motion.", "$value": "1.12 0.9", "$extensions": { "prism": { "css": "1.12 0.9", "css-var": "--knob-squash", "overrides": { "reduced-motion": "1" } } } }
     },
     "sheet": {
       "width": { "$type": "dimension", "$value": { "value": 520, "unit": "px" }, "$description": "A sheet's most width.", "$extensions": { "prism": { "css-var": "--sheet-w" } } },
       "anchor-width": { "$type": "dimension", "$value": { "value": 360, "unit": "px" }, "$description": "Spec 02's non-modal panel from medium (what opens from Following), under its control; narrower where the page's gutters leave less room.", "$extensions": { "prism": { "css-var": "--sheet-anchor-w" } } },
+      "anchor-from": { "$type": "number", "$value": 0.97, "$description": "The anchored panel's scale as it arrives from its control (with a fade); 1 under reduced motion.", "$extensions": { "prism": { "css-var": "--anchor-from", "overrides": { "reduced-motion": "1" } } } },
       "max-height-centred": { "$type": "dimension", "$value": { "value": 720, "unit": "px" }, "$description": "A modal sheet's most height from 1024, where it is centred over the dimmed page: min(85vh, this).", "$extensions": { "prism": { "css-var": "--sheet-max-h-centred" } } },
       "shift": { "$description": "Where a sheet rises from: a percentage of its own height, which DTCG cannot type.", "$value": "100%", "$extensions": { "prism": { "css": "100%", "css-var": "--sheet-shift", "overrides": { "reduced-motion": "0px" } } } }
     },
