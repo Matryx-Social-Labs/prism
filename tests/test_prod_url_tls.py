@@ -24,6 +24,12 @@ from tools._tls import engine_tls, require_tls
 PROXY = "postgresql://u:p@example.proxy.rlwy.net:41234/railway"
 
 
+@pytest.fixture(autouse=True)
+def _no_root_cert_in_the_environment(monkeypatch):
+    """PGSSLROOTCERT raises the floor to verify-full; a test that wants it sets it."""
+    monkeypatch.delenv("PGSSLROOTCERT", raising=False)
+
+
 @pytest.mark.parametrize(
     ("url", "expected"),
     [
@@ -607,3 +613,72 @@ def test_the_check_needs_a_root_cert(monkeypatch):
     monkeypatch.delenv("PGSSLROOTCERT", raising=False)
     with pytest.raises(SystemExit, match="no sslrootcert"):
         main([PROXY])
+
+
+# --- our CA in the environment raises every admin URL to verify-full -----------
+
+
+@pytest.mark.parametrize("key", ["sslmode", "ssl"])
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [
+        ("", "verify-full"),
+        ("?{key}=disable", "verify-full"),
+        ("?{key}=allow", "verify-full"),
+        ("?{key}=prefer", "verify-full"),
+        ("?{key}=require", "verify-full"),
+        ("?{key}=verify-ca", "verify-ca"),
+        ("?{key}=verify-full", "verify-full"),
+    ],
+)
+def test_a_root_cert_in_the_environment_raises_the_floor(monkeypatch, key, given, expected):
+    monkeypatch.setenv("PGSSLROOTCERT", "/x/prod-db-ca.crt")
+    assert require_tls(PROXY + given.format(key=key), key=key) == f"{PROXY}?{key}={expected}"
+    local = "postgresql://prism:pw@localhost:5432/prism"
+    assert require_tls(local, key=key) == local
+
+
+def test_an_empty_root_cert_variable_keeps_the_require_floor(monkeypatch):
+    monkeypatch.setenv("PGSSLROOTCERT", "")
+    assert require_tls(PROXY) == PROXY + "?sslmode=require"
+
+
+def test_the_app_url_and_engines_get_verify_full_from_the_environment(monkeypatch, fresh_settings):
+    from tools._tls import app_url_requires_tls
+
+    monkeypatch.setenv("PGSSLROOTCERT", "/x/prod-db-ca.crt")
+    monkeypatch.setenv("DATABASE_URL", PROXY + "?ssl=require")
+    app_url_requires_tls()
+    assert fresh_settings().database_url == PROXY + "?ssl=verify-full"
+    assert engine_tls(PROXY + "?sslmode=disable")[1] == {
+        "ssl": "verify-full"
+    }  # asyncpg reads the env
+
+
+def test_an_engine_upgrades_prefer_before_using_the_root_cert(pki):
+    _, connect_args = engine_tls(f"{PROXY}?sslmode=prefer&sslrootcert={pki['ca']}")
+    ctx = connect_args["ssl"]
+    assert isinstance(ctx, ssl.SSLContext) and ctx.verify_mode == ssl.CERT_REQUIRED
+
+
+@pytest.mark.parametrize(
+    ("argv", "reason"),
+    [
+        ([], "usage: python -m tools._tls <database URL>"),
+        (["postgresql:///db?sslrootcert=/x/ca.crt"], "the database URL has no host"),
+        (
+            ["postgresql://u:hun/ter2@example.proxy.rlwy.net:41234/db?sslrootcert=/x/ca.crt"],
+            "invalid database URL",
+        ),
+        (
+            ["postgresql://u:hun#ter2@example.proxy.rlwy.net:41234/db?sslrootcert=/x/ca.crt"],
+            "invalid database URL",
+        ),
+    ],
+)
+def test_the_check_refuses_a_bad_argument_without_echoing_it(argv, reason):
+    from tools._tls import main
+
+    with pytest.raises(SystemExit) as exit_:
+        main(argv)
+    assert exit_.value.code == reason
