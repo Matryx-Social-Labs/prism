@@ -8,7 +8,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230B0A09'/%3E%3C/svg%3E">
 <script>
 /* The tier gate, before first paint (advisor §2). Memory only, never cores; never on an Apple device.
-   ?glass= (allowlisted) or a stored step-down wins; else weak → lean, otherwise full. */
+   ?glass= (allowlisted) or a stored step-down wins; else weak → lean, otherwise full. The comp never writes 'prism.glass':
+   in the product the frame probe stores its one-tier step-down there. */
 (function () {
   var TIERS = ['full', 'lean', 'solid'], root = document.documentElement, q = new URLSearchParams(location.search).get('glass'), stored = null;
   try { stored = localStorage.getItem('prism.glass'); } catch (e) { /* storage blocked: the gate decides */ }
@@ -23,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,400..500&family=Anek+Latin:wght@400;500;600&family=Anek+Devanagari:wght@400;500;600&family=Anek+Kannada:wght@400;500;600&family=Anek+Bangla:wght@400;500;600&family=Anek+Gujarati:wght@400;500;600&family=Anek+Gurmukhi:wght@400;500;600&family=Anek+Malayalam:wght@400;500;600&family=Anek+Odia:wght@400;500;600&family=Anek+Tamil:wght@400;500;600&family=Anek+Telugu:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Serif+Devanagari:wght@400;500&family=Noto+Serif+Kannada:wght@400;500&family=Noto+Serif+Bengali:wght@400;500&family=Noto+Serif+Gujarati:wght@400;500&family=Noto+Serif+Gurmukhi:wght@400;500&family=Noto+Serif+Malayalam:wght@400;500&family=Noto+Serif+Oriya:wght@400;500&family=Noto+Serif+Tamil:wght@400;500&family=Noto+Serif+Telugu:wght@400;500&family=Noto+Nastaliq+Urdu:wght@400&display=swap">
 <!--
-  Synthesis D, T-082-i (advisor: .context/t082-i-d/advisor.md). Glass on every surface that FLOATS over content: the band
+  Synthesis D, T-082-i (from the advisor's per-surface ruling; working notes, not in the repo). Glass on every surface that FLOATS over content: the band
   (<1024: lens bar + the five on one plate), the sticky masthead from 1024 (the lens bar docked in it as a well), the lip of
   a sheet or dialog, the toast, the anchored menu. Everything in the reading flow is solid and carries the lit seat.
   Budget, live layers full / lean / solid: phone reading 1/1/0, toast up 2/1/0, sheet sliding 2/1/0, sheet open 1/1/0;
@@ -39,8 +40,8 @@
   --f-record: "Newsreader", "Noto Serif Devanagari", "Noto Serif Kannada", "Noto Serif Tamil", "Noto Serif Telugu", "Noto Serif Bengali", "Noto Serif Gujarati", "Noto Serif Gurmukhi", "Noto Serif Malayalam", "Noto Serif Oriya", "Noto Nastaliq Urdu", Georgia, serif;
   --f-text: "Anek Latin", "Anek Devanagari", "Anek Kannada", "Anek Tamil", "Anek Telugu", "Anek Bangla", "Anek Gujarati", "Anek Gurmukhi", "Anek Malayalam", "Anek Odia", "Noto Nastaliq Urdu", sans-serif;
   --f-mono: "Geist Mono", ui-monospace, Menlo, monospace;
-  --fs-1: 0.8125rem; --fs-2: 0.9375rem; --fs-3: 1rem; --fs-4: 1.1875rem; --fs-5: 1.4375rem; --fs-6: 1.75rem; --fs-7: 2.1875rem;
-  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 28px; --s-7: 40px; --s-8: 48px; --s-9: 72px;
+  --fs-1: 0.8125rem; --fs-2: 0.9375rem; --fs-3: 1rem; --fs-4: 1.1875rem; --fs-5: 1.4375rem; --fs-6: 1.75rem;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 28px; --s-9: 72px;
   --gutter: 20px; --column: 680px; --sheet-w: 520px; --sheet-anchor-w: 360px; --pop-max-h: 320px; --toast-w: 420px; --lip-h: 64px; --bar-max-d: 404px;
   --r-record: 2px; --r-toast: 12px; --r-sheet: 16px; --r-control: 22px; --r-seat: 23px; --r-bar: 28px; --r-field: 24px; --r-ring: 6px;
   --hairline: 1px; --rule: 2px; --outline: 1.5px; --ring: 2px; --ring-offset: 2px; --ring-halo: 1px; --target: 44px;
@@ -48,7 +49,7 @@
   /* D: one radius everywhere, never animated (primitive.blur.glass 18 → 12 for unit 2) */
   --blur: 12px; --glass-sat: 1.5;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  --t-seat: 380ms; --ease-seat: cubic-bezier(0.3, 1.1, 0.4, 1); --t-magnify: 300ms; --ease-magnify: cubic-bezier(0.34, 1.3, 0.5, 1);
+  --t-seat: 380ms; --ease-seat: cubic-bezier(0.3, 1, 0.4, 1); --t-magnify: 300ms; --ease-magnify: cubic-bezier(0.34, 1.3, 0.5, 1);
   --t-hue: 200ms; --t-squash: 90ms; --t-press: 120ms; --t-scope: 260ms;
   --t-sheet: 320ms; --t-sheet-out: 240ms; --t-dlg-out: 110ms; --t-pop: 160ms; --t-pop-out: 110ms; --t-toast-in: 400ms; --t-toast-out: 200ms; --t-fade: 160ms;
   --t-busy: 2400ms; /* C proposal: the ring's one shot toward full while a request is out */
@@ -107,7 +108,7 @@ html[data-motion="reduce"] { --t-seat: 0ms; --t-magnify: 0ms; --t-hue: 0ms; --t-
 html { background: var(--ground); color: var(--ink); -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; scroll-padding-block-end: 150px; }
 body { margin: 0; font: 400 var(--fs-3)/1.65 var(--f-text); min-height: 100dvh; }
 :lang(hi) body, body:lang(hi) { line-height: 1.6; } body:lang(ur) { line-height: 1.9; }
-html:has(dialog.sheet[open]) { overflow: hidden; }
+html.modal-open { overflow: hidden; }
 button, input, select { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; }
 :is(button, a, input, select, [role="radio"]) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -148,14 +149,14 @@ svg.i.s { width: 16px; height: 16px; }
 .fill { position: absolute; inset: var(--rule); border-radius: inherit; padding: var(--rule); opacity: 0;
   background: conic-gradient(var(--fc, var(--ink)) var(--p), transparent 0);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
-  transition: opacity var(--t-fade) ease, --p 0s linear var(--t-fade); }
+  transition: opacity var(--t-fade) var(--ease-out), --p 0s linear var(--t-fade); }
 .seat[data-busy] .fill { opacity: 1; --p: 88%; transition: opacity 0s, --p var(--t-busy) var(--ease-out); }
 .seat[data-done] .fill { opacity: 1; --p: 100%; transition: opacity 0s, --p var(--t-fade) var(--ease-out); }
 /* pressed on the chosen item: the seat squashes against its ground and springs back on release */
 .grp:has(> [aria-current="page"][data-pressed], > [aria-pressed="true"][data-pressed], > [aria-checked="true"][data-pressed]) > .seat { scale: 1.03 0.92; transition-duration: var(--t-seat), var(--t-squash), var(--t-hue), var(--t-hue); }
 
 /* ---------- Press, hover (fine pointer only), the shared answer of every pressable thing ---------- */
-.press { transition: scale var(--t-press) var(--ease-out), background-color var(--t-fade) ease, color var(--t-fade) ease, border-color var(--t-fade) ease; }
+.press { transition: scale var(--t-press) var(--ease-out), background-color var(--t-fade) var(--ease-out), color var(--t-fade) var(--ease-out), border-color var(--t-fade) var(--ease-out); }
 .press:is(:active, [data-pressed]):not([aria-disabled="true"]) { scale: var(--press-scale); transition-duration: var(--t-squash); }
 
 /* ---------- Buttons: main (ink), outlined, quiet, icon ---------- */
@@ -264,12 +265,12 @@ html[data-under="black"] .under { display: block; background: #000; } html[data-
 .bar { border-radius: var(--r-bar); }
 .track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(var(--lk-w), 1fr); border-radius: var(--r-seat); }
 .lk { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--lk-gap); height: var(--lk-h); padding-block: 0; padding-inline: 11px var(--s-3);
-  border-radius: var(--r-seat); color: var(--on-glass-2); white-space: nowrap; font: 400 var(--fs-2)/1 var(--f-text); transition: color var(--t-fade) ease, background-color var(--t-fade) ease; }
+  border-radius: var(--r-seat); color: var(--on-glass-2); white-space: nowrap; font: 400 var(--fs-2)/1 var(--f-text); transition: color var(--t-fade) var(--ease-out), background-color var(--t-fade) var(--ease-out); }
 .lk[aria-checked="true"] { color: var(--lo); font-weight: 600; transition: color var(--t-hue) ease-out calc(var(--t-seat) * 0.35); }
 .lk:is(:active, [data-pressed]):not([aria-checked="true"]) { color: var(--on-glass); background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); transition-duration: 0ms; }
 .lk:is(:active, [data-pressed]):not([aria-checked="true"]) .pane { scale: 0.9; }
 .pane { width: var(--pane); height: var(--pane); overflow: visible; transition: scale var(--t-squash) var(--ease-out); }
-.pane .pb { fill: var(--lh); fill-opacity: var(--pane-a); stroke: var(--lr); stroke-width: 1; stroke-opacity: 0.85; transition: fill-opacity var(--t-fade) ease; }
+.pane .pb { fill: var(--lh); fill-opacity: var(--pane-a); stroke: var(--lr); stroke-width: 1; stroke-opacity: 0.85; transition: fill-opacity var(--t-fade) var(--ease-out); }
 .pane .ph { fill: none; stroke: var(--clear-fill); stroke-opacity: calc(var(--hi-a) * 0.35); stroke-width: 1; }
 .lk[aria-checked="true"] .pane { scale: 1.12; transition: scale var(--t-magnify) var(--ease-magnify) calc(var(--t-seat) * 0.35); }
 .lk[aria-checked="true"] .pane .pb { fill-opacity: calc(var(--pane-a) + 0.12); stroke-opacity: 1; }
@@ -338,7 +339,6 @@ main { padding: var(--s-6) var(--gutter) 200px; max-width: calc(var(--column) + 
 .meta .btn { margin-inline-start: auto; }
 .err { margin: 0; color: var(--ink); font-size: var(--fs-2); display: flex; gap: var(--s-2); align-items: center; }
 .err:empty { display: none; }
-.err::before { content: ""; width: 8px; height: 8px; border: var(--rule) solid var(--ink); rotate: 45deg; flex: none; }
 .end { display: grid; gap: var(--s-3); justify-items: start; padding-top: var(--s-6); border-top: var(--hairline) solid var(--hair); }
 .end p { margin: 0; font: 400 var(--fs-5)/1.3 var(--f-record); }
 
@@ -348,7 +348,7 @@ main { padding: var(--s-6) var(--gutter) 200px; max-width: calc(var(--column) + 
 .form .btn { justify-self: start; }
 .lab { display: grid; gap: var(--s-1); font-size: var(--fs-2); font-weight: 500; }
 .fld { position: relative; isolation: isolate; display: flex; align-items: center; gap: var(--s-2); min-height: 48px; padding-block: 0; padding-inline: var(--s-4) var(--s-2);
-  border-radius: var(--r-field); background: var(--raised); box-shadow: inset 0 0 0 var(--hairline) var(--ink-3); transition: box-shadow var(--t-fade) ease; }
+  border-radius: var(--r-field); background: var(--raised); box-shadow: inset 0 0 0 var(--hairline) var(--ink-3); transition: box-shadow var(--t-fade) var(--ease-out); }
 .fld:focus-within { box-shadow: inset 0 0 0 var(--rule) var(--ink); }
 .fld :is(input, select):focus-visible { outline: none; box-shadow: none; }
 .fld:has(:is(input, select):focus-visible) { outline: var(--ring) solid var(--ink); outline-offset: var(--ring-offset); box-shadow: inset 0 0 0 var(--rule) var(--ink), 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--halo); }
@@ -368,9 +368,9 @@ main { padding: var(--s-6) var(--gutter) 200px; max-width: calc(var(--column) + 
 .swrow { display: grid; grid-template-columns: 1fr auto; gap: var(--s-1) var(--s-4); align-items: center; padding: var(--s-3) 0; border-top: var(--hairline) solid var(--hair); }
 .swrow .sub { grid-column: 1; margin: 0; font-size: var(--fs-1); color: var(--ink-2); }
 .sw { grid-row: 1 / span 2; grid-column: 2; position: relative; display: inline-flex; align-items: center; min-height: var(--target); min-width: 64px; }
-.trk { position: relative; isolation: isolate; display: block; width: 64px; height: 32px; border-radius: 16px; box-shadow: inset 0 0 0 var(--outline) var(--ink-3); transition: box-shadow var(--t-fade) ease, background-color var(--t-fade) ease; }
+.trk { position: relative; isolation: isolate; display: block; width: 64px; height: 32px; border-radius: 16px; box-shadow: inset 0 0 0 var(--outline) var(--ink-3); transition: box-shadow var(--t-fade) var(--ease-out), background-color var(--t-fade) var(--ease-out); }
 .sw[aria-checked="true"] .trk { background: color-mix(in oklab, var(--ink) var(--flood), transparent); box-shadow: inset 0 0 0 var(--rule) var(--ink); }
-.trk .w { position: absolute; top: 50%; translate: 0 -50%; font: 600 11px/1 var(--f-text); color: var(--ink); }
+.trk .w { position: absolute; top: 50%; translate: 0 -50%; font: 600 var(--fs-1)/1 var(--f-text); color: var(--ink); }
 .trk .w.on { inset-inline-start: 10px; } .trk .w.off { inset-inline-end: 10px; color: var(--ink-2); }
 .sw[aria-checked="true"] .w.off, .sw[aria-checked="false"] .w.on { visibility: hidden; }
 .trk .seat { top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 12px; opacity: 1; scale: 1; z-index: 0; transition: translate var(--t-seat) var(--ease-seat), scale var(--t-squash) var(--ease-out); }
@@ -401,7 +401,8 @@ dialog.sheet.in::backdrop { opacity: 1; transition: opacity var(--t-sheet) var(-
   padding: var(--s-2) var(--s-5) calc(var(--s-6) + env(safe-area-inset-bottom)); display: grid; align-content: start; gap: var(--s-2); --sbg: var(--raised-2); --halo: var(--raised-2); }
 .sh-b .sub { margin: 0 0 var(--s-2); color: var(--ink-2); font-size: var(--fs-1); }
 @media (min-width: 1024px) {
-  dialog.sheet { inset: 0; margin: auto; height: fit-content; max-height: 80dvh; border-radius: var(--r-sheet); translate: none; transition: none; }
+  dialog.sheet { inset: 0; margin: auto; height: fit-content; max-height: 80dvh; border-radius: var(--r-sheet); translate: none; transition: none; box-shadow: none; }
+  .lip { z-index: 1; } .sh-b { box-shadow: var(--drop); } /* the drop fades with the body, never around an empty box */
   dialog.sheet.in { transition: none; }
   dialog.sheet::backdrop { transition-duration: var(--t-dlg-out); } dialog.sheet.in::backdrop { transition-duration: var(--t-fade); }
   /* the dialog fades, no slide; lip and body fade as two siblings, never through a parent (a parent's opacity would cut the lip's blur) */
@@ -488,7 +489,7 @@ dialog.pop.now { transition: none; } /* opened by keyboard: instant */
 <body>
 <a class="skip" href="#main" data-t="skip">Skip to the content</a>
 
-<header class="strip" aria-label="Comp controls" lang="en" dir="ltr" data-open-string>
+<header class="strip" aria-label="Comp controls" lang="en" dir="ltr">
   <div>
     <h1>D — glass where it floats</h1>
     <p class="idea">Glass goes on every surface that floats over content: the phone's band (the lens bar and the five on one plate), the desktop masthead with the lens bar docked in it as a well, the lip of a sheet or dialog, the toast and the anchored menus. Controls in the reading flow stay solid and carry C's lit seat: glass drawn, not sampled.</p>
@@ -507,7 +508,7 @@ dialog.pop.now { transition: none; } /* opened by keyboard: instant */
   </div>
   <details id="why" lang="en"><summary class="q t press">What D took, and from where</summary>
   <ol>
-    <li>The rule (advisor §1): glass on the 7 surfaces that float (lens bar, the five, desktop masthead, sheet, dialog, toast, menu); solid with the lit seat on the 7 in the reading flow (chips, buttons, Follow, tabs' job, field, switch, rows). C had 1 glass surface, B had 6.</li>
+    <li>The rule (advisor §1): glass on the 7 surfaces that float (lens bar, the five, desktop masthead, sheet, dialog, toast, menu); solid with the lit seat on the 7 in the reading flow (chips, buttons, Follow, tabs, field, switch, rows). C had 1 glass surface, B had 6. Tabs are not drawn: v3 has none, and the subject chips do that job.</li>
     <li>B's cheap-phone cost, solved: a weak device opens in Lean (1 layer, the band, which is C's measured state); Full is 1 steady layer on a phone, 2 only for a toast's 5 s or a sheet's slide; a tall sheet blurs only its 64 px lip, the part that is read is opaque.</li>
     <li>B's light-theme edge, solved: no rim stop is mixed with transparent; every stop is an opaque mix of the hue and the surface's own solid colour, inside luminance limits that hold 3:1 on any backdrop; a seat that marks a state never fades, busy is a ring inside the full rim.</li>
     <li>From C: the lit seat, one band, solid-first CSS, static under a modal. From B: the glass masthead with the bar as a well, the glass toast and anchored panel, three tiers and the readout, faster exits. From A: the drop's rim hottest lower right, hover and press as two tones, Urdu at 400 and 1.9.</li>
@@ -515,7 +516,7 @@ dialog.pop.now { transition: none; } /* opened by keyboard: instant */
 </header>
 
 <header class="mast">
-  <span class="wm" lang="en" aria-label="readPrism.news">read<b>Prism</b>.news</span>
+  <span class="wm" lang="en" role="img" aria-label="readPrism.news">read<b>Prism</b>.news</span>
   <span class="slot slot-d"></span>
   <span class="slot slot-b"></span>
   <button class="q press" id="menuBtn" type="button" aria-haspopup="dialog" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span data-t="menu">Menu</span></button>
@@ -524,7 +525,7 @@ dialog.pop.now { transition: none; } /* opened by keyboard: instant */
 <div class="under" aria-hidden="true"></div>
 <div class="band gl" id="band"></div>
 
-<nav class="dests grp" id="dests" aria-label="Primary" data-t-aria="navLabel"><span class="seat"><b class="fill"></b></span></nav>
+<nav class="dests grp" id="dests" aria-label="Primary"><span class="seat"><b class="fill"></b></span></nav>
 <div class="bar" id="bar" data-lens="reader"><div class="track grp" role="radiogroup" aria-label="Lens"><span class="seat"><b class="fill"></b></span></div></div>
 
 <main id="main" tabindex="-1">
@@ -606,6 +607,7 @@ const S = { theme: 'dark', lang: 'en', motion: matchMedia('(prefers-reduced-moti
   fail: false, dest: 'today', subj: 'all', extra: null, lens: 'reader', followed: false, alerts: false, read: new Set(), sw: { daily: true, stories: false } };
 const qs = new URLSearchParams(location.search);
 for (const k in ALLOW) { const v = qs.get(k); if (ALLOW[k].includes(v)) S[k] = v; }
+let glassPicked = ALLOW.glass.includes(qs.get('glass')); // a tier in the URL only once the reader has chosen one
 let lastTier = S.glass !== 'solid' ? S.glass : (root.dataset.gate === 'lean' ? 'lean' : 'full'); // what the Glass switch turns back on
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -656,7 +658,7 @@ function replaceAll() {
   const m = $$('.grp').filter(g => g.offsetParent).map(g => seatRead(g, chosenOf(g), true)).filter(Boolean);
   m.forEach(seatWrite); document.body.getBoundingClientRect(); m.forEach(seatSettle);
 }
-function busy(seat, on) { if (!seat) return; seat.toggleAttribute('data-busy', on); }
+function busy(seat, on) { if (!seat) return; if (on) seat.removeAttribute('data-done'); seat.toggleAttribute('data-busy', on); }
 async function done(seat) { if (!seat) return; seat.removeAttribute('data-busy'); seat.setAttribute('data-done', ''); await wait(ms('--t-fade') + HOLD_MS / 3); seat.removeAttribute('data-done'); }
 /* the simulated network: ~700 ms; the fail switch makes the next call fail, then turns itself off */
 async function net() { await wait(NET_MS); if (S.fail) { setFail(false); throw new Error('simulated'); } }
@@ -683,7 +685,12 @@ function countBlur() {
   $('#readout').replaceChildren('Blurred layers: ', h('b', { text: String(n) }), ' · ' + pct + '% of the screen');
   root.dataset.layers = n;
 }
-function recount() { countBlur(); [60, 200, 360, 480].forEach(d => setTimeout(countBlur, d)); } // again once the arrivals and exits have run
+let rcFrame = 0, rcTimers = [];
+function recount() { // debounced: one count next frame, one while a surface is arriving, one after the longest arrival or exit has run
+  cancelAnimationFrame(rcFrame); rcTimers.forEach(clearTimeout);
+  rcFrame = requestAnimationFrame(countBlur);
+  rcTimers = [ms('--t-fade') / 2, Math.max(ms('--t-sheet'), ms('--t-toast-in'), ms('--t-pop')) + ms('--t-fade')].map(d => setTimeout(countBlur, d));
+}
 addEventListener('resize', recount); addEventListener('scrollend', countBlur);
 ['(prefers-reduced-transparency: reduce)', '(prefers-contrast: more)', '(forced-colors: active)'].forEach(q => matchMedia(q).addEventListener('change', recount)); // a reader setting changes the count
 
@@ -709,13 +716,13 @@ function hideToast() { const el = $('#toast'); el.classList.remove('in'); recoun
 document.addEventListener('visibilitychange', () => { if (!$('#toast').classList.contains('in')) return; if (document.hidden) { clearTimeout(toastT); toastLeft -= performance.now() - toastAt; } else arm(); });
 
 /* ---- sheet (<1024) / dialog (>=1024): <dialog> (inert page, Esc, focus kept inside) with the glass lip ---- */
-let opener = null, sheetGen = 0, popGen = 0;
+let sheetOpener = null, popOpener = null, sheetGen = 0, popGen = 0; // one owner each, so a late close never touches the other's trigger
 function expanded(el, v) { if (el && el.hasAttribute('aria-haspopup')) el.setAttribute('aria-expanded', String(v)); }
 function closeBtn(fn) { const b = h('button', { class: 'q ic press', type: 'button' }, icon('close')); b.setAttribute('aria-label', t('close').s); b.onclick = fn; return b; }
 function openSheet(title, body, from, titleLang) {
-  const d = $('#sheet'); sheetGen++; delete d.dataset.closing; opener = from || document.activeElement; // sheetGen: a reopen cancels a close in flight
+  const d = $('#sheet'); sheetGen++; delete d.dataset.closing; const was = sheetOpener; sheetOpener = from || document.activeElement; if (was && was !== sheetOpener) expanded(was, false); // sheetGen: a reopen cancels a close in flight
   d.replaceChildren(h('div', { class: 'lip' }, h('h2', { id: 'sheetT', text: title, lang: titleLang, dir: titleLang ? 'ltr' : null }), closeBtn(() => closeSheet(true))), h('div', { class: 'sh-b' }, ...body));
-  holdOn(); if (!d.open) d.showModal(); d.getBoundingClientRect(); d.classList.add('in'); expanded(opener, true);
+  holdOn(); if (!d.open) d.showModal(); d.getBoundingClientRect(); d.classList.add('in'); expanded(sheetOpener, true);
   $$('.grp', d).forEach(g => seatTo(g, chosenOf(g), true)); recount();
 }
 /* true once closed; false when already closing or reopened mid-close, so a second tap never runs its action twice. Focus goes back only on Escape or Close */
@@ -724,7 +731,7 @@ async function closeSheet(restore) {
   const gen = sheetGen; d.dataset.closing = ''; d.classList.remove('in'); holdLeaving(); recount();
   await wait(wide.matches ? ms('--t-dlg-out') : ms('--t-sheet-out'));
   if (gen !== sheetGen) return false;
-  delete d.dataset.closing; d.close(); holdOff(); expanded(opener, false); if (restore && opener && opener.isConnected) opener.focus(); recount(); return true;
+  const o = sheetOpener; delete d.dataset.closing; d.close(); holdOff(); expanded(o, false); if (restore && o && o.isConnected) o.focus(); recount(); return true;
 }
 $('#sheet').addEventListener('cancel', e => { e.preventDefault(); closeSheet(true); });
 $('#sheet').addEventListener('click', e => { if (e.target === e.currentTarget) closeSheet(); });
@@ -732,7 +739,7 @@ $('#sheet').addEventListener('click', e => { if (e.target === e.currentTarget) c
 /* ---- the anchored panel (>=600; a sheet below): non-modal, opens from its trigger, glass whole; one at a time ---- */
 function openPop(title, body, from, { head = false, titleLang } = {}) {
   if (!anchored.matches) return openSheet(title, body, from, titleLang);
-  const d = $('#pop'); popGen++; delete d.dataset.closing; opener = from;
+  const d = $('#pop'); popGen++; delete d.dataset.closing; if (popOpener && popOpener !== from) expanded(popOpener, false); popOpener = from; // a panel swapped for another leaves no trigger expanded
   d.replaceChildren(...[head ? h('div', { class: 'sh-h' }, h('h2', { id: 'popT', text: title, lang: titleLang, dir: titleLang ? 'ltr' : null }), closeBtn(() => closePop(true))) : null, ...body].filter(Boolean));
   if (head) { d.setAttribute('aria-labelledby', 'popT'); d.removeAttribute('aria-label'); } else { d.setAttribute('aria-label', title); d.removeAttribute('aria-labelledby'); }
   const r = from.getBoundingClientRect(), w = Math.min(360, innerWidth - 24), rtl = root.dir === 'rtl', fixed = wide.matches && !!from.closest('.mast');
@@ -751,11 +758,11 @@ async function closePop(restore) {
   const gen = popGen; d.dataset.closing = ''; d.classList.remove('in'); recount();
   await wait(d.classList.contains('now') ? 0 : ms('--t-pop-out'));
   if (gen !== popGen) return false;
-  delete d.dataset.closing; d.close(); root.classList.remove('pop-open'); expanded(opener, false); if (restore && opener && opener.isConnected) opener.focus(); recount(); return true;
+  const o = popOpener; delete d.dataset.closing; d.close(); root.classList.remove('pop-open'); expanded(o, false); if (restore && o && o.isConnected) o.focus(); recount(); return true;
 }
-const popOpenFor = el => $('#pop').open && $('#pop').dataset.closing == null && opener === el;
+const popOpenFor = el => $('#pop').open && $('#pop').dataset.closing == null && popOpener === el;
 $('#pop').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closePop(true); } });
-document.addEventListener('pointerdown', e => { const d = $('#pop'); if (d.open && !d.contains(e.target) && !(opener && opener.contains(e.target))) closePop(); });
+document.addEventListener('pointerdown', e => { const d = $('#pop'); if (d.open && !d.contains(e.target) && !(popOpener && popOpener.contains(e.target))) closePop(); });
 
 /* ---- the band: under 1024 the lens bar and the five share it; from 1024 the masthead takes them ---- */
 function dock() { const nav = $('#dests'), bar = $('#bar'); if (wide.matches) { $('.slot-d').append(nav); $('.slot-b').append(bar); } else $('#band').append(bar, nav); requestAnimationFrame(replaceAll); recount(); }
@@ -894,8 +901,8 @@ function paintFollow(b, st) {
   const s = $('.seat', b), name = ED[0][4];
   s.classList.toggle('on', st !== 'off'); busy(s, st.startsWith('busy'));
   if (st.startsWith('busy')) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy'); b.setAttribute('aria-disabled', String(st.startsWith('busy')));
-  b.setAttribute('aria-label', (st === 'on' || st === 'busyOff' ? 'Following ' : 'Follow ') + name);
-  if (st === 'on') { b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-expanded', String(opener === b && ($('#pop').open || $('#sheet').open))); } else { b.removeAttribute('aria-haspopup'); b.removeAttribute('aria-expanded'); }
+  b.setAttribute('aria-label', t(st === 'on' || st === 'busyOff' ? 'followingState' : 'follow').s + ': ' + name); // the visible word first (label in name), then the story
+  if (st === 'on') { b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-expanded', String((popOpener === b && $('#pop').open) || (sheetOpener === b && $('#sheet').open))); } else { b.removeAttribute('aria-haspopup'); b.removeAttribute('aria-expanded'); }
   b.dataset.st = st;
 }
 async function onFollow() {
@@ -905,10 +912,11 @@ async function onFollow() {
   try { await net(); S.followed = true; paintFollow(b, 'on'); done($('.seat', b)); toast('followingState'); }
   catch { paintFollow(b, 'off'); alertLine($('#err0'), 'notSaved'); }
 }
-async function unfollow() {
-  if (!await closePop(true)) return; const b = $('#followBtn'); paintFollow(b, 'busyOff');
-  try { await net(); S.followed = false; paintFollow(b, 'off'); toast('unfollowed'); }
-  catch { paintFollow(b, 'on'); done($('.seat', b)); alertLine($('#err0'), 'notSaved'); }
+async function unfollow() { // the row may have been filtered away while the panel was open: the action still runs, the paint skips a missing button
+  if (!await closePop(true)) return; const paint = st => { const b = $('#followBtn'); if (b) paintFollow(b, st); return b; };
+  paint('busyOff');
+  try { await net(); S.followed = false; paint('off'); toast('unfollowed'); }
+  catch { const b = paint('on'); if (b) done($('.seat', b)); alertLine($('#err0'), 'notSaved'); }
 }
 function followPanel(b) {
   const un = h('button', { class: 'btn out press', type: 'button', 'data-unfollow': '' }, h('span', { k: ['unfollow'] })); un.onclick = unfollow;
@@ -916,17 +924,18 @@ function followPanel(b) {
 }
 
 /* ---- switches: optimistic, the knob (a seat) moves at once and its ring fills while the save is out ---- */
+let swN = 0;
 function switchRow(key, label, sub) {
-  const id = 'sw-' + key, on = key === 'alerts' ? S.alerts : S.sw[key];
+  const id = 'sw-' + key + '-' + (++swN), on = key === 'alerts' ? S.alerts : S.sw[key];
   const st = h('span', { class: 'st', 'aria-live': 'polite' });
-  const b = h('button', { class: 'sw', role: 'switch', type: 'button', 'aria-checked': String(on), 'aria-labelledby': id, 'aria-describedby': id + '-e' },
+  const b = h('button', { class: 'sw', role: 'switch', type: 'button', 'data-key': key, 'aria-checked': String(on), 'aria-labelledby': id, 'aria-describedby': id + '-e' },
     h('span', { class: 'trk', 'aria-hidden': 'true' }, h('span', { class: 'w on', text: 'On', lang: 'en' }), h('span', { class: 'w off', text: 'Off', lang: 'en' }), seatEl()));
   const err = h('p', { class: 'err', role: 'alert', id: id + '-e' });
   b.onclick = async () => {
     if (b.getAttribute('aria-disabled') === 'true') return;
     const was = b.getAttribute('aria-checked') === 'true', s = $('.seat', b);
     err.textContent = ''; b.setAttribute('aria-checked', String(!was)); b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-busy', 'true'); busy(s, true); put(st, 'saving');
-    try { await net(); if (key === 'alerts') S.alerts = !was; else S.sw[key] = !was; done(s); st.textContent = ''; }
+    try { await net(); if (key === 'alerts') S.alerts = !was; else S.sw[key] = !was; $$(`.sw[data-key="${key}"]`).forEach(o => o.setAttribute('aria-checked', String(!was))); done(s); st.textContent = ''; }
     catch { busy(s, false); b.setAttribute('aria-checked', String(was)); st.textContent = ''; alertLine(err, 'notSaved'); }
     b.removeAttribute('aria-disabled'); b.removeAttribute('aria-busy');
   };
@@ -1009,13 +1018,14 @@ $('#menuBtn').onclick = () => {
 };
 
 /* ---- the strip: theme, language, glass on/off, tier, what is under the glass, motion, fail-next; the URL keeps only the allowlist ---- */
-function setState(k, v) { S[k] = v; if (k === 'glass' && v !== 'solid') lastTier = v; apply(); }
+function setState(k, v) { S[k] = v; if (k === 'glass') { glassPicked = true; if (v !== 'solid') lastTier = v; } apply(); }
 function setFail(v) { S.fail = v; $('.sw[data-k="fail"]').setAttribute('aria-checked', String(v)); }
 function apply() {
   root.dataset.theme = S.theme; root.dataset.motion = S.motion; root.dataset.glass = S.glass; root.dataset.under = S.under; root.lang = S.lang; root.dir = S.lang === 'ur' ? 'rtl' : 'ltr';
   $$('.ctrls .grp').forEach(g => $$('button', g).forEach(b => b.setAttribute('aria-pressed', String(S[g.dataset.k] === b.dataset.v))));
   $('.sw[data-k="motion"]').setAttribute('aria-checked', String(S.motion === 'reduce')); $('.sw[data-k="glasson"]').setAttribute('aria-checked', String(S.glass !== 'solid'));
-  const u = new URLSearchParams(); for (const k in ALLOW) u.set(k, S[k]); history.replaceState(null, '', '?' + u);
+  const u = new URLSearchParams(); for (const k in ALLOW) if (k !== 'glass' || glassPicked) u.set(k, S[k]);
+  try { history.replaceState(null, '', '?' + u); } catch { /* a file:// or webview refusal: the comp still renders */ }
   $$('[data-t]').forEach(el => put(el, el.dataset.t)); renderDests(); renderBar(); render('today'); if (S.dest !== 'today') render(S.dest); renderAside();
   document.fonts.ready.then(() => requestAnimationFrame(replaceAll)); requestAnimationFrame(replaceAll); recount();
 }

@@ -73,7 +73,7 @@ Notes:
 - The comps load Google Fonts, as every direction-D page does; unit 2's prototype self-hosts them or keeps the link by decision.
 - The 21st.dev page URL above stays: the design-lane rule (TOOLS.md §0 rule 5) requires naming the page a rebuilt technique came from, and no code from it is here.
 
-The question for the founder: "With the glass band switched on, then off, do these controls read as one family with the lens bar, or do you want glass itself on more surfaces, as in B?"
+Unit 1's question for the founder (answered by D-39, below): "With the glass band switched on, then off, do these controls read as one family with the lens bar, or do you want glass itself on more surfaces, as in B?"
 
 ## D — the synthesis (unit 2a, 2026-12-20)
 
@@ -83,7 +83,7 @@ Open `comps/d.html`; `index.html` lists it first and shows C and D side by side.
 
 The founder (D-39), on unit 1's three comps: "I want more glass surfaces like in B too - please utilize the best designs from all and adapt accordingly and advise on the best thing to persure and if any directions from other options look neat adapt them with the recommended option if needed, so make sure the advisor is smart and adapts accoridngly and makes smart and well informed decisions for performance, design, visual appearance etc". "Glass on one band only" (C's rule) stopped being the rule. A Fable advisor decided per surface, with B's two faults to be solved, not accepted.
 
-The rule of D: glass goes on every surface that floats over content that moves or lies behind it. A control in the reading flow on flat ground is never glass; it carries the lit seat (glass drawn, not sampled, 0 blur layers). A surface that can pass 25% of the viewport is glass only at its lip. Solid is the default CSS; glass is added on top. Of 14 surface kinds, 7 are glass and 7 are solid with the lit seat. C had 1 glass surface, B had 6.
+The rule of D: glass goes on every surface that floats over content that moves or lies behind it. A control in the reading flow on flat ground is never glass; it carries the lit seat (glass drawn, not sampled, 0 blur layers). A surface that can pass 25% of the viewport is glass only at its lip. Solid is the default CSS; glass is added on top. The advisor counts 14 surface kinds: 7 glass (lens bar, five destinations, desktop masthead, sheet, dialog, toast, menu; under 1024 the lens bar and the destinations share the one band plate) and 7 solid with the lit seat (chips, buttons, Follow, tabs, text field, switch, story rows). The table below merges rows that share a treatment. Tabs are not drawn in `d.html`: v3 has none, and the subject chips do that job. C had 1 glass surface, B had 6.
 
 ### Per surface (advisor)
 
@@ -97,7 +97,7 @@ The rule of D: glass goes on every surface that floats over content that moves o
 | Dialog (1024 and up) | Same two layers, centred, lip 2.6% | 1 / 1 | As the sheet |
 | Toast | Glass, whole (5.3%) | 1 / 0 | Static form, same pill |
 | Menu / anchored panel (600 and up) | Glass, whole | 1 / 0 | Static form |
-| Chips, buttons, Follow, tabs, switch | Solid with the lit seat | 0 | Unchanged |
+| Chips, buttons, Follow, tabs (not drawn), switch | Solid with the lit seat | 0 | Unchanged |
 | Text field | Solid `--raised`, opaque even inside glass | 0 | Unchanged |
 | Story rows | No surface; underline on hover, 6% tone on press | 0 | Unchanged |
 
@@ -133,13 +133,15 @@ Cores are out of the rule: with AND (the comps) it misses 4 GB, 8-core budget An
 
 ### Fix round
 
-Fixed: B1 the Urdu and Hindi sheet title clipping ("کس نے رپورٹ کیا" read as "لس نے…"); B2 lens bar hover and press (it changed 0.34 and 0.9 of 255); B3 forced-colours outlines for chips, outlined buttons, fields and the switch track; S1 hover on an On switch; S2 hover on a chosen or current item; S3 the "✓ Read" reflow at 390; S4 the two outlined buttons' ink. The light sheet lip is more transparent at its top. Not re-measured in this README: the numbers above are the critic's, from before the fix round.
+Fixed: B1 the Urdu and Hindi sheet title clipping ("کس نے رپورٹ کیا" read as "لس نے…"); B2 lens bar hover and press (it changed 0.34 and 0.9 of 255); B3 forced-colours outlines for chips, outlined buttons, fields and the switch track; S1 hover on an On switch; S2 hover on a chosen or current item; S3 the "✓ Read" reflow at 390; S4 the two outlined buttons' ink. The light sheet lip is more transparent at its top (0.6 white, opaque at its foot). Four NICE items were also taken: N1 the band's bottom-row focus ring, N2 the panel's corner radius, N5 the Menu button's open state, N6 the report rows' build cost. The numbers above are the critic's, from before the fix round; the designer re-checked each fixed item and the blur counts (unchanged in every scene) in headless Chromium.
+
+Review round (code review, ponytail review, unslop audit): Unfollow still works after the row is filtered away; `?glass=` is written only after the reader picks a tier, so a copied link never pins one; the sheet and the panel keep separate openers, so no trigger stays "expanded"; the readout is debounced; the two daily-edition switches have unique ids and stay in sync; the error line drops its diamond marker (the Health lens's shape); the dialog's shadow fades with its content; Follow's accessible name is localized; the seat's easing fallback no longer overshoots; transitions use the page's easing token; the switch's On and Off are at the 13 px floor.
 
 Left open:
 
 - S5: draw cost sits at the advisor's bar, not under it (full 1.72, lean 1.73 against at most 1.7). No code change; it is a device test.
 - The real-device test of lean: on a real budget Android phone, lean's median frame while scrolling under the band must be at most 24 ms. If not, the default for `mem <= 4` becomes `solid` and nothing else in D changes.
-- The six NICE items (band focus ring on its bottom row, panel corner radius, chip hairline at DPR 1, Nastaliq chip padding, Menu button open state, report-row build frame) were not in the fix round.
+- Two NICE items stay open: N3 (the chip's 1 px hairline antialiases at DPR 1; the advisor specifies a hairline) and N4 (Nastaliq sits high in a chip; needs a look in a real browser).
 
 ### Open questions
 
