@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>B — The lens bar's material, carried to the controls · T-082-i</title>
 <meta name="description" content="Comp B of the controls family for Prism, Design System v3 direction D.">
+<link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,400..500&family=Anek+Latin:wght@400;500;600&family=Anek+Devanagari:wght@400;500;600&family=Anek+Kannada:wght@400;500;600&family=Anek+Bangla:wght@400;500;600&family=Anek+Gujarati:wght@400;500;600&family=Anek+Gurmukhi:wght@400;500;600&family=Anek+Malayalam:wght@400;500;600&family=Anek+Odia:wght@400;500;600&family=Anek+Tamil:wght@400;500;600&family=Anek+Telugu:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Serif+Devanagari:wght@400;500&family=Noto+Serif+Kannada:wght@400;500&family=Noto+Serif+Bengali:wght@400;500&family=Noto+Serif+Gujarati:wght@400;500&family=Noto+Serif+Gurmukhi:wght@400;500&family=Noto+Serif+Malayalam:wght@400;500&family=Noto+Serif+Oriya:wght@400;500&family=Noto+Serif+Tamil:wght@400;500&family=Noto+Serif+Telugu:wght@400;500&family=Noto+Nastaliq+Urdu:wght@400&display=swap">
@@ -437,6 +438,7 @@ dialog { color: var(--ink); }
 <header class="comp" data-open-string>
   <h1>B — The lens bar's material, carried to the controls</h1>
   <p>Glass wherever a control floats over content, solid wherever it sits on flat ground, and every chosen or current state is the bar's drop travelling to what was chosen.</p>
+  <p>Records from a fixture of 4 December 2026 — test content, not live.</p>
   <div class="knobs" id="knobs">
     <div class="kn" role="group" aria-labelledby="k-theme"><span id="k-theme">Theme</span><button class="cseg" data-k="theme" data-v="dark">Dark</button><button class="cseg" data-k="theme" data-v="light">Light</button></div>
     <div class="kn" role="group" aria-labelledby="k-lang"><span id="k-lang">Language</span><button class="cseg" data-k="lang" data-v="en">English</button><button class="cseg" data-k="lang" data-v="hi"><span lang="hi">हिन्दी</span> draft</button><button class="cseg" data-k="lang" data-v="ur"><span lang="ur" dir="rtl">اردو</span> draft</button></div>
@@ -846,7 +848,7 @@ async function copyLink(st) {
   st.replaceChildren(); st.setAttribute('role', 'status');
   let ok = !S.fail;
   if (S.fail) { S.fail = false; syncKnobs(); }
-  else ok = await copyText(location.href);
+  else ok = await copyText(location.href.split('?')[0]);
   if (!ok) { st.setAttribute('role', 'alert'); const a = h('span', { 'data-open-string': true }); put(a, 'copyFail'); st.append(a); return; }
   const w = h('span'); put(w, 'linkCopied'); st.append(icon('check'), w);
   clearTimeout(st._t); st._t = setTimeout(() => st.replaceChildren(), 2400);
@@ -914,6 +916,7 @@ function applyTheme(v) { S.theme = v; root.dataset.theme = v === 'system' ? (dar
 // ---- Sheets and the anchored panel: arrive and leave on tokens; Escape and the scrim close; focus returns
 function openSheet(d, opener) {
   d._opener = opener;
+  if (d._closing) { d._closing = null; d.classList.add('open'); countBlur(); return; } // reopened mid-close: cancel the close
   if (toastEl.classList.contains('in')) { clearTimeout(toastT); hideToast(); } // the surface that opens takes over; the blur budget stays at 3
   if (d.classList.contains('anchored')) {
     d.show(); const r = opener.getBoundingClientRect(), a = app.getBoundingClientRect(), w = d.offsetWidth, rtl = app.dir === 'rtl';
@@ -926,12 +929,15 @@ function openSheet(d, opener) {
 }
 function closeSheet(d, focusBack = true) {
   if (!d.open) return Promise.resolve();
+  if (d._closing) return d._closing; // a second close (Escape, then the scrim) rides the first: focus goes back once
   d.classList.remove('open');
-  return wait(dur(d.classList.contains('anchored') ? '--t-panel-out' : '--t-sheet-out')).then(() => {
-    d.close(); root.classList.toggle('modal-open', $$('dialog.sheet[open]').some(x => !x.classList.contains('anchored')));
+  const p = d._closing = wait(dur(d.classList.contains('anchored') ? '--t-panel-out' : '--t-sheet-out')).then(() => {
+    if (d._closing !== p) return; // reopened while closing: it stays open
+    d._closing = null; d.close(); root.classList.toggle('modal-open', $$('dialog.sheet[open]').some(x => !x.classList.contains('anchored')));
     if (focusBack && d._opener && document.contains(d._opener)) d._opener.focus({ preventScroll: true });
     countBlur();
   });
+  return p;
 }
 $$('dialog.sheet').forEach(d => {
   d.addEventListener('cancel', e => { e.preventDefault(); closeSheet(d); });
@@ -980,7 +986,7 @@ function countBlur() {
     $('#readout').replaceChildren('Blurred layers on screen: ', h('b', { text: String(n) }), radii.size ? ' · ' + [...radii].sort().join(' and ') + ' px' : '');
   }, 60);
 }
-addEventListener('scroll', countBlur, { passive: true }); addEventListener('resize', countBlur);
+addEventListener('resize', countBlur); // not on scroll: no forced layout while the feed moves
 
 // ---- the comp's knobs and the allowlisted query (theme, lang, motion, glass); nothing from the address reaches the DOM as HTML
 const ALLOW = { theme: ['dark', 'light'], lang: ['en', 'hi', 'ur'], motion: ['full', 'reduce'], glass: ['full', 'lean', 'solid'] };

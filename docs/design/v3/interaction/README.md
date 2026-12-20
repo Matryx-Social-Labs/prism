@@ -64,6 +64,12 @@ The moving marker technique (one measured element that travels to the current it
 was studied from https://21st.dev/@themeocean/components/floating-glassmorphic-navbar-with-morphing-pill-indicator
 and rebuilt here in plain CSS and JavaScript; no code from it is in this folder.
 
+Notes:
+
+- The `glass` query parameter takes different values per comp: A `on` or `off`, B `full`, `lean` or `solid`, C `on` or `solid` (each comp's `ALLOW` list; anything else is ignored).
+- The comps load Google Fonts, as every direction-D page does; unit 2's prototype self-hosts them or keeps the link by decision.
+- The 21st.dev page URL above stays: the design-lane rule (TOOLS.md §0 rule 5) requires naming the page a rebuilt technique came from, and no code from it is here.
+
 The question for the founder: "With the glass band switched on, then off, do these controls read as one family with the lens bar, or do you want glass itself on more surfaces, as in B?"
 
 ## Not measured

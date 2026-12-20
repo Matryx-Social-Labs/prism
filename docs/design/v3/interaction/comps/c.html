@@ -386,6 +386,7 @@ dialog.anch.in { opacity: 1; scale: 1; }
     <h1>C — the pick</h1>
     <p class="idea">Every selected, current, on, busy and done state is the lens bar's lit clear seat at control scale, with no hue, travelling like the drop; blur is spent once, on the one band that floats over the feed.</p>
     <p class="idea">From A: the lens bar floating as glass at 1440, the drop's rim hottest at the lower right, the masthead's press tone, Urdu at weight 400 and leading 1.9. From B: the weak-device gate (memory or cores 4 and under, or Save-Data, start solid). Toast, sheets and masthead stay solid.</p>
+    <p class="idea" style="font-size:var(--fs-1)">Records from a fixture of 4 December 2026 — test content, not live.</p>
   </div>
   <div class="ctrls" lang="en" dir="ltr">
     <span><span class="ctrl-l" id="l-theme">Theme</span><span class="grp" role="group" aria-labelledby="l-theme" data-k="theme"><button class="chip press" data-v="dark" aria-pressed="true">Dark</button><button class="chip press" data-v="light" aria-pressed="false">Light</button><span class="seat"></span></span></span>
@@ -458,7 +459,7 @@ const T = {
   tellMe: ["Tell me when tomorrow's edition is ready", 'कल का संस्करण तैयार होने पर मुझे बताएँ', 'کل کا شمارہ تیار ہونے پر مجھے بتائیں'],
   upToDate: ["You're up to date", 'आपने सब देख लिया', 'آپ نے سب دیکھ لیا'],
   shareEdition: ["Share today's edition", 'आज का संस्करण साझा करें', 'آج کا شمارہ دوسروں کو بھیجیں'],
-  linkCopied: ['Link copied', 'लिंक कॉपी हो गया', 'لنک کاپی ہو گیا'],
+  linkCopied: ['Link copied', 'लिंक कॉपी हो गया', 'لنک کاپی ہو گیا'], copyFailed: ['Could not copy the link', 'लिंक कॉपी नहीं हो सका', 'لنک کاپی نہیں ہو سکا'],
   whoReported: ['Who reported it', 'किसने रिपोर्ट किया', 'کس نے رپورٹ کیا'],
   outletsOfN: ['{k} of the {N} outlets {brand} reads', '{brand} जिन {N} समाचार संस्थानों को पढ़ता है, उनमें से {k}', '{brand} جن {N} اداروں کو پڑھتا ہے، ان میں سے {k}'],
   developments: ['{d} {d:development|developments}', '{d} घटनाक्रम', '{d} {d:پیش رفت|پیش رفتیں}'],
@@ -523,20 +524,27 @@ const dateOf = () => new Date(DAY + 'T12:00:00+05:30').toLocaleDateString(S.lang
 const timeOf = iso => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 
 /* ---- the seat: move it to an item of its group (measured, so RTL and any script's width hold) ---- */
-function seatTo(grp, item, instant) {
-  const s = grp.querySelector(':scope > .seat'); if (!s) return;
-  if (!item) { s.classList.remove('on'); return; }
+/* split into read, write and settle so replaceAll reads every group before it writes any (one forced layout, not one per group) */
+function seatRead(grp, item, instant) {
+  const s = grp.querySelector(':scope > .seat'); if (!s) return null;
+  if (!item) return { s };
   const g = grp.getBoundingClientRect(), r = item.getBoundingClientRect();
   const jump = instant || kbd || !s.classList.contains('on');
-  const o = jump ? null : s.getBoundingClientRect(); // where it is on screen now, mid-flight included
+  return { s, g, r, o: jump ? null : s.getBoundingClientRect() }; // o: where it is on screen now, mid-flight included
+}
+function seatWrite({ s, g, r, o }) {
+  if (!r) { s.classList.remove('on'); return; }
   s.classList.add('now'); // size and place it at the target at once, then let a transform carry it there (FLIP: no layout per frame)
   s.style.width = r.width + 'px'; s.style.height = r.height + 'px'; s.style.translate = (r.left - g.left) + 'px ' + (r.top - g.top) + 'px';
   s.style.transform = o ? `translate(${o.left + o.width / 2 - r.left - r.width / 2}px, ${o.top + o.height / 2 - r.top - r.height / 2}px) scale(${o.width / r.width}, ${o.height / r.height})` : '';
-  s.getBoundingClientRect(); s.classList.remove('now'); s.style.transform = '';
-  s.classList.add('on');
 }
+function seatSettle({ s, r }) { if (!r) return; s.classList.remove('now'); s.style.transform = ''; s.classList.add('on'); }
+function seatTo(grp, item, instant) { const m = seatRead(grp, item, instant); if (!m) return; seatWrite(m); m.s.getBoundingClientRect(); seatSettle(m); }
 function chosenOf(grp) { return grp.querySelector(':scope > [aria-pressed="true"], :scope > [aria-current="page"], :scope > [aria-checked="true"]'); }
-function replaceAll() { $$('.grp').forEach(g => { if (g.offsetParent) seatTo(g, chosenOf(g), true); }); }
+function replaceAll() {
+  const m = $$('.grp').filter(g => g.offsetParent).map(g => seatRead(g, chosenOf(g), true)).filter(Boolean);
+  m.forEach(seatWrite); document.body.getBoundingClientRect(); m.forEach(seatSettle);
+}
 /* busy in the seat: the fill runs once toward full; done closes it, then it rests; a failure drains it */
 function busy(seat, on) { if (!seat) return; seat.toggleAttribute('data-busy', on); }
 async function done(seat) { if (!seat) return; seat.removeAttribute('data-busy'); seat.setAttribute('data-done', ''); await wait(ms('--t-fade') + HOLD_MS / 3); seat.removeAttribute('data-done'); }
@@ -551,7 +559,6 @@ document.addEventListener('pointerdown', e => {
     setTimeout(() => delete el.dataset.pressed, Math.max(0, PRESS_MIN_MS - (performance.now() - t0))); };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
 });
-document.addEventListener('touchstart', () => {}, { passive: true });
 
 /* ---- toast: one at a time, replaced in place; 5 s; the clock waits while the tab is hidden ---- */
 let toastT = 0, toastLeft = 0, toastAt = 0;
@@ -563,19 +570,22 @@ function arm() { toastAt = performance.now(); toastT = setTimeout(() => $('#toas
 document.addEventListener('visibilitychange', () => { if (!$('#toast').classList.contains('in')) return; if (document.hidden) { clearTimeout(toastT); toastLeft -= performance.now() - toastAt; } else arm(); });
 
 /* ---- sheets: <dialog> (inert page, Esc, focus kept inside); slide from the foot under 1024, fade from 1024; the band turns solid ---- */
-let opener = null;
+let opener = null, sheetGen = 0;
 async function openSheet(title, body, from) {
-  const d = $('#sheet'); opener = from || document.activeElement; d.replaceChildren(
-    h('div', { class: 'sh-h' }, h('h2', { id: 'sheetT', text: title }), closeBtn(() => closeSheet())), h('div', { class: 'sh-b' }, ...body));
-  root.classList.add('held'); d.showModal(); d.getBoundingClientRect(); d.classList.add('in');
+  const d = $('#sheet'); sheetGen++; delete d.dataset.closing; opener = from || document.activeElement; d.replaceChildren( // sheetGen: a reopen cancels a close in flight
+    h('div', { class: 'sh-h' }, h('h2', { id: 'sheetT', text: title }), closeBtn(() => closeSheet(true))), h('div', { class: 'sh-b' }, ...body));
+  root.classList.add('held'); if (!d.open) d.showModal(); d.getBoundingClientRect(); d.classList.add('in');
   $$('.grp', d).forEach(g => seatTo(g, chosenOf(g), true));
 }
-async function closeSheet() {
-  const d = $('#sheet'); if (!d.open) return; d.classList.remove('in');
+/* true once closed; false when already closing or reopened mid-close, so a second tap never runs its action twice. Focus goes back only on Escape or Close */
+async function closeSheet(restore) {
+  const d = $('#sheet'); if (!d.open || d.dataset.closing != null) return false;
+  const gen = sheetGen; d.dataset.closing = ''; d.classList.remove('in');
   await wait(Math.max(ms('--t-sheet'), matchMedia('(min-width: 1024px)').matches ? ms('--t-fade') : 0));
-  d.close(); root.classList.remove('held'); if (opener && opener.isConnected) opener.focus();
+  if (gen !== sheetGen) return false;
+  delete d.dataset.closing; d.close(); root.classList.remove('held'); if (restore && opener && opener.isConnected) opener.focus(); return true;
 }
-$('#sheet').addEventListener('cancel', e => { e.preventDefault(); closeSheet(); });
+$('#sheet').addEventListener('cancel', e => { e.preventDefault(); closeSheet(true); });
 $('#sheet').addEventListener('click', e => { if (e.target === e.currentTarget) closeSheet(); });
 function closeBtn(fn) { const b = h('button', { class: 'q press', type: 'button' }, icon('close')); b.setAttribute('aria-label', t('close').s); b.onclick = fn; return b; }
 
@@ -588,8 +598,7 @@ wide.addEventListener('change', dock);
 function renderDests() {
   const nav = $('#dests'); $$('.dest', nav).forEach(n => n.remove());
   nav.setAttribute('aria-label', t('navLabel').s);
-  DESTS.forEach(([id, k]) => { const a = h('a', { class: 'dest press', href: '#p-' + id, 'data-d': id, 'aria-current': S.dest === id ? 'page' : null }, icon(id), h('span', { k: [k] })); nav.prepend(a); });
-  nav.append(...$$('.dest', nav).reverse()); nav.append(nav.querySelector('.seat'));
+  nav.append(...DESTS.map(([id, k]) => h('a', { class: 'dest press', href: '#p-' + id, 'data-d': id, 'aria-current': S.dest === id ? 'page' : null }, icon(id), h('span', { k: [k] }))), nav.querySelector('.seat'));
 }
 $('#dests').addEventListener('click', e => { const a = e.target.closest('.dest'); if (!a) return; e.preventDefault(); go(a.dataset.d); });
 async function go(id, viaMenu) {
@@ -610,12 +619,13 @@ function renderBar() {
   tr.setAttribute('aria-label', t('lens').s);
   LENSES.forEach(([slug, name]) => tr.insertBefore(h('button', { class: 'lk', role: 'radio', type: 'button', 'data-l': slug, 'data-lens': slug, 'aria-checked': String(S.lens === slug), tabindex: S.lens === slug ? '0' : '-1', lang: 'en', dir: 'ltr' }, pane(slug), h('span', { text: name })), tr.querySelector('.seat')));
 }
+let lensReq = 0, lensOk = S.lens; // the newest request owns the bar; a failure goes back to the last lens that saved
 async function chooseLens(slug) {
-  const bar = $('#bar'), tr = $('.track', bar), prev = S.lens; if (slug === prev) return;
+  const bar = $('#bar'), tr = $('.track', bar); if (slug === S.lens) return; const req = ++lensReq;
   const set = sl => { S.lens = sl; bar.dataset.lens = sl; $$('.lk', tr).forEach(b => { const on = b.dataset.l === sl; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; }); seatTo(tr, $(`.lk[data-l="${sl}"]`, tr)); };
   set(slug); const s = $('.seat', tr); busy(s, true); tr.setAttribute('aria-busy', 'true');
-  try { await net(); tr.removeAttribute('aria-busy'); done(s); scope(); }
-  catch { tr.removeAttribute('aria-busy'); busy(s, false); set(prev); alertLine($('#lensErr'), 'notSaved'); }
+  try { await net(); lensOk = slug; if (req !== lensReq) return; tr.removeAttribute('aria-busy'); done(s); scope(); }
+  catch { if (req !== lensReq) return; tr.removeAttribute('aria-busy'); busy(s, false); set(lensOk); alertLine($('#lensErr'), 'notSaved'); }
 }
 $('#bar').addEventListener('click', e => { const b = e.target.closest('.lk'); if (b) chooseLens(b.dataset.l); });
 $('#bar').addEventListener('keydown', e => {
@@ -654,7 +664,7 @@ function storyRow(row, i) {
 function renderToday() {
   const p = $('#p-today'), shown = ED.filter(r => S.subj === 'all' || r[0] === S.subj);
   const chips = h('div', { class: 'chips grp', role: 'group', 'aria-label': t('subjects').s });
-  const chip = (v, label) => { const b = h('button', { class: 'chip press', type: 'button', 'aria-pressed': String(S.subj === v), text: label }); b.onclick = () => pickSubj(v); return b; };
+  const chip = (v, label) => { const b = h('button', { class: 'chip press', type: 'button', 'data-v': v, 'aria-pressed': String(S.subj === v), text: label }); b.onclick = () => pickSubj(v); return b; };
   chips.append(chip('all', t('all').s), ...SUBJ.slice(0, SHOWN).map(s => chip(s, t('subject_' + s).s)));
   if (S.extra) chips.append(chip(S.extra, t('subject_' + S.extra).s));
   const rest = SUBJ.slice(SHOWN).filter(s => s !== S.extra);
@@ -668,7 +678,7 @@ function renderToday() {
     h('p', { class: 'edl', k: ['editionLine', { n: ED.length, time: timeOf(PULLED) }] }),
     h('p', { class: 'scope', id: 'scope' }), h('p', { class: 'err', role: 'alert', id: 'lensErr' }),
     chips, h('p', { class: 'count', role: 'status', id: 'count' }), rows,
-    h('div', { class: 'end' }, h('p', { k: ['upToDate'] }), share));
+    h('div', { class: 'end' }, h('p', { k: ['upToDate'] }), share, h('p', { class: 'err', role: 'alert', id: 'shareErr' })));
   scope(); requestAnimationFrame(() => seatTo(chips, chosenOf(chips), true));
 }
 async function pickSubj(v, fromSheet) {
@@ -676,7 +686,7 @@ async function pickSubj(v, fromSheet) {
   if (!SUBJ.slice(0, SHOWN).includes(v) && v !== 'all') S.extra = v;
   const chips = $('#p-today .chips'), prevChip = chosenOf(chips); S.subj = v;
   if (fromSheet) { renderToday(); } // the chosen subject joins the row, the count of the rest drops
-  else { $$('.chip', chips).forEach(c => c.setAttribute('aria-pressed', String(c.textContent === t(v === 'all' ? 'all' : 'subject_' + v).s))); seatTo(chips, chosenOf(chips) || prevChip);
+  else { $$('.chip', chips).forEach(c => c.setAttribute('aria-pressed', String(c.dataset.v === v))); seatTo(chips, chosenOf(chips) || prevChip);
     const rows = $('#rows'); rows.replaceChildren(...ED.map((r, i) => (v === 'all' || r[0] === v) ? storyRow(r, i) : null)); }
   const n = ED.filter(r => v === 'all' || r[0] === v).length;
   $('#count').textContent = ''; requestAnimationFrame(() => put($('#count'), 'editionLine', { n, time: timeOf(PULLED) })); // done: the count, said politely
@@ -684,7 +694,7 @@ async function pickSubj(v, fromSheet) {
 function moreSheet(rest, from) {
   const opts = h('div', { class: 'opts grp', role: 'radiogroup', 'aria-label': t('subjects').s });
   rest.forEach(s => { const b = h('button', { class: 'opt press', role: 'radio', type: 'button', 'aria-checked': String(S.subj === s) }, h('span', { text: t('subject_' + s).s }), h('span', { class: 'ck' }, icon('check')));
-    b.onclick = async () => { $$('.opt', opts).forEach(o => o.setAttribute('aria-checked', String(o === b))); seatTo(opts, b); await wait(ms('--t-seat')); await closeSheet(); await pickSubj(s, true); $('#p-today .chip[aria-pressed="true"]').focus(); };
+    b.onclick = async () => { if (opts.dataset.chosen != null) return; opts.dataset.chosen = ''; $$('.opt', opts).forEach(o => o.setAttribute('aria-checked', String(o === b))); seatTo(opts, b); await wait(ms('--t-seat')); if (!await closeSheet()) return; await pickSubj(s, true); $('#p-today .chip[aria-pressed="true"]').focus(); };
     opts.append(b); });
   opts.append(seatEl()); openSheet(t('filter').s, [opts], from);
 }
@@ -696,9 +706,13 @@ function whoSheet(from) {
 async function copyLink() {
   const b = $('#shareBtn'); if (b.getAttribute('aria-disabled') === 'true') return;
   const [rest, ok] = $$('.lbl > span', b); b.setAttribute('aria-disabled', 'true');
-  try { await navigator.clipboard.writeText(location.href.split('?')[0]); } catch { /* the comp shows the answer either way; a blocked clipboard is a browser setting */ }
-  rest.classList.remove('cur'); ok.classList.add('cur'); const s = $('.seat', b); s.classList.add('on'); done(s);
-  await wait(HOLD_MS); ok.classList.remove('cur'); rest.classList.add('cur'); s.classList.remove('on'); b.removeAttribute('aria-disabled');
+  $('#shareErr').textContent = '';
+  try {
+    await navigator.clipboard.writeText(location.href.split('?')[0]);
+    rest.classList.remove('cur'); ok.classList.add('cur'); const s = $('.seat', b); s.classList.add('on'); done(s);
+    await wait(HOLD_MS); ok.classList.remove('cur'); rest.classList.add('cur'); s.classList.remove('on');
+  } catch { alertLine($('#shareErr'), 'copyFailed'); } // a blocked or missing clipboard says so; never a false "copied"
+  b.removeAttribute('aria-disabled');
 }
 
 /* ---- Follow: off → Following… → Following (+ toast) → its panel → Unfollow → Unfollowing… → Follow (+ toast); the control in place is the undo ---- */
@@ -718,13 +732,13 @@ function paintFollow(b, st) {
 }
 async function onFollow() {
   const b = $('#followBtn'), st = b.dataset.st; if (st.startsWith('busy')) return; // a second press while busy is ignored
-  if (st === 'on') { $('#fpanel').open ? closePanel() : openPanel(b); return; }
+  if (st === 'on') { const d = $('#fpanel'); d.open && d.dataset.closing == null ? closePanel() : openPanel(b); return; }
   $('#err0').textContent = ''; paintFollow(b, 'busyOn');
   try { await net(); S.followed = true; paintFollow(b, 'on'); done($('.seat', b)); toast('followingState'); }
   catch { paintFollow(b, 'off'); alertLine($('#err0'), 'notSaved'); }
 }
 async function unfollow() {
-  await closePanel(); const b = $('#followBtn'); paintFollow(b, 'busyOff');
+  if (!await closePanel(true)) return; const b = $('#followBtn'); paintFollow(b, 'busyOff');
   try { await net(); S.followed = false; paintFollow(b, 'off'); toast('unfollowed'); }
   catch { paintFollow(b, 'on'); done($('.seat', b)); alertLine($('#err0'), 'notSaved'); }
 }
@@ -733,23 +747,27 @@ function openPanel(b) {
   const d = $('#fpanel'), name = ED[0][4];
   const sw = switchRow('alerts', t('tStory').s, null);
   const un = h('button', { class: 'btn out press', type: 'button', 'data-unfollow': '' }, h('span', { k: ['unfollow'] })); un.onclick = unfollow;
-  d.replaceChildren(h('div', { class: 'sh-h' }, h('h2', { id: 'fpT', text: name, lang: 'en', dir: 'ltr' }), closeBtn(() => closePanel())), h('div', { class: 'fp' }, sw, un));
-  opener = b;
+  d.replaceChildren(h('div', { class: 'sh-h' }, h('h2', { id: 'fpT', text: name, lang: 'en', dir: 'ltr' }), closeBtn(() => closePanel(true))), h('div', { class: 'fp' }, sw, un));
+  opener = b; panelGen++; delete d.dataset.closing; // a reopen cancels a close in flight
   if (anchored.matches) { // from 600: a non-modal panel under the control, opening from it
     d.className = 'anch'; const r = b.getBoundingClientRect(), w = Math.min(360, innerWidth - 24), rtl = root.dir === 'rtl';
     const x = Math.max(12, Math.min(innerWidth - w - 12, rtl ? r.left : r.right - w));
     d.style.left = x + 'px'; d.style.top = (r.bottom + 8) + 'px'; d.style.setProperty('--org', (r.right - x > w / 2) ? 'right' : 'left');
-    d.show(); d.getBoundingClientRect(); d.classList.add('in');
-  } else { d.className = 'sheet'; d.removeAttribute('style'); root.classList.add('held'); d.showModal(); d.getBoundingClientRect(); d.classList.add('in'); }
+    if (!d.open) d.show(); d.getBoundingClientRect(); d.classList.add('in');
+  } else { d.className = 'sheet'; d.removeAttribute('style'); root.classList.add('held'); if (!d.open) d.showModal(); d.getBoundingClientRect(); d.classList.add('in'); }
   b.setAttribute('aria-expanded', 'true'); requestAnimationFrame(() => $('.sw', d).focus());
 }
-async function closePanel() {
-  const d = $('#fpanel'); if (!d.open) return; d.classList.remove('in');
-  await wait(d.classList.contains('sheet') ? ms('--t-sheet') : ms('--t-fade')); d.close(); root.classList.remove('held');
-  const b = $('#followBtn'); if (b) { b.setAttribute('aria-expanded', 'false'); b.focus(); }
+let panelGen = 0;
+async function closePanel(restore) { // as closeSheet: guarded, and focus returns only when asked (Escape, Close, Unfollow), never on a press outside
+  const d = $('#fpanel'); if (!d.open || d.dataset.closing != null) return false;
+  const gen = panelGen; d.dataset.closing = ''; d.classList.remove('in');
+  await wait(d.classList.contains('sheet') ? ms('--t-sheet') : ms('--t-fade'));
+  if (gen !== panelGen) return false;
+  delete d.dataset.closing; d.close(); root.classList.remove('held');
+  const b = $('#followBtn'); if (b) { b.setAttribute('aria-expanded', 'false'); if (restore) b.focus(); } return true;
 }
-$('#fpanel').addEventListener('cancel', e => { e.preventDefault(); closePanel(); });
-$('#fpanel').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closePanel(); } });
+$('#fpanel').addEventListener('cancel', e => { e.preventDefault(); closePanel(true); });
+$('#fpanel').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closePanel(true); } });
 document.addEventListener('pointerdown', e => { const d = $('#fpanel'); if (d.open && d.classList.contains('anch') && !d.contains(e.target) && !e.target.closest('#followBtn')) closePanel(); });
 $('#fpanel').addEventListener('click', e => { if (e.target === e.currentTarget && e.currentTarget.classList.contains('sheet')) closePanel(); });
 
@@ -838,7 +856,7 @@ function renderAside() { // desktop: the edition's alert beside the feed, so 144
 $('#menuBtn').onclick = () => {
   const opts = h('div', { class: 'opts grp' });
   DESTS.forEach(([id, k]) => { const a = h('a', { class: 'opt press', href: '#p-' + id, 'aria-current': S.dest === id ? 'page' : null }, icon(id), h('span', { k: [k] }), h('span', { class: 'ck' }, icon('check')));
-    a.onclick = async e => { e.preventDefault(); $$('.opt', opts).forEach(o => o.toggleAttribute('aria-current', false)); a.setAttribute('aria-current', 'page'); seatTo(opts, a); await wait(ms('--t-seat')); await closeSheet(); go(id, true); };
+    a.onclick = async e => { e.preventDefault(); if (opts.dataset.chosen != null) return; opts.dataset.chosen = ''; $$('.opt', opts).forEach(o => o.toggleAttribute('aria-current', false)); a.setAttribute('aria-current', 'page'); seatTo(opts, a); await wait(ms('--t-seat')); if (await closeSheet()) go(id, true); };
     opts.append(a); });
   opts.append(seatEl());
   const foot = h('p', { class: 'sub', style: 'margin:var(--s-4) var(--s-4) 0' }, ...['help', 'corrections', 'sources', 'grievance'].flatMap((k, i) => [i ? ' · ' : null, h('span', { k: [k] })]).filter(Boolean)); // pages, not drawn as controls: no target exists in a comp
@@ -853,7 +871,7 @@ function apply() {
   $$('.ctrls .grp').forEach(g => $$('button', g).forEach(b => b.setAttribute('aria-pressed', String(S[g.dataset.k] === b.dataset.v))));
   $('.sw[data-k="motion"]').setAttribute('aria-checked', String(S.motion === 'reduce')); $('.sw[data-k="glass"]').setAttribute('aria-checked', String(S.glass === 'on'));
   const u = new URLSearchParams(); for (const k in ALLOW) u.set(k, S[k]); history.replaceState(null, '', '?' + u);
-  $$('[data-t]').forEach(el => put(el, el.dataset.t)); renderDests(); renderBar(); render(S.dest); render('today'); renderAside();
+  $$('[data-t]').forEach(el => put(el, el.dataset.t)); renderDests(); renderBar(); render('today'); if (S.dest !== 'today') render(S.dest); renderAside();
   document.fonts.ready.then(() => requestAnimationFrame(replaceAll)); requestAnimationFrame(replaceAll);
 }
 function render(id) { ({ today: renderToday, stories: renderStories, search: renderSearch, following: renderFollowing, you: renderYou })[id](); }
