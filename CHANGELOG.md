@@ -3,6 +3,22 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.241] - 2026-12-20
+
+### Changed — the icon set is data the web and the app share, and four text glyphs are icons now (T-043)
+- New workspace package `@prism/icons` (`packages/icons`) holds the 27 icons as data: name to SVG nodes on the 24 grid,
+  each with its own stroke width or fill, tags `path`, `rect` and `circle` only, so the app can draw the same set with
+  react-native-svg. One `IconName` type. No React and no DOM in the package; its lint and no-DOM typecheck run in CI.
+- `web/src/components/icons.tsx` keeps every export name and draws from that data. A fixture taken from the old file
+  proves all 27 icons render the same markup as before.
+- Two icons are added, Plus and ChevronRight, from Lucide 1.94.0 (ISC, with Feather's MIT notice; `packages/icons/LICENSES.md`).
+- The text glyphs `✓` and `+` on the follow chips, `›` in the subject and state breadcrumbs and `↓` after "on this story"
+  are now Check, Plus, ChevronRight and ArrowDown, sized to the glyphs' ink. The icons are hidden from screen readers;
+  the down arrow is no longer read out. A guard test fails if one of these glyphs returns to reader code.
+- The package also holds the lens shapes (by the v3 token shape names) and the uncounted hatch as an SVG pattern; the
+  admin trend chart's hatch reads it. The live lens marks and the CSS hatch are unchanged.
+- The token ratchet is locked at the lower counts this left (raw px 554, inline colour styles 492).
+
 ## [0.0.141.240] - 2026-12-20
 
 ### Added — one vector per record, judged as search would serve it, on a fresh blind query set (T-037 phase 3e-2b)

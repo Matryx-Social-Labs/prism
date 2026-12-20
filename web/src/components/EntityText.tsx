@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { useAsk } from "@/components/AskContext";
+import { ArrowDown } from "@/components/icons";
 import type { EntityOut, SpeakerClaims } from "@/lib/api";
 import { entityKind, entityHref, entityRel, markEntities, type Segment } from "@/lib/entities";
 import { saidCount } from "@/lib/quotes";
@@ -127,7 +128,7 @@ export function EntityMark({ label, entity, claims = [] }: { label: string; enti
           </span>
           {said && (
             <a href="#said" className="font-semibold" style={{ color: "var(--accent)" }} onClick={() => setOpen(false)}>
-              {saidCount(said.claims)} on this story ↓
+              {saidCount(said.claims)} on this story <ArrowDown size={16} className="inline align-[-3px]" />
             </a>
           )}
           {ask && (

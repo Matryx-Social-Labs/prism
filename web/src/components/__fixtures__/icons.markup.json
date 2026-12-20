@@ -1,0 +1,118 @@
+{
+ "ArrowDown": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"12\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"12\"><path d=\"M12 5v14M5 12l7 7 7-7\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M12 5v14M5 12l7 7 7-7\"></path></svg>"
+ ],
+ "ArrowLeft": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"16\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"16\"><path d=\"M19 12H5M11 6l-6 6 6 6\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M19 12H5M11 6l-6 6 6 6\"></path></svg>"
+ ],
+ "ArrowRight": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"16\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"16\"><path d=\"M5 12h14M13 6l6 6-6 6\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M5 12h14M13 6l6 6-6 6\"></path></svg>"
+ ],
+ "ArrowUp": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"12\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"12\"><path d=\"M12 19V5M5 12l7-7 7 7\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M12 19V5M5 12l7-7 7 7\"></path></svg>"
+ ],
+ "ArrowUpRight": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"14\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"14\"><path d=\"M7 17L17 7M9 7h8v8\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M7 17L17 7M9 7h8v8\"></path></svg>"
+ ],
+ "BellIcon": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"18\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"18\"><path d=\"M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z\"></path><path d=\"M10 21a2 2 0 0 0 4 0\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z\"></path><path d=\"M10 21a2 2 0 0 0 4 0\"></path></svg>"
+ ],
+ "Check": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"13\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2.5\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"13\"><path d=\"m5 12 4 4L19 6\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2.5\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"m5 12 4 4L19 6\"></path></svg>"
+ ],
+ "ChevronDown": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"12\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"12\"><path d=\"M6 9l6 6 6-6\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M6 9l6 6 6-6\"></path></svg>"
+ ],
+ "ChevronRight": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"12\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"12\"><path d=\"m9 18 6-6-6-6\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"m9 18 6-6-6-6\"></path></svg>"
+ ],
+ "Close": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"14\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"14\"><path d=\"M6 6l12 12M18 6L6 18\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M6 6l12 12M18 6L6 18\"></path></svg>"
+ ],
+ "Corner": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"12\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"12\"><path d=\"M6 4v9a3 3 0 0 0 3 3h9M14 12l4 4-4 4\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M6 4v9a3 3 0 0 0 3 3h9M14 12l4 4-4 4\"></path></svg>"
+ ],
+ "Dash": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"12\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"12\"><path d=\"M5 12h14\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M5 12h14\"></path></svg>"
+ ],
+ "Headphones": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"16\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"16\"><path d=\"M4 14v-2a8 8 0 0 1 16 0v2\"></path><path d=\"M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M4 14v-2a8 8 0 0 1 16 0v2\"></path><path d=\"M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z\"></path></svg>"
+ ],
+ "InfoIcon": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"16\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"16\"><circle cx=\"12\" cy=\"12\" r=\"9\"></circle><path d=\"M12 11v5\"></path><circle cx=\"12\" cy=\"7.8\" fill=\"currentColor\" r=\"1\" stroke=\"none\"></circle></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><circle cx=\"12\" cy=\"12\" r=\"9\"></circle><path d=\"M12 11v5\"></path><circle cx=\"12\" cy=\"7.8\" fill=\"currentColor\" r=\"1\" stroke=\"none\"></circle></svg>"
+ ],
+ "Lock": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"13\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"13\"><rect height=\"10\" rx=\"2\" width=\"14\" x=\"5\" y=\"11\"></rect><path d=\"M8 11V8a4 4 0 0 1 8 0v3\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><rect height=\"10\" rx=\"2\" width=\"14\" x=\"5\" y=\"11\"></rect><path d=\"M8 11V8a4 4 0 0 1 8 0v3\"></path></svg>"
+ ],
+ "MoonIcon": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"18\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"18\"><path d=\"M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z\"></path></svg>"
+ ],
+ "Pause": [
+  "<svg aria-hidden=\"true\" fill=\"currentColor\" height=\"16\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"none\" viewBox=\"0 0 24 24\" width=\"16\"><path d=\"M6 4h4v16H6zM14 4h4v16h-4z\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"currentColor\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"none\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M6 4h4v16H6zM14 4h4v16h-4z\"></path></svg>"
+ ],
+ "Play": [
+  "<svg aria-hidden=\"true\" fill=\"currentColor\" height=\"16\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"none\" viewBox=\"0 0 24 24\" width=\"16\"><path d=\"M7 4.5v15l12-7.5z\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"currentColor\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"none\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M7 4.5v15l12-7.5z\"></path></svg>"
+ ],
+ "Plus": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"13\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"13\"><path d=\"M5 12h14\"></path><path d=\"M12 5v14\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M5 12h14\"></path><path d=\"M12 5v14\"></path></svg>"
+ ],
+ "SearchIcon": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"22\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"22\"><circle cx=\"11\" cy=\"11\" r=\"7\"></circle><path d=\"m20 20-3.5-3.5\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><circle cx=\"11\" cy=\"11\" r=\"7\"></circle><path d=\"m20 20-3.5-3.5\"></path></svg>"
+ ],
+ "ShareIcon": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"18\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"18\"><path d=\"M12 15V4M7 9l5-5 5 5M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M12 15V4M7 9l5-5 5 5M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5\"></path></svg>"
+ ],
+ "SkipNext": [
+  "<svg aria-hidden=\"true\" fill=\"currentColor\" height=\"16\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"none\" viewBox=\"0 0 24 24\" width=\"16\"><path d=\"M5 5v14l9-7zM16 5h3v14h-3z\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"currentColor\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"none\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M5 5v14l9-7zM16 5h3v14h-3z\"></path></svg>"
+ ],
+ "Speech": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"16\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"16\"><path d=\"M4 5h16v11H9l-5 4z\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M4 5h16v11H9l-5 4z\"></path></svg>"
+ ],
+ "StoriesIcon": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"22\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"22\"><path d=\"M4 19V5M4 12h7M4 5h11M11 12l4-3M15 5l5 3\"></path><circle cx=\"20\" cy=\"8\" fill=\"currentColor\" r=\"1.5\" stroke=\"none\"></circle><circle cx=\"15\" cy=\"9\" fill=\"currentColor\" r=\"1.5\" stroke=\"none\"></circle></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M4 19V5M4 12h7M4 5h11M11 12l4-3M15 5l5 3\"></path><circle cx=\"20\" cy=\"8\" fill=\"currentColor\" r=\"1.5\" stroke=\"none\"></circle><circle cx=\"15\" cy=\"9\" fill=\"currentColor\" r=\"1.5\" stroke=\"none\"></circle></svg>"
+ ],
+ "SunIcon": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"18\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"18\"><circle cx=\"12\" cy=\"12\" r=\"4\"></circle><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><circle cx=\"12\" cy=\"12\" r=\"4\"></circle><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"></path></svg>"
+ ],
+ "TodayIcon": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"22\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"22\"><rect height=\"17\" rx=\"3\" width=\"18\" x=\"3\" y=\"4\"></rect><path d=\"M3 9h18M8 2v4M16 2v4\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><rect height=\"17\" rx=\"3\" width=\"18\" x=\"3\" y=\"4\"></rect><path d=\"M3 9h18M8 2v4M16 2v4\"></path></svg>"
+ ],
+ "WatchlistIcon": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"22\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"22\"><path d=\"M4 16l5-5 4 4 7-8\"></path><path d=\"M15 7h5v5\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M4 16l5-5 4 4 7-8\"></path><path d=\"M15 7h5v5\"></path></svg>"
+ ],
+ "XIcon": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"14\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"14\"><path d=\"M4 4l16 16M20 4L4 20\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><path d=\"M4 4l16 16M20 4L4 20\"></path></svg>"
+ ],
+ "YouIcon": [
+  "<svg aria-hidden=\"true\" fill=\"none\" height=\"22\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"22\"><circle cx=\"12\" cy=\"8\" r=\"4\"></circle><path d=\"M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6\"></path></svg>",
+  "<svg aria-hidden=\"true\" class=\"c\" fill=\"none\" height=\"20\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" stroke=\"currentColor\" viewBox=\"0 0 24 24\" width=\"20\"><circle cx=\"12\" cy=\"8\" r=\"4\"></circle><path d=\"M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6\"></path></svg>"
+ ]
+}

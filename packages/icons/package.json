@@ -1,0 +1,21 @@
+{
+  "name": "@prism/icons",
+  "private": true,
+  "description": "The icon set, lens shapes and hatch as plain SVG data (24 grid, currentColor; path/rect/circle only, which react-native-svg also has). No React, DOM or Node global: web/src/components/icons.tsx draws it for the web, the app draws it with react-native-svg.",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json"
+  },
+  "devDependencies": {
+    "@prism/tokens": "*",
+    "@typescript-eslint/parser": "^8.70.1",
+    "eslint": "^9.39.5",
+    "typescript": "^5",
+    "vitest": "^3.2.7"
+  }
+}

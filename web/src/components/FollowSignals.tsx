@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Check, Plus } from "@/components/icons";
 import { follow, getWatchlist, unfollow } from "@/lib/watchlist";
 import { useSession } from "@/lib/session";
 
@@ -66,7 +67,7 @@ export function FollowSignals({ tickers, sector }: { tickers: string[]; sector: 
                 : { borderColor: "var(--line-strong)", color: "var(--ink-muted)" }
             }
           >
-            <span aria-hidden>{on ? "✓" : "+"}</span>
+            {on ? <Check size={10} /> : <Plus size={8} />}
             {s.label}
           </button>
         );
