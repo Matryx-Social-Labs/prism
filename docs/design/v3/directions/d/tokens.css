@@ -400,18 +400,28 @@ svg { flex: none; }
 @property --seat-h { syntax: "<color>"; inherits: true; initial-value: transparent; }
 @property --seat-r { syntax: "<color>"; inherits: true; initial-value: transparent; }
 .seat { position: absolute; left: 0; top: 0; width: var(--lk-w); height: var(--lk-h); border-radius: var(--r-seat); pointer-events: none; z-index: 0;
-  transform-origin: 50% 60%; --seat-h: var(--lh); --seat-r: var(--lr);
+  transform-origin: 50% 60%; }
+/* The paint, shared with the interaction prototype's drop (.c-bar .c-seat), so there is one recipe. --sbg is the solid
+   colour of the surface under the drop (the glass's, unless a page says otherwise) */
+.seat, .c-bar .c-seat { --seat-h: var(--lh); --seat-r: var(--lr);
   /* 1 body: the glass under it, faintly lit at the far end */
   background: radial-gradient(46% 70% at 80% 92%, color-mix(in oklab, var(--seat-r) 16%, transparent), transparent 72%), var(--seat-base);
   /* 2 the flank toward the light · 3 the caustic · 5 contact, the light landing below it, a 2 px bloom */
   box-shadow: inset 5px 6px 9px -5px var(--seat-shade), inset -3px -4px 5px -3px color-mix(in oklab, var(--seat-r) 75%, transparent),
     0 0 0 0.6px var(--seat-contact), 0 4px 6px -4px color-mix(in oklab, var(--seat-h) 45%, transparent), 0 0 2px color-mix(in oklab, var(--seat-h) 22%, transparent); }
-/* 4 the rim: lit by the light it gathers, hot at the lower-right cap and dim along the lit top-left; never a uniform stroke */
-.seat::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.25px;
-  background: conic-gradient(from 0deg at 50% 50%, color-mix(in oklab, var(--seat-h) 18%, transparent) 0deg, color-mix(in oklab, var(--seat-h) 50%, transparent) 70deg,
-    var(--seat-r) 118deg, color-mix(in oklab, var(--seat-h) 70%, transparent) 160deg, color-mix(in oklab, var(--seat-h) 26%, transparent) 230deg,
-    color-mix(in oklab, var(--seat-h) 10%, transparent) 300deg, color-mix(in oklab, var(--seat-h) 18%, transparent) 360deg);
+.bar[data-lens="reader"] .seat, .c-bar[data-lens="reader"] .c-seat { --seat-h: var(--ink); --seat-r: var(--ink); }
+[data-theme="light"] .seat, [data-theme="light"] .c-bar .c-seat { --seat-h: var(--lo); --seat-r: var(--lh); }
+[data-theme="light"] .bar[data-lens="reader"] .seat, [data-theme="light"] .c-bar[data-lens="reader"] .c-seat { --seat-h: var(--ink); --seat-r: color-mix(in oklab, var(--ink) 60%, #FFFFFF); }
+/* 4 the rim: lit by the light it gathers, hot at the lower-right cap and dim along the lit top-left; never a uniform stroke.
+   No stop is mixed with transparent: each is an opaque mix with --sbg, so 3:1 holds over any backdrop (DESIGN.md Material).
+   Dark: cap = the lens rim, arcs = the hue with the glass's solid colour. Light: cap = the hue, arcs = its on-colour */
+.seat::after, .c-bar .c-seat::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2px; /* 2 px: at 1.25 px the weakest arc antialiases to 1.7:1 at DPR 1 (T-082-i-2b, measured) */
+  background: conic-gradient(from 0deg, color-mix(in oklab, var(--seat-h) 88%, var(--sbg, var(--glass-solid))) 0deg, color-mix(in oklab, var(--seat-h) 94%, var(--sbg, var(--glass-solid))) 70deg,
+    var(--seat-r) 118deg, var(--seat-r) 125deg, var(--seat-h) 170deg, color-mix(in oklab, var(--seat-h) 86%, var(--sbg, var(--glass-solid))) 235deg,
+    color-mix(in oklab, var(--seat-h) 80%, var(--sbg, var(--glass-solid))) 300deg, color-mix(in oklab, var(--seat-h) 88%, var(--sbg, var(--glass-solid))) 360deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+[data-theme="light"] .seat::after, [data-theme="light"] .c-bar .c-seat::after { background: conic-gradient(from 0deg, var(--seat-h) 0deg, var(--seat-h) 80deg,
+  var(--seat-r) 118deg, var(--seat-r) 125deg, var(--seat-h) 165deg, color-mix(in oklab, var(--seat-h) 78%, var(--seat-r)) 300deg, var(--seat-h) 360deg); }
 /* 6 one specular near the light (top left in every direction: the light does not mirror) */
 .seat::before { content: ""; position: absolute; left: 15px; top: 7px; width: 6px; height: 2px; border-radius: 50%; transform: rotate(-16deg); opacity: 0.7;
   background: radial-gradient(closest-side, var(--seat-spec), rgb(255 255 255 / 0.4) 45%, transparent); }
@@ -419,7 +429,7 @@ svg { flex: none; }
 .bar.placed .seat { transition: translate var(--t-seat) var(--ease-seat), scale var(--t-magnify) var(--ease-magnify),
   --seat-h var(--t-hue) ease-out calc(var(--t-seat) * 0.3), --seat-r var(--t-hue) ease-out calc(var(--t-seat) * 0.3); }
 /* pressed: the drop squashes against the glass and springs back on release */
-.bar:has(.lk[aria-checked="true"]:is(:active, .is-pressed)) .seat { scale: 1.04 0.9;
+.bar:has(.lk[aria-checked="true"]:is(:active, .is-pressed)) .seat { scale: var(--seat-squash);
   transition: translate var(--t-seat) var(--ease-seat), scale var(--t-squash) var(--ease-out), --seat-h var(--t-hue) ease-out, --seat-r var(--t-hue) ease-out; }
 /* the pane under the drop magnifies 12% and takes more of its hue (Reader stays clear); the name lights as the drop lands */
 .lk[aria-checked="true"] { color: var(--lo); font-weight: var(--w-strong);

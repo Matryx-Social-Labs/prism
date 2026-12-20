@@ -10,16 +10,17 @@ const CLIP_MS = 4 * K.NET_MS;
 
 /* strings: English where no draft exists (put() marks those lang="en") */
 Object.assign(K.X, {
-  notNow: ['Not now'], turnOn: ['Turn on'], turningOn: ['Turning on…'], chooseOne: ['Choose at least one, or Not now.'], alertsOn: ['Alerts are on.'],
+  notNow: ['Not now'], turnOn: ['Turn on'], turningOn: ['Turning on…'], chooseOne: ['Choose at least one, or Not now.'], alertsOn: ['Alerts are on'],
   time: ['Time'], toldAt: ["You'll be told at {time}."], emailK: ['Email'], daily: ['Daily'], weekly: ['Weekly'], off: ['Off'],
   readIn: ['Read the news in'], everyLang: ['Every language'], change: ['Change'], changeOf: ['Change {setting}'], signOut: ['Sign out'], signingOut: ['Signing out…'], signIn: ['Sign in'],
   yourPlan: ['Your plan'], free: ['Free'], corrected: ['Corrected {day}'], next: ['Next'], previous: ['Previous'], kOfN: ['{k} of {n}'],
   yName: ['Plus · yearly'], mName: ['Plus · monthly'], yLine: ['₹1,199 a year, including ₹182.90 GST (18%). ≈ ₹100 a month. Renews until you cancel.'],
   mLine: ['₹149 a month, including ₹22.73 GST (18%). Renews until you cancel.'], yAct: ['Get Plus yearly'], mAct: ['Get Plus monthly'], opening: ['Opening…'],
   opensSoon: ['Opens soon'], soonWhy: ['Checkout opens soon; until then nothing on this page can be bought and nothing is charged.'],
-  failT: ['The payment did not go through'], declined: ["That payment did not go through. Nothing was charged; Razorpay's sheet is still open — try UPI or another card."],
+  failT: ['The payment did not go through'], declined: ["That payment did not go through. Nothing was charged. Razorpay's sheet is still open: try UPI or another card."],
   onPlus: ["You're on Plus. Manage it from your account."], play: ['Play'], pause: ['Pause'], loadingE: ['Loading…'],
-  clipFail: ['This clip did not load. Try again.'], clipEnded: ['The last clip has ended.'], blocked: ['Notifications are blocked for this site']
+  clipFail: ['This clip did not load. Try again.'], clipEnded: ['The last clip has ended'], blocked: ['Notifications are blocked for this site'],
+  blockedS: ["Your browser is set to block them. Allow notifications for readprism.news in the browser's site settings, then come back."], useEmail: ['Use email instead']
 });
 const hook = f => { K.applyHooks.push(f); };
 const pinned = sel => { const d = $(sel); d.dataset.pinned = '1'; return d; };
@@ -71,21 +72,30 @@ const panelPins = {
 };
 PIN_EL['follow-panel'] = panelPins; PIN_EL['anchored-panel'] = panelPins;
 
+hook(() => $('#followLoad').setAttribute('aria-label', t('follow').s + ': ' + P.headline(LEAD, S.script).text));
+
 /* ---- "{n} more": choosing a row closes the sheet, the chip joins the row, focus returns to "{n} more" ---- */
 PIN_EL['more-chip'] = { done: () => { K.pickSubj('tech', true); $('#chips .c-chip.more').classList.add('is-focus', 'is-done'); } };
 
 /* ---- the rail (record, story): its current item is the ink seat, as a destination ---- */
 const rail = $('#rail');
 rail.replaceChildren(...DATA.stories.slice(0, 3).map((s, i) => h('a', { class: 'c-opt press', href: '#rail-item', 'aria-current': i ? null : 'page' }, h('span', { text: s.label, lang: 'en', dir: 'ltr' }))), K.seatEl());
-rail.addEventListener('click', e => { const a = e.target.closest('.c-opt'); if (!a) return; e.preventDefault(); $$('.c-opt', rail).forEach(x => x.toggleAttribute('aria-current', false)); a.setAttribute('aria-current', 'page'); seatTo(rail, a); });
+let railReq = 0;
+rail.addEventListener('click', async e => {
+  const a = e.target.closest('.c-opt'); if (!a) return; e.preventDefault(); if (a.hasAttribute('aria-current')) return; const req = ++railReq, s = seatOf(a);
+  $$('.c-opt', rail).forEach(x => x.toggleAttribute('aria-current', false)); a.setAttribute('aria-current', 'page'); seatTo(rail, a); busy(s, true); rail.setAttribute('aria-busy', 'true');
+  await wait(K.NET_MS); if (req !== railReq) return; // the page loads; its own failure is the page's
+  rail.removeAttribute('aria-busy'); K.done(s);
+});
 hook(() => requestAnimationFrame(() => seatTo(rail, K.chosenOf(rail), true)));
+PIN_EL['rail-item'] = { busy: el => { K.PIN.selected(el); busy(seatOf(el), true); rail.setAttribute('aria-busy', 'true'); }, done: el => { K.PIN.selected(el); seatOf(el).setAttribute('data-done', ''); } };
 
 /* ---- the compact lens bar: its own pins; the sheet of lenses arrives and leaves ---- */
 PIN_EL['lens-bar-compact'] = {
   selected: el => { freeze(el); K.setLens('cyber'); },
   busy: el => { freeze(el); K.setLens('cyber'); el.setAttribute('aria-busy', 'true'); busy(seatOf(el), true); },
   done: el => { freeze(el); K.setLens('cyber'); seatOf(el).setAttribute('data-done', ''); K.scope(); },
-  error: () => say($('#err-lens'), 'notSaved'),
+  error: () => say($('#err-lens1'), 'notSaved'),
   arrive: K.surfacePin(() => K.lensSheet($('#lensOne')), () => $('#sheetEl')), leave: K.surfacePin(() => K.lensSheet($('#lensOne')), () => $('#sheetEl'), true)
 };
 
@@ -94,7 +104,8 @@ const whoOpen = () => K.whoSheet($('#whoBtn'));
 PIN_EL.sheet = Object.assign({}, PIN_EL.sheet, { // sheet and task-dialog shared one object in part 1: copy, never mutate it
   focus: async () => { whoOpen(); await frame(); $('#sheetEl .c-lip .c-q').classList.add('is-focus'); },
   busy: () => K.openSheet(t('whoReported').s, [h('p', { class: 'vh', role: 'status', k: ['loading'] }), K.skelRows(3)], $('#whoBtn')),
-  done: () => $('#whoBtn').classList.add('is-focus', 'is-done')
+  done: () => $('#whoBtn').classList.add('is-focus', 'is-done'),
+  error: () => K.openSheet(t('whoReported').s, K.whoError(), $('#whoBtn'))
 });
 PIN_EL['sheet-close'] = Object.fromEntries(['hover', 'pressed', 'focus'].map(st => [st, async () => { whoOpen(); await frame(); $('#sheetEl .c-lip .c-q').classList.add('is-' + st); }]));
 PIN_EL['sheet-choice-row'].done = () => PIN_EL['destination-phone'].done($('#dests .c-dest:nth-child(2)'));
@@ -145,9 +156,14 @@ PIN_EL.select = { selected: () => {}, busy: el => { freeze(el); busy(seatOf(el),
 /* ---- the gated switch: a button that opens the explanation and does not move; its stored value in words ---- */
 const gsw = $('#gsw');
 const gswSay = () => { $('#gsw-d').textContent = t('blocked').s + ' · ' + (gsw.classList.contains('on') ? 'On' : 'Off'); };
-gsw.onclick = () => explSheet(gsw);
+function blockedSheet(from) { // the blocked body (d/you.html?sheet=blocked): what to do in the browser, email instead, Not now
+  const mail = h('button', { class: 'c-btn main press', type: 'button', k: ['useEmail'] }), no = h('button', { class: 'c-btn out press', type: 'button', k: ['notNow'] });
+  mail.onclick = async () => { if (await K.closeSheet()) $('#em').focus(); }; no.onclick = () => K.closeSheet(true);
+  K.openSheet(t('blocked').s, [h('p', { k: ['blockedS'] }), h('div', { class: 'c-acts' }, mail, no)], from);
+}
+gsw.onclick = () => blockedSheet(gsw);
 hook(gswSay);
-PIN_EL['gated-switch'] = { selected: el => { swPaint(el, true); gswSay(); }, done: () => explSheet(gsw) };
+PIN_EL['gated-switch'] = { selected: el => { swPaint(el, true); gswSay(); }, done: () => blockedSheet(gsw) };
 
 /* ---- choice rows, single (Email: Daily · Weekly · Off): at once; the group busy, the seat's ring; a failure goes back ---- */
 const emf = $('#emf'), emfSt = $('#emf-st');
@@ -180,7 +196,8 @@ function edPaint() {
 async function edStep(d, b) { // b: the pressed one carries the busy ring
   const next = Math.max(0, Math.min(ED.length - 1, edK + d)); if (next === edK || $('#ed-foot [aria-busy]')) return;
   $('#ed-step').replaceChildren(K.skelRows(1)); put($('#ed-st'), 'loading');
-  await act(b, () => { edK = next; $('#ed-st').textContent = ''; const art = edPaint(); art.classList.add('c-print'); art.focus({ preventScroll: true }); });
+  await act(b, () => { edK = next; $('#ed-st').textContent = ''; const art = edPaint(); art.classList.add('c-print'); art.focus({ preventScroll: true }); K.announce('kOfN', { k: edK + 1, n: ED.length }); });
+  if (edK !== next) { edPaint(); $('#ed-st').textContent = ''; } // it failed: the article it was on comes back
 }
 $('#ed-next').onclick = () => edStep(1, $('#ed-next')); $('#ed-prev').onclick = () => edStep(-1, $('#ed-prev'));
 hook(edPaint);

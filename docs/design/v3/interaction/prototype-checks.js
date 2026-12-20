@@ -1,9 +1,10 @@
 /* Prism v3 · D · the token table and the self-checks (T-082-i-2b). Each check prints one PASS or FAIL line on the page and
    the same line to the console: console.info for a pass, console.error for a fail, so a headless run counts failures as
    errors. (a) ELEMENTS = the element rows of states.md, a block and a verbatim heading for each; (b) every pin in the
-   table has a block state, a target and a painter; (c) the gate's spoofed devices; (d) backdrop-filter only on the
-   glass surfaces; (e) live blur within the caps for this tier and width; (f) ?motion=reduce restates tokens.css's
-   reduced-motion values exactly. Loaded last; declares no global. */
+   table has a block, a target and a painter; (c) the gate's spoofed devices; (d) backdrop-filter only on the glass
+   surfaces; (e) live blur within the caps for this tier and width; (f) ?motion=reduce restates tokens.css's
+   reduced-motion values exactly; (g) every --token the table names resolves on this page. Loaded last; declares no
+   global. */
 'use strict';
 {
 const K = window.PRISM_KIT, { $, $$, h, TABLE, ELEMENTS, STATES, drawn, PIN, PIN_EL } = K, root = document.documentElement;
@@ -24,6 +25,8 @@ function report(id, ok, msg) {
   const line = `Self-check ${id}: ${ok ? 'PASS' : 'FAIL'} · ${msg}`, host = $('#selfcheck');
   const el = host.querySelector(`[data-c="${id}"]`) || host.appendChild(h('span', { 'data-c': id }));
   el.textContent = line; el.dataset.ok = String(ok);
+  const all = $$('[data-c]', host), bad = all.filter(x => x.dataset.ok === 'false').map(x => x.dataset.c), sum = $('#check-sum');
+  sum.textContent = bad.length ? `Self-checks: FAIL ${bad.join(', ')}` : `Self-checks: ${all.filter(x => x.dataset.ok === 'true').length} of ${all.length} PASS`; sum.dataset.ok = String(!bad.length);
   if (said[id] === ok) return; said[id] = ok; // the console hears a verdict once, and again only when it changes
   (ok ? console.info : console.error)('[prototype] ' + line);
 }
@@ -50,16 +53,14 @@ async function checkA() {
   report('a', !bad.length, bad.length ? bad.slice(0, 3).join('; ') : `states.md has ${names.length} element rows = ELEMENTS ${ELEMENTS.length}; ${ELEMENTS.length} blocks, every heading verbatim`);
 }
 
-/* ---- (b) the pins: every non-J cell is a state its block lists, links, and can draw ---- */
+/* ---- (b) the pins: every non-J cell has a block, a target and a painter (the pin links and the "not drawn" line are
+   generated from the same table, so they are not compared with it) ---- */
 function checkB() {
   const bad = [];
   ELEMENTS.forEach(id => {
     const r = TABLE[id], sec = document.getElementById(id); if (!sec) return bad.push(`no block for ${id}`);
     STATES.forEach(st => { if (typeof r[st] !== 'string' || !r[st].trim()) bad.push(`${id}:${st} has no cell`); });
-    const want = drawn(id), have = (sec.dataset.states || '').split(' ').filter(Boolean);
-    if ([...have].sort().join(' ') !== [...want].sort().join(' ')) bad.push(`${id}: data-states "${have.join(' ')}" ≠ the table's "${want.join(' ')}"`);
-    const links = $$(':scope > .c-pins a', sec).map(a => a.dataset.state).join(' ');
-    if (links !== want.join(' ')) bad.push(`${id}: its pin links "${links}" ≠ the table`);
+    const want = drawn(id);
     const el = K.pinTarget(sec); if (!el) return bad.push(`${id}: no pin target`);
     want.forEach(st => {
       const own = PIN_EL[id] && PIN_EL[id][st];
@@ -69,7 +70,7 @@ function checkB() {
     });
   });
   const n = ELEMENTS.reduce((a, id) => a + drawn(id).length, 0), j = ELEMENTS.length * STATES.length - n;
-  report('b', !bad.length, bad.length ? bad.slice(0, 3).join('; ') : `${n} pins drawn (target, painter, link, data-states agree), ${j} cells J with a reason`);
+  report('b', !bad.length, bad.length ? bad.slice(0, 3).join('; ') : `${n} pins, each with a block, a target and a painter; ${j} cells J with a reason`);
 }
 
 /* ---- (c) the gate, spoofed (advisor §3a): cores are in the case names to show they no longer decide anything ---- */
@@ -115,6 +116,8 @@ function ruleOffenders() { // every rule in the prototype's own sheets that sets
 const reader = () => ['(prefers-reduced-transparency: reduce)', '(prefers-contrast: more)', '(forced-colors: active)'].some(q => matchMedia(q).matches);
 let measureT = 0;
 function measure() {
+  // a surface still moving is judged where it lands: ask again once the transitions have run
+  if (document.getAnimations().some(a => a instanceof CSSTransition && a.playState === 'running')) { clearTimeout(measureT); measureT = setTimeout(measure, 120); return; }
   const vw = innerWidth, vh = innerHeight, live = [], strays = [];
   $$('body *').forEach(el => {
     const cs = getComputedStyle(el); if (!liveBf(cs)) return;
@@ -150,11 +153,18 @@ function checkF() {
   if (!Object.keys(tok).length) bad.push("tokens.css's reduced-motion block was not found");
   report('f', !bad.length, bad.length ? bad.slice(0, 3).join('; ') : `?motion=reduce restates all ${names.length} reduced-motion values of tokens.css, the same`);
 }
+/* ---- (g) every --name in the table is a property this page sets: a renamed or dropped token fails here, loudly ---- */
+function checkG() {
+  const names = [...new Set(ELEMENTS.flatMap(id => STATES.map(st => TABLE[id][st])).join(' ').match(/--[a-z0-9-]+/g))];
+  const probes = [root, $('#bar')]; // --lo / --lh / --lr are set per [data-lens], not on the root
+  const missing = names.filter(n => !probes.some(el => getComputedStyle(el).getPropertyValue(n).trim()));
+  report('g', !missing.length, missing.length ? `${missing.length} table tokens resolve to nothing: ${missing.slice(0, 6).join(', ')}` : `all ${names.length} tokens the table names resolve on this page`);
+}
 K.blurHooks.push(() => { clearTimeout(measureT); measureT = setTimeout(measure, 60); }); // after every count, once things settle
 
 document.addEventListener('DOMContentLoaded', () => {
-  ['a', 'b', 'c', 'd', 'e', 'f'].forEach(id => $('#selfcheck').append(h('span', { 'data-c': id, text: `Self-check ${id}: running` }))); // printed in order, whichever ends first
-  renderTable(); checkB(); checkC(); checkF(); // (b) before a ?pin= repaints a block (a filtered list, a skeleton) and its target goes
-  document.fonts.ready.then(() => requestAnimationFrame(() => requestAnimationFrame(() => { checkA(); measure(); })));
+  ['a', 'b', 'c', 'd', 'e', 'f', 'g'].forEach(id => $('#selfcheck').append(h('span', { 'data-c': id, text: `Self-check ${id}: running` }))); // printed in order, whichever ends first
+  renderTable(); checkB(); checkC(); checkF(); checkG(); // (b) before a ?pin= repaints a block (a filtered list, a skeleton) and its target goes
+  document.fonts.ready.then(() => requestAnimationFrame(() => requestAnimationFrame(checkA))); // (d) and (e) run after every blur count, once the caps are applied
 });
 }

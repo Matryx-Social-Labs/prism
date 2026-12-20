@@ -23,14 +23,14 @@ const LANGS = ['en', 'hi', 'kn', 'ur'];
 
 const root = document.documentElement, Q = window.PRISM_Q || {}, ED = DATA.edition, LEAD = ED[0];
 const S = { theme: root.dataset.theme, glass: root.dataset.glass, under: root.dataset.under, script: root.lang, motion: root.dataset.motion,
-  fail: false, dest: 'today', subj: 'all', extra: null, lens: 'reader', followed: false, alerts: false, read: new Set() };
+  fail: false, moved: DATA.stress.navCount.count, dest: 'today', subj: 'all', extra: null, lens: 'reader', followed: false, alerts: false, read: new Set() };
 let glassPicked = !!Q.glass; // a tier goes in the address only once the reader has chosen one
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const ms = v => parseFloat(getComputedStyle(root).getPropertyValue(v)) || 0;
 const wait = n => new Promise(r => setTimeout(r, n));
 const frame = () => new Promise(r => requestAnimationFrame(r));
-const wide = matchMedia('(min-width: 1024px)'), anchored = matchMedia('(min-width: 600px)');
+const wide = matchMedia('(min-width: 1024px)'), anchored = matchMedia('(min-width: 600px)'), short = matchMedia('(max-height: 479.98px)');
 let kbd = false; // the last input was a key: seats jump and a panel opens at once (DESIGN.md: a keyboard choice is instant)
 addEventListener('keydown', () => { kbd = true; }, true);
 addEventListener('pointerdown', () => { kbd = false; }, true);
@@ -38,10 +38,10 @@ addEventListener('pointerdown', () => { kbd = false; }, true);
 /* ---- strings: lib.js has the product's (en, hi, kn, ur); these are the prototype's extras, English where no draft
    exists. An English fallback inside another script's page carries lang="en" ---- */
 const X = {
-  notSaved: ['That did not save. Try again.'], copyFailed: ['Could not copy the link', 'लिंक कॉपी नहीं हो सका', null, 'لنک کاپی نہیں ہو سکا'],
-  unfollow: ['Unfollow'], unfollowed: ['Unfollowed.'], save: ['Save'], saving: ['Saving…'], email: ['Email'], emailBad: ['Enter a valid email address.'],
+  notSaved: ['That did not save. Try again.'], whoError: ['Who reported it could not load. Check the connection, then Try again.'], copyFailed: ['Could not copy the link', 'लिंक कॉपी नहीं हो सका', null, 'لنک کاپی نہیں ہو سکا'],
+  unfollow: ['Unfollow'], unfollowed: ['Unfollowed'], save: ['Save'], saving: ['Saving…'], email: ['Email'], emailBad: ['Enter a valid email address.'],
   comeTo: ['These will come to {address}.'], swDaily: ['The daily edition'], swStories: ['Stories you follow'], tStory: ['Get told when this story moves'],
-  subjects: ['Subjects'], lens: ['Lens']
+  subjects: ['Subjects'], lens: ['Lens'], tryDone: ['Loaded'], olderShown: ['Older developments shown']
 };
 function t(key, v = {}) {
   const lang = S.script;
@@ -101,6 +101,8 @@ async function net() { await wait(NET_MS); if (S.fail) { setFail(false); throw n
 /* an error says what happened and what to do in words, with the info icon, in ink: never hue alone */
 function say(el, k, v) { if (!el) return el; put(el, k, v).prepend(icon('info', true)); return el; }
 function alertLine(el, k) { if (!el) return; el.textContent = ''; requestAnimationFrame(() => say(el, k)); }
+/* a label that swaps to say it is done (Link copied, the next step) is heard too: one polite line for the page (#said) */
+function announce(k, v) { const el = $('#said'); el.textContent = ''; requestAnimationFrame(() => put(el, k, v)); }
 /* disabled: only a button, aria-disabled (still focusable), its reason in words in the line it is described by */
 function disable(b, on) { const why = document.getElementById(b.dataset.why || ''); if (on) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); if (why) on ? put(why, why.dataset.k) : (why.textContent = ''); }
 /* an action that goes out (Try again, Turn on, Older developments, Sign out, Get Plus, Play): its words swap in one cell
@@ -110,6 +112,7 @@ function actPaint(b, st, pinned) {
   $$('.c-lbl > [data-s]', b).forEach(x => x.classList.toggle('cur', x.dataset.s === has));
   if (st === 'busy') { b.setAttribute('aria-busy', 'true'); b.setAttribute('aria-disabled', 'true'); } else { b.removeAttribute('aria-busy'); b.removeAttribute('aria-disabled'); }
   busy(s, st === 'busy'); if (st === 'done') pinned ? s && s.setAttribute('data-done', '') : done(s);
+  if (st === 'done' && !pinned && b.dataset.said) announce(b.dataset.said);
   const err = document.getElementById(b.dataset.err || ''); if (err) st === 'error' ? say(err, b.dataset.errK || 'notSaved') : (err.textContent = '');
 }
 async function act(b, result, after) { // result runs on success; after (optional) once the done hold ends
@@ -122,14 +125,15 @@ async function act(b, result, after) { // result runs on success; after (optiona
 /* ---- press: answered on pointer-down, held at least --t-press-min so a quick tap still shows it ---- */
 document.addEventListener('pointerdown', e => {
   const el = e.target.closest('button, a, [role="radio"], .c-open'); if (!el) return;
-  el.dataset.pressed = ''; const t0 = performance.now();
+  const t0 = performance.now(); el.dataset.pressed = t0; // the press's own stamp: an older press's timer leaves a newer one alone
   const up = () => { ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => el.removeEventListener(n, up));
-    setTimeout(() => delete el.dataset.pressed, Math.max(0, ms('--t-press-min') - (performance.now() - t0))); };
+    setTimeout(() => { if (el.dataset.pressed === String(t0)) delete el.dataset.pressed; }, Math.max(0, ms('--t-press-min') - (performance.now() - t0))); };
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => el.addEventListener(n, up));
 });
 
 /* ---- the blur budget, read from the page: every visible surface whose computed backdrop-filter is live ---- */
-/* the caps (decision 120): live layers 2 (<1024) / 3 (>=1024) in full, 1 in lean; live area <= 25%; no one surface > 15%.
+/* the caps: DESIGN.md Material owns these numbers (live layers per tier and width, the area cap, the one-surface cap);
+   change them there first, then here.
    A surface that would break one is drawn static (html.cap-<key>), the lowest priority first: toast, popover, band or
    masthead, the modal lip last. Measured with every cap lifted, in one task, so nothing paints in between */
 const CAP_AREA = 25, CAP_ONE = 15, CAP_KEYS = [['c-lip', 'lip'], ['c-band', 'band'], ['c-mast', 'mast'], ['c-pop', 'pop'], ['c-toast', 'toast']]; // in priority order
@@ -144,7 +148,7 @@ function liveSurfaces(vw, vh) {
 }
 function countBlur() {
   const vw = innerWidth, vh = innerHeight;
-  root.classList.remove(...CAP_KEYS.map(k => 'cap-' + k[1]));
+  root.classList.remove(...CAP_KEYS.map(k => 'cap-' + k[1])); if (short.matches) root.classList.add('cap-band');
   let live = liveSurfaces(vw, vh).filter(x => { if (x.pct <= CAP_ONE) return true; root.classList.add('cap-' + x.key); return false; });
   live.sort((a, b) => a.pri - b.pri);
   while (live.length > capLayers() || live.reduce((a, x) => a + x.pct, 0) > CAP_AREA) root.classList.add('cap-' + live.pop().key);
@@ -162,6 +166,7 @@ function recount() { // one count next frame, one mid-arrival, one after the lon
   rcTimers = [ms('--t-fade') / 2, Math.max(ms('--t-sheet'), ms('--t-toast-in'), ms('--t-fade')) + ms('--t-fade')].map(d => setTimeout(countBlur, d));
 }
 addEventListener('resize', recount); addEventListener('scrollend', countBlur);
+document.addEventListener('transitionend', e => { if (e.target.matches && e.target.matches('.c-gl, .c-lip, .c-shb, dialog')) countBlur(); }); // the readout matches the frame a move ends on
 ['(prefers-reduced-transparency: reduce)', '(prefers-contrast: more)', '(forced-colors: active)'].forEach(q => matchMedia(q).addEventListener('change', recount));
 
 /* ---- priority (advisor §2): modal-open makes toast and menu static at once; held makes band and masthead static, in
@@ -179,7 +184,7 @@ function holdOff() { clearTimeout(holdT); root.classList.remove('held', 'modal-o
 let toastT = 0, toastClr = 0, toastLeft = 0, toastAt = 0;
 function toast(k, stay) {
   const el = $('#toastEl'); clearTimeout(toastT); clearTimeout(toastClr); el.classList.remove('in');
-  requestAnimationFrame(() => { put(el, k).prepend(icon('check', true)); el.getBoundingClientRect(); el.classList.add('in'); toastLeft = ms('--t-toast'); if (!stay) arm(); recount(); });
+  requestAnimationFrame(() => { put(el, k).prepend(icon('check', true)); el.getBoundingClientRect(); el.classList.add('in'); toastLeft = ms('--t-toast'); toastAt = 0; if (!stay) arm(); recount(); });
 }
 function arm() { toastAt = performance.now(); toastT = setTimeout(hideToast, toastLeft); }
 function hideToast() { const el = $('#toastEl'); el.classList.remove('in'); recount(); toastClr = setTimeout(() => { if (!el.classList.contains('in')) { el.replaceChildren(); countBlur(); } }, ms('--t-toast-out') + 20); }
@@ -203,7 +208,9 @@ async function closeSheet(restore) { // true once closed; false when already clo
   const o = sheetOpener; delete d.dataset.closing; d.close(); holdOff(); expanded(o, false); if (restore && o && o.isConnected) o.focus(); recount(); return true;
 }
 $('#sheetEl').addEventListener('cancel', e => { e.preventDefault(); closeSheet(true); });
-$('#sheetEl').addEventListener('click', e => { if (e.target === e.currentTarget) closeSheet(); });
+let downOnScrim = false;
+$('#sheetEl').addEventListener('pointerdown', e => { downOnScrim = e.target === e.currentTarget; });
+$('#sheetEl').addEventListener('click', e => { if (e.target === e.currentTarget && downOnScrim) closeSheet(); downOnScrim = false; });
 
 /* ---- the anchored panel (>=600; a sheet below): non-modal, opens from its trigger, glass whole; one at a time ---- */
 function openPop(title, body, from, { head = false, titleLang } = {}) {
@@ -230,13 +237,24 @@ async function closePop(restore) {
   const o = popOpener; delete d.dataset.closing; d.close(); root.classList.remove('pop-open'); expanded(o, false); if (restore && o && o.isConnected) o.focus(); recount(); return true;
 }
 const popOpenFor = el => $('#popEl').open && $('#popEl').dataset.closing == null && popOpener === el;
-$('#popEl').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closePop(true); } });
+const popLive = () => $('#popEl').open && $('#popEl').dataset.closing == null && !$('#popEl').dataset.pinned;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && popLive() && !$('#sheetEl').open) { e.preventDefault(); closePop(true); } });
+const TABBABLE = 'a[href], button:not([disabled]), input, select, summary, [tabindex]:not([tabindex="-1"])';
+$('#popEl').addEventListener('keydown', e => { // in the tab order it sits right after its opener, though it is last in the DOM
+  if (e.key !== 'Tab' || !popOpener) return;
+  const d = $('#popEl'), own = $$(TABBABLE, d).filter(x => x.offsetParent), edge = e.shiftKey ? own[0] : own[own.length - 1];
+  if (own.length && document.activeElement !== edge) return;
+  e.preventDefault(); const o = popOpener, page = $$(TABBABLE).filter(x => x.offsetParent && !d.contains(x)), next = e.shiftKey ? o : page[page.indexOf(o) + 1];
+  closePop(false); (next || o).focus();
+});
+$('#popEl').addEventListener('focusout', e => { const d = $('#popEl'); if (popLive() && e.relatedTarget && !d.contains(e.relatedTarget) && e.relatedTarget !== popOpener) closePop(false); });
 document.addEventListener('pointerdown', e => { const d = $('#popEl'); if (d.open && !d.dataset.pinned && !d.contains(e.target) && !(popOpener && popOpener.contains(e.target))) closePop(); });
 
 /* ---- the band: under 1024 the lens bar and the five share one plate; from 1024 the masthead takes them ---- */
 function dock() { const nav = $('#dests'), bar = $('#bar'); if (wide.matches) { $('.c-slot-d').append(nav); $('.c-slot-b').append(bar); } else $('#band').append(bar, nav); requestAnimationFrame(replaceAll); recount(); }
 wide.addEventListener('change', dock);
-new ResizeObserver(() => root.style.setProperty('--band-h', $('#band').offsetHeight + 'px')).observe($('#band'));
+const bandH = () => { root.style.setProperty('--band-h', (short.matches ? 0 : $('#band').offsetHeight) + 'px'); recount(); }; // a static band takes no room at the foot
+new ResizeObserver(bandH).observe($('#band')); short.addEventListener('change', bandH);
 
 /* ---- destinations: the seat travels at once, busy while the next page loads, done prints it ---- */
 $('#dests').addEventListener('click', e => { const a = e.target.closest('.c-dest'); if (!a) return; e.preventDefault(); go(a.dataset.d); });
@@ -244,10 +262,21 @@ async function go(id, viaMenu) {
   if (id === S.dest) return;
   const nav = $('#dests'), s = seatOf(nav.firstElementChild);
   S.dest = id; $$('.c-dest', nav).forEach(a => a.toggleAttribute('aria-current', false)); const a = $(`.c-dest[data-d="${id}"]`, nav); a.setAttribute('aria-current', 'page'); fitDests();
+  if (id === 'following') S.moved = 0; // Following, once opened, has nothing new: the count goes when its page has printed
   seatTo(nav, a, viaMenu); busy(s, true); nav.setAttribute('aria-busy', 'true');
   await wait(NET_MS); // the next page loads; navigation's own failure is the page's (states.md: J)
   if (S.dest !== id) return;
-  nav.removeAttribute('aria-busy'); done(s); printDest();
+  nav.removeAttribute('aria-busy'); done(s); printDest(); paintMoved();
+}
+/* navigation.md: the number in the text voice, never capped, beside the word; Following (or Menu, when Following is
+   behind it) is named "Following, {k} stories moved" and the visible number is hidden from the name */
+function paintMoved() {
+  const fol = $('#dests .c-dest[data-d="following"]'), onMenu = fol.hidden, k = S.moved, name = t('followingMoved', { k }).s;
+  [[fol, !onMenu, t('navFollowing').s], [$('#menuBtn'), onMenu, t('menu').s]].forEach(([el, show, word]) => {
+    const n = $('.c-n', el), was = n.textContent; n.textContent = show && k ? P.count(k) : '';
+    if (n.textContent && n.textContent !== was) { n.classList.remove('c-print'); n.getBoundingClientRect(); n.classList.add('c-print'); }
+    if (show && k) el.setAttribute('aria-label', el === fol ? name : word + ', ' + name); else el.removeAttribute('aria-label');
+  });
 }
 function printDest() { const p = $('#dest-panel'); p.dataset.t = DEST_T[S.dest]; put(p, p.dataset.t); p.classList.remove('c-print'); p.getBoundingClientRect(); p.classList.add('c-print'); }
 
@@ -265,11 +294,12 @@ function fitDests() {
   const tight = () => nav.scrollWidth > nav.clientWidth + 1 || ds.some(d => !d.hidden && d.scrollWidth > d.clientWidth + 1); // a word wider than its slot counts
   for (let i = ds.length - 1; i >= 0 && tight(); i--) if (!ds[i].hasAttribute('aria-current')) ds[i].hidden = true;
   ds.filter(d => d.hidden).forEach(d => { d.hidden = false; if (tight()) d.hidden = true; });
+  paintMoved();
 }
 new ResizeObserver(() => requestAnimationFrame(fitBar)).observe($('#bar'));
 function paintOne() { $$('.c-lk1').forEach(b => { const l = LENSES.find(x => x[0] === S.lens); b.querySelector('.c-lk1-l').replaceChildren(...[pane(l[0]), h('span', { text: l[1] })].filter(Boolean)); b.dataset.lens = l[0]; b.setAttribute('aria-label', t('lens').s + ': ' + l[1]); }); }
 function lensSheet(from) {
-  openSheet(t('lens').s, [choiceRowsAt(LENSES.map(l => [l[0], l[1]]), t('lens').s, S.lens, v => { chooseLens(v); })], from);
+  openSheet(t('lens').s, [choiceRowsAt(LENSES.map(l => [l[0], l[1]]), t('lens').s, S.lens, v => { chooseLens(v, from.id === 'lensOne' ? '#err-lens1' : '#err-lens'); })], from);
 }
 function choiceRowsAt(items, label, chosen, pick) { const g = choiceRows(items, label, chosen, pick); $$('.c-opt', g).forEach(b => { b.lang = 'en'; b.dir = 'ltr'; }); return g; }
 document.addEventListener('click', e => { const b = e.target.closest('.c-lk1'); if (b) lensSheet(b); });
@@ -277,13 +307,13 @@ document.addEventListener('click', e => { const b = e.target.closest('.c-lk1'); 
 /* ---- the lens bar: one radio group, one Tab stop, arrows move and choose (instant); a choice is busy in the drop ---- */
 let lensReq = 0, lensOk = S.lens; // the newest request owns the bar; a failure goes back to the last lens that saved
 function setLens(sl) { const tr = $('#bar .c-track'); S.lens = sl; $('#bar').dataset.lens = sl; $$('.c-lk', tr).forEach(b => { const on = b.dataset.l === sl; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; }); seatTo(tr, $(`.c-lk[data-l="${sl}"]`, tr)); paintOne(); }
-async function chooseLens(slug) {
+async function chooseLens(slug, errAt = '#err-lens') { // errAt: the line beside the control the choice came from
   const tr = $('#bar .c-track'); if (slug === S.lens) return; const req = ++lensReq;
-  setLens(slug); const s = seatOf(tr.firstElementChild), ones = $$('.c-lk1'); busy(s, true); tr.setAttribute('aria-busy', 'true'); $('#err-lens').textContent = '';
+  setLens(slug); const s = seatOf(tr.firstElementChild), ones = $$('.c-lk1'); busy(s, true); tr.setAttribute('aria-busy', 'true'); $$('#err-lens, #err-lens1').forEach(e => { e.textContent = ''; });
   ones.forEach(b => { b.setAttribute('aria-busy', 'true'); busy(seatOf(b), true); });
   const settle = () => ones.forEach(b => b.removeAttribute('aria-busy'));
   try { await net(); lensOk = slug; if (req !== lensReq) return; tr.removeAttribute('aria-busy'); settle(); done(s); ones.forEach(b => done(seatOf(b))); scope(); }
-  catch { if (req !== lensReq) return; tr.removeAttribute('aria-busy'); settle(); busy(s, false); ones.forEach(b => busy(seatOf(b), false)); setLens(lensOk); alertLine($('#err-lens'), 'notSaved'); }
+  catch { if (req !== lensReq) return; tr.removeAttribute('aria-busy'); settle(); busy(s, false); ones.forEach(b => busy(seatOf(b), false)); setLens(lensOk); alertLine($(errAt), 'notSaved'); }
 }
 $('#bar').addEventListener('click', e => { const b = e.target.closest('.c-lk'); if (b) chooseLens(b.dataset.l); });
 function arrowStep(e, n, i) { // arrows in reading order (mirrored right to left), Home, End; returns the new index or null
@@ -356,19 +386,30 @@ function storyRow(item, i) {
   const cov = i === 0 ? h('button', { class: 'c-q t press', type: 'button', text: cnt, 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }) : h('span', { text: cnt });
   if (i === 0) cov.onclick = () => whoSheet(cov);
   const mark = h('span', { class: 'c-readmark', hidden: !read }, icon('check', true), h('span', { k: ['read'] }));
-  const art = h('article', { class: 'c-row' + (read ? ' is-read' : '') }, h('h3', {}, open), h('p', { class: 'c-who', text: hd.line }),
+  const art = h('article', { class: 'c-row' + (read ? ' is-read' : '') }, h('h3', {}, open), hd.state === 'asPrinted' ? h('p', { class: 'c-who', text: hd.line }) : h('p', { class: 'c-who', text: hd.outlet, lang: 'en', dir: 'ltr' }),
     h('div', { class: 'c-meta' }, cov, h('time', { class: 'mono', datetime: item.latestPublishedAt, text: timeOf(item.latestPublishedAt) }), mark));
   open.onclick = () => markRead(art, item.id);
   return art;
 }
 function markRead(art, id) { S.read.add(id); art.classList.add('is-read'); $('.c-readmark', art).hidden = false; }
 function renderRows() { $('#rows').replaceChildren(...ED.filter(r => S.subj === 'all' || r.sector === S.subj).map(r => storyRow(r, ED.indexOf(r)))); }
-function whoSheet(from) {
-  const body = [h('p', { class: 'c-sub', k: ['outletsOfN', { k: LEAD.outlets, N: DATA.monitoredOutlets }] })];
-  LEAD.outletHeadlines.forEach(o => body.push(h('div', { class: 'c-rep' }, h('div', { class: 'o' }, h('span', { text: o.outlet, lang: 'en', dir: 'ltr' }), h('span', { class: 'c-st', text: langName(o.lang), lang: o.lang }), h('span', { class: 'mono', text: timeOf(o.publishedAt) })),
-    h('p', { class: 'c-h', text: o.title, lang: o.lang, dir: P.dirOf(o.lang) }))));
-  openSheet(t('whoReported').s, body, from);
+function whoBody() {
+  return [h('p', { class: 'c-sub', k: ['outletsOfN', { k: LEAD.outlets, N: DATA.monitoredOutlets }] }), ...LEAD.outletHeadlines.map(o => h('div', { class: 'c-rep' },
+    h('div', { class: 'o' }, h('span', { text: o.outlet, lang: 'en', dir: 'ltr' }), h('span', { class: 'c-st', text: langName(o.lang), lang: o.lang }), h('span', { class: 'mono', text: timeOf(o.publishedAt) })),
+    h('p', { class: 'c-h', text: o.title, lang: o.lang, dir: P.dirOf(o.lang) })))];
 }
+const whoLoading = () => [h('p', { class: 'vh', role: 'status', k: ['loading'] }), skelRows(3)];
+function whoError() { // empty-and-error.md: one line that it could not load, Try again, nothing from the failed load
+  const again = h('button', { class: 'c-btn out press', type: 'button', k: ['tryAgain'] });
+  again.onclick = () => whoLoad($('#sheetEl .c-shb'));
+  return [say(h('p', { class: 'c-err', role: 'alert' }), 'whoError'), h('p', {}, again)];
+}
+async function whoLoad(shb) {
+  shb.replaceChildren(...whoLoading());
+  try { await net(); if (shb.isConnected) shb.replaceChildren(...whoBody()); }
+  catch { if (!shb.isConnected) return; shb.replaceChildren(...whoError()); $('.c-btn', shb).focus(); }
+}
+function whoSheet(from) { openSheet(t('whoReported').s, whoLoading(), from); whoLoad($('#sheetEl .c-shb')); }
 $('#whoBtn').onclick = () => whoSheet($('#whoBtn'));
 
 /* ---- Follow: off → Following… → Following (+ toast) → its panel → Unfollow → Unfollowing… → Follow (+ toast) ---- */
@@ -463,7 +504,7 @@ function shareDone(on) { const b = $('#shareBtn'), [rest, ok] = $$('.c-lbl > spa
 $('#shareBtn').onclick = async () => {
   const b = $('#shareBtn'); if (b.getAttribute('aria-disabled') === 'true') return;
   b.setAttribute('aria-disabled', 'true'); $('#err-share').textContent = '';
-  try { await copyLink(); shareDone(true); done(seatOf(b)); await wait(ms('--t-hold')); shareDone(false); }
+  try { await copyLink(); shareDone(true); announce('linkCopied'); done(seatOf(b)); await wait(ms('--t-hold')); shareDone(false); }
   catch { alertLine($('#err-share'), 'copyFailed'); } // a blocked or missing clipboard says so; never a false "copied"
   b.removeAttribute('aria-disabled');
 };
@@ -494,8 +535,8 @@ function query(extra) {
   return '?' + u;
 }
 function pinLinks() { // under each heading: one link per state it draws, to its static form
-  $$('main .c-el[data-states]').forEach(sec => {
-    const list = sec.querySelector(':scope > .c-pins') || sec.querySelector(':scope > h2').insertAdjacentElement('afterend', h('p', { class: 'c-pins', lang: 'en', dir: 'ltr' }));
+  ELEMENTS.map(id => document.getElementById(id)).filter(Boolean).forEach(sec => {
+    const list = sec.querySelector(':scope > .c-pins') || sec.appendChild(h('p', { class: 'c-pins', lang: 'en', dir: 'ltr' }));
     list.replaceChildren(h('span', { text: 'Pin:' }), ...drawn(sec.id).map(st => h('a', { href: query(sec.id + ':' + st), 'data-state': st, 'aria-current': Q.pin === sec.id + ':' + st ? 'true' : null, text: st })));
     const js = sec.querySelector(':scope > .c-js') || list.insertAdjacentElement('afterend', h('p', { class: 'c-js', lang: 'en', dir: 'ltr' }));
     const r = TABLE[sec.id], pair = r.arrive === r.leave, why = STATES.filter(st => !drawn(sec.id).includes(st) && !(pair && st === 'leave')); // arrive and leave share one line when one reason covers both
@@ -616,14 +657,14 @@ function applyPin() {
 
 /* ---- the kit the row and check files use (they load after this file, before the start) ---- */
 const applyHooks = [];
-window.PRISM_KIT = Object.freeze({ $, $$, h, put, t, X, S, Q, IC, icon, ms, wait, frame, net, say, disable, act, actPaint, busy, done, seatOf, seatEl, seatTo, chosenOf, freeze,
+window.PRISM_KIT = Object.freeze({ $, $$, h, put, t, X, S, Q, IC, icon, ms, wait, frame, net, say, announce, disable, act, actPaint, busy, done, seatOf, seatEl, seatTo, chosenOf, freeze,
   openSheet, closeSheet, openPop, closePop, toast, surfacePin, panelEl, paintFollow, followPanel, switchRow, wireSwitch, choiceRows, whoSheet, chooseLens, timeOf, langName,
-  skelRows, simpleRow, storyRow, copyLink, pickSubj, setLens, scope, lensSheet, arrowStep, query, capLayers, CAP_AREA, CAP_ONE, NET_MS, PIN, PIN_EL, TABLE, ELEMENTS, STATES, drawn, blurHooks, applyHooks, recount, LENSES, pinTarget: sec => sec.dataset.for ? $(sec.dataset.for) : sec.querySelector('[data-pin]') });
+  skelRows, simpleRow, storyRow, whoError, copyLink, pickSubj, setLens, scope, lensSheet, arrowStep, query, capLayers, CAP_AREA, CAP_ONE, NET_MS, PIN, PIN_EL, TABLE, ELEMENTS, STATES, drawn, blurHooks, applyHooks, recount, LENSES, pinTarget: sec => sec.dataset.for ? $(sec.dataset.for) : sec.querySelector('[data-pin]') });
 
 /* ---- start, once every row file has registered ---- */
 document.addEventListener('DOMContentLoaded', () => {
   $$('svg[data-i]').forEach(s => { s.innerHTML = IC[s.dataset.i]; });
-  dock(); apply(); probe();
+  $('#tc').open = wide.matches; dock(); apply(); probe();
   document.fonts.ready.then(() => requestAnimationFrame(() => { replaceAll(); fitBar(); applyPin(); }));
 });
 }
