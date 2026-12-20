@@ -3,6 +3,18 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.244] - 2026-12-20
+
+### Changed — the sign-in page in plain words, and its last text arrows become icons (T-046)
+- "An account adds" says `10 closer readings a day`, not "professional lens readings", as the Plus page and the
+  story's reading already do.
+- After the link is sent, the way out reads `Open Today while you wait`, not "Today's record is open while you
+  wait"; the way out under the form reads `Back to the story without an account`.
+- The page's two text arrows are now `BackArrow` / `ForwardArrow`, and both way-out links share one style
+  (`inline-flex`, 44px tall, a 4px gap to the icon). The arrow guard (`web/src/components/icons.test.ts`) no longer
+  allows any file: `ARROWS_ALLOWED` and its expiry test are gone.
+- Nothing about signing in changed: no auth logic, API call or route.
+
 ## [0.0.141.243] - 2026-12-20
 
 ### Changed — reader links end in the arrow icon, not a text arrow (T-043-b)
