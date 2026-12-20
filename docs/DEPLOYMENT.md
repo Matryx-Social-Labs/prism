@@ -463,80 +463,226 @@ or 53100 (disk full); a statement timeout stays 200. The worker's is 503
 
 ### 2.5 The database's public address is encrypted (TLS)
 
-**State.** Since 2026-12-14 13:54 UTC the production Postgres offers TLS on Railway's public TCP
-proxy, the address laptops and workspaces use. Before that a connection asking for
-`sslmode=require` was refused and `pg_stat_ssl` read `ssl = false`: queries and their results
-crossed the internet in clear text, with only the password protected (by the SCRAM login). The
-API and the worker use Railway's private network and were never affected.
-
-**How it was switched on.** Three settings and a reload, as the database's admin. No restart, no
-image change:
+**State.** Since 2026-12-14 13:54 UTC the production Postgres offers TLS on Railway's public TCP proxy
+(before, clear text), switched on as the admin with three settings and a reload, pointing at the
+self-signed "snakeoil" pair Debian's `ssl-cert` package puts in the image:
 ```sql
 ALTER SYSTEM SET ssl_cert_file = '/etc/ssl/certs/ssl-cert-snakeoil.pem';
 ALTER SYSTEM SET ssl_key_file  = '/etc/ssl/private/ssl-cert-snakeoil.key';
 ALTER SYSTEM SET ssl = on;
 SELECT pg_reload_conf();
 ```
-The two files are the self-signed pair that Debian's `ssl-cert` package puts in the image; the
-`postgres` user can read the key through the `ssl-cert` group. `ALTER SYSTEM` writes to
-`postgresql.auto.conf` in the data directory, which is on the volume, so the settings outlive a
-redeploy.
+`ALTER SYSTEM` writes `postgresql.auto.conf` on the volume, so it outlives a redeploy. Read 2026-12-14
+through the read-only role: `SHOW ssl` `on`, `pg_stat_ssl` `t`, `TLSv1.3`. Way back: `ALTER SYSTEM
+RESET` the three, reload; the tools then refuse production.
 
-**The check.** Over the proxy, with `sslmode=require` in the URL's query string:
+**Three limits, until T-026-c's runbook (below) is applied.** Steps 3 and 4 close them; step 3's way
+back reopens 1 and 3.
+1. **An image without the snakeoil pair stops the server at start.** The tag floats (§2.1a): run the
+   way back before changing the image. After step 3 the pair is on the volume.
+2. **TLS is offered, not demanded:** the rules are `host`, `sslmode=disable` gets plaintext.
+3. **`require` does not prove who the server is:** the snakeoil key ships in a public image.
+Railway's `postgres-ssl` image was not used: its wrapper wants the volume at `/var/lib/postgresql/data`
+(ours: `/var/lib/postgresql`) and pins pgvector 0.8.x (ours ships 1.0.0).
+
+#### A certificate of our own and TLS demanded (T-026-c)
+
+**FOUNDER ONLY**, as the admin in psql over the existing TLS session (`sslmode=require`), in a quiet
+hour outside 20:00–23:45 UTC; the database is reloaded, never restarted. **Keep this session open until
+a second connection passes each check:** a reload never ends it, so it is the way back. Second
+connections: `psql "host=<proxy host> port=<proxy port> user=<admin> dbname=<db> sslmode=verify-full
+sslrootcert=$HOME/prism-program/secrets/prod-db-ca.crt"`, psql prompting for the password (never on a
+command line). On the founder's Mac psql is `/opt/homebrew/opt/libpq/bin/psql` (Homebrew's keg-only
+`libpq`, not on PATH); the blocks need psql itself (`\gset`, `\a`, `\t`), not a GUI. Every block below was rehearsed as written on 2026-12-20 on a local
+`pgvector/pgvector:pg18` container (18.7, Debian 13, OpenSSL 3.5) in production's state: each step and
+way back, forward again, renewal, restarts and the escape.
+
+**1. Prechecks.** Must print no `network | f` row (step 4 locks such a client out: find it first),
+then `t`, then `errors` 0. Then **write down** the two paths the last two lines print: the escape below
+needs `data_directory` once the server no longer starts, when nothing can ask it (the read-only role is
+refused both settings).
 ```sql
-SHOW ssl;                                                          -- on
-SELECT ssl, version FROM pg_stat_ssl WHERE pid = pg_backend_pid(); -- t, TLSv1.3
+SELECT CASE WHEN a.client_addr IS NULL THEN 'unix socket'
+            WHEN a.client_addr IN ('127.0.0.1', '::1') THEN 'loopback' ELSE 'network' END AS arrives_by,
+       s.ssl, count(*) AS sessions
+FROM pg_stat_activity a JOIN pg_stat_ssl s USING (pid) WHERE a.backend_type = 'client backend'
+GROUP BY 1, 2 ORDER BY 1, 2;
+SELECT current_setting('hba_file') = current_setting('data_directory') || '/pg_hba.conf' AS hba_in_data_directory;
+SELECT count(*) AS rules, count(*) FILTER (WHERE error IS NOT NULL) AS errors FROM pg_hba_file_rules;
+SHOW data_directory;
+SHOW hba_file;
 ```
-Read 2026-12-14 through the read-only role: `on`, `t`, `TLSv1.3`.
 
-**The way back.** `ALTER SYSTEM RESET ssl; ALTER SYSTEM RESET ssl_cert_file; ALTER SYSTEM RESET
-ssl_key_file; SELECT pg_reload_conf();`. The tools then refuse production (below) until it is on
-again.
+**2. The certificates, made on the server.** `COPY … TO PROGRAM` runs as `postgres` in the data
+directory. Each run writes its own `prism-tls/<UTC date-time>/` and never touches the pair in use;
+the CA key is deleted, a failure leaves nothing (`program "…" failed` / `exit code N`), and an empty
+name variable stops the script. Must print `COPY 1`.
+```sql
+COPY (SELECT 1) TO PROGRAM $sh$
+set -eu
+: "${RAILWAY_TCP_PROXY_DOMAIN:?}" "${RAILWAY_PRIVATE_DOMAIN:?}"
+umask 077; top=$(pwd); d=prism-tls/$(date -u +%Y%m%dT%H%M%SZ)
+trap 'rm -rf "$top/$d.tmp"' EXIT  # a failure leaves nothing, the CA key included
+mkdir -p prism-tls; mkdir "$d.tmp"; cd "$d.tmp"
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 825 -subj '/CN=Prism database CA' \
+  -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' \
+  -keyout ca.key -out ca.crt
+openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=$RAILWAY_TCP_PROXY_DOMAIN" \
+  -addext "subjectAltName=DNS:$RAILWAY_TCP_PROXY_DOMAIN,DNS:$RAILWAY_PRIVATE_DOMAIN" \
+  -keyout server.key -out server.csr
+openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -copy_extensions copy -days 820 -out server.crt
+openssl verify -CAfile ca.crt server.crt
+rm -f ca.key ca.srl server.csr; cd "$top"; mv "$d.tmp" "$d"
+$sh$;
+```
+Then (again after any reconnect) set psql variables to the newest directory and list them all
+(`ca.crt`, `server.crt`, `server.key` in each):
+```sql
+SELECT 'prism-tls/' || max(d) || '/server.crt' AS cert, 'prism-tls/' || max(d) || '/server.key' AS key,
+       'prism-tls/' || max(d) || '/ca.crt' AS ca
+FROM pg_ls_dir('prism-tls') AS d WHERE d ~ '^\d{8}T\d{6}Z$' \gset
+\echo :cert :key
+SELECT d AS dir, f AS file FROM pg_ls_dir('prism-tls') AS d, pg_ls_dir('prism-tls/' || d) AS f ORDER BY 1, 2;
+```
+Read the CA (public, kept out of the repo) with `\a`, `\t`, `SELECT pg_read_file(:'ca');`, `\a`, `\t`
+(no `+` at line ends) and paste `-----BEGIN CERTIFICATE-----` to `-----END CERTIFICATE-----` into
+`~/prism-program/secrets/prod-db-ca.crt`. Each run makes a new CA: take it from the directory step 3 uses.
 
-**Three limits to know.**
-1. **A later image without those two files stops the server at start.** With `ssl = on`,
-   Postgres does not start when it cannot load the certificate or the key. The service runs
-   `pgvector/pgvector:pg18`, a floating tag on Debian, and a restart can pull a newer build
-   (§2.1a). The Debian builds carry the pair (checked in a pull of that tag on 2026-12-14); an
-   Alpine build, or another image, may not. **Before changing the service's image, run the way
-   back first**, change the image, then switch TLS on again against files the new image has. If
-   the server is already down for this reason, set the previous image back.
-2. **The server offers TLS; it does not demand it.** Its `pg_hba.conf` rules are `host`, not
-   `hostssl`, so a client that does not ask still gets a plaintext session (read 2026-12-14: a
-   connection with `sslmode=disable` is accepted and `pg_stat_ssl.ssl` is `f`). Encryption is
-   enforced by the clients: the tools, as described below.
-3. **`require` encrypts; it does not prove who the server is.** The pair is made when the image
-   is built, not for this server, and the image is public, so its private key is not a secret
-   and `verify-ca` / `verify-full` against it would prove nothing. A session cannot be read by someone listening on the path;
-   it is not protected from someone able to stand in for the server. A redeploy that pulls a
-   newer build also changes the certificate, which `require` does not notice. Closing limits 2
-   and 3 takes a certificate of our own on the volume and `hostssl` rules (T-026-c).
+**3. Use the new pair.**
+```sql
+ALTER SYSTEM SET ssl_cert_file = :'cert';
+ALTER SYSTEM SET ssl_key_file  = :'key';
+SELECT pg_reload_conf();
+```
+Check from a second connection (by the proxy's name; the certificate holds no address): `SELECT ssl
+FROM pg_stat_ssl WHERE pid = pg_backend_pid()` → `t`. **This connection is the only proof:** after a
+bad file `pg_reload_conf()` still says `t`, `pg_file_settings` shows nothing, the old pair stays in use
+(log: "SSL configuration was not reloaded") and the bad value waits in `postgresql.auto.conf` for the
+next restart, which fails (the escape below). If it fails, the way back first. Then re-run
+`~/prism-program/ops/create_ro_role.py` and, in a shell that sourced `prod-ro.env`, `uv run python -W
+ignore::RuntimeWarning -m tools._tls "$PROD_RO_DATABASE_URL"`: it prints `server certificate verified
+against prod-db-ca.crt, valid until <date> (<n> days)` and exits 1 under 30 days or on a failed
+verification. Way back: `ALTER SYSTEM SET` the two settings to the previous directory (the listing
+above), or on the first run to the snakeoil pair (the State block's first two lines), then `SELECT
+pg_reload_conf();`. Old directories stay for this. After a way back to the snakeoil pair, also move
+`~/prism-program/secrets/prod-db-ca.crt` aside and re-run `create_ro_role.py`, or every shell that
+sourced `prod-ro.env` fails closed.
 
-**Why not Railway's TLS image.** The first plan was to switch the service to
-`ghcr.io/railwayapp-templates/postgres-ssl` (source read 2026-12-10:
-<https://github.com/railwayapp-templates/postgres-ssl>), whose wrapper creates certificates on
-the volume at first boot. Two of its prechecks fail on this database, so it was not used: the
-wrapper exits unless the volume is mounted at exactly `/var/lib/postgresql/data` (it is mounted
-at `/var/lib/postgresql`, with `data_directory` `/var/lib/postgresql/data/pgdata`), and that
-image pins pgvector to 0.8.x where the running image ships library 1.0.0 (extension 0.8.5
-installed), a step backwards for the library. As read on 2026-12-14 before the change: server
-18.7, `max_connections` 100, `shared_preload_libraries` empty.
+**4. Demand TLS.** 4a backs `pg_hba.conf` up byte for byte, once (CSV with control characters as
+delimiter and quote leaves tabs and backslashes alone; rehearsed). `COPY` to a file needs an absolute
+path, hence the `DO` blocks; they write `<data_directory>/pg_hba.conf`, never `hba_file` (the escape
+points that at the backup). Must print `backup written` (after a way back: `kept as it is`), then `t`;
+run after the change it raises "differs" and writes nothing.
+```sql
+DO $$ DECLARE backup text := current_setting('data_directory') || '/pg_hba.conf.before-T-026-c';
+BEGIN
+  IF (pg_stat_file(backup, true)).size IS NOT NULL THEN
+    IF md5(pg_read_file(backup)) = md5(pg_read_file('pg_hba.conf')) THEN
+      RAISE NOTICE 'the backup exists and equals pg_hba.conf: kept as it is'; RETURN;
+    END IF;
+    RAISE EXCEPTION 'the backup exists and differs from pg_hba.conf: not overwritten';
+  END IF;
+  EXECUTE format($q$COPY (SELECT NULLIF(l, '') FROM regexp_split_to_table(rtrim(pg_read_file(%L), E'\n'), E'\n')
+    WITH ORDINALITY AS t(l, n) ORDER BY n) TO %L WITH (FORMAT csv, DELIMITER E'\x01', QUOTE E'\x02')$q$,
+    current_setting('data_directory') || '/pg_hba.conf', backup);
+  RAISE NOTICE 'backup written';
+END $$;
+SELECT md5(pg_read_file('pg_hba.conf.before-T-026-c')) = md5(pg_read_file('pg_hba.conf')) AS backup_identical;
+```
+4b writes the new file from the backup, never from itself (`COPY` empties its target before its query
+reads; rehearsed): every `host` line not for `127.0.0.1/32` or `::1/128` becomes `hostssl`, and
+`pg_hba_file_rules` checks the file on disk before it is loaded. First check the volume's free space in
+Railway's dashboard (this database has filled its disk before). Must print `0 | 0 | ≥1` and only
+`host` → `hostssl` changes (the image's file: one line). **If 4b errors or prints anything else, run
+4's way back at once, before anything else:** a truncated `pg_hba.conf` bites only at the next reload
+or restart, and then locks everyone out.
+```sql
+DO $$ DECLARE backup text := current_setting('data_directory') || '/pg_hba.conf.before-T-026-c';
+BEGIN
+  IF (pg_stat_file(backup, true)).size IS NULL THEN
+    RAISE EXCEPTION 'no backup: run 4a first';  -- COPY empties its target before it reads, so check first
+  END IF;
+  EXECUTE format($q$COPY (SELECT CASE WHEN (regexp_split_to_array(btrim(l), '\s+'))[1] = 'host'
+                         AND (regexp_split_to_array(btrim(l), '\s+'))[4] NOT IN ('127.0.0.1/32', '::1/128')
+                        THEN regexp_replace(l, 'host', 'hostssl') ELSE NULLIF(l, '') END
+    FROM regexp_split_to_table(rtrim(pg_read_file(%L), E'\n'), E'\n') WITH ORDINALITY AS t(l, n) ORDER BY n)
+    TO %L WITH (FORMAT csv, DELIMITER E'\x01', QUOTE E'\x02')$q$,
+    backup, current_setting('data_directory') || '/pg_hba.conf');
+END $$;
+SELECT count(*) FILTER (WHERE error IS NOT NULL) AS errors,
+       count(*) FILTER (WHERE type = 'host' AND address NOT IN ('127.0.0.1', '::1')) AS host_not_loopback,
+       count(*) FILTER (WHERE type = 'hostssl') AS hostssl FROM pg_hba_file_rules;
+SELECT b.n AS line, b.l AS before, a.l AS after
+FROM regexp_split_to_table(pg_read_file('pg_hba.conf.before-T-026-c'), E'\n') WITH ORDINALITY AS b(l, n)
+JOIN regexp_split_to_table(pg_read_file('pg_hba.conf'), E'\n') WITH ORDINALITY AS a(l, n) USING (n)
+WHERE a.l IS DISTINCT FROM b.l;
+```
+Only when both print as above: `SELECT pg_reload_conf();`. From a second connection: `sslmode=disable`
+is refused (`FATAL: no pg_hba.conf entry for host "<address>", user "<user>", database "<db>", no
+encryption`), `verify-full` prints `t`. A reload keeps open sessions, and the API's pool
+(`common/db.py`, no recycle) holds sessions from before it (rehearsed: a plaintext session from before
+the reload still counts `network | f`), so with the admin session open, restart the API and the worker
+in Railway (the old pools log the known "SSL error: unexpected eof" pair, T-096-l), then run step 1's
+first query again: every `network` row `t` and the app's sessions back, `/healthz` 200, the worker's
+stages advancing. Any `f`, or no app sessions: the way back at once. Way back (must print `t | 0`;
+rehearsed: md5 equal to the original's), then `SELECT pg_reload_conf();`:
+```sql
+DO $$ DECLARE backup text := current_setting('data_directory') || '/pg_hba.conf.before-T-026-c';
+BEGIN
+  IF (pg_stat_file(backup, true)).size IS NULL THEN RAISE EXCEPTION 'no backup: nothing to restore from'; END IF;
+  EXECUTE format($q$COPY (SELECT NULLIF(l, '') FROM regexp_split_to_table(rtrim(pg_read_file(%L), E'\n'), E'\n')
+    WITH ORDINALITY AS t(l, n) ORDER BY n) TO %L WITH (FORMAT csv, DELIMITER E'\x01', QUOTE E'\x02')$q$,
+    backup, current_setting('data_directory') || '/pg_hba.conf');
+END $$;
+SELECT md5(pg_read_file('pg_hba.conf')) = md5(pg_read_file('pg_hba.conf.before-T-026-c')) AS restored,
+       (SELECT count(*) FILTER (WHERE error IS NOT NULL) FROM pg_hba_file_rules) AS errors;
+```
+**If the server does not start after a restart** (a bad `ssl_*` value in `postgresql.auto.conf` or a
+broken `pg_hba.conf`; Railway can restart it on its own; no shell). Command-line settings beat both
+files: write down the service's current custom start command (if any) so it can be put back, then set
+it, temporarily, to `postgres -c
+ssl_cert_file=/etc/ssl/certs/ssl-cert-snakeoil.pem -c ssl_key_file=/etc/ssl/private/ssl-cert-snakeoil.key
+-c hba_file=<data_directory written down at step 1>/pg_hba.conf.before-T-026-c`, redeploy, and as the admin
+`ALTER SYSTEM SET` the two settings to a directory from step 2's listing; `SELECT name, setting,
+(pg_stat_file(setting, true)).size AS bytes FROM pg_file_settings WHERE name IN ('ssl_cert_file',
+'ssl_key_file') ORDER BY seqno;` must show bytes on each name's last row; run 4's way back (4b waits:
+`pg_hba_file_rules` reads the overriding file). Remove the override, redeploy, run 3's and 4's checks.
+Rehearsed in Docker: a key setting pointing at a missing file, then an empty `pg_hba.conf`, each stop
+the start ("could not access private key file", "could not load pg_hba.conf"); with these `-c`
+arguments as the command (entrypoint kept) it started, the SQL fix worked, the plain start came back.
+**The Railway half is not rehearsed** (how its custom start command meets the image's entrypoint is
+undocumented): check first that it replaces the image's CMD, not the ENTRYPOINT (without
+`docker-entrypoint.sh`, `postgres` runs as root and refuses). Emergencies only.
+
+**Renewal.** Server certificate 820 days, CA 825. Before the date the check prints, and whenever the
+TCP proxy gets a new domain (`verify-full` then fails closed): steps 2 and 3, then replace
+`prod-db-ca.crt` at once. Until step 3's reload the old CA verifies, a restart included (rehearsed).
+
+**Other clients and the limits left.** The API, the worker, migrations (asyncpg, no `ssl`) and the
+nightly `pg_dump` (libpq, `PGSSLMODE` unset) use `prefer`: they negotiate TLS, so `hostssl` does not
+lock them out; they do not verify. Accepted: clients step 1 cannot see (Railway's Data tab, a desktop
+GUI, psql on a laptop) must ask for TLS after step 4 (libpq's default `prefer` does). The CA is fetched
+once over a `require` session: trust on first use. The backup is 0644 (`COPY` makes new files 0644
+whatever `data_directory_mode` says); it holds no secret.
 
 **How the tools behave.** Every tool in `tools/` that builds or takes a database URL (`--db`,
 `--index-url`, `REPAIR_DATABASE_URL`, `PROD_RO_DATABASE_URL`, the Railway lookup) passes it through
-`tools/_tls.py`: a non-local host gets `sslmode=require`, replacing a weaker `disable`, `allow`
-or `prefer`, and a stricter `verify-ca`/`verify-full` is kept. The tools on the app's own engine
-(`common/db.py`: `repair_attaches`, the `backfill_*` and `merge_*` tools and others) get the same
-rule from `tools/__init__.py`, which adds `ssl=require` to a non-local `DATABASE_URL` (from the
-environment or `.env`) before any engine is built. asyncpg treats `require` as mandatory, so a
-server that does not offer TLS is an error ("rejected SSL upgrade"), never a plaintext
-fallback. `localhost`, `127.0.0.1`, `::1`, the docker compose names `db` and `postgres`, unix sockets
-and `*.railway.internal` are left as they were; a list of hosts counts as local only when every host in it is.
+`tools/_tls.py`: a non-local host gets `sslmode=require` in place of `disable`, `allow` or `prefer`;
+`verify-ca`/`verify-full` and a URL's `sslrootcert` are kept. With `PGSSLROOTCERT` set, every non-local
+URL is raised to `verify-full` instead, admin URLs included: an admin tool in a shell that sourced
+`prod-ro.env` (or exported `PGSSLROOTCERT`) verifies too. So does ANY other non-local database such a
+tool reaches (another service's Postgres over its proxy): it is checked against our CA and fails, so
+unset `PGSSLROOTCERT` for those. Tools on the app's engine (`common/db.py`)
+get the same rule from `tools/__init__.py`. asyncpg's `require` is mandatory: no TLS is an error
+("rejected SSL upgrade"), never plaintext. Local (left alone): `localhost`, `127.0.0.1`, `::1`, `db`,
+`postgres`, unix sockets, `*.railway.internal`. `create_ro_role.py` writes `secrets/prod-ro.env`: with
+no `secrets/prod-db-ca.crt`, `PROD_RO_DATABASE_URL=…?sslmode=require`; with it, the script connects
+with `verify-full` itself (so it fails before step 3) and writes
+`PROD_RO_DATABASE_URL=…?sslmode=verify-full` plus `PGSSLROOTCERT=<absolute path of the CA>`.
 
 **A new tool** that opens its own connection passes its URL through `require_tls` (asyncpg) or
 `engine_tls` (SQLAlchemy: its asyncpg dialect rejects `sslmode=` in the URL, so the mode moves to
-`connect_args`), and gets a row in `tests/test_prod_url_tls.py`. The stored read-only URL
-(`secrets/prod-ro.env`) carries `sslmode=require`.
+`connect_args`), and gets a row in `tests/test_prod_url_tls.py`.
 
 ---
 

@@ -48,7 +48,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import text
 
-from tools._tls import require_tls
+from tools._tls import app_tls
 
 C_MISS, C_FA = 1.0, 4.0
 
@@ -126,7 +126,7 @@ def _score(judged, labels, title):
 
 async def main(batch: str | None, as_of: str | None, resolution: float | None,
                agreed_only: bool = False) -> None:
-    os.environ["DATABASE_URL"] = require_tls(_prod_url(), key="ssl")  # the app engine: SQLAlchemy's key
+    os.environ["DATABASE_URL"] = app_tls(_prod_url())  # the app engine: SQLAlchemy's key
 
     import correlation.partition as P
 
