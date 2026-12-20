@@ -50,7 +50,13 @@ const preset = { theme: { extend: {
     "t-toast-in": "var(--t-toast-in)",
     "t-toast-out": "var(--t-toast-out)",
     "t-fade": "var(--t-fade)",
-    "t-step": "var(--t-step)"
+    "t-step": "var(--t-step)",
+    "t-sheet-out": "var(--t-sheet-out)",
+    "t-fade-out": "var(--t-fade-out)",
+    "t-busy": "var(--t-busy)",
+    "t-hold": "var(--t-hold)",
+    "t-toast": "var(--t-toast)",
+    "t-press-min": "var(--t-press-min)"
   },
   "transitionTimingFunction": {
     "ease-out": "var(--ease-out)",
@@ -102,6 +108,8 @@ const preset = { theme: { extend: {
     "glass-rim": "var(--glass-rim)",
     "glass-top": "var(--glass-top)",
     "glass-sheen": "var(--glass-sheen)",
+    "surface-glass": "var(--surface-glass)",
+    "lip-top": "var(--lip-top)",
     "on-glass": "var(--on-glass)",
     "on-glass-2": "var(--on-glass-2)",
     "seat-shade": "var(--seat-shade)",

@@ -53,8 +53,9 @@
   --pane: 22px; --pane-s: 14px; --pane-b: 18px; --lk-w: 7rem; --lk-h: 2.875rem; --lk-gap: 10px; --bar-pad: 5px;
   --ri-col: 4rem; /* a row's count column: three digits and the word outlets */
   --bar-max-d: 404px; /* the docked bar on desktop: three segments and half of a fourth; a longer set takes the compact form */
-  /* the one glass: the lens bar (fallback order: solid, then glass under @supports, solid again for reduced transparency) */
-  --blur: 18px; --glass-sat: 1.5;
+  /* the one glass: the band (fallback order: solid, then glass under @supports, solid again for reduced transparency).
+     Material, provisional on the founder (T-082-i 120): --blur, --glass-sat and each theme's --glass* and --on-glass* */
+  --blur: 12px; --glass-sat: 1.5;
   /* motion (system.md §9): transitions, so a second input retargets the first */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); --ease-diffuse: cubic-bezier(0.25, 0.6, 0.2, 1);
   /* the drop: travel and magnify are springs (k 420 / 760, c 36, mass 1) as linear() below; these beziers are the fallback */
@@ -62,6 +63,18 @@
   --t-hue: 200ms; --t-squash: 90ms;
   --t-press: 120ms; --t-scope: 260ms; --t-lread: 300ms; --t-ink: 420ms; --t-diffuse: 560ms;
   --t-sheet: 320ms; --t-toast-in: 400ms; --t-toast-out: 200ms; --t-fade: 160ms; --t-step: 240ms;
+  /* busy and done (T-082-i, comp C): the fill runs once toward --busy-reach; a changed label holds (a reading time, kept under reduced motion) */
+  --t-busy: 2400ms; --t-hold: 1500ms;
+  /* the seat at control scale: its rim band (the lens drop keeps 1.25px; Following's outline becomes it), its scale before it lights, busy's reach */
+  --seat-rim-c: 2px; --seat-from: 0.92; --busy-reach: 88%;
+  /* reading times, kept under reduced motion: a toast on screen; the least a press is held so a quick tap shows it */
+  --t-toast: 5000ms; --t-press-min: 100ms;
+  /* state strengths and squashes (T-082-i 2a sweep): a held row's tone, the main button's hover, the chosen seat's and the knob's squash,
+     the pane pressed, magnified and lit, the menu / anchored panel's arriving scale and shift */
+  --flood-row: 6%; --main-hover: 86%; --main-press: 74%; --seat-squash: 1.04 0.9; --knob-squash: 1.12 0.9;
+  --pane-press: 0.9; --pane-mag: 1.12; --pane-rise: 0.12; --pane-hover-rise: 0.1; --anchor-from: 0.97; --anchor-shift: 4px;
+  /* leaving (T-082-i 2b, D): a sheet; a dialog or menu (they arrive on --t-fade). The lip of a sheet or dialog; a sheet's most height (<600), the dialog's cap */
+  --t-sheet-out: 240ms; --t-fade-out: 110ms; --lip-h: 64px; --sheet-max-h: 86dvh; --sheet-max-h-cap: 80dvh;
   --press-scale: 0.97; --sheet-shift: 100%; --toast-shift: 12px; --diffuse-edge: 72px;
 }
 /* The springs, sampled at 60 Hz until they rest (x'' = -k(x-1) - c x'): travel 346 ms with no overshoot, magnify 408 ms
@@ -89,6 +102,10 @@
   --glass: rgb(24 22 20 / 0.72); --glass-tone: brightness(0.55); --glass-solid: #1E1C1A; --glass-rim: rgb(255 255 255 / 0.11); --glass-top: rgb(255 255 255 / 0.16);
   --glass-sheen: rgb(255 255 255 / 0.045); --on-glass: #EEEBE5; --on-glass-2: #CBC6BE; --drop: 0 12px 28px rgb(0 0 0 / 0.5);
   --flood-reader: 11%;
+  /* state strengths (color-mix percentages of ink): hover (and the lit seat's body), press; the seat's and the drop's weakest rim arcs */
+  --flood-hover: 11%; --flood-press: 18%; --rim-lo: 64%;
+  /* the glass of a toast, a menu and a lip; the lip's grade: --lip-top, --surface-glass at --lip-stop, then --raised-2 */
+  --surface-glass: rgb(30 28 26 / 0.86); --lip-top: var(--surface-glass); --lip-stop: 0%;
   /* the drop's light (top-left key): the shaded flank, the contact line, the body's own tone, the specular */
   --seat-shade: rgb(0 0 0 / 0.42); --seat-contact: rgb(0 0 0 / 0.6); --seat-base: rgb(255 255 255 / 0.03); --seat-spec: #FFFFFF;
   color-scheme: dark;
@@ -109,17 +126,20 @@
   --glass: rgb(251 250 248 / 0.72); --glass-tone: contrast(0.4) brightness(1.6); --glass-solid: #FFFFFF; --glass-rim: rgb(22 21 19 / 0.10); --glass-top: rgb(255 255 255 / 0.9);
   --glass-sheen: rgb(255 255 255 / 0.045); --on-glass: #161513; --on-glass-2: #4A4741; --drop: 0 10px 24px rgb(22 21 19 / 0.12);
   --flood-reader: 7%;
+  --flood-hover: 7%; --flood-press: 12%; --rim-lo: 62%;
+  --surface-glass: rgb(255 255 255 / 0.84); --lip-top: rgb(255 255 255 / 0.6); --lip-stop: 70%;
   --seat-shade: rgb(40 34 28 / 0.09); --seat-contact: rgb(22 21 19 / 0.3); --seat-base: rgb(255 255 255 / 0); --seat-spec: #FFFFFF;
   color-scheme: light;
 }
 /* P3 screens: the rims only, never text */
 @media (color-gamut: p3) { :root:not([data-theme="light"]), [data-theme="dark"] { --lens-markets-rim: color(display-p3 0.72 0.96 0.78); --lens-cyber-rim: color(display-p3 0.88 0.83 1); } }
 /* More contrast: the faintest grey steps up to the next */
-@media (prefers-contrast: more) { :root, [data-theme] { --ink-3: var(--ink-2); } }
-/* Reduced motion: every change is instant */
+@media (prefers-contrast: more) { :root, [data-theme] { --ink-3: var(--ink-2); --rim-lo: 100%; } }
+/* Reduced motion: every change is instant, no scale, no shift */
 @media (prefers-reduced-motion: reduce) {
   :root { --t-press: 0ms; --t-seat: 0ms; --t-magnify: 0ms; --t-hue: 0ms; --t-squash: 0ms; --t-scope: 0ms; --t-lread: 0ms; --t-ink: 0ms; --t-diffuse: 0ms;
-    --t-sheet: 0ms; --t-toast-in: 0ms; --t-toast-out: 0ms; --t-fade: 0ms; --t-step: 0ms; --press-scale: 1; --sheet-shift: 0px; --toast-shift: 0px; }
+    --t-sheet: 0ms; --t-toast-in: 0ms; --t-toast-out: 0ms; --t-fade: 0ms; --t-step: 0ms; --t-busy: 0ms; --t-sheet-out: 0ms; --t-fade-out: 0ms; --press-scale: 1; --sheet-shift: 0px; --toast-shift: 0px;
+    --seat-squash: 1; --knob-squash: 1; --pane-press: 1; --anchor-from: 1; --seat-from: 1; --anchor-shift: 0px; }
 }
 
 /* A lens as short names, set wherever data-lens is: --lh the hue (fill, figure, name, rule), --lr the rim, --lo its chosen name in the bar */

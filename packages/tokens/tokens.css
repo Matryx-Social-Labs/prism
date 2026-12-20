@@ -57,7 +57,7 @@
   --target: 44px;
   --icon: 20px;
   --icon-s: 16px;
-  --blur: 18px;
+  --blur: 12px;
   --t-press: 120ms;
   --t-seat: 380ms;
   --t-magnify: 300ms;
@@ -72,6 +72,12 @@
   --t-toast-out: 200ms;
   --t-fade: 160ms;
   --t-step: 240ms;
+  --t-sheet-out: 240ms;
+  --t-fade-out: 110ms;
+  --t-busy: 2400ms;
+  --t-hold: 1500ms;
+  --t-toast: 5000ms;
+  --t-press-min: 100ms;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-diffuse: cubic-bezier(0.25, 0.6, 0.2, 1);
@@ -114,9 +120,17 @@
   --lk-w: 7rem;
   --lk-h: 2.875rem;
   --lk-gap: 10px;
+  --pane-press: 0.9;
   --pane: 22px;
   --pane-s: 14px;
   --pane-b: 18px;
+  --pane-mag: 1.12;
+  --pane-rise: 0.12;
+  --pane-hover-rise: 0.1;
+  --seat-squash: 1.04 0.9;
+  --seat-rim-c: 2px;
+  --seat-from: 0.92;
+  --busy-reach: 88%;
   --ri-col: 4rem;
   --cover-t: 620px;
   --cv-h: 248px;
@@ -137,8 +151,17 @@
   --day-gutter: 136px;
   --node: 11px;
   --press-scale: 0.97;
+  --flood-row: 6%;
+  --main-hover: 86%;
+  --main-press: 74%;
+  --knob-squash: 1.12 0.9;
   --sheet-w: 520px;
   --sheet-anchor-w: 360px;
+  --anchor-from: 0.97;
+  --anchor-shift: 4px;
+  --lip-h: 64px;
+  --sheet-max-h: 86dvh;
+  --sheet-max-h-cap: 80dvh;
   --sheet-max-h-centred: 720px;
   --sheet-shift: 100%;
   --settings-row: var(--s-3);
@@ -194,11 +217,17 @@
   --glass-rim: #FFFFFF1C;
   --glass-top: #FFFFFF29;
   --glass-sheen: #FFFFFF0B;
+  --surface-glass: #1E1C1ADB;
+  --lip-top: var(--surface-glass);
+  --lip-stop: 0%;
   --glass-tone: brightness(0.55);
   --on-glass: #EEEBE5;
   --on-glass-2: #CBC6BE;
   --drop: 0px 12px 28px #00000080;
   --flood-reader: 11%;
+  --flood-hover: 11%;
+  --flood-press: 18%;
+  --rim-lo: 64%;
   --seat-shade: #0000006B;
   --seat-contact: #00000099;
   --seat-base: #FFFFFF08;
@@ -244,11 +273,17 @@
   --glass-rim: #1615131A;
   --glass-top: #FFFFFFE6;
   --glass-sheen: #FFFFFF0B;
+  --surface-glass: #FFFFFFD6;
+  --lip-top: #FFFFFF99;
+  --lip-stop: 70%;
   --glass-tone: contrast(0.4) brightness(1.6);
   --on-glass: #161513;
   --on-glass-2: #4A4741;
   --drop: 0px 10px 24px #1615131F;
   --flood-reader: 7%;
+  --flood-hover: 7%;
+  --flood-press: 12%;
+  --rim-lo: 62%;
   --seat-shade: #28221C17;
   --seat-contact: #1615134D;
   --seat-base: #FFFFFF00;
@@ -275,6 +310,7 @@
   :root[data-ds="v3"][data-theme],
   :root[data-ds="v3"] [data-theme] {
     --ink-3: var(--ink-2);
+    --rim-lo: 100%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -293,7 +329,16 @@
     --t-toast-out: 0ms;
     --t-fade: 0ms;
     --t-step: 0ms;
+    --t-sheet-out: 0ms;
+    --t-fade-out: 0ms;
+    --t-busy: 0ms;
+    --pane-press: 1;
+    --seat-squash: 1;
+    --seat-from: 1;
     --press-scale: 1;
+    --knob-squash: 1;
+    --anchor-from: 1;
+    --anchor-shift: 0px;
     --sheet-shift: 0px;
     --toast-shift: 0px;
   }
