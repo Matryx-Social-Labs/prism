@@ -3,6 +3,19 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.249] - 2026-12-21
+
+### Added — the story page in v3: three comps of the reports laid out in time (T-083-b unit 1, D-40)
+- `docs/design/v3/screens/story/`: three clickable comps of the story page, drawn by three designers on the same real
+  data, differing in where a development's full set of reports opens: A on the line at every width; B beside it (a
+  solid pane from 1024, a sheet with a glass lip under it); C on the line under 1024 and in a pane from 1024. In all
+  three the first reports of each development print on the line when the story opens, in the order they were
+  published. Notes, measurements and screenshots per comp; `index.html` opens them.
+- `data/stories.js`: four real stories read from the public API (a long one of 878 developments, the median case of
+  2 developments with one report each, one from a single outlet, a quiet one), with tracking parameters removed.
+- `audit-production.md`: the unslop audit of today's production story page.
+- Documents only: nothing on the live site changes.
+
 ## [0.0.141.248] - 2026-12-21
 
 ### Added — comp D written back: state, motion and material tokens, DESIGN.md, native notes and the reference prototype (T-082-i unit 2b)
