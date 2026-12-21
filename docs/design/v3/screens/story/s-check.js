@@ -97,6 +97,124 @@
       }
     }
   }
+  const active = () => view.document.activeElement;
+  const click = el => { el.focus(); el.click(); };
+  const visible = el => el && el.offsetHeight && rect(el).top >= 0 && rect(el).bottom <= view.innerHeight;
+  // The prototype simulates a 700 ms round trip. Wait through it even if a dialog has been replaced.
+  const saved = async () => { await new Promise(resolve => setTimeout(resolve, 780)); await paint(); };
+  const failNext = () => one('[data-k="fail"]').click();
+
+  async function filteredSets(w) {
+    const big = view.STORIES.stories.long.developments.find(d => d.reports.length === 27);
+    await load(w, 844, 'motion=reduce&lang=hi&at=' + big.id);
+    const region = w === 390 ? '.is-open' : '#pane';
+    const checkBig = path => {
+      const reports = all(region + ' .rp a'), quotes = all(region + ' .set-q > *');
+      check(reports.length === 27 && reports[0]?.lang === 'hi' && quotes.length === 18,
+        w + ' ' + path + ' showed ' + reports.length + '/27 reports, ' + quotes.length + '/18 quotes');
+    };
+    checkBig('shared link');
+    check(active() === view.document.body, w + ' shared link took focus');
+    if (w === 390) {
+      click(one('.is-open .ln-more'));
+      check(all('#e-' + big.id + ' .rp a').every(a => a.lang === 'hi'), 'other languages at rest');
+      click(one('#e-' + big.id + ' .ln-more'));
+      check(active() === one('.is-open .ln-more'), 'reopened set lost focus');
+      checkBig('reopen');
+    } else {
+      click(one('.pn-step-b'));
+      check(one('#pane .rp') && active() === one('#pane-h'), 'pane step lost reports or focus');
+      click(one('[data-step="' + big.id + '"]'));
+      checkBig('pane return');
+      const pane = one('#pane');
+      pane.scrollTop = 2900;
+      click(one('#older'));
+      await saved();
+      check(pane.scrollTop === 2900 && one('.is-chosen')?.dataset.id === big.id, 'older reset report pane');
+    }
+    await load(w, 844, 'story=short&lang=ur&motion=reduce');
+    check(!one('.rp'), w + ' Urdu showed unchosen reports at rest');
+    click(one('[data-go="began"]'));
+    await paint();
+    check(one(region + ' .rp') && one(region + ' .set-q') && active() === all('.ln-open')[1], w + ' empty Began or lost focus');
+  }
+
+  async function datePaging(w) {
+    await load(w, 844, 'motion=reduce');
+    click(one('.ln-jump'));
+    await paint();
+    const chooseDate = label => click(all('dialog[open] .jp-n').find(n => n.textContent.includes(label)).closest('button'));
+    chooseDate('November');
+    await paint();
+    chooseDate('30 November');
+    await paint();
+    await paint();
+    const jump = one('.ln-where')?.textContent, id = one('.ln-e').id;
+    check(jump?.includes('30 November') && active() === one('.ln-open') && visible(active()), w + ' date focus');
+    failNext();
+    click(one('#newer'));
+    await saved();
+    const error = all('[role="alert"]').find(e => e.textContent.includes('Newer'));
+    check(visible(error) && active() === one('#newer'), w + ' newer error or focus off screen');
+    const top = rect(one('.ln-e')).top;
+    click(one('#newer'));
+    await saved();
+    check(one('.ln-where')?.textContent === jump && one('.ln-e').id !== id, w + ' jump date changed after prepend');
+    check(active() === one('#' + id + ' .ln-open') && Math.abs(rect(one('#' + id)).top - top) < 1,
+      w + ' prepend lost place or focus');
+    check(!all('[role="alert"]').some(e => e.textContent.includes('Newer')), w + ' stale newer error');
+    click(one('[data-go="latest"]'));
+    check(!one('.ln-where') && active() === one('#h-line'), w + ' latest did not reset jump');
+  }
+
+  async function alertSaves(w) {
+    await load(w, 844, 'motion=reduce&read=' + view.STORIES.stories.long.developments[2].id);
+    const toggle = () => one('dialog[open] [role="switch"]');
+    const open = async () => { click(one('#follow')); await paint(); };
+    await open();
+    check(active() === toggle() && visible(toggle()), w + ' Following did not focus alerts');
+    for (const fail of [true, false]) {
+      if (fail) failNext();
+      click(toggle());
+      click(one('dialog[open] .ic'));
+      await paint();
+      check(active() === one('#follow'), w + ' Following close lost focus');
+      await open();
+      check(toggle().matches('[aria-checked="true"][aria-busy="true"][aria-disabled="true"]'), w + ' pending alert lost');
+      await saved();
+      const error = one('dialog[open] [role="alert"]');
+      check(!toggle().hasAttribute('aria-busy') && toggle().getAttribute('aria-checked') === String(!fail),
+        w + ' reopened switch stale after ' + (fail ? 'failure' : 'save'));
+      check(fail ? visible(error) && error.textContent.includes('Try again') : !error.textContent, w + ' alert feedback');
+      check(active() === toggle(), w + ' saving lost switch focus');
+    }
+    click(one('dialog[open] .c-btn'));
+    await saved();
+    check(one('#follow').dataset.st === 'off' && active() === one('#follow'), w + ' unfollow');
+    click(one('#follow'));
+    await saved();
+    await open();
+    check(toggle().getAttribute('aria-checked') === 'true', w + ' re-follow lost alerts');
+  }
+
+  async function shellFeedback(w) {
+    await load(w, 844, 'motion=reduce');
+    failNext();
+    click(one('[data-l="cyber"]'));
+    await saved();
+    const error = all('[role="alert"]').find(e => e.textContent.includes('lens'));
+    check(visible(error) && one('[data-l="reader"][aria-checked="true"]'), w + ' lens failure not visible or not restored');
+    click(one('[data-l="cyber"]'));
+    await saved();
+    check(!error?.textContent && one('#lens-line').textContent.includes('Cyber'), w + ' lens retry');
+    const following = one('[data-d="following"]');
+    check(!following.href, w + ' Following points to ' + following.getAttribute('href'));
+    if (following.href) return;
+    click(following);
+    await paint();
+    check(active() === following && one('[data-d="stories"][aria-current="page"]') &&
+      all('[role="status"]').some(el => visible(el) && /Following.*prototype/.test(el.textContent)), w + ' Following feedback');
+  }
   try {
     for (const story of stories) check(document.querySelector('a[href="comps/s.html' + (story === 'long' ? '' : '?story=' + story) + '"]'), 'gallery ' + story);
     await firstScreens();
@@ -166,6 +284,12 @@
     check(one('.is-chosen')?.dataset.id === id && one('#pane .rp'), 'single report in pane');
     await load(390, 844, 'story=short&at=' + view.STORIES.stories.short.developments[1].id);
     check(one('.ln-where') && !one('button:focus, a:focus'), 'arrival in first page announced without focus');
+    for (const w of [390, 1440]) {
+      await filteredSets(w);
+      await datePaging(w);
+      await alertSaves(w);
+      await shellFeedback(w);
+    }
   } finally { frame.remove(); }
   return JSON.stringify({ failures: [...new Set(failures)], rows });
 })()
