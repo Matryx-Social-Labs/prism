@@ -262,6 +262,9 @@ body { overflow-wrap: anywhere; }
 .c-mast .c-slot-b { flex: 1; min-width: min(100%, 8rem); max-width: var(--bar-max-d); }
 .c-mast .c-slot-d { min-width: 0; }
 .c-mast .c-bar { max-width: 100%; }
+#lens-e { padding: var(--s-1) var(--s-3); }
+.c-band:not(.in-flow) #lens-e { position: absolute; inset-inline: 0; bottom: calc(100% + var(--s-2));
+  background: var(--raised-2); border-radius: var(--r-control); box-shadow: var(--drop); }
 .c-mast .c-track { grid-auto-columns: minmax(0, 1fr); }
 .c-mast .c-lk { min-width: 0; }
 .c-mast .c-lk .c-pane { flex: none; }

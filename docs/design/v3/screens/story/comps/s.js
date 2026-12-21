@@ -21,8 +21,11 @@ let kbd = false;
 addEventListener('keydown', () => { kbd = true; }, true);
 addEventListener('pointerdown', () => { kbd = false; }, true);
 
+// Dialogs are replaced on every open. Keep the choice and any in-flight save with the story.
+const alertPrefs = Object.fromEntries(Object.keys(ALL).map(key => [key, { on: false, busy: false, failed: false }]));
 const S = { story: Q.story || 'long', theme: pageRoot.dataset.theme, glass: pageRoot.dataset.glass, motion: pageRoot.dataset.motion, lang: Q.lang || Q.langs || 'all',
-  read: Q.read || null, at: Q.at || null, fail: false, follow: 'off', remember: null, lens: 'reader', alerts: false,
+  read: Q.read || null, at: Q.at || null, fail: false, follow: 'off', remember: null, lens: 'reader',
+  get alerts() { return following() && alertPrefs[this.story].on; },
   chosen: null, open: null, other: new Set(), shown: new Map(), whoAll: false, win: { start: 0, end: PAGE }, glassPicked: !!Q.glass, setPage: 30 };
 let ST, D, IDX; // the story, its developments (newest first), id -> index
 
@@ -88,7 +91,7 @@ function loadStory() {
   if (S.read && !IDX.has(S.read)) S.read = null;
   if (S.at && !IDX.has(S.at)) S.at = null;
   S.follow = S.read ? 'on' : 'off'; S.remember = S.read ? 'yes' : null;
-  S.alerts = false; S.chosen = null; S.open = null; S.other.clear(); S.shown.clear(); S.whoAll = false; S.win = { start: 0, end: Math.min(PAGE, D.length) };
+  S.chosen = null; S.open = null; S.other.clear(); S.shown.clear(); S.whoAll = false; S.win = { start: 0, end: Math.min(PAGE, D.length) };
 }
 
 /* ======================= the page ======================= */
@@ -255,12 +258,12 @@ function renderLine() {
 function renderTools() {
   const t = $('#tools'), parts = [];
   put($('#jump-slot'), jumpable() ? h('button', { class: 'c-q press ln-jump', type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'data-go': 'jump' }, icon('today'), h('span', { text: 'Jump to a date' })) : null);
-  if (S.win.start > 0 || S.at) {
+  if (S.win.jump != null || S.at) {
     const b = h('a', { class: 'more-link', href: '?story=' + S.story, 'data-go': 'latest' }, 'Back to the latest', icon('back', true));
-    const where = S.at && IDX.get(S.at) >= S.win.start && IDX.get(S.at) < S.win.end ? 'You opened a link to one development, ' + fShort.format(new Date(D[IDX.get(S.at)].at)) : 'You jumped to ' + fDay.format(new Date(D[S.win.start].at));
+    const where = S.at ? 'You opened a link to one development, ' + fShort.format(new Date(D[IDX.get(S.at)].at)) : 'You jumped to ' + fDay.format(new Date(D[S.win.jump].at));
     parts.push(h('p', { class: 'ln-where' }, h('span', { text: where + '. ' }), b));
     if (S.win.start > 0) parts.push(h('div', { class: 'ln-older ln-newer' }, h('button', { class: 'c-btn out press', type: 'button', id: 'newer' }, h('span', { class: 'c-lbl' }, h('span', { class: 'cur', text: `Show ${fig(Math.min(PAGE, S.win.start))} newer developments` })), seatEl()),
-      h('span', { class: 'ln-left', text: `${fig(S.win.start)} newer not shown` })));
+      h('span', { class: 'ln-left', text: `${fig(S.win.start)} newer not shown` }), h('p', { class: 'c-err', role: 'alert' })));
   }
   put(t, ...parts);
 }
@@ -346,7 +349,7 @@ function choose(id, from, { scroll } = {}) {
   if (id) { const i = IDX.get(id); if (i >= S.win.end || i < S.win.start) ensureInWindow(i); }
   if (id) {
     paneReturn = '#e-' + CSS.escape(id) + (from === 'opener' ? ' .ln-more' : ' .ln-open');
-    if (from !== 'step') S.other.add(id);
+    S.other.add(id);
   }
   S.chosen = id;
   $$('#line .ln-open[aria-current]').forEach(a => a.removeAttribute('aria-current'));
@@ -389,12 +392,19 @@ async function moreRows(b) { // past the 30 that come with the page, the next 30
    reader's place held; a jump moves the window to the day, never filters ---- */
 async function loadPage(btn, dir) {
   if (btn.hasAttribute('aria-busy')) return;
-  setBusy(btn, true); $('#line-e').textContent = '';
-  try { await net(); } catch { setBusy(btn, false); alertLine($('#line-e'), (dir > 0 ? 'Older' : 'Newer') + ' developments did not load. Try again.'); return; }
+  const error = dir > 0 ? $('#line-e') : $('.c-err', btn.parentElement);
+  setBusy(btn, true);
+  try { await net(); } catch {
+    if (!btn.isConnected) return;
+    setBusy(btn, false);
+    alertLine(error, (dir > 0 ? 'Older' : 'Newer') + ' developments did not load. Try again.');
+    return;
+  }
   if (!btn.isConnected) return;
   setBusy(btn, false);
   if (dir > 0) {
-    const firstNew = S.win.end; S.win.end = Math.min(D.length, S.win.end + PAGE); renderLine(); renderPane(false);
+    error.textContent = '';
+    const firstNew = S.win.end; S.win.end = Math.min(D.length, S.win.end + PAGE); renderLine();
     const li = $('#e-' + CSS.escape(D[firstNew].id)); if (li) $('.ln-open', li).focus({ preventScroll: false });
     $('#line-st').textContent = `${S.win.end - firstNew} older developments shown`;
   } else {
@@ -406,13 +416,17 @@ async function loadPage(btn, dir) {
   }
 }
 function ensureInWindow(i) { // a step or the Began link outside the window: the window moves to the day of i
-  const k = dayKey(D[i].at), s = D.findIndex(d => dayKey(d.at) === k);
-  S.win = { start: s, end: Math.min(D.length, Math.max(s + PAGE, i + 1)) }; renderLine();
+  S.at = null;
+  jumpWindow(i); renderLine(); syncURL();
+}
+function jumpWindow(i) {
+  const k = dayKey(D[i].at), s = !jumpable() || (S.at && i < PAGE) ? 0 : D.findIndex(d => dayKey(d.at) === k);
+  S.win = { start: s, end: Math.min(D.length, Math.max(s + PAGE, i + 1)), jump: s ? i : null };
 }
 function jumpTo(i, { open, arriving } = {}) { // arriving from a link: scroll to it, leave focus where the browser put it
-  const k = dayKey(D[i].at), s = !jumpable() || (S.at && i < PAGE) ? 0 : D.findIndex(d => dayKey(d.at) === k);
-  S.win = { start: s, end: Math.min(D.length, Math.max(s + PAGE, i + 1)) };
+  jumpWindow(i);
   const id = D[i].id;
+  if (open) S.other.add(id);
   S.chosen = open && wide.matches ? id : null;
   S.open = open && !wide.matches && openerWords(D[i]) ? id : null;
   paneReturn = '#e-' + CSS.escape(id) + ' .ln-open';
@@ -420,7 +434,7 @@ function jumpTo(i, { open, arriving } = {}) { // arriving from a link: scroll to
   const li = $('#e-' + CSS.escape(D[i].id)) || $('#line');
   syncURL();
   requestAnimationFrame(() => {
-    const anchor = !open && i === s && s > 0 ? $('#tools') : li;
+    const anchor = !open && i === S.win.start && i > 0 ? $('#tools') : li;
     anchor.scrollIntoView({ block: 'start' });
     if (!arriving) $('.ln-open', li)?.focus({ preventScroll: true });
   });
@@ -428,14 +442,14 @@ function jumpTo(i, { open, arriving } = {}) { // arriving from a link: scroll to
 function toLatest() { S.open = S.chosen = null; S.win = { start: 0, end: Math.min(PAGE, D.length) }; S.at = null; renderLine(); renderPane(false); $('#h-line').scrollIntoView({ block: 'start' }); $('#h-line').focus({ preventScroll: true }); syncURL(); }
 function jumpPanel(from) {
   const months = new Map(); D.forEach((d, i) => { const m = monthKey(d.at); if (!months.has(m)) months.set(m, { n: 0, i }); months.get(m).n++; });
-  const current = from.dataset.day || dayKey(D[S.win.start].at), cur = current.slice(0, 7), body = h('div', { class: 'jp' }), last = D.length - 1, mark = readMark();
+  const current = from.dataset.day || dayKey(D[S.win.jump ?? S.win.start].at), cur = current.slice(0, 7), body = h('div', { class: 'jp' }), last = D.length - 1, mark = readMark();
   const go = (fn, text) => async () => { if (await closeAny()) { fn(); announce(text); } };
   const place = (word, iso, fn) => { const b = h('button', { class: 'c-opt press', type: 'button' }, h('span', { class: 'jp-n', text: word }), h('span', { class: 'jp-c' }, timeEl(iso, stamp(iso)))); b.onclick = go(fn, word); return b; };
   const showMonths = () => {
     const places = h('div', { class: 'c-opts jp-top', role: 'group', 'aria-label': 'Places in the story' },
       place(isQuiet() ? 'Last development' : 'Latest', D[0].at, () => { S.at = null; toLatest(); }),
       mark != null ? place('Where you read up to', D[IDX.get(S.read)].at, () => { S.at = null; jumpTo(IDX.get(S.read)); }) : null,
-      place('Began', D[last].at, () => { S.at = null; jumpTo(last); }));
+      place('Began', D[last].at, () => { S.at = null; jumpTo(last, { open: true }); }));
     const g = h('div', { class: 'c-opts c-grp', role: 'group', 'aria-label': 'Months with developments' });
     months.forEach((v, m) => { const b = h('button', { class: 'c-opt press', type: 'button', 'aria-current': m === cur ? 'date' : null }, h('span', { class: 'jp-n', text: fMonth.format(new Date(D[v.i].at)) }), h('span', { class: 'jp-c', text: plural(v.n, 'development', 'developments') }), h('span', { class: 'ck' }, icon('chevron', true)));
       b.onclick = () => showDays(m); g.append(b); });
@@ -481,19 +495,43 @@ async function pressFollow(b) {
     if (S.remember == null) { S.remember = 'ask'; $('.st-spanrow').after(rememberOffer()); } }
   catch { if (story !== ST || S.follow !== 'busyOn') return; paintFollow('off'); alertLine($('#follow-e'), 'That did not save. Try again.'); }
 }
+function paintAlerts(pref, saved = false) {
+  if (pref !== alertPrefs[S.story] || !following()) return;
+  const sw = $('dialog[open]:not([data-closing]) .c-fp .c-sw');
+  if (sw) {
+    sw.setAttribute('aria-checked', String(pref.busy ? !pref.on : pref.on));
+    setBusy(sw, pref.busy);
+    if (saved) done(seatOf(sw));
+  }
+  const error = sw ? $('#al-e', sw.closest('.c-fp')) : $('#follow-e');
+  if (pref.failed) {
+    say(error, 'That did not save. Try again.');
+    if (sw) { placePop(); recount(); }
+  } else error.textContent = '';
+}
+async function toggleAlerts() {
+  const pref = alertPrefs[S.story];
+  if (pref.busy) return;
+  pref.busy = true;
+  pref.failed = false;
+  paintAlerts(pref);
+  try { await net(); pref.on = !pref.on; }
+  catch { pref.failed = true; }
+  pref.busy = false;
+  paintAlerts(pref, !pref.failed);
+}
 function followPanel(b) {
-  const sw = h('button', { class: 'c-sw', role: 'switch', type: 'button', 'aria-checked': String(S.alerts), 'aria-labelledby': 'al-l', 'aria-describedby': 'al-d al-e' },
+  const sw = h('button', { class: 'c-sw', role: 'switch', type: 'button', autofocus: true, 'aria-checked': String(S.alerts), 'aria-labelledby': 'al-l', 'aria-describedby': 'al-d al-e' },
     h('span', { class: 'c-trk', 'aria-hidden': 'true' }, h('span', { class: 'w on', text: 'On' }), h('span', { class: 'w off', text: 'Off' }), seatEl()));
-  sw.onclick = async () => { if (sw.getAttribute('aria-disabled') === 'true') return; const was = sw.getAttribute('aria-checked') === 'true', e = $('#al-e'); e.textContent = '';
-    sw.setAttribute('aria-checked', String(!was)); setBusy(sw, true);
-    const story = ST;
-    try { await net(); if (story !== ST || !following()) return; S.alerts = !was; setBusy(sw, false); done(seatOf(sw)); } catch { setBusy(sw, false); sw.setAttribute('aria-checked', String(was)); alertLine(e, 'That did not save. Try again.'); } };
+  sw.onclick = toggleAlerts;
   const un = h('button', { class: 'c-btn out press', type: 'button' }, h('span', { class: 'c-lbl' }, h('span', { class: 'cur', text: 'Unfollow' })), seatEl());
   un.onclick = async () => { if (!await closeAny()) return; const story = ST; $('#follow').focus(); paintFollow('busyOff');
-    try { await net(); if (story !== ST || S.follow !== 'busyOff') return; paintFollow('off'); S.read = null; S.alerts = false; if (S.remember === 'ask') S.remember = null; renderHead(); renderLine(); renderPane(false); $('#follow').focus(); toast('Unfollowed.'); syncStrip(); }
+    try { await net(); if (story !== ST || S.follow !== 'busyOff') return; paintFollow('off'); S.read = null; if (S.remember === 'ask') S.remember = null; renderHead(); renderLine(); renderPane(false); $('#follow').focus(); toast('Unfollowed.'); syncStrip(); }
     catch { if (story !== ST || S.follow !== 'busyOff') return; paintFollow('on'); alertLine($('#follow-e'), 'That did not save. Try again.'); } };
+  $('#follow-e').textContent = '';
   openPop(ST.label, h('div', { class: 'c-fp' },
     h('div', { class: 'c-swrow' }, h('span', {}, h('span', { id: 'al-l', text: 'Alerts for this story' }), h('br'), h('span', { class: 'c-st', id: 'al-d', text: 'When a development is reported by 2 or more outlets. At most 3 a day.' })), sw, h('p', { class: 'c-err', role: 'alert', id: 'al-e' })), un), b);
+  paintAlerts(alertPrefs[S.story]);
 }
 
 /* ---- the switch at 1024: an open set in place becomes the chosen development beside; the chosen one opens in place
@@ -601,7 +639,13 @@ $('.c-ctrls').addEventListener('click', e => {
     if (k === 'story') { $('#tc').open = false; $('#tc summary').focus(); S.story = v; S.read = null; S.at = null; loadStory(); start(); return; }
     if (k === 'theme') { S.theme = v; pageRoot.dataset.theme = v; }
     if (k === 'glass') { S.glass = v; S.glassPicked = true; pageRoot.dataset.glass = v; }
-    if (k === 'lang') { S.lang = v; pageRoot.dir = dirOf(v); fitShell(); S.other.clear(); if (S.open && !openerWords(D[IDX.get(S.open)])) S.open = null; renderLine(); renderPane(false); }
+    if (k === 'lang') {
+      S.lang = v; pageRoot.dir = dirOf(v); fitShell();
+      if (S.open && !openerWords(D[IDX.get(S.open)])) S.open = null;
+      S.other.clear();
+      if (S.open || S.chosen) S.other.add(S.open || S.chosen);
+      renderLine(); renderPane(false);
+    }
     if (k === 'read') { S.read = v; S.remember = v ? 'yes' : null; paintFollow(v ? 'on' : 'off'); renderHead(); renderLine(); renderPane(false); }
     if (k === 'at') { $('#tc').open = false; S.at = v; if (v) jumpTo(IDX.get(v), { open: true }); else toLatest(); }
     syncStrip(); recount(); return; }

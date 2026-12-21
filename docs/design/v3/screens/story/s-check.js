@@ -139,6 +139,10 @@
     click(one('[data-go="began"]'));
     await paint();
     check(one(region + ' .rp') && one(region + ' .set-q') && active() === all('.ln-open')[1], w + ' empty Began or lost focus');
+    if (w >= 1024) {
+      click(one('.pn-step-b'));
+      check(one('#pane .rp') && active() === one('#pane-h'), 'pane step lost the only report outside Urdu');
+    }
   }
 
   async function datePaging(w) {

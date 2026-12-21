@@ -17,7 +17,7 @@ const CHOSEN = ':scope > :is([aria-pressed="true"], [aria-current], [aria-checke
 function reseat() {
   $$('.c-grp').filter(g => g.offsetParent).forEach(g => seatTo(g, g.querySelector(CHOSEN), true));
 }
-const seatOf = el => el.querySelector(':scope > .c-seat') || el.parentElement.querySelector(':scope > .c-seat');
+const seatOf = el => el.querySelector(':scope > .c-seat, :scope > .c-trk > .c-seat') || el.parentElement.querySelector(':scope > .c-seat');
 function busy(seat, on) { if (!seat) return; if (on) seat.removeAttribute('data-done'); seat.toggleAttribute('data-busy', on); }
 async function done(seat) { if (!seat) return; seat.removeAttribute('data-busy'); seat.setAttribute('data-done', ''); await wait(ms('--t-fade') + ms('--t-hold') / 3); seat.removeAttribute('data-done'); }
 function say(el, text) { if (!el) return; el.replaceChildren(icon('info', true), h('span', { text })); }
@@ -73,9 +73,9 @@ function holdOff() { clearTimeout(holdT); pageRoot.classList.remove('held', 'mod
 
 /* ---- toast: one at a time, glass whole, --t-toast on screen ---- */
 let toastT = 0;
-function toast(text) {
+function toast(text, symbol = 'check') {
   const el = $('#toastEl'); clearTimeout(toastT); el.classList.remove('in');
-  requestAnimationFrame(() => { el.replaceChildren(icon('check', true), h('span', { text })); countBlur(); el.classList.add('in'); recount();
+  requestAnimationFrame(() => { el.replaceChildren(icon(symbol, true), h('span', { text })); countBlur(); el.classList.add('in'); recount();
     toastT = setTimeout(() => { el.classList.remove('in'); recount(); setTimeout(() => { if (!el.classList.contains('in')) { el.replaceChildren(); countBlur(); } }, ms('--t-toast-out') + 20); }, ms('--t-toast')); });
 }
 
@@ -95,13 +95,13 @@ function openSheet(title, body, from) {
   }
   countBlur(); d.classList.add('in'); expanded(from, true);
   $$('.c-grp', d).forEach(g => seatTo(g, g.querySelector(CHOSEN), true)); recount();
-  requestAnimationFrame(() => { if (d.open) (d.querySelector('.c-opt[aria-checked="true"]') || d.querySelector('.c-q.ic')).focus({ preventScroll: true }); });
+  requestAnimationFrame(() => { if (d.open) (d.querySelector('[autofocus], .c-opt[aria-checked="true"]') || d.querySelector('.c-q.ic')).focus({ preventScroll: true }); });
 }
 async function closeSheet(restore) {
   const d = $('#sheetEl'); if (!d.open || d.dataset.closing != null) return false;
   d.dataset.closing = ''; d.classList.remove('in'); if (S.glass === 'full') pageRoot.classList.remove('held'); recount();
   await wait(wide.matches ? ms('--t-fade-out') : ms('--t-sheet-out'));
-  delete d.dataset.closing; d.close(); holdOff(); expanded(sheetOpener, false); if (restore && sheetOpener && sheetOpener.isConnected) sheetOpener.focus(); recount(); return true;
+  delete d.dataset.closing; d.close(); d.replaceChildren(); holdOff(); expanded(sheetOpener, false); if (restore && sheetOpener && sheetOpener.isConnected) sheetOpener.focus(); recount(); return true;
 }
 $('#sheetEl').addEventListener('cancel', e => { e.preventDefault(); closeSheet(true); });
 let downOnScrim = false;
@@ -116,7 +116,7 @@ function openPop(title, body, from) {
   if (!d.open) d.show();
   placePop(); countBlur(); d.classList.add('in'); expanded(from, true);
   $$('.c-grp', d).forEach(g => seatTo(g, g.querySelector(CHOSEN), true)); recount();
-  requestAnimationFrame(() => { if (d.open) d.querySelector('.c-shh button').focus({ preventScroll: true }); });
+  requestAnimationFrame(() => { if (d.open) (body.querySelector('[autofocus]') || d.querySelector('.c-shh button')).focus(); });
 }
 function placePop() {
   const d = $('#popEl'); if (!d.open) return;
@@ -136,27 +136,69 @@ async function closePop(restore) {
   d.dataset.closing = ''; d.classList.remove('in'); recount();
   await wait(d.classList.contains('now') ? 0 : ms('--t-fade-out'));
   if (!d.hasAttribute('data-closing')) return false;
-  delete d.dataset.closing; d.close(); pageRoot.classList.remove('pop-open'); expanded(popOpener, false); if (restore && popOpener && popOpener.isConnected) popOpener.focus(); recount(); return true;
+  delete d.dataset.closing; d.close(); d.replaceChildren(); pageRoot.classList.remove('pop-open'); expanded(popOpener, false); if (restore && popOpener && popOpener.isConnected) popOpener.focus(); recount(); return true;
 }
 const closeAny = () => ($('#popEl').open ? closePop(false) : closeSheet(false));
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#popEl').open && !$('#sheetEl').open) { e.preventDefault(); closePop(true); } });
+// The anchored panel lives at the end of the document but follows its trigger in tab order.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Tab' || !$('#popEl[open] .c-fp')) return;
+  const order = [popOpener, $('#popEl .c-sw'), $('#popEl .c-btn'), $('#popEl .ic')];
+  const i = order.indexOf(e.target);
+  if (i < 0) return;
+  const next = order[i + (e.shiftKey ? -1 : 1)];
+  if (next) { e.preventDefault(); next.focus(); }
+  else if (!e.shiftKey) popOpener.focus(); // let the browser continue after Following
+});
 document.addEventListener('pointerdown', e => { const d = $('#popEl'); if (d.open && !d.contains(e.target) && !(popOpener && popOpener.contains(e.target))) closePop(); });
 
 document.addEventListener('focusin', e => {
   const d = $('#popEl');
   if (d.open && !d.contains(e.target) && e.target !== popOpener) closePop(false);
   if (e.target.closest('dialog, #band, .c-mast') || !e.target.matches(':focus-visible')) return;
-  const r = e.target.getBoundingClientRect(), bottom = ms('--band-h') ? $('#band').getBoundingClientRect().top : innerHeight;
+  const r = e.target.getBoundingClientRect(), bottom = ms('--band-h') ? bandTop() : innerHeight;
   if (r.top < headRoom() + 5 || r.bottom > bottom - 5) e.target.scrollIntoView({ block: 'nearest' });
 });
 /* ---- the lens bar: one radio group; under any lens the honest line, since this story carries no lens reading ---- */
-async function chooseLens(l) {
-  if (l === S.lens) return; $('#line-e').textContent = ''; const tr = $('#bar .c-track'), was = S.lens; S.lens = l; $('#bar').dataset.lens = l;
-  $$('.c-lk', tr).forEach(b => { const on = b.dataset.l === l; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
+let savedLens = S.lens, lensRequest = 0;
+function setLens(l) {
+  S.lens = l;
+  $('#bar').dataset.lens = l;
+  for (const group of $$('#bar .c-track, #sheetEl [role="radiogroup"]')) {
+    const buttons = $$('[role="radio"]', group);
+    const selected = buttons.find(b => b.dataset.lens === l);
+    for (const b of buttons) {
+      b.setAttribute('aria-checked', String(b === selected));
+      b.tabIndex = b === selected ? 0 : -1;
+    }
+    seatTo(group, selected);
+    if (group.contains(document.activeElement)) selected.focus();
+  }
   paintOne();
-  seatTo(tr, $(`.c-lk[data-l="${l}"]`, tr)); const s = seatOf($('#bar').hasAttribute('data-compact') ? $('.c-lk1') : tr.firstElementChild); busy(s, true); tr.setAttribute('aria-busy', 'true');
-  try { await net(); if (S.lens !== l) return; tr.removeAttribute('aria-busy'); done(s); $('#lens-line').textContent = l === 'reader' ? '' : `No ${LENSES[l]} reading here`; }
-  catch { if (S.lens !== l) return; tr.removeAttribute('aria-busy'); busy(s, false); S.lens = was; paintOne(); $('#bar').dataset.lens = was; $$('.c-lk', tr).forEach(b => { const on = b.dataset.l === was; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; }); seatTo(tr, $(`.c-lk[data-l="${was}"]`, tr)); alertLine($('#line-e'), 'The lens did not change. Try again.'); }
+}
+async function chooseLens(l) {
+  if (l === S.lens) return;
+  const request = ++lensRequest, tr = $('#bar .c-track');
+  for (const el of $$('#lens-e, #sheetEl .lens-error')) el.textContent = '';
+  setLens(l);
+  const s = seatOf($('#bar').hasAttribute('data-compact') ? $('.c-lk1') : tr.firstElementChild);
+  busy(s, true); tr.setAttribute('aria-busy', 'true');
+  try {
+    await net();
+    if (request !== lensRequest) return;
+    savedLens = l;
+    done(s);
+    $('#lens-line').textContent = l === 'reader' ? '' : `No ${LENSES[l]} reading here`;
+  } catch {
+    if (request !== lensRequest) return;
+    busy(s, false);
+    setLens(savedLens);
+    const error = $('#sheetEl[open] .lens-error') || $('#lens-e');
+    say(error, 'The lens did not change. Try again.');
+    if (error.closest('dialog')) error.scrollIntoView({ block: 'nearest' });
+  } finally {
+    if (request === lensRequest) tr.removeAttribute('aria-busy');
+  }
 }
 $('#bar').addEventListener('click', e => { const b = e.target.closest('.c-lk'); if (b) chooseLens(b.dataset.l); });
 $('#bar').addEventListener('keydown', e => {
@@ -165,8 +207,11 @@ $('#bar').addEventListener('keydown', e => {
   const n = e.key === 'Home' ? 0 : e.key === 'End' ? ls.length - 1 : k != null ? (i + (pageRoot.dir === 'rtl' && ['ArrowLeft', 'ArrowRight'].includes(e.key) ? -k : k) + ls.length) % ls.length : null; if (n == null) return;
   e.preventDefault(); chooseLens(ls[n]); $(`.c-lk[data-l="${ls[n]}"]`).focus();
 });
+const followingNotice = () => toast('Following is unavailable in this prototype.', 'info');
 $('#dests').addEventListener('click', async e => { // the seat travels, busy while the next page loads, then it goes
-  const a = e.target.closest('.c-dest'); if (!a || a.hasAttribute('aria-current') || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  const a = e.target.closest('.c-dest');
+  if (a?.dataset.d === 'following') return followingNotice();
+  if (!a || a.hasAttribute('aria-current') || e.metaKey || e.ctrlKey || e.shiftKey) return;
   e.preventDefault(); const nav = $('#dests'); $$('.c-dest', nav).forEach(x => x.removeAttribute('aria-current')); a.setAttribute('aria-current', 'page');
   seatTo(nav, a); busy(seatOf(nav.firstElementChild), true); await wait(NET_MS); location.href = a.href;
 });
@@ -195,13 +240,17 @@ $('.c-lk1').onclick = e => {
     if (!step && !['Home', 'End'].includes(e.key)) return;
     e.preventDefault();
     const b = options[e.key === 'Home' ? 0 : e.key === 'End' ? options.length - 1 : (i + step + options.length) % options.length];
-    options.forEach(o => { o.setAttribute('aria-checked', String(o === b)); o.tabIndex = o === b ? 0 : -1; });
-    seatTo(group, b, true); b.focus(); chooseLens(b.dataset.lens);
+    chooseLens(b.dataset.lens);
   };
   openSheet('Lens', group, e.currentTarget);
+  group.after(h('p', { class: 'c-err lens-error', role: 'alert' }));
 };
 $('#menu').onclick = e => {
-  const links = $$('.c-dest').map(a => h('a', { class: 'c-opt press', href: a.href, 'aria-current': a.getAttribute('aria-current') }, a.textContent));
+  const links = $$('.c-dest').map(a => {
+    const item = h(a.localName, { class: 'c-opt press', href: a.href, 'aria-current': a.getAttribute('aria-current') }, a.textContent);
+    if (a.dataset.d === 'following') item.onclick = async () => { if (await closeSheet(true)) followingNotice(); };
+    return item;
+  });
   links.find(a => a.hasAttribute('aria-current')).onclick = async e => { e.preventDefault(); await closeSheet(false); $('#main').focus(); };
   openSheet('Menu', h('nav', { class: 'c-grp c-opts', 'aria-label': 'Destinations' }, links, seatEl()), e.currentTarget);
 };
@@ -210,6 +259,10 @@ function dock() {
   if (wide.matches) { $('.c-slot-d').append(nav); $('.c-slot-b').append(bar); }
   else $('#band').append(bar, nav);
   fitShell();
+}
+function bandTop() {
+  const error = $('#band #lens-e:not(:empty)');
+  return (error || $('#band')).getBoundingClientRect().top;
 }
 function fitShell() {
   const nav = $('#dests'), bar = $('#bar'), band = $('#band'), menu = $('#menu'), mast = $('.c-mast');
@@ -232,7 +285,7 @@ function fitShell() {
   seats.forEach(s => { s.hidden = false; });
   const flow = !wide.matches && (short.matches || band.offsetHeight > 128);
   band.classList.toggle('in-flow', flow);
-  pageRoot.style.setProperty('--band-h', (wide.matches || flow ? 0 : band.offsetHeight) + 'px');
+  pageRoot.style.setProperty('--band-h', (wide.matches || flow ? 0 : band.getBoundingClientRect().bottom - bandTop()) + 'px');
   pageRoot.style.setProperty('--stuck', headRoom() + 'px');
   if (links.includes(focused) && focused.hidden) menu.focus();
   if (focused === menu && menu.hidden) nav.querySelector('[aria-current]').focus();
@@ -241,5 +294,5 @@ function fitShell() {
   reseat(); placePop(); countBlur();
 }
 const shellObserver = new ResizeObserver(fitShell);
-for (const el of [$('#band'), $('.c-mast'), $('.wm'), $('#tc')]) shellObserver.observe(el);
+for (const el of [$('#band'), $('#lens-e'), $('.c-mast'), $('.wm'), $('#tc')]) shellObserver.observe(el);
 addEventListener('resize', fitShell);
