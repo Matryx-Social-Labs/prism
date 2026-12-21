@@ -896,18 +896,18 @@ T-046's words.
    - (4b) an Urdu headline inside an English page aligns to the page's start edge, as the tokens.css rule builds it
      (critic L2); the empty band beside Today's hero figure at 1440 (critic L6);
    - (T-040) margin tokens per class: only `margin-medium` exists (`layouts/shell.md`).
-   - (4b) the hub's first headline past 40% (`measurements/phase-3b-i.md`), what the 3b-i fix round's cuts leave: at
-     390 × 844 the long name 41.2% and Hindi and Urdu on every kind 41.2 to 50.5% (the Urdu state 50.5, its desks
-     sentence on four lines); every kind at 1024 × 768, 40.3 to 58%; entity, sector and subject at 1440 × 900, 40.7 to
-     49.5%; the short medium (600 to 1000 × 800) 40.3 to 48.4%; every kind at 320 × 640 and 844 × 390, 49.3 to 99.7%
-     (masthead and top bar take 104 px before the `h1`: a rule for short screens is needed). Before the fix round
-     sector, subject and state at 390 in English were 42.2, 42.0 and 42.5%. Open: carried to 4b;
+   - (4b) the hub's first headline past 40% (`measurements/phase-3b-i.md`). The English 390 × 844 and
+     1440 × 900 frames pass. At 390, the Hindi state, Kannada entity and state cases, and Urdu entity, sector,
+     state and day cases reach 40.6–47.5%. Urdu sector and subject are 42.5% and 40.6% at 1440. The measurement
+     table records the 1024 × 768 and short-screen misses. Short medium still needs a review-fix measure.
+     Open: carried to 4b;
    - (T-050, T-035) the hub's conditions before it ships in the product (`pages/hub.md`): Follow on a person, subject,
      sector and place, where a place (a state or a country) is a new followable kind the founder agreed on 2026-12-14
      and spec 02 is not yet amended for it; a real empty reply for each kind;
    - (T-083) the hub's other conditions: a per-row lens field, without which a hub cannot ship with the lens bar live
      (the advisor's condition); a window count for a sector; the outlet a row's headline belongs to (T-046 names it);
-     a scope filter on the sector list; the day archive's address; the Marathi display mapping (U+0905 U+0945 to
+     a scope filter on the sector list; the day archive's address; the timestamp used to order hub rows and
+     the live label for that order; the Marathi display mapping (U+0905 U+0945 to
      U+0972) in the product before quotes ship on hubs;
    - (4a) D's floating bar on a short page sits mid-screen above the footer (the hub's empty day and empty state;
      critique MEDIUM 21): a shell fix.

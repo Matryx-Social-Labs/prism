@@ -182,5 +182,6 @@ Wrong:
    language, so a name in another script keeps the line's. Real name languages come from the API. T-046 and phase 4a.
 5. A quote in forced colours: not yet drawn in D: gallery, phase 4a.
 6. **A Marathi candra A** typed as U+0905 U+0945 draws a dotted circle in every shaper. The entity hub draws it as
-   U+0972 at display only, the data verbatim (README 115); the record and the sequence do not yet. The product and the
-   app need the same mapping before quotes ship on hubs (phase 4a, T-083).
+   U+0972 at display only (README 115). Selecting and copying the displayed text copies that rendering. The
+   stored quote keeps the outlet's original sequence. The record, sequence and app need the same display treatment
+   before quotes ship on hubs (phase 4a, T-083).

@@ -127,6 +127,8 @@ is at least `component.row.figure-column` and as wide as its widest figure, D's 
 - **Role and name.** A `li` in a named list (`Today's edition, stories 2 to {n}`; the recap `Today's edition, {n}
   stories`). The one link's name is the headline. The count is `role="img"` named `{k} of the {N} outlets Prism
   reads` and is not focusable. A one-outlet row has no count image; "One source so far" is read once, as text.
+  On a hub, the count is named `{n} outlets`. The whose line awaits the headline's outlet. A headline outside
+  the interface language shows its language name, separate from the outlet-language facts (README 108, spec 04).
 - **Reading order.** Headline, whose headline, facts, lens mark, state, Read, then the count (DESIGN.md Numbers);
   the grid draws the count first. Focus order is DOM order.
 - **Keyboard.** One Tab stop per row; Enter opens.

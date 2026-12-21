@@ -470,9 +470,9 @@ Phase 3b-i, the hub (orchestrator's rulings, the critic's hybrid and the advisor
 111. **The entity hub's "What {name} said" is a fourth place for a quote**: quote.md's form, no card, its attribution
     without the speaker (the heading names him), and "From {event}" linking to the record. Why: the live page has it;
     the section is the speaker's own.
-112. **Follow sits on the `h1`'s line when the name keeps its lines, else at the facts line's end; from 47.5rem at the
-    facts line's end**, on its own line only at 200% text or on an empty entity. Why: Follow beside what it follows,
-    never a screen away (C at 1440) and never a row of its own on a phone.
+112. **Follow sits on the `h1` line at every width when the name keeps its lines**, then at the facts line's end
+    if needed. Follow can have its own line at 200% text or on an empty entity at 390. The fit is recalculated
+    after a resize or font load, with focus restored if Follow had it.
 113. **The empty hub keeps its header and prints no count; the error keeps the header too** (ruling 7). Why: the name
     says where the reader is; a count above "No story…" contradicted it (C's Sikkim).
 114. **One chip row on a hub: the scope on a sector's list head** (Q5). Sub-topics, child subjects and a state's
@@ -537,6 +537,27 @@ are phase 3b-i's (above). Each decision below comes from comp D (T-082-i unit 2b
      seat) and `--drop-lo` (the drop's arcs are fixed mixes). `NET_MS` stays a labelled simulation constant, not
      design. Tabs and the icon button have no element in d.html; the prototype draws them from the family rules
      (tabs: text and one travelling seat, weight 600; icon button: 44 px target, flood disc, press tone and scale).
+
+Hub, phase 3b-i review fixes (21 December 2026):
+
+131. **The hub's own controls take comp D's scoped rules** (R0). `hub-controls.mjs` selects the used control classes
+     from `interaction/prototype.css`, keeps the relevant state and media rules, and scopes the result to the hub's
+     main area outside dialogs. Urdu chip padding is scoped to the hub. The shared kit still draws the chrome and
+     Follow panel. After editing the source, run `node docs/design/v3/directions/d/hub-controls.mjs`.
+     `npm run check:tokens -w prism-web` checks the generated CSS for drift.
+132. **Entity, sector and subject say "last updated first"** (R4). The rows show publication time and the captions
+     name the API's order. The entity's quotes keep "newest first".
+133. **A sector chip announces the filtered count in the sub-line** (R5). An empty scope names the scope and the
+     measured window. All restores the original order line. The chosen chip's seat moves at once by keyboard or
+     with reduced motion.
+134. **A subject's parent names the way back** (R6). The facts line gives the subject's own count.
+135. **A day's date uses `fs-5` below 47.5rem** (R8). Both pagers are named landmarks, with the direction and year
+     in the dated links' accessible names. An unread day shows the reading note and pagers. The zero multi-outlet
+     message applies to a day that was read and has no rows.
+136. **A state's desks sentence has no section rule** (R10). Its place in the DOM follows the list. The grid can
+     draw it above the list at compact and beside the list from 47.5rem.
+137. **A hub names a headline's language when it differs from the interface** (spec 04). When the fixture has no
+     Kannada sector feed, the Kannada interface draws the captured Politics rows in their original language.
 
 ## Size classes
 

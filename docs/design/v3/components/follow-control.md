@@ -62,9 +62,10 @@ By where it stands (one control, the same everywhere):
 - **A story line** (an edition item, a record's "Part of"): the story's name as a link, `{d} developments`, then
   Follow (pages/today.md, pages/record.md).
 - **A hub's header** (phase 3b-i, [`../pages/hub.md`](../pages/hub.md)): on a person or organisation, a sector, a
-  subject and a place (a state, or a country), never on a day. Under 47.5rem on the `h1`'s line when the name keeps its
-  lines, else at the facts line's end; from 47.5rem at the facts line's end; its own line only at 200% text or on an
-  empty entity (README 112). Built with `UI.follow(name, state, plain)`, which adds `data-plain`.
+  subject and a place (a state is drawn). At every width it goes on the `h1` line when the name keeps its lines,
+  then at the facts line's end if needed. It can take its own line at 200% text or on an empty entity at 390.
+  A font or width refit restores focus to Follow when it had focus (README 112). Built with
+  `UI.follow(name, state, plain)`, which adds `data-plain`.
 - **A row in Stories or the Following tab**: not drawn in D (Open 9).
 
 Kinds it follows: a story; a person, subject or company (spec 02); a place, a state or a country (the founder,
@@ -75,7 +76,8 @@ Panels it opens (spec 02):
 - **What opens from Following**: the switch, then Unfollow. Modal at compact, anchored from medium.
 - **The hub panel** (a person, organisation, sector, subject or place): `Unfollow` alone, no switch (alerts are per
   story; spec 02). `UI.followBody(null)` drops the switch. Focus goes to `Unfollow` on open; `Unfollow` returns the
-  control to `Follow` and focus to it (README 104; measured by `hub-follow.mjs`, phase-3b-i.md).
+  control to `Follow` and focus to it (README 104). The head's lit Following rim stays on while the shared
+  panel is open. The shared panel still draws the kit's 1 px Unfollow edge until T-041 and T-083 carry over the chrome.
 - **The limit panel** (a sixth follow): modal, titled `You follow {k} of {n} stories`; the sentence; `Your {n}
   stories`, one line each with its own `Unfollow` (named `Unfollow {story}`); `Not now`. D draws the form for
   while Plus is not on sale.
