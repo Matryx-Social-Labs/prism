@@ -10,16 +10,16 @@ const CLIP_MS = 4 * K.NET_MS;
 
 /* strings: English where no draft exists (put() marks those lang="en") */
 Object.assign(K.X, {
-  notNow: ['Not now'], turnOn: ['Turn on'], turningOn: ['Turning on…'], chooseOne: ['Choose at least one, or Not now.'], alertsOn: ['Alerts are on'],
+  notNow: ['Not now'], turnOn: ['Turn on'], turningOn: ['Turning on…'], chooseOne: ['Choose at least one, or Not now.'], alertsOn: ['Alerts are on.'],
   time: ['Time'], toldAt: ["You'll be told at {time}."], emailK: ['Email'], daily: ['Daily'], weekly: ['Weekly'], off: ['Off'],
   readIn: ['Read the news in'], everyLang: ['Every language'], change: ['Change'], changeOf: ['Change {setting}'], signOut: ['Sign out'], signingOut: ['Signing out…'], signIn: ['Sign in'],
   yourPlan: ['Your plan'], free: ['Free'], corrected: ['Corrected {day}'], next: ['Next'], previous: ['Previous'], kOfN: ['{k} of {n}'],
   yName: ['Plus · yearly'], mName: ['Plus · monthly'], yLine: ['₹1,199 a year, including ₹182.90 GST (18%). ≈ ₹100 a month. Renews until you cancel.'],
   mLine: ['₹149 a month, including ₹22.73 GST (18%). Renews until you cancel.'], yAct: ['Get Plus yearly'], mAct: ['Get Plus monthly'], opening: ['Opening…'],
   opensSoon: ['Opens soon'], soonWhy: ['Checkout opens soon; until then nothing on this page can be bought and nothing is charged.'],
-  failT: ['The payment did not go through'], declined: ["That payment did not go through. Nothing was charged. Razorpay's sheet is still open: try UPI or another card."],
+  failT: ['The payment did not go through'], declined: ["That payment did not go through. Nothing was charged; Razorpay's sheet is still open — try UPI or another card."],
   onPlus: ["You're on Plus. Manage it from your account."], play: ['Play'], pause: ['Pause'], loadingE: ['Loading…'],
-  clipFail: ['This clip did not load. Try again.'], clipEnded: ['The last clip has ended'], blocked: ['Notifications are blocked for this site'],
+  clipFail: ['This clip did not load.'], clipEnded: ['The last clip has ended.'], blocked: ['Notifications are blocked for this site'],
   blockedS: ["Your browser is set to block them. Allow notifications for readprism.news in the browser's site settings, then come back."], useEmail: ['Use email instead']
 });
 const hook = f => { K.applyHooks.push(f); };
@@ -44,11 +44,16 @@ function multi(grp, items, onChange) {
 }
 const ticked = grp => $$('.c-opt[aria-checked="true"]', grp);
 
-/* ---- Share, quiet in the top bar (share-card.md): "Link copied" in its status line for --t-hold; a refusal says so ---- */
-const shareQ = $('#shareQ'), shareSt = $('#shareQ-st'), shareErr = $('#err-shareq');
-function copied(on) { shareSt.textContent = ''; if (on) put(shareSt, 'linkCopied').prepend(icon('check', true)); }
-shareQ.onclick = async () => { shareErr.textContent = ''; try { await K.copyLink(); copied(true); await wait(ms('--t-hold')); copied(false); } catch { say(shareErr, 'copyFailed'); } };
-PIN_EL['share-quiet'] = { selected: () => copied(true), done: () => copied(true), error: () => say(shareErr, 'copyFailed') };
+/* ---- Share, quiet in the top bar, and the icon button (share-card.md; ruling R1): "Link copied" in its own status line
+   for --t-hold, in place, never a toast; a refusal says so ---- */
+function copied(st, on) { st.textContent = ''; if (on) requestAnimationFrame(() => put(st, 'linkCopied').prepend(icon('check', true))); } // set on the next frame, so a repeat copy is a fresh mutation and is re-announced
+function copyIn(b, st, err) {
+  let hold; // a second copy restarts the hold, so the first copy's timer cannot clear the second's line
+  b.onclick = async () => { err.textContent = ''; try { await K.copyLink(); copied(st, true); clearTimeout(hold); hold = setTimeout(() => copied(st, false), ms('--t-hold')); } catch { say(err, 'copyFailed'); } };
+  return { done: () => copied(st, true), error: () => say(err, 'copyFailed') };
+}
+PIN_EL['share-quiet'] = copyIn($('#shareQ'), $('#shareQ-st'), $('#err-shareq'));
+PIN_EL['icon-button'] = copyIn($('#iconBtn'), $('#iconBtn-st'), $('#err-icon'));
 
 /* ---- the outlined button's other verbs: Try again (busy on itself, DESIGN.md Numbers) and the toggle's lit rim ---- */
 $('#tryBtn').onclick = () => act($('#tryBtn'));
@@ -286,18 +291,20 @@ PIN_EL['plan-row'] = {
 };
 
 /* ---- audio (audio-player.md): Play → Loading… → Pause (playing, the lit rim) → the clip ends; a failed load says so ---- */
-const play = $('#play');
+const play = $('#play'), auAgain = $('#au-again');
 let playT = 0;
+auAgain.firstElementChild.onclick = () => { play.focus(); play.click(); }; // Try again goes to the play control (audio-player.md)
 const playPaint = st => { $$('.c-lbl > [data-s]', play).forEach(x => x.classList.toggle('cur', x.dataset.s === st)); seatOf(play).classList.toggle('on', st === 'on'); };
 play.onclick = async () => {
   if (play.getAttribute('aria-busy')) return;
   if (play.dataset.st === 'on') { clearTimeout(playT); play.dataset.st = ''; playPaint('idle'); return; } // Pause
-  $('#au-st').textContent = '';
+  $('#au-st').textContent = ''; auAgain.hidden = true;
   await act(play, () => { play.dataset.st = 'on'; playPaint('on'); playT = setTimeout(() => { play.dataset.st = ''; playPaint('idle'); put($('#au-st'), 'clipEnded'); }, CLIP_MS); });
+  auAgain.hidden = !$('#au-e').textContent;
   if (play.dataset.st === 'on') playPaint('on'); // act's hold returned the words to Play: playing keeps Pause
 };
 PIN_EL['audio-player'] = {
   selected: el => { freeze(el); el.dataset.st = 'on'; playPaint('on'); },
-  busy: el => { freeze(el); actPaint(el, 'busy'); }, done: () => put($('#au-st'), 'clipEnded'), error: el => actPaint(el, 'error')
+  busy: el => { freeze(el); actPaint(el, 'busy'); }, done: () => put($('#au-st'), 'clipEnded'), error: el => { actPaint(el, 'error'); auAgain.hidden = false; }
 };
 }

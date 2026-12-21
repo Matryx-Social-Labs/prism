@@ -65,17 +65,24 @@ Not this component: the outlet list in the "Who reported it" sheet (outlets with
 
 ## States
 
-| state | what it looks like | in D |
+Drawn in the reference prototype ([`../interaction/prototype.html`](../interaction/prototype.html), block
+`report-row`: the rows of Who reported it, each headline in its own script). The row presses as a story row: a tone
+with no scale, instant, held at least `--t-press-min`. Reduced motion changes nothing here: the row does not move.
+
+| state | what it looks like | prototype |
 |---|---|---|
-| default | as Anatomy | drawn (`record.html`, `components-2c.html` B) |
-| hover | the headline underlines: `primitive.stroke.underline`, offset `primitive.stroke.underline-offset`, `currentColor`; gated to `(hover: hover) and (pointer: fine)` | drawn (`.is-hover`) |
-| pressed | ink at 6% over the whole row, instant; the platform's tap flash is off | drawn (`.is-pressed`) |
-| focus | the 2 px ink ring and its ground halo round the row, not round the headline (DESIGN.md Lines) | drawn |
-| disabled | does not apply: no reading component is ever disabled (README 20); a report with no address is not drawn as a row | |
+| default | as Anatomy | the `report-row` block; D's `record.html`, `components-2c.html` B |
+| hover | gated to `(hover: hover) and (pointer: fine)`: the headline underlines (`--underline`, offset `--underline-offset`, `currentColor`) | [hover](../interaction/prototype.html?pin=report-row:hover) |
+| pressed | the ink tone at `--flood-row` over the whole row, instant, no scale (decision 127); the platform's tap flash is off | [pressed](../interaction/prototype.html?pin=report-row:pressed) |
+| focus | the `--ring` ink ring and its `--ring-halo` ground halo round the row, not round the headline (DESIGN.md Lines) | [focus](../interaction/prototype.html?pin=report-row:focus) |
+| disabled | does not apply: no reading component is ever disabled (README 20); a report with no address is left out of the list | |
 | busy | does not apply: the reports arrive with the record; while it loads the record is the skeleton | |
 | selected | does not apply: a report is opened, never chosen | |
-| empty | does not apply: a record has at least one report; at k = 1 the list holds one row | drawn (k = 1) |
-| error | does not apply on its own: the list fails with its record, whose error line says so | |
+| done | does not apply: the row opens the publisher's page, and that page is the result | |
+| empty | does not apply: a record has at least one report; at k = 1 the list holds one row | D's one-outlet record (k = 1) |
+| error | does not apply — on its own: the list fails with its record, whose error line says so | |
+
+Arrive and leave do not apply: a row sits in the page.
 
 ## Sizes per size class
 
@@ -175,7 +182,7 @@ the largest Dynamic Type size in Urdu; Indic headlines at large sizes; 44 pt row
 3. **Text spacing (1.4.12)** on the ledger from 1024, and the hover, pressed and focus forms on the ledger in the
    light theme: not yet drawn in D: gallery, phase 4a.
 4. No token: the row's 14 px block padding, the time's 3 px top offset, the headline's -8 px top margin, the link's
-   10 px padding, the 6% press tone (phase 4a). The 14 and 10 are off the space scale: phase 4a snaps them to
+   10 px padding (phase 4a). The press tone is `--flood-row` (decision 127). The 14 and 10 are off the space scale: phase 4a snaps them to
    `primitive.space.3` or `primitive.space.4` rather than adding a token for 14 (the critic).
 5. The time column at 200% text takes a third of a 320 px screen (104 px); whether the time moves above the outlet there is
    Open: T-083.

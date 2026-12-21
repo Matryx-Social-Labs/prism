@@ -54,7 +54,7 @@ named "Selected result".
 | a report found | `li.found.ri`: the story row ([`story-row.md`](story-row.md)); the rows of the list share one count column |
 | between rows | between story results, `primitive.stroke.hairline` in `semantic.{theme}.hair`; between report results none: the count column draws the row's start (DESIGN.md, Lines) |
 | scope line | under a lens only: `{Lens} reads {k} of the {n} shown here` or `No {Lens} reading here` ([`lens-switch.md`](lens-switch.md)) |
-| selected, from 1280 | the ink flood at `semantic.{theme}.flood-reader` behind the row, reaching `primitive.space.3` into the margin, corners `primitive.radius.record`, and a `2 × primitive.stroke.hairline` edge in `semantic.{theme}.ink` at its inline start (README decision 9); `aria-current="true"` on the row's link |
+| selected, from 1280 | the ink flood at `flood-hover` behind the row, reaching `primitive.space.3` into the margin, corners `primitive.radius.record`, and a `2 × primitive.stroke.hairline` edge in `semantic.{theme}.ink` at its inline start (README decision 9); `aria-current="true"` on the row's link |
 | the pane's heading | names what it counts: only the chosen story's reports, never a bare "Reports" beside the list's (Open 7) |
 
 ## Variants
@@ -67,17 +67,25 @@ named "Selected result".
 
 ## States
 
-| state | field | result groups | in D |
+The field and the rows sit in place: neither arrives nor leaves. Hover answers only under
+`(hover: hover) and (pointer: fine)`; press answers on touch. Reduced motion sets every duration to 0 and keeps
+`--t-hold` and `--t-press-min` (README decision 126). Clear is the quiet text control: its states are
+[`button.md`](button.md)'s. A pin opens the reference prototype held in that state.
+
+| state | field | result groups | prototype |
 |---|---|---|---|
-| default | the query in a raised capsule | Stories, then Reports | drawn |
-| hover | Clear turns ink, gated to `(hover: hover) and (pointer: fine)` | the headline underlines, gated | in CSS |
-| pressed | Clear: the text control's press ([`button.md`](button.md)) | the buttons' tone over the row at once | in CSS |
-| focus | the ring (`primitive.stroke.ring`, `semantic.{theme}.focus`, offset `primitive.stroke.ring-offset`) on the field while the input has focus, and its edge turns ink | the ring on the row; D draws a story result's ring on its link (Open 3) | drawn |
-| disabled | does not apply: the field is never disabled; Clear is left out when there is no text | does not apply: no reading component is ever disabled (DESIGN.md, Numbers) | |
-| busy | live, holding the query | three skeleton rows in their place, the region `aria-busy` ([`skeleton.md`](skeleton.md)); the status says "Loading" | drawn (`state=loading`) |
-| selected | does not apply | from 1280 the flood, the 2 px ink edge at the inline start and `aria-current` on the link | drawn |
-| empty | the placeholder, nothing below | `Nothing found for "{q}".` and no chips, no groups, no pane ([`empty-and-error.md`](empty-and-error.md)) | drawn (`field=empty`, `state=empty`) |
-| error | live, holding the query | `Search could not load.` in an alert with Try again; on success focus goes to the first group's heading | drawn (`state=error`) |
+| default | the query in a raised capsule | Stories, then Reports | the blocks `search-field`, `search-result-row` |
+| hover | the field's `--outline` edge turns `--ink-2`, at once; Clear's underline turns from `--ink-3` to `currentColor` | the headline's `--underline` (at `--underline-offset`) turns from `--ink-3` to `currentColor` | [field](../interaction/prototype.html?pin=search-field:hover), [row](../interaction/prototype.html?pin=search-result-row:hover) |
+| pressed | does not apply: a press focuses the field; Clear takes its own press ([`button.md`](button.md)) | `--flood-row` over the row, at once, held at least `--t-press-min`, no scale | [row](../interaction/prototype.html?pin=search-result-row:pressed) |
+| focus | the ring (`--ring`, `--ring-offset`, its `--ring-halo`) on the field's corners, `--r-field`, while the input has focus; the edge stays the hairline | the ring and its halo round the row, never on its words | [field](../interaction/prototype.html?pin=search-field:focus), [row](../interaction/prototype.html?pin=search-result-row:focus) |
+| disabled | does not apply: the field is never disabled; Clear is left out when there is no text | does not apply: no reading component is ever disabled (DESIGN.md, Numbers) | the table's reasons, under each block |
+| busy | the field holds the query, `readonly`, the region `aria-busy`; the busy ring runs round the field toward `--busy-reach` over `--t-busy`, once, and rests where it stopped | three skeleton rows on `--raised-2` in their place ([`skeleton.md`](skeleton.md)); the status says "Loading" | [field](../interaction/prototype.html?pin=search-field:busy), [rows](../interaction/prototype.html?pin=search-result-row:busy) |
+| done | the ring closes over `--t-fade`, rests a third of `--t-hold`, then goes; the results print over `--t-fade` | does not apply: a row navigates, and the next page is its result | [field](../interaction/prototype.html?pin=search-field:done) |
+| selected | does not apply: a field holds words and is never chosen | from 1280 `--flood-hover` behind the row, the `--rule` ink edge at its inline start and `aria-current` on the link | [row](../interaction/prototype.html?pin=search-result-row:selected) |
+| empty | the placeholder, nothing below | `Nothing found for "{q}".` and no chips, no groups, no pane ([`empty-and-error.md`](empty-and-error.md)) | the default block, an empty query |
+| error | holds the query | `Search could not load.` in an alert with Try again: the info icon, then the words in `--ink` at `--fs-2`; on success focus goes to the first group's heading. A row has no error of its own: it fails with its search | [field](../interaction/prototype.html?pin=search-field:error) |
+
+Forced colours: the field's edge is a 1 px `CanvasText` outline and the ring `CanvasText`; the selected row's edge is a `--rule` `Highlight` border at its inline start (a box-shadow is dropped there), with `aria-current` on its link, so the selection never rests on the wash.
 
 ## Sizes per size class
 
@@ -171,7 +179,8 @@ Wrong:
    22 px. Phase 4a, with T-084 (DESIGN.md Open items names the field's radius).
 2. **The hidden tail of a long query** (a11y M4): the field scrolls its own text and the status, being visually
    hidden, does not show the cut part; a visible echo would print the query twice. Phase 4a.
-3. **D differs from DESIGN.md:** a story result's focus ring is on its link, not on the row. Phase 4a.
+3. **Closed: the result's focus ring.** D drew it on the link; the reference prototype draws it round the row, as
+   DESIGN.md asks (`search-result-row`, focus).
 4. **D differs from this spec:** D names Clear "Clear", not "Clear search"; the pane stays after the footer in the
    DOM. Phase 4a.
 5. **How a query runs** (on Enter or as typed), and what the results do after Clear (D leaves them), are not decided

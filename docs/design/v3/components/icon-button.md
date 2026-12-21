@@ -55,17 +55,27 @@ None. Where each need goes:
 
 ## States
 
-| state | what it looks like | in D |
+No icon-only control exists in the product (Purpose). The reference prototype
+([`../interaction/prototype.html`](../interaction/prototype.html), block `icon-button`) draws one from the family
+rules (decision 130: a 44 px target, a flood disc, the press tone and scale), so its states are settled before any
+need meets Open 1. As drawn, on a Share icon: tones run on `--t-fade` · `--ease-out`; a press gives in `--t-squash`,
+returns in `--t-press` and is held at least `--t-press-min`; under reduced motion `--press-scale` is 1 and the press is
+the tone alone.
+
+| state | what it looks like | prototype |
 |---|---|---|
-| default | does not apply: no icon-only control exists; the quiet control with icon is button.md's | |
-| hover | does not apply, as default | |
-| pressed | does not apply, as default | |
-| focus | does not apply, as default | |
-| disabled | does not apply, as default | |
-| busy | does not apply, as default | |
-| selected | does not apply, as default | |
-| empty | does not apply, as default | |
-| error | does not apply, as default | |
+| default | a round 44 px target (`--target`), the icon at `--icon` in `--ink`, no edge, no fill; its name is the word it stands for (`aria-label`) | the `icon-button` block |
+| hover | gated to `(hover: hover) and (pointer: fine)`: the ink flood at `--flood-hover`, as a disc | [hover](../interaction/prototype.html?pin=icon-button:hover) |
+| pressed | the ink flood at `--flood-press` and the scale to `--press-scale` | [pressed](../interaction/prototype.html?pin=icon-button:pressed) |
+| focus | the `--ring` ink ring, round, offset `--ring-offset`, with its `--ring-halo` ground halo | [focus](../interaction/prototype.html?pin=icon-button:focus) |
+| disabled | does not apply: Share is always available | |
+| busy | does not apply: the copy is instant | |
+| selected | does not apply: a copy is done, not chosen — see done | |
+| done | with no word to change, its status line beside it (`role="status"`, present from load, empty) says "Link copied" with the check for `--t-hold`, then empties: in place, never a toast ([`toast.md`](toast.md), [`share-card.md`](share-card.md)) | [done](../interaction/prototype.html?pin=icon-button:done) |
+| empty | does not apply: the control always carries its icon and its name | |
+| error | a refused copy: one line under it, "Could not copy the link", `--ink` words with the info icon at `--fs-2`, `role="alert"`, in place, never a toast | [error](../interaction/prototype.html?pin=icon-button:error) |
+
+Arrive and leave do not apply: the control sits in the page.
 
 ## Sizes per size class
 

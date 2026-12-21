@@ -78,19 +78,24 @@ is a state of the happening.
 ## States
 
 The state line is words, not a control, so most rows do not apply. The corrected line is the one exception: its
-words are a link.
+words are a link, drawn in the reference prototype ([`../interaction/prototype.html`](../interaction/prototype.html),
+block `corrected-link`: `Corrected {day}` and the Corrections heading it leads to). Its press is a tone with no
+scale, instant, held at least `--t-press-min`. Reduced motion changes nothing here: nothing in it moves.
 
-| state | what it looks like | in D |
+| state | what it looks like | prototype |
 |---|---|---|
-| default | as Anatomy | drawn: one source (pages), provisional and quiet (pages and `components-2c.html` A), Read, corrected as its template |
-| hover | the corrected link only: its underline turns `currentColor`, gated to `(hover: hover) and (pointer: fine)`; the other lines do not apply (nothing to press) | in CSS (the prose link rule covers `.state`) |
-| pressed | the corrected link only; D draws no press tone on it (Open 5). The other lines do not apply | not drawn |
-| focus | the corrected link only: the 2 px ink ring and its ground halo round the link's line box. The other lines are not focusable | in CSS |
+| default | as Anatomy | the `corrected-link` block; D's one source (pages), provisional and quiet (pages and `components-2c.html` A), Read, corrected as its template |
+| hover | the corrected link only, gated to `(hover: hover) and (pointer: fine)`: its underline (`--underline`, `--underline-offset`) turns from `--ink-3` to `currentColor`; the other lines do not apply because there is nothing to press | [hover](../interaction/prototype.html?pin=corrected-link:hover) |
+| pressed | the corrected link only: the ink tone at `--flood-press` over its 44 px line box, instant, no scale. The other lines do not apply: nothing to press | [pressed](../interaction/prototype.html?pin=corrected-link:pressed) |
+| focus | the corrected link only: the `--ring` ink ring, offset `--ring-offset`, corners `--r-ring`, and its `--ring-halo` ground halo round the link's line box. The other lines are not focusable | [focus](../interaction/prototype.html?pin=corrected-link:focus) |
 | disabled | does not apply: no reading component is ever disabled (README 20) | |
 | busy | does not apply: a state line arrives with its block; while the block loads it is the skeleton | |
 | selected | does not apply: nothing in it is chosen | |
-| empty | the normal case prints no line: a moving story shows `Latest {time}`, many outlets show the count | drawn |
-| error | does not apply: a failed load draws nothing as if true, so no state line from it; its error line is [`empty-and-error.md`](empty-and-error.md)'s | |
+| done | does not apply: the corrected link jumps to the Corrections section, and the section, focused, is the result | |
+| empty | the normal case prints no line: a moving story shows `Latest {time}`, many outlets show the count | D's pages |
+| error | does not apply: an in-page link cannot fail, and a failed load draws nothing as if true, so no state line from it; its error line is [`empty-and-error.md`](empty-and-error.md)'s | |
+
+Arrive and leave do not apply: a state line sits in its block.
 
 ## Sizes per size class
 
@@ -184,7 +189,8 @@ corrected link's 44 pt target.
    (A2). With real data: gallery, phase 4a.
 4. **Moving and quiet on a Stories row:** the Stories page is not drawn (Open: T-083). The audit asks that every row in
    a mixed list says moving or quiet, or sits under a heading that does.
-5. **The corrected link's press tone** is not in D's `:active` rules: not yet drawn in D: gallery, phase 4a.
+5. ~~The corrected link's press tone~~: closed in T-082-i unit 2c. D's `:active` rules had none; the reference
+   prototype draws `--flood-press` over its line box (States).
 6. **Text spacing (1.4.12)** on the state lines at widths above 320, and the corrected link under forced colours:
    not measured (phase 4a). The row's 6 px gap above a state line has no token (phase 4a, as story-row.md).
 7. **Provisional is unreachable** on D's pages (`story.html` always loads a verified story); it is drawn on

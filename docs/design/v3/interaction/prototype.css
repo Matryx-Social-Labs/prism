@@ -53,8 +53,6 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
     var(--seat-r) 118deg, color-mix(in oklab, var(--seat-h) 88%, var(--sbg)) 160deg, color-mix(in oklab, var(--seat-h) var(--rim-lo), var(--sbg)) 250deg,
     color-mix(in oklab, var(--seat-h) min(100%, calc(var(--rim-lo) + 5%)), var(--sbg)) 360deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
-.c-seat::before { content: ""; position: absolute; left: 13px; top: 6px; width: 6px; height: 2px; border-radius: 50%; rotate: -16deg; opacity: 0.6;
-  background: radial-gradient(closest-side, var(--seat-spec), rgb(255 255 255 / 0.4) 45%, transparent); }
 /* busy: a ring runs once just inside the full rim toward --busy-reach; done closes it, then it rests; a failure drains it */
 .c-fill { position: absolute; inset: var(--seat-rim-c); border-radius: inherit; padding: var(--seat-rim-c); opacity: 0;
   background: conic-gradient(var(--fc, var(--ink)) var(--p), transparent 0);
@@ -105,6 +103,9 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 .c-dest:is(.hover-fine :hover, .is-hover) { color: var(--on-glass); }
 /* hover on Following: the rim's weakest arc to full strength (the unmixed rim colour) */
 .c-btn.out[data-st="on"]:is(.hover-fine :hover, .is-hover) > .c-seat { --rim-lo: var(--rim-hover); }
+/* reduced motion: Following's press has no scale, so the same static rim change answers it at once: colour, not motion (ruling R3) */
+html[data-motion="reduce"] .c-btn.out[data-st="on"]:is(:active, [data-pressed], .is-pressed) > .c-seat { --rim-lo: var(--rim-hover); }
+@media (prefers-reduced-motion: reduce) { .c-btn.out[data-st="on"]:is(:active, [data-pressed], .is-pressed) > .c-seat { --rim-lo: var(--rim-hover); } }
 /* press: a tone a step past the hover, painted on pointer-down (hover and press are two tones) */
 :is(.c-btn.out:not([data-st="on"], [data-st="busyOff"]), .c-q):not([aria-disabled="true"]:not([aria-busy])):is(:active, [data-pressed], .is-pressed) { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
 .c-btn.main:is(:active, [data-pressed], .is-pressed):not([aria-disabled="true"]) { background-color: color-mix(in oklab, var(--ink) var(--main-press), var(--ground)); }
@@ -251,12 +252,11 @@ main { padding: var(--s-6) var(--gutter) calc(var(--band-h, 0px) + var(--s-9)); 
 .c-open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .c-open:is(:focus-visible, .is-focus) { outline: none; box-shadow: none; }
 .c-open:is(.hover-fine :hover, .is-hover) .c-ht { text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); }
-.c-row.is-read .c-ht { color: var(--ink-2); }
 .c-who { color: var(--ink-3); font-size: var(--fs-1); }
 .c-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-3); color: var(--ink-2); font-size: var(--fs-1); min-height: var(--target); }
 .c-meta :is(button, .c-btn) { position: relative; z-index: 1; }
 .c-meta .c-q.t { padding: 0; color: var(--ink-2); }
-.c-readmark { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--ink); }
+.c-readmark { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--ink-2); } /* DESIGN.md Read: meta, ink-2; the headline keeps its colour */
 
 /* fields: solid raised, 1 px ink-3 edge, opaque even inside a glass surface */
 .c-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); max-width: 30rem; }
@@ -397,6 +397,8 @@ dialog.c-pop.now { transition: none; } /* opened by keyboard: instant */
 :is(.c-q, .c-lk1) > .c-seat::after, :is(.c-q, .c-lk1) > .c-seat::before { display: none; }
 .c-el.is-focus, .c-el.is-done { outline: none; box-shadow: none; } /* a block that is its own pin target never takes the ring */
 .c-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.c-acts:has(> .c-q + .c-st) { align-items: center; } /* "Link copied" sits on the 44 px control's centre line (Share quiet, icon button) */
+.c-st:has(> .i) { display: inline-flex; align-items: center; gap: var(--s-1); } /* its check on the words' centre, not their baseline */
 .c-skel { display: grid; gap: var(--s-5); padding-block: var(--s-4); }
 .c-skel > span { display: grid; } .c-skel .skel:nth-child(1) { width: 92%; height: 1.4em; } .c-skel .skel:nth-child(2) { width: 64%; height: 1.4em; margin-top: 6px; } .c-skel .skel:nth-child(3) { width: 40%; margin-top: 12px; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -421,7 +423,8 @@ dialog.c-pop.now { transition: none; } /* opened by keyboard: instant */
 
 /* rows that are links (lead, report, timeline, result, settings): the story row's family */
 .c-lead .c-ed { font-size: var(--fs-6); }
-.c-row:has(.c-open[aria-current]) { background: color-mix(in oklab, var(--ink) var(--flood-hover), transparent); box-shadow: inset 0 0 0 var(--rule) var(--ink); } /* the selected result (search pane) */
+.c-row:has(.c-open[aria-current]) { background: color-mix(in oklab, var(--ink) var(--flood-hover), transparent); box-shadow: inset var(--rule) 0 0 0 var(--ink); } /* the selected result (search pane): the 2 px ink edge at its inline start (DESIGN.md Lines) */
+.c-row:has(.c-open[aria-current]):dir(rtl) { box-shadow: inset calc(-1 * var(--rule)) 0 0 0 var(--ink); }
 .c-row :is(a.c-open) { color: inherit; text-decoration: none; }
 .c-rep2 .o { display: flex; flex-wrap: wrap; gap: 0 var(--s-2); align-items: baseline; font-size: var(--fs-1); color: var(--ink-2); }
 .c-rep2 .o .mono { margin-inline-start: auto; }
@@ -478,4 +481,6 @@ dialog.c-pop.now { transition: none; } /* opened by keyboard: instant */
   .c-btn.main { outline: var(--hairline) solid ButtonText; }
   :is(.c-fld, .c-btn.main) > .c-seat { outline: none; } /* these seats only hold the busy ring; Highlight stays for seats that mark a state */
   .c-trk .c-seat { outline-color: CanvasText; }
+  .c-btn.out[data-st="on"]:is(:active, [data-pressed], .is-pressed) > .c-seat { outline-width: calc(2 * var(--seat-rim-c)); } /* Following's press: the rim tone is gone here, so the outline doubles at once (follow-control.md) */
+  .c-row:has(.c-open[aria-current]) { border-inline-start: var(--rule) solid Highlight; padding-inline-start: calc(var(--s-2) - var(--rule)); } /* the selected result's edge: box-shadow is dropped here */
 }

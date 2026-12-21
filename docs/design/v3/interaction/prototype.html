@@ -168,7 +168,7 @@
 </section>
 
 <section class="c-el" id="destination-phone" data-for="#dests .c-dest:nth-child(2)" aria-labelledby="h-destination-phone">
-  <h2 id="h-destination-phone" lang="en" dir="ltr">Destination, phone (five, masthead row 2)</h2>
+  <h2 id="h-destination-phone" lang="en" dir="ltr">Destination, phone (five, in the glass band with the lens bar, under 1024)</h2>
   <p class="c-note" lang="en" dir="ltr">Under 1024 the five are the band's second row; current is the ink seat, no hue. Busy while the next page loads; done prints it.</p>
   <h3 class="c-ed" id="dest-panel" tabindex="-1" data-t="navToday">Today</h3>
 </section>
@@ -297,7 +297,7 @@
 
 <section class="c-el" id="coverage-count" data-for="#rows .c-row:first-child .c-meta .c-q" aria-labelledby="h-coverage-count">
   <h2 id="h-coverage-count" lang="en" dir="ltr">Coverage count (opens Who reported it)</h2>
-  <p class="c-note" lang="en" dir="ltr">The first story row's count: the underlined unit turns ink on hover, the press tone over its target, and Who reported it opens; the count itself does not change.</p>
+  <p class="c-note" lang="en" dir="ltr">The first story row's count: the underlined unit turns ink on a --flood-hover pill on hover, the press tone over its target, and Who reported it opens; the count itself does not change.</p>
 </section>
 
 <section class="c-el" id="report-row" data-for="#rep-rows .c-row:first-child .c-open" aria-labelledby="h-report-row">
@@ -365,14 +365,15 @@
   <p><button class="c-btn out press" type="button" id="play" data-err="au-e" data-err-k="clipFail"><span class="c-lbl"><span class="cur" data-s="idle"><svg class="i i--s" data-i="play" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="play">Play</span></span><span data-s="busy"><svg class="i i--s" data-i="play" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="loadingE">Loading…</span></span><span data-s="on"><svg class="i i--s" data-i="pause" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-t="pause">Pause</span></span></span><span class="c-seat"><b class="c-fill"></b></span></button></p>
   <p class="c-st" id="au-st" role="status"></p>
   <p class="c-err" role="alert" id="au-e"></p>
+  <p id="au-again" hidden><button class="c-btn out press" type="button" data-t="tryAgain">Try again</button></p>
   <p class="c-note" lang="en" dir="ltr">The public data holds no clip, so none is named or played: the control's states only. Playing is the lit rim with Pause.</p>
 </section>
 
 <section class="c-el" id="icon-button" aria-labelledby="h-icon-button">
   <h2 id="h-icon-button" lang="en" dir="ltr">Icon button</h2>
-  <p><button class="c-q ic press" id="iconBtn" type="button" data-t-aria="share" data-err-k="copyFailed" aria-describedby="err-icon" data-pin><svg class="i" data-i="share" viewBox="0 0 24 24" aria-hidden="true"></svg></button></p>
+  <p class="c-acts"><button class="c-q ic press" id="iconBtn" type="button" data-t-aria="share" data-err-k="copyFailed" aria-describedby="err-icon" data-pin><svg class="i" data-i="share" viewBox="0 0 24 24" aria-hidden="true"></svg></button><span class="c-st" role="status" id="iconBtn-st"></span></p>
   <p class="c-err" role="alert" id="err-icon"></p>
-  <p class="c-note" lang="en" dir="ltr">A 44 px target; its flood is a disc. Done is the toast. A refused copy is said under it.</p>
+  <p class="c-note" lang="en" dir="ltr">A 44 px target; its flood is a disc. Done is "Link copied" in its status line beside it, in place, never a toast. A refused copy is said under it.</p>
 </section>
 
 <section class="c-el" id="tabs" data-for="#tablist .c-tab:nth-child(2)" aria-labelledby="h-tabs">
