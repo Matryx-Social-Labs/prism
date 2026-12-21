@@ -1,0 +1,226 @@
+/* Prism v3 · the story page · the synthesis (T-083-b unit 2), on comp C's sheet (c.css) changed to the advisor's ruling.
+   The page's layout and the line's parts the prototype lacks. Every value is a token from ../../../directions/d/tokens.css
+   (linked first) or prototype.css's composition; this sheet adds no token. Logical properties throughout, so an Urdu
+   page mirrors. */
+
+.no-strip .c-strip { display: none; }
+
+/* ---------- the top bar: back and Share; Share's line hangs under it and moves nothing ---------- */
+.st-bar { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: var(--target);
+  padding-inline: calc(var(--gutter) - var(--s-2)); }
+.st-bar-end { display: inline-flex; align-items: center; gap: var(--s-2); }
+.st-bar .c-st { color: var(--ink-2); }
+.st-share-e { position: absolute; inset-inline-end: var(--gutter); top: 100%; }
+
+/* ---------- the page ---------- */
+main.st { display: block; padding: var(--s-4) var(--gutter) calc(var(--band-h, 0px) + var(--s-9)); outline: none; }
+.st-head { display: grid; gap: var(--s-2); max-width: var(--column); }
+.st-name { font: var(--w-mid) var(--fs-7)/1.08 var(--f-record); font-variation-settings: "opsz" 48; letter-spacing: -0.014em; text-wrap: balance; overflow-wrap: anywhere; }
+/* a long name steps down: over 40 characters one size under 600, over 52 a second at 320 (ruling D) */
+@media (max-width: 599.98px) { .st-name[data-len] { font-size: var(--fs-6); line-height: 1.12; } }
+@media (max-width: 359.98px) { .st-name[data-len="xl"] { font-size: var(--fs-5); line-height: 1.16; } }
+.st-ret { font-size: var(--fs-2); color: var(--ink); } .st-ret b { font-weight: var(--w-strong); } .st-ret .mono { color: var(--ink-2); white-space: nowrap; }
+.st-spanrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-3); }
+/* under 1024 Follow runs on after the counts (it takes the last row only when the counts leave no room), and Began
+   stays behind the "days running" figure, so the first screen reaches the line and Latest's first report */
+@media (max-width: 1023.98px) {
+  .st-spanrow { column-gap: var(--s-4); }
+  .st-spanrow > .st-span { display: contents; }
+  .st-head > .st-began { display: none; }
+}
+@media (min-width: 1024px) { .st-since { display: none; } } /* from 1024 the Began line says it in full */
+.st-span { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s-4); margin-inline-end: auto; font-size: var(--fs-2); color: var(--ink); }
+.st-span > li { display: inline-flex; align-items: center; white-space: nowrap; } /* an item wraps whole */
+.st-fig { display: inline-flex; align-items: center; min-height: var(--target); padding: 0; border-radius: var(--r-ring); color: var(--ink);
+  text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); }
+span.st-fig { text-decoration: none; }
+.st-fig:is(.hover-fine :hover) { text-decoration-color: currentColor; }
+.st-fig:is(:active, [data-pressed]) { background: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
+.st-follow { flex: none; }
+.st-head > .state { margin-top: var(--s-1); }
+.st-began { font-size: var(--fs-1); color: var(--ink-3); line-height: 1.45; padding-top: var(--s-2); border-top: var(--hairline) solid var(--hair); margin-top: var(--s-2); }
+.st-began .label { color: var(--ink-2); }
+.st-began-h { display: block; min-height: var(--target); padding-block: 10px; margin-block: -10px 0; text-align: start; font: var(--w-text) var(--fs-3)/1.35 var(--f-record); color: var(--ink-2); text-wrap: pretty; border-radius: var(--r-ring); }
+.st-began-h:is(.hover-fine :hover) { color: var(--ink); text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); }
+.st-began-h:is(:active, [data-pressed]) { background: color-mix(in oklab, var(--ink) var(--flood-row), transparent); }
+
+/* ---------- How it unfolded ---------- */
+.ln-sec { margin-top: var(--s-6); min-width: 0; }
+.ln-sh { align-items: center; padding-top: 0; }
+.ln-sh h2 { font: inherit; outline: none; padding-top: var(--s-3); }
+.ln-sh .ln-jump { margin-inline-end: calc(-1 * var(--s-3)); }
+.ln-sub { font-size: var(--fs-1); color: var(--ink-2); }
+.ln-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); margin-top: var(--s-1); }
+.ln-tools:empty { display: none; }
+.ln-where { flex-basis: 100%; font-size: var(--fs-2); color: var(--ink-2); }
+.ln-where .more-link { min-height: var(--target); }
+.ln-lens { margin-top: var(--s-2); font-size: var(--fs-2); color: var(--ink-2); }
+.ln-lens:empty { display: none; }
+
+/* the line: one 1 px ink-3 rule under one story's developments; a ring for one source, a filled node for many */
+.ln { margin-top: var(--s-3); }
+.ln-e { padding: var(--s-4) 0 var(--s-3); }
+.ln-e > * + * { margin-top: var(--s-1); }
+.ln-e .node { top: calc(var(--s-4) + 4px); }
+.ln-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-2); }
+.ln-t .mono { color: var(--ink-3); }
+.ln-lab { font-size: var(--fs-1); font-weight: var(--w-strong); color: var(--ink-2); }
+.ln-new { font-size: var(--fs-1); font-weight: var(--w-strong); color: var(--ink); }
+.pn-when .ln-new { margin-inline-start: var(--s-2); }
+.ln-h { margin-top: 2px; }
+.ln-open { display: block; min-height: var(--target); padding-block: 10px; margin-block: -10px; border-radius: var(--r-ring); color: var(--ink); text-wrap: pretty; }
+.ln-open:is(.hover-fine :hover) { text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); }
+.ln-open:is(:active, [data-pressed]) { background: color-mix(in oklab, var(--ink) var(--flood-row), transparent); }
+.ln-same { font: var(--w-text) var(--fs-2)/1.4 var(--f-text); color: var(--ink-2); }
+.ln-e.is-lead .row-h:lang(en) { font-size: var(--fs-5); line-height: 1.2; } /* Latest one step louder (story.md's headline scale) */
+.ln-e.is-lead .ln-same { font-size: var(--fs-3); }
+.ln-dot { color: var(--ink-3); }
+.ln-fact { font-size: var(--fs-1); color: var(--ink-2); line-height: 1.45; }
+.ln-c { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-3); min-height: var(--target); margin-top: 0 !important; }
+.ln-cs { font-size: var(--fs-1); color: var(--ink-2); }
+.ln-c .state { font-size: var(--fs-1); }
+.ln-more, .set-other, [data-close] { margin-inline-start: calc(-1 * var(--s-2)); color: var(--ink); font-weight: var(--w-mid); }
+.ln-c .ln-dot + .ln-more { margin-inline-start: calc(-1 * var(--s-2)); }
+.ln-x-end { margin-top: var(--s-2); }
+/* the day, and a silence of days: stated in words, never only a small date */
+.ln-d { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-2); padding: var(--s-6) 0 0; }
+.ln-d h3 { font: var(--w-strong) var(--fs-2)/1.3 var(--f-text); color: var(--ink); }
+.ln-dbtn { display: inline-flex; align-items: center; min-height: var(--target); margin-block: calc(-1 * var(--s-3)); padding-inline: var(--s-2); margin-inline: calc(-1 * var(--s-2)); border-radius: var(--r-ring); font: inherit; color: inherit;
+  text-decoration: underline var(--underline) var(--ink-3); text-underline-offset: var(--underline-offset); }
+.ln-dbtn:is(.hover-fine :hover) { text-decoration-color: currentColor; }
+.ln-dbtn:is(:active, [data-pressed]) { background: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
+.ln-dn { font-size: var(--fs-1); color: var(--ink-3); }
+.ln > li:first-child.ln-d { padding-top: var(--s-2); }
+.ln-gap { padding-block: var(--s-3) 0; font-size: var(--fs-1); color: var(--ink-2); }
+.ln-read { margin-block: var(--s-4) 0; padding-top: var(--s-2); border-top: var(--hairline) solid var(--ink); font: var(--w-strong) var(--fs-1)/1.45 var(--f-text); color: var(--ink); }
+.ln-read .mono { font-weight: var(--w-mid); }
+
+/* report rows on the line: the record's ledger, set tighter; at rest at most three */
+.ln .reps { margin-top: var(--s-2) !important; }
+.ln .reps > li { padding-block: var(--s-2); border-bottom: 0; border-top: var(--hairline) solid var(--hair); }
+.reps .rp-b { min-width: 0; }
+.reps .o { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-2); color: var(--ink-2); }
+.rp-l { font-size: var(--fs-1); color: var(--ink-3); }
+.rp-und { padding-inline-end: var(--s-2); font-size: var(--fs-1); color: var(--ink-3); }
+.reps .rp-day > span { white-space: nowrap; } /* a report's day above its time, each on one line */
+.reps .t { color: var(--ink); border-radius: var(--r-ring); }
+.reps .t:is(:active, [data-pressed]) { background: color-mix(in oklab, var(--ink) var(--flood-row), transparent); }
+.reps .t:focus-visible { box-shadow: 0 0 0 calc(var(--ring-offset) + var(--ring) + var(--ring-halo)) var(--halo); }
+.reps .t:lang(hi), .reps .t:lang(mr), .reps .t:lang(kn), .reps .t:lang(ml), .reps .t:lang(ta), .reps .t:lang(te), .reps .t:lang(or), .reps .t:lang(bn), .reps .t:lang(as), .reps .t:lang(gu), .reps .t:lang(pa) { line-height: var(--lh-row-in); }
+
+/* the full set, in place (under 1024) or in the pane */
+.ln-x { margin-top: 0 !important; }
+.set { display: grid; }
+.set > .reps { margin-top: 0 !important; }
+.set-o { margin-top: var(--s-1); }
+.set-h { margin-top: var(--s-5); padding-top: var(--s-2); border-top: var(--hairline) solid var(--hair); font: var(--w-strong) var(--fs-2)/1.3 var(--f-text); }
+.set-h .sh-n { font-weight: var(--w-text); }
+.set-q .qt { margin-top: var(--s-4); }
+.set-q .said { margin-top: var(--s-4); }
+.set-q .qt blockquote:lang(en) { font-size: var(--fs-4); } /* a quote in a list of reports sits a step under the record's quote (scale step 4) */
+.set-q .said .cap .mono, .set-q .qt .mono { margin-inline-start: var(--s-1); }
+
+/* ---------- the rail folded away: the other running stories after the line ---------- */
+.st-more { margin-top: var(--s-8); max-width: var(--column); }
+.st-more:empty { display: none; }
+.more-l { margin-top: var(--s-2); }
+.more-a { display: grid; gap: 2px; min-height: var(--target); padding: var(--s-3) var(--s-2); margin-inline: calc(-1 * var(--s-2)); border-top: var(--hairline) solid var(--hair); border-radius: var(--r-record); }
+.more-l li:first-child .more-a { border-top: 0; }
+.more-t { font: var(--w-mid) var(--fs-4)/1.26 var(--f-record); color: var(--ink); text-wrap: balance; }
+.more-n { font-size: var(--fs-1); color: var(--ink-3); }
+.more-a:is(.hover-fine :hover) .more-t { text-decoration: underline var(--underline) currentColor; text-underline-offset: var(--underline-offset); }
+.more-a:is(:active, [data-pressed]) { background: color-mix(in oklab, var(--ink) var(--flood-row), transparent); }
+
+/* ---------- Who reported it (the pane at rest from 1024, a sheet under it) and the jump ---------- */
+.who-how { margin-top: var(--s-2); font-size: var(--fs-1); color: var(--ink-2); line-height: 1.45; text-wrap: pretty; }
+.who-list { margin-top: var(--s-3); outline: none; }
+.who-r { padding-block: var(--s-2); border-top: var(--hairline) solid var(--hair); }
+.who-n { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-3); font: var(--w-mid) var(--fs-2)/1.4 var(--f-text); color: var(--ink); }
+.who-l { display: inline-flex; flex-wrap: wrap; gap: 0 var(--s-2); font-weight: var(--w-text); color: var(--ink-2); }
+.who-f { font-size: var(--fs-1); color: var(--ink-2); line-height: 1.45; }
+.who-f .mono { color: var(--ink-3); }
+.who .who-how { margin-top: 0; }
+.who-all { margin-inline-start: calc(-1 * var(--s-2)); color: var(--ink); font-weight: var(--w-mid); }
+/* spec 02: the ask, in place under the header */
+.rem { display: grid; gap: var(--s-3); margin-top: var(--s-2); padding-top: var(--s-3); border-top: var(--hairline) solid var(--hair); }
+.rem > p:first-child { font-size: var(--fs-2); color: var(--ink); text-wrap: pretty; }
+.rem-acts { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); }
+.rem-st { font-size: var(--fs-2); color: var(--ink-2); }
+.jp-top { margin-bottom: var(--s-2); }
+.jp-top .jp-c .mono { color: inherit; }
+.who-g { margin-top: var(--s-4); }
+.who-h { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); padding-bottom: var(--s-1); font: var(--w-strong) var(--fs-2)/1.4 var(--f-text); }
+.who-g ul { display: grid; }
+.who-g li { display: flex; justify-content: space-between; gap: var(--s-3); padding-block: var(--s-2); border-top: var(--hairline) solid var(--hair); font-size: var(--fs-2); }
+.who .sh-n { white-space: nowrap; }
+.jp { display: grid; gap: var(--s-2); }
+.jp .c-opt { min-height: var(--target); }
+.jp-c { margin-inline-start: auto; font-size: var(--fs-1); color: var(--ink-2); font-weight: var(--w-text); }
+.jp .c-opt .ck { margin-inline-start: var(--s-2); }
+.c-pop .jp-c, .c-pop .c-sub { color: var(--on-glass-2); }
+.c-pop .jp > .c-q { justify-self: start; }
+
+/* ---------- from 1024: the head runs the full width; under it the line at left (7 parts) and the pane at right (5 parts),
+   solid, in the reading flow, sticky under the masthead's 64 px strip and scrolling on its own (ruling A) ---------- */
+.st-pane { display: none; }
+.ln-e.is-chosen { background: color-mix(in oklab, var(--ink) var(--flood-press), transparent); box-shadow: inset var(--rule) 0 0 0 var(--ink); } /* the selected result: pressed flood, 2 px ink edge at the inline start (DESIGN.md Lines) */
+.ln-e.is-chosen:dir(rtl) { box-shadow: inset calc(-1 * var(--rule)) 0 0 0 var(--ink); }
+@media (min-width: 1024px) {
+  main.st { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: auto 1fr; column-gap: var(--s-7); align-items: start;
+    max-width: calc(var(--column) * 2 + var(--s-7) + var(--page-x) * 2); padding-top: var(--s-5); }
+  .st-body { display: contents; }
+  .st-head { grid-column: 1 / -1; max-width: none; gap: var(--s-2); }
+  .ln-sec { grid-column: 1; grid-row: 2; }
+  .st-more { display: none; }
+  .st-name { font-size: var(--fs-9); line-height: 1.03; letter-spacing: -0.02em; font-variation-settings: "opsz" 72; max-width: 22ch; }
+  .st-spanrow, .st-began, .rem { max-width: var(--column); }
+  .st-pane { display: block; grid-column: 2; grid-row: 2; position: sticky; top: calc(64px + var(--s-4)); max-height: calc(100dvh - 64px - var(--s-6)); overflow: auto; overscroll-behavior: contain;
+    margin-top: var(--s-6); padding: 0 var(--s-2) var(--s-6) var(--s-6); border-inline-start: var(--hairline) solid var(--hair); background: var(--ground); outline: none; }
+  .st-pane:dir(rtl) { padding: 0 var(--s-6) var(--s-6) var(--s-2); }
+  /* the line where it is wide: comp A's three-column report row (time · outlet · the outlet's headline) */
+  .ln .reps .rp-b { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); column-gap: var(--s-3); align-items: baseline; }
+  .ln .reps .o { flex-direction: column; align-items: start; gap: 0; }
+  .ln .reps .t { margin-top: 0; padding-block: 10px; margin-block: -10px; font-size: var(--fs-2); line-height: 1.4; }
+  .ln .reps .t:not(:lang(en)) { font-size: var(--fs-3); line-height: var(--lh-row-in); }
+  .ln .reps .t:lang(ur) { line-height: var(--lh-rep-ur); }
+  .ln-x .reps .rp-b { display: block; }
+  .ln-e { padding-inline: var(--s-3); margin-inline-start: calc(-1 * var(--s-3)); }
+  .ln-e .node { --off: calc(-1 * var(--s-5) - 6px + var(--s-3)); }
+  .ln-e.is-chosen .ln-open { text-decoration: none; }
+}
+/* the pane's parts */
+.pn-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-3); min-height: var(--target); }
+.pn-when { font-size: var(--fs-1); color: var(--ink-3); }
+.pn-when .label { color: var(--ink-2); }
+.pn-back { margin-inline-end: calc(-1 * var(--s-2)); }
+.pn-more { margin-top: var(--s-7); }
+.pn-more:first-child { margin-top: 0; }
+.st-pane > .who-sh, .pn-more > .more-sh { padding-top: var(--s-3); }
+.pn-h { margin-top: var(--s-1); font: var(--w-mid) var(--fs-6)/1.15 var(--f-record); font-variation-settings: "opsz" 48; letter-spacing: -0.01em; text-wrap: balance; outline: none; }
+.pn-same { font: var(--w-text) var(--fs-3)/1.4 var(--f-text); color: var(--ink-2); }
+.st-pane .whose { margin-top: var(--s-1); }
+.pn-c, .st-pane > .state { margin-top: var(--s-2); font-size: var(--fs-2); color: var(--ink-2); }
+.st-pane > .state { color: var(--ink); }
+.pn-sh { margin-top: var(--s-6); font-size: var(--fs-2); }
+.st-pane .ln-fact { margin-top: var(--s-2); }
+.st-pane .set { margin-top: var(--s-1); }
+.st-pane .reps > li:last-child { border-bottom: 0; }
+.pn-step { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); margin-top: var(--s-7); padding-top: var(--s-3); border-top: var(--hairline) solid var(--hair); }
+.pn-step-b { display: grid; align-content: start; gap: 2px; min-height: var(--target); padding: var(--s-2) var(--s-3); border-radius: var(--r-sheet); text-align: start; }
+.pn-step-b + .pn-step-b, .pn-step > span + .pn-step-b { text-align: end; }
+.pn-step-w { font: var(--w-strong) var(--fs-2)/1.3 var(--f-text); color: var(--ink); }
+.pn-step-h { font: var(--w-text) var(--fs-1)/1.4 var(--f-record); color: var(--ink-2); text-wrap: pretty; }
+.pn-step-b:is(.hover-fine :hover) { background: color-mix(in oklab, var(--ink) var(--flood-hover), transparent); }
+.pn-step-b:is(:active, [data-pressed]) { background: color-mix(in oklab, var(--ink) var(--flood-press), transparent); scale: var(--press-scale); }
+.pn-step-b { transition: scale var(--t-press) var(--ease-out), background-color var(--t-fade) var(--ease-out); }
+.pn-step-b:is(:focus-visible) { border-radius: var(--r-sheet); }
+
+/* the foot of the line: older pages, then where it began */
+.ln-foot { margin-top: var(--s-5); }
+.ln-older { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); }
+.ln-left { font-size: var(--fs-1); color: var(--ink-3); }
+.ln-end { font-size: var(--fs-2); color: var(--ink-2); padding-top: var(--s-3); border-top: var(--rule) solid var(--ink); }
+.ln-newer { margin-top: var(--s-1); }
+
+/* Urdu and every Indian script: no letter-spacing on a non-Latin run */
+:lang(ur) .st-name, .st-name:not(:lang(en)) { letter-spacing: 0; }
