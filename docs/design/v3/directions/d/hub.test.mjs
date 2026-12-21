@@ -30,8 +30,13 @@ test('Kannada keeps its own controls and the actual Politics headlines in their 
   assert.equal(doc.documentElement.lang, 'kn');
   assert.equal(doc.querySelector('h1').textContent, P.subject('politics'));
   assert.equal(doc.querySelector('.c-chip').textContent, P.t('all'));
-  assert.deepEqual(Array.from(doc.querySelectorAll('.row-h'), h => [h.textContent, h.lang]),
-    Array.from(HUB.sector.en, row => [row.title, row.lang || 'en']));
+  const headlines = doc.querySelectorAll('.row-h');
+  assert.equal(headlines.length, HUB.sector.en.length);
+  headlines.forEach((h, i) => {
+    const row = HUB.sector.en[i];
+    assert.ok(h.textContent === row.title, 'headline at row ' + i);
+    assert.equal(h.lang, row.lang || 'en');
+  });
   assert.equal(doc.querySelectorAll('.hub-lang[lang="en"]').length, HUB.sector.en.length);
   assert.equal(doc.querySelector('.hub-lang').textContent, P.langName('en'));
   doc.querySelector('[data-subject="IN-KA"]').click();
@@ -69,6 +74,37 @@ test('a scope with no matches says so once and All restores the rows', t => {
   assert.equal(doc.querySelectorAll('.ri[hidden]').length, 0);
 });
 
+// The feed predicates in api/queries/records.py applied to the captured Politics window.
+for (const [scope, count] of [['national', 17], ['world', 3]]) {
+  test(scope + ' filters the captured rows and announces the matching count', t => {
+    const doc = hub(t, 'kind=sector');
+    const rows = doc.defaultView.HUB.sector.en;
+    doc.querySelector('.c-chip[data-subject="' + scope + '"]').click();
+    assert.equal(doc.querySelector('#list [role=status]').textContent, count + ' of the latest ' + rows.length);
+    assert.equal(doc.querySelectorAll('#list .ri:not([hidden])').length, count);
+    doc.querySelectorAll('#list .ri').forEach((el, i) => {
+      const { regions } = rows[i];
+      const state = regions.some(code => code.startsWith('IN-'));
+      const india = regions.includes('IN');
+      assert.equal(!el.hidden, scope === 'national' ? india && !state : !india && !state, 'row ' + i);
+    });
+  });
+}
+
+test('a state tag suffices without a country, an empty list is World, and a missing field stays in All', t => {
+  const doc = hub(t, 'kind=sector', ({ sector, state }) => {
+    const multi = state.karnataka.rows.find(r => r.sector === 'politics' && r.regions.includes('IN-AP'));
+    sector.en = [multi, ...sector.en.slice(0, 2)];
+    multi.regions = multi.regions.filter(code => code !== 'IN');
+    sector.en[1].regions = [];
+    delete sector.en[2].regions;
+  });
+  for (const [scope, visible] of [['national', []], ['world', [1]], ['IN-KA', [0]], ['all', [0, 1, 2]]]) {
+    doc.querySelector('.c-chip[data-subject="' + scope + '"]').click();
+    assert.deepEqual([...doc.querySelectorAll('.ri')].flatMap((row, i) => row.hidden ? [] : [i]), visible, scope);
+  }
+});
+
 test('a late font refit keeps keyboard focus on Follow', t => {
   const doc = hub(t, 'kind=entity');
   const follow = doc.querySelector('main [data-follow]');
@@ -94,6 +130,21 @@ test('the today shortcut still announces next day and the snapshot year', t => {
   const next = doc.querySelector('.hub-pager a:last-child');
   assert.match(next.textContent, /^Next day: Today's stories.*2026$/);
   assert.equal(doc.querySelectorAll('.hub-pager[dir=ltr]').length, 0);
+});
+
+test('day reveals restore the localized group inside the English label', t => {
+  for (const lang of ['hi', 'kn', 'ur']) {
+    const doc = hub(t, 'kind=day&lang=' + lang);
+    const buttons = doc.querySelectorAll('[data-reveal]');
+    assert.equal(buttons.length, 8);
+    for (const button of buttons) {
+      const label = button.querySelector('.vh [lang=en]');
+      const group = label.querySelector('[lang]');
+      assert.equal(group?.lang, lang);
+      assert.equal(group.dir, lang === 'ur' ? 'rtl' : 'ltr');
+      assert.equal(group.textContent, button.closest('section').querySelector('.sh-name').textContent);
+    }
+  }
 });
 
 test('the subject parent is plain text, escaped exactly once', t => {
