@@ -132,6 +132,8 @@
       await saved();
       check(pane.scrollTop === 2900 && one('.is-chosen')?.dataset.id === big.id, 'older reset report pane');
     }
+    one('[data-k="lang"] [data-v="ur"]').click();
+    check(all(region + ' .rp').length === 27, w + ' changing language emptied open set');
     await load(w, 844, 'story=short&lang=ur&motion=reduce');
     check(!one('.rp'), w + ' Urdu showed unchosen reports at rest');
     click(one('[data-go="began"]'));
@@ -163,6 +165,14 @@
     check(active() === one('#' + id + ' .ln-open') && Math.abs(rect(one('#' + id)).top - top) < 1,
       w + ' prepend lost place or focus');
     check(!all('[role="alert"]').some(e => e.textContent.includes('Newer')), w + ' stale newer error');
+    click(one('.ln-jump'));
+    await paint();
+    check(one('dialog[open] [aria-current="date"]')?.textContent.includes('November'), w + ' jump month changed');
+    chooseDate('November');
+    await paint();
+    check(active().textContent.includes('30 November'), w + ' jump day changed');
+    click(one('dialog[open] .ic'));
+    await paint();
     click(one('[data-go="latest"]'));
     check(!one('.ln-where') && active() === one('#h-line'), w + ' latest did not reset jump');
   }
@@ -195,6 +205,29 @@
     await saved();
     await open();
     check(toggle().getAttribute('aria-checked') === 'true', w + ' re-follow lost alerts');
+  }
+
+  async function compactFeedback() {
+    await load(320, 568, 'motion=reduce');
+    view.document.documentElement.style.fontSize = '200%';
+    await paint();
+    click(one('#menu'));
+    await paint();
+    const following = all('dialog[open] .c-opt').find(el => el.textContent === 'Following');
+    check(following?.matches('button'), 'Following in Menu links to settings');
+    if (following?.matches('button')) {
+      click(following);
+      await paint();
+      check(active() === one('#menu') && visible(one('#toastEl.in')) &&
+        /Following.*prototype/.test(one('#toastEl').textContent), 'Menu feedback or return focus');
+    } else { click(one('dialog[open] .ic')); await paint(); }
+    failNext();
+    click(one('.c-lk1'));
+    await paint();
+    active().dispatchEvent(new view.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    await saved();
+    check(visible(one('dialog[open] [role="alert"]')) &&
+      active().matches('[data-lens="reader"][aria-checked="true"]'), 'compact lens rollback or feedback');
   }
 
   async function shellFeedback(w) {
@@ -284,6 +317,7 @@
     check(one('.is-chosen')?.dataset.id === id && one('#pane .rp'), 'single report in pane');
     await load(390, 844, 'story=short&at=' + view.STORIES.stories.short.developments[1].id);
     check(one('.ln-where') && !one('button:focus, a:focus'), 'arrival in first page announced without focus');
+    await compactFeedback();
     for (const w of [390, 1440]) {
       await filteredSets(w);
       await datePaging(w);
