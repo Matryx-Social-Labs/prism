@@ -183,6 +183,13 @@
     const open = async () => { click(one('#follow')); await paint(); };
     await open();
     check(active() === toggle() && visible(toggle()), w + ' Following did not focus alerts');
+    if (w >= 600) {
+      const tab = shiftKey => active().dispatchEvent(new view.KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true }));
+      tab(true);
+      check(active() === one('#follow') && one('dialog[open]'), 'Shift+Tab missed Following');
+      tab(false);
+      check(active() === toggle(), 'Tab missed switch');
+    }
     for (const fail of [true, false]) {
       if (fail) failNext();
       click(toggle());
@@ -205,6 +212,19 @@
     await saved();
     await open();
     check(toggle().getAttribute('aria-checked') === 'true', w + ' re-follow lost alerts');
+    failNext();
+    click(toggle());
+    click(one('dialog[open] .ic'));
+    await saved();
+    check(visible(one('#follow-e')) && one('#follow-e').textContent.includes('Try again'), w + ' failed save while closed');
+    await open();
+    check(toggle().matches('[aria-checked="true"]') && visible(one('dialog[open] #al-e')), w + ' failed opt-out lost choice');
+    click(toggle());
+    await saved();
+    click(one('dialog[open] .ic'));
+    await paint();
+    await open();
+    check(toggle().matches('[aria-checked="false"]') && !one('#al-e').textContent, w + ' opt-out did not persist');
   }
 
   async function compactFeedback() {
@@ -237,16 +257,20 @@
     await saved();
     const error = all('[role="alert"]').find(e => e.textContent.includes('lens'));
     check(visible(error) && one('[data-l="reader"][aria-checked="true"]'), w + ' lens failure not visible or not restored');
-    click(one('[data-l="cyber"]'));
-    await saved();
-    check(!error?.textContent && one('#lens-line').textContent.includes('Cyber'), w + ' lens retry');
     const following = one('[data-d="following"]');
     check(!following.href, w + ' Following points to ' + following.getAttribute('href'));
-    if (following.href) return;
-    click(following);
+    if (!following.href) click(following);
     await paint();
     check(active() === following && one('[data-d="stories"][aria-current="page"]') &&
       all('[role="status"]').some(el => visible(el) && /Following.*prototype/.test(el.textContent)), w + ' Following feedback');
+    const toast = one('#toastEl');
+    if (error && toast.offsetHeight) check(rect(toast).bottom <= rect(error).top || rect(error).bottom <= rect(toast).top,
+      w + ' Following covers lens error');
+    const share = rect(one('#share'));
+    check(view.document.elementFromPoint(share.x + share.width / 2, share.y + share.height / 2)?.closest('#share'), w + ' lens error blocks Share');
+    click(one('[data-l="cyber"]'));
+    await saved();
+    check(!error?.textContent && one('#lens-line').textContent.includes('Cyber'), w + ' lens retry');
   }
   try {
     for (const story of stories) check(document.querySelector('a[href="comps/s.html' + (story === 'long' ? '' : '?story=' + story) + '"]'), 'gallery ' + story);
