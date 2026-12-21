@@ -3,7 +3,7 @@
 // one column, from 47.5rem the list in the 1.6 track and the rest in the second (hub.css). Every value comes from
 // hub-data.js (the API's replies); D's markup comes from ui.js (UI.page, UI.row, UI.quote, UI.follow, UI.loading).
 // Parameters: kind=entity|sector|subject|state|states|day · case=one|long (entity), thin (state) · follow=on ·
-// D's theme, lang (hi|ur), lens, text=200, state=loading|empty|error.
+// D's theme, lang (en|hi|kn|ur), lens, text=200, state=loading|empty|error.
 (function () {
   'use strict';
   var H = window.HUB, t = P.t, U = UI.util, esc = U.esc, figs = U.figs, dots = U.dots, icon = U.icon, la = U.la;
@@ -57,13 +57,12 @@
   }
   function open(key) { return OPEN[key] ? ' data-open-string="' + esc(OPEN[key]) + '"' : ''; }
   function attrs(key) { return (EN ? '' : ' lang="en" dir="ltr"') + open(key); }
-  // a sentence: names escaped, counts as figures in the line's own voice (README 28); html: values that are markup
+  // figs escapes the whole sentence once, before the trusted markup slots are put back (README 28).
   function w(key, v, html) {
     var s = figs(fill(key, Object.assign({}, v, html ? Object.keys(html).reduce(function (o, k) { o[k] = '\u0001' + k + '\u0001'; return o; }, {}) : {})));
     if (html) s = s.replace(/\u0001(\w+)\u0001/g, function (_, k) { return html[k]; });
     return '<span' + attrs(key) + '>' + s + '</span>';
   }
-  function words(key, v) { return fill(key, v || {}); } // plain, for an accessible name or a status
   function link(inner, href, cls) { return '<a class="' + (cls || 'hub-a') + '" href="' + (href || '#') + '">' + inner + '</a>'; }
 
   // ---- Rows: D's row, fed from a payload item; its count's name says "{n} outlets", never the kit's "of the {N}" ----
@@ -75,7 +74,10 @@
   }
   function row(r, hidden) {
     var it = { id: r.id, outlets: r.n, languages: r.langs, latestPublishedAt: r.at, subject: rootOf(r), hub: { text: r.title, lang: r.lang || 'en' } };
-    return UI.row(it, { href: '#' }).replace('<p class="whose"></p>', '').replace('<li class="ri row"', '<li class="ri row" data-scope="' + scopes(r) + '"' + (hidden ? ' hidden' : ''))
+    // Spec 04: name a different language beside its headline, independently of the outlets' languages.
+    var lang = it.hub.lang;
+    var label = lang === P.params.lang ? '' : '<p class="hub-lang facts"' + la(lang) + '>' + esc(P.langName(lang)) + '</p>';
+    return UI.row(it, { href: '#' }).replace('<p class="whose"></p>', label).replace('<li class="ri row"', '<li class="ri row" data-scope="' + esc(scopes(r)) + '"' + (hidden ? ' hidden' : ''))
       .replace(/(<span class="ri-c" role="img" aria-label=")[^"]*/, '$1' + esc(P.count(r.n) + ' ' + t('figOutlets', { n: r.n })));
   }
   function rows(list, show) { return '<ol class="rows" role="list">' + list.map(function (r, i) { return row(r, show != null && i >= show); }).join('') + '</ol>'; }
@@ -89,7 +91,7 @@
     return '<section class="hub-sec" id="' + id + '" aria-labelledby="' + id + '-h">' + head(id + '-h', name, n, sub, after) + body + '</section>';
   }
   function testLine() { return UI.state(t('testContent')); }
-  function msg(key, v) { return UI.status(esc(words(key, v)), 'body msg', 'status', attrs(key)); } // seen and said once (R17)
+  function msg(key, v) { return UI.status(esc(fill(key, v)), 'body msg', 'status', attrs(key)); } // seen and said once (R17)
   // comp D's controls (hub-controls.css): the seat that lights, runs busy and closes on done (paintSeat)
   var SEAT = '<span class="c-seat"><b class="c-fill"></b></span>';
   function dButton(html) { return html.replace('class="btn"', 'class="c-btn out press"').replace(/<\/button>$/, SEAT + '</button>'); }
@@ -122,7 +124,7 @@
     var go = function (x) { return link(x, '#said', 'hub-a hub-pad'); };
     var facts = empty ? [] : [w('stories', { n: E.count })].concat(E.quotes ? [go(w('quotes', { n: E.quotes })), go(w('reported', { n: E.reported }))] : []);
     var top = header({ name: E.name, lang: 'en', follow: E.name, lines: E.role ? '<p class="hub-role">' + w('asPut', { role: E.role }) + '</p>' : '', facts: facts });
-    if (empty) return top + '<div class="hub-main">' + testLine() + msg('entEmpty', { name: E.name }) + '<p class="body hub-say"' + attrs() + '>' + esc(words('entEmpty2', { name: E.name })) + '</p></div>';
+    if (empty) return top + '<div class="hub-main">' + testLine() + msg('entEmpty', { name: E.name }) + '<p class="body hub-say"' + attrs() + '>' + esc(fill('entEmpty2', { name: E.name })) + '</p></div>';
     var k = E.rows.length, sub = k < E.count ? w('updatedK', { k: k }) : k > 1 ? w('updated') : '';
     var main = '<div class="hub-main">' + section('list', esc(t('reports')), null, sub, rows(E.rows) + (E.next ? UI.moreLink(w('older'), '#') : '')) + '</div>';
     if (!E.said.length) return top + main;
@@ -150,7 +152,8 @@
     return '<div class="hub-main">' + (KIND === 'sector' ? sec.replace('<p class="sec-l">', '<p class="sec-l" role="status">') : sec) + '</div>'; // a chip's count is said (R5)
   }
   function sector(empty) {
-    var list = P.params.lang === 'en' ? H.sector.en : H.sector[P.params.lang].filter(function (r) { return r.sector === 'politics'; }); // a language's feed, this subject's rows
+    // Only Hindi and Urdu have separate feed snapshots. Kannada uses the captured Politics list as printed.
+    var list = (H.sector[P.params.lang] || H.sector.en).filter(function (r) { return r.sector === 'politics'; });
     var kids = H.tree.filter(function (n) { return /^politics\.[^.]+$/.test(n.path); }).map(function (n) { return n.label; });
     var name = H.tree.filter(function (n) { return n.path === 'politics'; })[0].label;
     return header({ name: P.subject('politics'), follow: name, after: subLinks(kids) }) + listOf(list, empty, 'secEmpty', name); // no count: the API has none for today (ruling 5)
@@ -201,19 +204,21 @@
   var GROUP = 5; // ruling 3: five rows a group, the rest revealed in place
   function longDay(d) { var p = d.split('-').map(Number); return new Intl.DateTimeFormat('en', { weekday: 'long', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z')) + ' ' + p[2] + ' ' + MONTHS[p[1] - 1] + ' ' + p[0]; } // core/archive.ts longDay, its weekday first
   function pager(D, foot) {
-    var day = function (d, key) { // named "Previous day: Sat 12 Dec 2026" (R16): the prefix and the year visually hidden
-      return '<span' + attrs() + '><span class="vh"' + open(key) + '>' + esc(S[key]) + '</span>' + esc(P.day(d + 'T12:00:00+05:30', 'en')) + '<span class="vh"> ' + d.slice(0, 4) + '</span></span>';
+    var day = function (d, key, today) { // the prefix and year are hidden, as is the date behind Today's stories (R16)
+      var date = esc(P.day(today ? H.now : d + 'T12:00:00+05:30', 'en'));
+      return '<span' + attrs() + '><span class="vh"' + open(key) + '>' + esc(S[key]) + '</span>' +
+        (today ? esc(S.todays) : date) + '<span class="vh"> ' + (today ? date + ' ' : '') + esc(d.slice(0, 4)) + '</span></span>';
     };
     var parts = [D.prev ? '<a class="hub-pg c-lnk" href="#">' + icon('back', 'i--flip') + day(D.prev, 'prevDay') + '</a>' : '', '<a class="hub-pg c-lnk" href="#">' + w('everyDay') + '</a>',
-      D.next || D.nextIsToday ? '<a class="hub-pg c-lnk" href="#">' + (D.nextIsToday ? w('todays') : day(D.next, 'nextDay')) + icon('back', 'i--on') + '</a>' : ''].join('');
-    return foot ? '<nav class="hub-pager hub-pager--foot" aria-label="' + esc(S.everyDay) + '"' + attrs() + '>' + parts + '</nav>' : '<p class="hub-pager">' + parts + '</p>';
+      D.next || D.nextIsToday ? '<a class="hub-pg c-lnk" href="#">' + day(D.nextIsToday ? H.now : D.next, 'nextDay', D.nextIsToday) + icon('back', 'i--on') + '</a>' : ''].join('');
+    return '<nav class="hub-pager' + (foot ? ' hub-pager--foot' : '') + '" lang="en" aria-label="' + esc(S.everyDay) + '">' + parts + '</nav>';
   }
   function day(D) {
     var g = {};
     D.rows.forEach(function (r) { var k = rootOf(r); (g[k] = g[k] || []).push(r); });
     var keys = Object.keys(g).sort(function (a, b) { return g[b].length - g[a].length; });
-    var note = !D.read ? UI.state(S.notReading).replace('<p class="state"', '<p class="state"' + attrs()) : D.whole ? ''
-      : UI.state(fill('partRead', { a: P.time(D.from).slice(-5), b: P.time(D.to).slice(-5) })).replace('<p class="state"', '<p class="state"' + attrs());
+    var note = !D.read ? UI.state(S.notReading, { attrs: attrs() + ' role="status"' }) : D.whole ? ''
+      : UI.state(fill('partRead', { a: P.time(D.from, D.from), b: P.time(D.to, D.to) }), { attrs: attrs() });
     var groups = keys.map(function (k) {
       var list = g[k].slice().sort(function (a, b) { return b.n - a.n; }), n = list.length;
       var sub = n > GROUP ? w('topK', { k: GROUP, n: n }) : n > 1 ? w('mostFirst') : '';
@@ -224,11 +229,11 @@
       keys.map(function (k) { return '<li>' + link('<span class="hub-n">' + esc(P.subject(k)) + '</span>', '#g-' + k, 'hub-la') + '</li>'; }).join('') + '</ul></nav>';
     return header({ name: longDay(D.date), lang: 'en', facts: D.read ? [w('dMulti', { n: D.multi }), w('dSingle', { n: D.single }), w('dLangs', { n: D.languages })] : null,
       after: note, pager: pager(D, false) }) +
-      '<div class="hub-main">' + (keys.length ? groups : msg('dayEmpty')) + pager(D, true) + '</div>' + (keys.length ? idx : '');
+      '<div class="hub-main">' + (keys.length ? groups : D.read ? msg('dayEmpty') : '') + pager(D, true) + '</div>' + (keys.length ? idx : '');
   }
 
   // ---- The page ----
-  var BACK = { state: ['backStates', 'hub.html' + UI.keep({ kind: 'states' })], day: ['backArchive', '#'], subject: ['backParent', '#', { name: esc(H.subject.ancestors.slice(-1)[0]) }] };
+  var BACK = { state: ['backStates', 'hub.html' + UI.keep({ kind: 'states' })], day: ['backArchive', '#'], subject: ['backParent', '#', { name: H.subject.ancestors.slice(-1)[0] }] };
   function nameOf() { // the header an error keeps: the hub's own name
     return { entity: (H.entity[CASE] || H.entity.modi).name, sector: P.subject('politics'), subject: H.subject.label, state: (CASE === 'thin' ? H.state.sikkim : H.state.karnataka).name,
       states: S.statesH1, day: longDay(H.day.full.date) }[KIND];
@@ -237,7 +242,7 @@
     var n = nameOf(), top = header({ name: n, lang: KIND === 'sector' ? null : 'en' }); // loading and error keep the h1: the name is known (R17)
     if (s === 'loading') return top + UI.loadingSay() + '<div class="hub-load">' + UI.loading(3) + '</div>';
     if (s === 'error') {
-      return top + '<div class="hub-main msg">' + UI.status(esc(words('error', { name: n })), 'state', 'alert', attrs('error')) +
+      return top + '<div class="hub-main msg">' + UI.status(esc(fill('error', { name: n })), 'state', 'alert', attrs('error')) +
         '<p class="body hub-say"' + attrs('errorWhy') + '>' + esc(S.errorWhy) + '</p>' + dButton(UI.button(t('tryAgain'), { attrs: ' data-retry' })) + '</div>'; // R11
     }
     var empty = s === 'empty';
@@ -251,7 +256,7 @@
     main.innerHTML = '<article class="hub hub--' + KIND + '">' + body(s) + '</article>';
     var a = main.firstChild;
     if (a.querySelector(':scope > .hub-side')) a.classList.add('hub--two');
-    a.classList.toggle('hover-fine', matchMedia('(hover: hover) and (pointer: fine)').matches); // prototype.css's hover gate (html.hover-fine there)
+    a.querySelectorAll('.c-btn[data-follow]').forEach(paintSeat);
   }
   UI.hub = function (root) {
     var b = BACK[KIND];
@@ -259,13 +264,19 @@
     if (b) root.querySelector('.tbar .tb').outerHTML = '<a class="tb" href="' + esc(b[1]) + '">' + icon('back', 'i--flip') + w(b[0], b[2]) + '</a>';
     root.querySelector('.shell-grid').classList.add('no-detail');
     var main = root.querySelector('main');
+    var fine = matchMedia('(hover: hover) and (pointer: fine)');
+    function hover() { main.firstChild.classList.toggle('hover-fine', fine.matches); }
     draw(main, P.params.state);
+    hover();
+    fine.addEventListener('change', hover);
+    main.addEventListener('pointerdown', holdPress);
     root.addEventListener('click', onClick, true);
     UI.wire(root);
     root.addEventListener('retry', function () { // Try again succeeded: the hub in place, focus on its first section's heading
       P.params.state = '';
       var u = new URL(location.href); u.searchParams.delete('state'); history.replaceState(null, '', u);
       draw(main, '');
+      hover();
       UI.fit(root); refit(root);
       var h = main.querySelector('.hub-sec .sh');
       h.tabIndex = -1;
@@ -276,11 +287,20 @@
     refit(root);
     new MutationObserver(function (ms) { ms.forEach(function (m) { if (m.target.matches('main .c-btn')) paintSeat(m.target); }); })
       .observe(main, { subtree: true, attributes: true, attributeFilter: ['aria-busy', 'data-on'] });
-    main.querySelectorAll('.c-btn[data-follow]').forEach(paintSeat);
     new ResizeObserver(function () { if (root.clientWidth !== wd) { wd = root.clientWidth; refit(root); } }).observe(root);
     if (document.fonts) document.fonts.addEventListener('loadingdone', function () { refit(root); });
   };
   function refit(root) { placeFollow(root); fitLinks(root); root.querySelectorAll('main .c-grp').forEach(function (g) { seatTo(g, g.querySelector('[aria-pressed="true"]'), true); }); }
+
+  // :active covers a held press. Keep a quick tap visible for D's minimum, even if another tap follows.
+  function holdPress(e) {
+    var el = e.target.closest('a, button');
+    if (!el || el.closest('dialog') || el.matches('[aria-disabled="true"]')) return;
+    var stamp = String(e.timeStamp);
+    el.dataset.pressed = stamp;
+    setTimeout(function () { if (el.dataset.pressed === stamp) delete el.dataset.pressed; },
+      parseFloat(getComputedStyle(el).getPropertyValue('--t-press-min')));
+  }
 
   // ---- comp D's seat (prototype.js seatRead/seatWrite/seatSettle): measured, so RTL and any script hold; FLIP, transform only ----
   function seatTo(g, item, instant) {
@@ -309,7 +329,7 @@
   // the hub's own presses, before ui.js's: a scope chip, "{n} more" on a line of links, a day group's reveal
   function onClick(e) {
     var c = e.target.closest('.hub-scope .c-chip[data-subject]'), m = e.target.closest('.hub-mb'), r = e.target.closest('[data-reveal]');
-    if (c) { // shortcut: filters the 60 rows by their regions; the API's scope call (live FrontPage) replaces it
+    if (c) { // shortcut: filters the loaded rows by their regions; the API's scope call (live FrontPage) replaces it
       e.stopPropagation();
       if (c.getAttribute('aria-pressed') === 'true') return;
       c.parentNode.querySelectorAll('.c-chip[data-subject]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === c)); });
@@ -317,7 +337,7 @@
       var sec = c.closest('.hub-sec'), all = sec.querySelectorAll('.ri[data-scope]'), k = 0, v = c.dataset.subject;
       all.forEach(function (x) { x.hidden = v !== 'all' && x.dataset.scope.split(' ').indexOf(v) < 0; k += x.hidden ? 0 : 1; });
       // the sub-line says what the chip left, as the reveal does, and its status role says it once (R5)
-      sec.querySelector('.sec-l').innerHTML = v === 'all' ? w('updatedK', { k: all.length }) : k ? w('scopeK', { k: k, n: all.length }) : w('scopeNone', { n: all.length, scope: esc(c.textContent) });
+      sec.querySelector('.sec-l').innerHTML = v === 'all' ? w('updatedK', { k: all.length }) : k ? w('scopeK', { k: k, n: all.length }) : w('scopeNone', { n: all.length, scope: c.textContent });
     } else if (m) {
       var ul = m.closest('ul'), first = ul.querySelector('li[hidden]:not(.hub-mli) a');
       ul.setAttribute('data-wrap', '');
@@ -336,10 +356,12 @@
   function placeFollow(root) {
     var f = root.querySelector('main [data-follow]'), t1 = root.querySelector('.hub-t'), fl = root.querySelector('.hub-fl'), h1 = t1 && t1.querySelector('h1');
     if (!f || !fl || root.querySelector('main dialog[open]')) return;
-    fl.appendChild(f);
+    var focused = document.activeElement === f;
+    if (f.parentNode !== fl) fl.appendChild(f);
     var h0 = h1.offsetHeight;
     t1.appendChild(f);
     if (h1.offsetHeight > h0 + 1 || f.offsetTop >= h1.offsetTop + h1.offsetHeight - 1) fl.appendChild(f);
+    if (focused) f.focus({ preventScroll: true });
   }
   function fitLinks(root) { // ui.js fitChips, for a line of links: whole links that fit, then "{n} more"; opened: all
     root.querySelectorAll('.hub-subs ul').forEach(function (ul) {

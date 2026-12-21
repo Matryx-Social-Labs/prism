@@ -27,10 +27,23 @@
 .hub-facts .hub-pad { display: inline-block; padding-block: calc((var(--target) - 1lh) / 2); margin-block: calc((1lh - var(--target)) / 2); }
 .hub-facts:has(.hub-pad) .dl { display: flex; flex-wrap: wrap; row-gap: calc(var(--target) - 1lh + var(--s-2)); }
 /* the dots clip: room round them for a link's whole target and its focus ring with the halo (R13), given back by margin */
-.hub-facts .dots { --rr: calc(var(--ring-offset) + var(--ring) + var(--ring-halo)); padding: max(var(--rr), (var(--target) - 1lh) / 2) var(--rr);
-  margin: calc(-1 * max(var(--rr), (var(--target) - 1lh) / 2)) calc(-1 * var(--rr)); }
+.hub-facts .dots { --rr: calc(var(--ring-offset) + var(--ring) + var(--ring-halo));
+  --room: calc(var(--rr) + max(0px, (var(--target) - 1lh) / 2));
+  padding: var(--room) var(--rr); margin: calc(-1 * var(--room)) calc(-1 * var(--rr)); }
 /* comp D's link rules (prototype.css .c-lnk): hover the full underline, press the flood a step past it, the ring's corners */
-.hub :is(.hub-a, .hub-la, .hub-pl, .hub-subs a, .hub-from a):is(:active, .is-pressed) { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); border-radius: var(--r-control); }
+.hub :is(.hub-a, .hub-la, .hub-pl, .hub-subs a, .hub-mb, .more-link):is(:active, [data-pressed]) { background-color: color-mix(in oklab, var(--ink) var(--flood-press), transparent); border-radius: var(--r-control); }
+.hub .ri:has(.open[data-pressed]) { background: color-mix(in oklab, var(--ink) var(--flood-row), transparent); }
+@scope (.hub) to (dialog) {
+  :is(a, button) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+}
+.hub :is(.c-btn, .c-chip, .hub-mb) { line-height: var(--lh-b, 1.3); }
+.hub :is(.c-btn, .c-chip):lang(ur) { font-weight: var(--w-text); }
+.hub .hub-scope .c-chip:has(> [lang="en"]) { padding-block: var(--s-1); } /* only Nastaliq needs the optical offset */
+.hub .c-chip { min-width: var(--target); }
+@container page (width < 25rem) { .hub .c-chip { padding-inline: var(--s-3); } }
+@media (forced-colors: active) {
+  .hub :is(.c-btn, .c-chip):focus-visible { outline: var(--ring) solid CanvasText; outline-offset: var(--ring-offset); }
+}
 .hub [lang="en"] .fig { margin-inline: 0; } /* an English line in an Urdu page sets its figures as English does */
 @media (hover: hover) and (pointer: fine) { .hub-a:hover, .hub-la:hover .hub-n, .hub-pl:hover .hub-pn, .hub-subs a:hover { text-decoration-color: currentColor; } }
 
@@ -47,6 +60,7 @@
 .hub-sec { margin-top: var(--s-7); scroll-margin-top: var(--s-4); }
 .hub-sec > .rows { margin-top: var(--s-1); }
 .hub .ri[hidden] { display: none; }
+.hub-lang { margin-top: var(--s-1); }
 .hub-sec > .more-link, .hub-more { margin-top: var(--s-3); }
 .hub-main > .state:first-child, .hub-main > .msg:first-child { margin-top: var(--s-4); }
 .hub-main > .msg + .hub-say, .hub-main > .state + .msg, .hub-main.msg > .state + .hub-say { margin-top: var(--s-3); }

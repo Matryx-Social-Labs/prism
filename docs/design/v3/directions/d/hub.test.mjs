@@ -55,6 +55,20 @@ test('retry redraws an already followed hub with its lit rim and focuses the sec
   assert.ok(doc.querySelector('[data-follow][data-on][data-st="on"] > .c-seat.on'));
 });
 
+test('a scope with no matches says so once and All restores the rows', t => {
+  const doc = hub(t, 'kind=sector', ({ sector }) => {
+    sector.en = sector.en.filter(r => !r.regions.includes('IN-KA'));
+  });
+  const status = doc.querySelector('#list [role=status]');
+  const before = status.textContent;
+  doc.querySelector('[data-subject="IN-KA"]').click();
+  assert.match(status.textContent, /^None of the latest [0-9]+ stories is in Karnataka$/);
+  assert.equal(doc.querySelectorAll('.ri:not([hidden])').length, 0);
+  doc.querySelector('.c-chip[data-subject=all]').click();
+  assert.equal(status.textContent, before);
+  assert.equal(doc.querySelectorAll('.ri[hidden]').length, 0);
+});
+
 test('a late font refit keeps keyboard focus on Follow', t => {
   const doc = hub(t, 'kind=entity');
   const follow = doc.querySelector('main [data-follow]');
@@ -73,6 +87,13 @@ test('an unread day never claims zero stories, and both pagers are named landmar
 test('a counted day without multi-outlet stories keeps its empty message', t => {
   const doc = hub(t, 'kind=day', ({ day }) => { day.full.rows = []; day.full.multi = 0; });
   assert.match(doc.querySelector('.hub-main [role=status]').dataset.say, /No story first seen/);
+});
+
+test('the today shortcut still announces next day and the snapshot year', t => {
+  const doc = hub(t, 'kind=day&lang=ur');
+  const next = doc.querySelector('.hub-pager a:last-child');
+  assert.match(next.textContent, /^Next day: Today's stories.*2026$/);
+  assert.equal(doc.querySelectorAll('.hub-pager[dir=ltr]').length, 0);
 });
 
 test('the subject parent is plain text, escaped exactly once', t => {
