@@ -9,7 +9,7 @@
     "check:charts": "node scripts/check-admin-only.mjs",
     "check:cache": "node scripts/check-cache-windows.mjs",
     "check:edge": "node scripts/check-no-edge.mjs",
-    "check:tokens": "node scripts/check-token-ratchet.mjs && node ../docs/design/v3/tokens-check.mjs > /dev/null && node ../docs/design/v3/interaction/specs-check.mjs > /dev/null && node ../docs/design/v3/interaction/specs-check.selftest.mjs > /dev/null",
+    "check:tokens": "node scripts/check-token-ratchet.mjs && node ../docs/design/v3/tokens-check.mjs > /dev/null && node ../docs/design/v3/interaction/specs-check.mjs > /dev/null && node ../docs/design/v3/interaction/specs-check.selftest.mjs > /dev/null && node ../docs/design/v3/directions/d/hub-controls.mjs --check",
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
