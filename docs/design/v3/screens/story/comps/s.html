@@ -14,7 +14,7 @@
   var root = document.documentElement;
   var isApple = function (ua) { return /\b(iPhone|iPad|iPod|Macintosh)\b/.test(ua); };
   var gate = function (o) { var mem = o.deviceMemory != null ? o.deviceMemory : (/Android/.test(o.ua) ? 4 : 8); return !isApple(o.ua) && (o.saveData === true || mem <= 4) ? 'lean' : 'full'; };
-  var ALLOW = { theme: ['dark', 'light'], glass: ['full', 'lean', 'solid'], motion: ['reduce'], story: ['long', 'short', 'one', 'quiet'], lang: ['all', 'en', 'hi'], langs: ['all', 'en', 'hi'], strip: ['0'] }; // langs: comp A's name for lang
+  var ALLOW = { theme: ['dark', 'light'], glass: ['full', 'lean', 'solid'], motion: ['reduce'], story: ['long', 'short', 'one', 'quiet'], lang: ['all', 'en', 'hi', 'kn', 'ur'], langs: ['all', 'en', 'hi', 'kn', 'ur'], strip: ['0'] }; // langs: comp A's name for lang
   var q = new URLSearchParams(location.search), Q = {};
   Object.keys(ALLOW).forEach(function (k) { var v = q.get(k); if (ALLOW[k].indexOf(v) >= 0) Q[k] = v; });
   ['at', 'read'].forEach(function (k) { var v = q.get(k); if (v && /^[0-9a-f-]{36}$/.test(v)) Q[k] = v; }); // a development's id, checked against the data in s.js
@@ -22,6 +22,7 @@
   var c = navigator.connection;
   root.dataset.glass = Q.glass || (ALLOW.glass.indexOf(stored) >= 0 ? stored : gate({ ua: navigator.userAgent, deviceMemory: navigator.deviceMemory, saveData: !!(c && c.saveData) }));
   root.dataset.theme = Q.theme || 'dark'; root.dataset.motion = Q.motion || 'full';
+  if ((Q.lang || Q.langs) === 'ur') root.dir = 'rtl';
   if (Q.strip === '0') root.classList.add('no-strip');
   var fine = matchMedia('(hover: hover) and (pointer: fine)'), setFine = function () { root.classList.toggle('hover-fine', fine.matches); };
   setFine(); fine.addEventListener('change', setFine);
@@ -38,30 +39,32 @@
 <body>
 <a class="skip" href="#main">Skip to the story</a>
 
-<header class="c-strip" aria-label="Comp controls" lang="en" dir="ltr">
+<section class="c-strip" aria-label="Comp controls" lang="en" dir="ltr">
   <details id="tc"><summary><svg class="i i--s" data-i="chevron" viewBox="0 0 24 24" aria-hidden="true"></svg><span>Synthesis controls</span> <span class="c-sum" id="sum"></span></summary><div class="c-tcb">
-    <p class="c-idea">The synthesis the advisor chose, on comp C's frame: three reports print on every development; one development opens at a time, in place under 1024 and in a solid pane beside the line from 1024. At rest the pane holds Who reported it and the other running stories. Every story, report, quote and time is from the public API, read 20 December 2026; the reader states below are comp controls, never data.</p>
+    <p class="c-idea">Reports and quotes come from the public API on 20 December 2026. Follows, alerts and reading history are simulated. The controls stay in English. Urdu mirrors the layout.</p>
     <div class="c-ctrls">
       <span><span class="c-ctrl-l" id="l-story">Story</span><span class="c-grp" role="group" aria-labelledby="l-story" data-k="story"><button class="c-chip press" type="button" data-v="long">Long, 878 developments</button><button class="c-chip press" type="button" data-v="short">Short, 2 (the median)</button><button class="c-chip press" type="button" data-v="one">One source</button><button class="c-chip press" type="button" data-v="quiet">Quiet</button><span class="c-seat"></span></span></span>
       <span><span class="c-ctrl-l" id="l-theme">Theme</span><span class="c-grp" role="group" aria-labelledby="l-theme" data-k="theme"><button class="c-chip press" type="button" data-v="dark">Dark</button><button class="c-chip press" type="button" data-v="light">Light</button><span class="c-seat"></span></span></span>
       <span><span class="c-ctrl-l" id="l-tier">Glass tier</span><span class="c-grp" role="group" aria-labelledby="l-tier" data-k="glass"><button class="c-chip press" type="button" data-v="full">Full</button><button class="c-chip press" type="button" data-v="lean">Lean</button><button class="c-chip press" type="button" data-v="solid">Solid</button><span class="c-seat"></span></span></span>
-      <span><span class="c-ctrl-l" id="l-lang">Pretend the reader reads</span><span class="c-grp" role="group" aria-labelledby="l-lang" data-k="lang"><button class="c-chip press" type="button" data-v="all">Every language</button><button class="c-chip press" type="button" data-v="en">English</button><button class="c-chip press" type="button" data-v="hi"><span lang="hi">हिन्दी</span>&nbsp;Hindi</button><span class="c-seat"></span></span></span>
-      <span><span class="c-ctrl-l" id="l-read">Pretend the reader</span><span class="c-grp" role="group" aria-labelledby="l-read" data-k="read" id="g-read"></span></span>
-      <span><span class="c-ctrl-l" id="l-at">Pretend the reader arrived at</span><span class="c-grp" role="group" aria-labelledby="l-at" data-k="at" id="g-at"></span></span>
+      <span><span class="c-ctrl-l" id="l-lang">Report languages</span><span class="c-grp" role="group" aria-labelledby="l-lang" data-k="lang"><button class="c-chip press" type="button" data-v="all">Every language</button><button class="c-chip press" type="button" data-v="en">English</button><button class="c-chip press" type="button" data-v="hi"><span lang="hi">हिन्दी</span>&nbsp;Hindi</button><button class="c-chip press" type="button" data-v="kn"><span lang="kn">ಕನ್ನಡ</span> Kannada</button><button class="c-chip press" type="button" data-v="ur"><span lang="ur" dir="rtl">اردو</span> Urdu</button><span class="c-seat"></span></span></span>
+      <span><span class="c-ctrl-l" id="l-read">Reader state</span><span class="c-grp" role="group" aria-labelledby="l-read" data-k="read" id="g-read"></span></span>
+      <span><span class="c-ctrl-l" id="l-at">Arrival</span><span class="c-grp" role="group" aria-labelledby="l-at" data-k="at" id="g-at"></span></span>
       <button class="c-sw" role="switch" type="button" aria-checked="false" data-k="motion"><span class="c-trk" aria-hidden="true"><span class="w on">On</span><span class="w off">Off</span><span class="c-seat"><b class="c-fill"></b></span></span><span class="c-st">Reduce motion</span></button>
       <button class="c-sw" role="switch" type="button" aria-checked="false" data-k="fail"><span class="c-trk" aria-hidden="true"><span class="w on">On</span><span class="w off">Off</span><span class="c-seat"><b class="c-fill"></b></span></span><span class="c-st">Fail the next action</span></button>
       <span class="c-readout" id="readout" aria-live="off"></span>
     </div>
+    <button class="c-q t press" type="button" id="view-story">View story</button>
   </div></details>
-</header>
+</section>
 
 <header class="c-mast">
   <a class="wm" href="../../../directions/d/today.html" aria-label="readPrism.news" lang="en" dir="ltr"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.18 L22 19.5 L2 19.5 Z" fill="currentColor"/><rect x="2" y="19.5" width="20" height="2.75" fill="url(#mk)"/><defs><linearGradient id="mk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ef4444"/><stop offset="0.333" stop-color="#f59e0b"/><stop offset="0.667" stop-color="#06b6d4"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs></svg><span class="wm-t" data-pre="read" data-post=".news" aria-hidden="true"><span data-name="Prism"></span></span></a>
+  <button class="c-q press" id="menu" type="button" aria-haspopup="dialog" aria-expanded="false" hidden><svg class="i" data-i="menu" viewBox="0 0 24 24" aria-hidden="true"></svg>Menu</button>
   <span class="c-slot c-slot-d"></span>
   <span class="c-slot c-slot-b"></span>
 </header>
 
-<div class="c-band c-gl" id="band"></div>
+<div class="c-band c-gl" role="region" aria-label="Reading controls" id="band"></div>
 <nav class="c-dests c-grp" id="dests" aria-label="Primary">
   <a class="c-dest press" href="../../../directions/d/today.html" data-d="today"><svg class="i" data-i="today" viewBox="0 0 24 24" aria-hidden="true"></svg><span>Today</span></a>
   <a class="c-dest press" href="#main" data-d="stories" aria-current="page"><svg class="i" data-i="stories" viewBox="0 0 24 24" aria-hidden="true"></svg><span>Stories</span></a>
@@ -75,9 +78,11 @@
   <button class="c-lk" role="radio" type="button" data-l="cyber" data-lens="cyber" aria-checked="false" tabindex="-1" lang="en" dir="ltr"><svg class="c-pane" viewBox="0 0 22 22" aria-hidden="true"><rect class="pb" x="3.5" y="3.5" width="15" height="15" rx="1.5"/><rect class="ph" x="5" y="5" width="12" height="12" rx="0.5"/></svg><span>Cyber</span></button>
   <button class="c-lk" role="radio" type="button" data-l="markets" data-lens="markets" aria-checked="false" tabindex="-1" lang="en" dir="ltr"><svg class="c-pane" viewBox="0 0 22 22" aria-hidden="true"><circle class="pb" cx="11" cy="11" r="9.5"/><circle class="ph" cx="11" cy="11" r="8"/></svg><span>Markets</span></button>
   <span class="c-seat"><b class="c-fill"></b></span>
-</div></div>
+</div>
+<button class="c-lk1 press" type="button" aria-haspopup="dialog" aria-expanded="false"><span class="c-lk1-l"></span><svg class="i i--s" data-i="chevron" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="c-seat"><b class="c-fill"></b></span></button>
+</div>
 
-<div class="st-bar">
+<div class="st-bar" role="region" aria-label="Story actions">
   <a class="c-q press" href="../../../directions/d/today.html"><svg class="i i--flip" data-i="back" viewBox="0 0 24 24" aria-hidden="true"></svg><span>Back to Today</span></a>
   <span class="st-bar-end"><span class="c-st" role="status" id="share-st"></span><button class="c-q press" type="button" id="share" aria-describedby="share-e"><svg class="i" data-i="share" viewBox="0 0 24 24" aria-hidden="true"></svg><span>Share</span></button></span>
   <p class="c-err st-share-e" role="alert" id="share-e"></p>
@@ -97,7 +102,7 @@
       <p class="c-err" role="alert" id="line-e"></p>
       <p class="vh" role="status" id="line-st"></p>
     </section>
-    <aside class="st-pane" id="pane" aria-labelledby="pane-h" tabindex="-1"></aside>
+    <aside class="st-pane" id="pane" tabindex="-1"></aside>
   </div>
   <section class="st-more" aria-label="Stories that run for days"></section>
 </main>
@@ -110,5 +115,6 @@
 <script src="../data/stories.js"></script>
 <script src="../../../directions/shared/icons.js"></script>
 <script src="s.js"></script>
+<script src="s-shell.js"></script>
 </body>
 </html>

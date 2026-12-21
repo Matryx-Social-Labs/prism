@@ -1,0 +1,171 @@
+// Serve docs/design/v3 on localhost. In gstack browse open /screens/story/ then
+// browse eval docs/design/v3/screens/story/s-check.js. Success returns an empty failures array.
+(async () => {
+  const failures = [], rows = [];
+  const check = (ok, reason) => { if (!ok) failures.push(reason); };
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;inset:0;border:none';
+  document.body.append(frame);
+  const view = frame.contentWindow;
+  const one = selector => view.document.querySelector(selector);
+  const all = selector => [...view.document.querySelectorAll(selector)];
+  const rect = el => el.getBoundingClientRect();
+  const paint = () => new Promise(resolve => view.requestAnimationFrame(() => view.requestAnimationFrame(resolve)));
+  const stories = ['long', 'short', 'one', 'quiet'];
+  const size = (w, h) => { frame.width = w; frame.height = h; };
+  async function load(w, h, query) {
+    size(w, h);
+    await new Promise(resolve => {
+      frame.onload = resolve;
+      frame.src = 'comps/s.html?strip=0&' + query;
+    });
+    await view.document.fonts.ready;
+    await paint();
+  }
+  function checkFit(label) {
+    check(view.document.documentElement.scrollWidth <= view.innerWidth, label + ' horizontal scroll');
+    check(all('[aria-controls]').every(el => view.document.getElementById(el.getAttribute('aria-controls'))), label + ' broken controls');
+    check(all('.ln-open').every(el => el.href && new URL(el.href).searchParams.get('at') === el.closest('.ln-e').dataset.id), label + ' permalink');
+    for (const el of all('button, a[href], summary')) {
+      if (!el.getClientRects().length || !el.checkVisibility()) continue;
+      const name = label + ' ' + (el.id || el.className);
+      check(el.offsetHeight >= 44 && el.offsetWidth >= 44, name + ' target');
+      check(el.scrollWidth <= el.clientWidth + 1, name + ' overflow');
+    }
+    for (const el of all('.c-dest:not([hidden]) > span, .c-lk > span')) {
+      if (!el.offsetWidth) continue;
+      const slot = rect(el.parentElement);
+      check(rect(el).left >= slot.left && rect(el).right <= slot.right, label + ' collision ' + el.innerText);
+    }
+  }
+  async function firstScreens() {
+    for (const story of stories) {
+      for (const theme of ['dark', 'light']) {
+        await load(390, 844, 'story=' + story + '&theme=' + theme);
+        for (const [w, h] of [[390, 844], [390, 664], [320, 568], [1024, 768], [1440, 900]]) {
+          size(w, h);
+          await paint();
+          const label = theme + ' ' + story + ' ' + w + 'x' + h;
+          const bottom = rect(one('#line .rp')).bottom;
+          const limit = w < 1024 ? rect(one('#band')).top : h;
+          rows.push([label, bottom, limit]);
+          if (h === 844 || w >= 1024) check(bottom <= limit - (h === 844 ? 12 : 0), label + ' first report');
+          if (w === 320) check(bottom < limit + h && rect(one('#follow')).bottom < limit, label + ' first swipe');
+          check(!one('#pane .rp, #pane .pn-h'), label + ' pane at rest');
+          check(!!one('.ln-jump') === (story === 'long'), label + ' jump threshold');
+          checkFit(label);
+          check(one('#bar .c-seat.on, #bar[data-compact]'), label + ' missing lens marker');
+          check(all('.ln-e').every(e => e.querySelector('.ln-c') || story === 'one'), label + ' missing counts');
+        }
+        const count = view.STORIES.stories[story].counts.outlets;
+        one('.who-all')?.click();
+        check(all('.who-r').length === (count === 1 ? 0 : count), story + ' mastheads');
+      }
+    }
+  }
+  async function expansion() {
+    await load(390, 844, 'story=long');
+    const { D } = view.PRISM_S;
+    const ten = D.findIndex(d => d.reports.length === 10);
+    const big = D.findIndex(d => d.reports.length === 27);
+    for (const w of [390, 1440]) {
+      size(w, w === 390 ? 844 : 900);
+      await paint();
+      check(D[big].quotes.length === 18, 'expected 18 quotes');
+      for (const i of [ten, big]) {
+        view.PRISM_S.jumpTo(i);
+        await paint();
+        const entry = '#e-' + D[i].id;
+        const button = entry + ' .ln-more';
+        one(button).scrollIntoView({ block: 'center' });
+        if (i === big && w === 390) {
+          for (const j of [i - 1, i + 1]) check(rect(one('#e-' + D[j].id)).height <= 290, 'one-report neighbour ' + j);
+        }
+        const top = rect(one(button)).top;
+        one(button).click();
+        await paint();
+        const region = w === 390 ? entry : '#pane';
+        check(Math.abs(rect(one(button)).top - top) < 1, w + ' opener moved');
+        check(all(region + ' .rp').length === D[i].reports.length, w + ' report count');
+        const quotes = all(region + ' .set-q > *');
+        check(quotes.length === D[i].quotes.length && D[i].quotes.every((q, j) =>
+          quotes[j].textContent.includes(q.quote) && quotes[j].textContent.includes(q.speaker)), w + ' quote text and speaker');
+      }
+      if (w === 1440) {
+        one('.pn-back').click();
+        check(view.document.activeElement === one('.ln-more[data-id="' + D[big].id + '"]'), 'pane returns focus');
+      }
+    }
+  }
+  try {
+    for (const story of stories) check(document.querySelector('a[href="comps/s.html' + (story === 'long' ? '' : '?story=' + story) + '"]'), 'gallery ' + story);
+    await firstScreens();
+    await load(320, 568, 'story=one&theme=light&glass=solid');
+    view.document.documentElement.style.fontSize = '200%';
+    await paint();
+    checkFit('320 twice');
+    check(one('.c-lk1')?.offsetWidth && one('#menu')?.offsetWidth, 'compact lens and menu');
+    check(view.getComputedStyle(one('#band')).position !== 'fixed' || rect(one('#band')).height <= 128, 'oversize band');
+    one('#tc').open = true;
+    one('#g-read button:nth-child(2)').click();
+    one('#tc').open = false;
+    one('#follow').click();
+    await paint();
+    check(one('.c-lip').scrollHeight <= one('.c-lip').clientHeight, 'Following title clipped');
+    check(one('#al-d').parentElement.offsetWidth >= 210, 'alert rule squeezed');
+    await load(844, 390, 'story=one&theme=light&glass=solid');
+    view.document.documentElement.style.fontSize = '200%';
+    await paint();
+    checkFit('landscape twice');
+    check(view.getComputedStyle(one('#band')).position !== 'fixed', 'landscape band');
+    await expansion();
+    await load(390, 844, 'story=long&lang=ur');
+    check(rect(one('.ln-t .mono')).right > 340 && rect(one('.ln-e .node')).left > 350, 'RTL date and node');
+    check(one('.rp a[lang="ur"][dir="rtl"]'), 'Urdu report');
+    await load(390, 844, 'story=long&motion=reduce');
+    const [first, next] = all('.ln-more');
+    first.click();
+    next.scrollIntoView({ block: 'center' });
+    const y = rect(next).top;
+    next.click();
+    await paint();
+    const active = one('.is-open .ln-more');
+    check(all('.is-open').length === 1 && Math.abs(rect(active).top - y) < 1, 'second opener moves');
+    size(1024, 768);
+    await paint();
+    await paint();
+    check(one('.is-chosen')?.dataset.id === next.dataset.id && view.document.activeElement !== view.document.body, 'switch loses selection or focus');
+    check(rect(one('.c-mast')).bottom === 64 && rect(one('#pane')).top >= 64, 'sticky shell');
+    one('.pn-back').click();
+    one('.ln-jump').scrollIntoView({ block: 'center' });
+    one('.ln-jump').click();
+    await paint();
+    const pop = rect(one('dialog[open]'));
+    check(pop.top >= 64 && pop.bottom <= 768, 'panel hidden beyond viewport');
+
+    await load(1024, 768, 'story=long&lang=hi');
+    one('.ln-more').click();
+    check(view.getComputedStyle(one('.is-chosen .ln-t .mono')).color === view.getComputedStyle(one('.ln-sub')).color, 'selected timestamp contrast');
+    check(one('#pane .rp'), 'other language takes one press');
+    one('[data-go="line"]').click();
+    check(rect(one('#h-line')).top >= rect(one('.c-mast')).bottom, 'mast covers heading');
+    await load(390, 664, 'story=short&theme=light&glass=solid');
+    const id = one('.ln-e').dataset.id;
+    const headline = one('.ln-open');
+    check(!headline.hasAttribute('aria-controls') && new URL(headline.href).searchParams.get('strip') === '0', 'single report permalink');
+    headline.click();
+    await paint();
+    const marker = one('.ln-t .ln-lab');
+    check(new URL(view.location.href).searchParams.get('at') === id && marker?.innerText === 'Linked development' &&
+      rect(marker).top >= 0 && rect(marker).bottom <= rect(one('#band')).top, 'single report link has no visible destination');
+    all('.ln-open')[1].click();
+    await paint();
+    check(one('.is-open .set-q'), 'second short headline opens its quote');
+    await load(1024, 768, 'story=short');
+    one('.ln-open').click();
+    check(one('.is-chosen')?.dataset.id === id && one('#pane .rp'), 'single report in pane');
+    await load(390, 844, 'story=short&at=' + view.STORIES.stories.short.developments[1].id);
+    check(one('.ln-where') && !one('button:focus, a:focus'), 'arrival in first page announced without focus');
+  } finally { frame.remove(); }
+  return JSON.stringify({ failures: [...new Set(failures)], rows });
+})()

@@ -3,33 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The story page · three comps (T-083-b)</title>
+<title>The story page · synthesis and three comps (T-083-b)</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230B0A09'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="../../directions/d/tokens.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400&amp;family=Anek+Latin:wght@400;500;600&amp;family=Geist+Mono:wght@400&amp;display=swap">
 <style>
-  body { margin: 0; background: var(--ground); color: var(--ink); font-family: "Anek Latin", system-ui, sans-serif; font-size: 1rem; line-height: 1.5; }
-  main { max-width: 46rem; margin: 0 auto; padding: 40px 20px 64px; }
-  h1 { font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 2.2rem; line-height: 1.15; margin: 0 0 12px; }
-  h2 { font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 1.5rem; margin: 0; padding-top: 12px; border-top: 3px solid var(--ink); }
-  p { color: var(--ink-2); max-width: 40rem; }
-  section { margin-top: 36px; }
-  ul { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-  a { color: var(--ink); display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1.5px solid var(--ink-3); border-radius: 8px; text-decoration: none; }
-  a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  main { max-width: 46rem; margin: 0 auto; padding: var(--s-7) var(--s-5) var(--s-9); }
+  h1, h2 { font: var(--w-text) var(--fs-7)/1.15 var(--f-record); }
+  h1 { margin-bottom: var(--s-3); }
+  h2 { font-size: var(--fs-5); padding-top: var(--s-3); border-top: var(--rule) solid var(--ink); }
+  p { color: var(--ink-2); max-width: var(--column); margin-top: var(--s-2); }
+  section { margin-top: var(--s-7); }
+  ul { margin-top: var(--s-3); display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  a { color: var(--ink); display: inline-flex; align-items: center; min-height: var(--target); padding: 0 var(--s-4);
+    border: var(--outline) solid var(--ink-3); border-radius: var(--r-control); }
+  a:active { background: color-mix(in oklab, var(--ink) var(--flood-press), transparent); }
   @media (hover: hover) and (pointer: fine) { a:hover { border-color: var(--ink); } }
-  .mono { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.8125rem; }
 </style>
 </head>
 <body>
 <main>
-  <h1>The story page: three comps</h1>
-  <p>Three ways for a story's reports to sit on its timeline, drawn on the same real data (four stories read from
-  the public API, <span class="mono">2026-12-20 19:52 UTC</span>). In all three the first reports print on the line;
-  they differ in where a development's full set opens. Each comp has its own strip of controls: the story, the
-  theme, the glass tier and the reader's state. Notes and measurements: <code>README.md</code> beside this page.</p>
+  <h1>The story page</h1>
+  <p>Each development shows up to three reports in publication order. Open the rest on the timeline on a phone,
+  or beside it on a wider screen.</p>
+  <section>
+    <h2>S · Synthesis</h2>
+    <ul><li><a href="comps/s.html">Long story</a></li><li><a href="comps/s.html?story=short">Short (the median)</a></li><li><a href="comps/s.html?story=one">One source</a></li><li><a href="comps/s.html?story=quiet">Quiet</a></li></ul>
+    <p>Open Synthesis controls to change the story, theme, glass or reader settings. The four stories come
+    from the public API, read <span class="mono">20 Dec 2026, 19:52 UTC</span>.</p>
+    <ul><li><a href="comps/s.html?lang=hi">Hindi reader</a></li><li><a href="comps/s.html?lang=ur">Urdu reader (RTL)</a></li><li><a href="comps/s.html?strip=0">Hide controls</a></li></ul>
+  </section>
   <section>
     <h2>A · in place</h2>
     <p>The full set opens on the line, at every width.</p>

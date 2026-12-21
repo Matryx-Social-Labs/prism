@@ -5,24 +5,23 @@
    opens in place under its closing line (the opener never moves); from 1024 it is chosen into the solid pane beside the
    line. At rest the pane holds Who reported it and the other running stories, never Latest. */
 'use strict';
-{
 /* ---- constants. NET_MS is a SIMULATION constant (a fake round trip for saves and older pages), not design. A loaded
    development's reports come with the page (up to SET_PAGE), so opening one never waits ---- */
-const HEAD_ROOM = 96; // px under the top edge an entry's head is kept clear of the masthead and band when the width switches
+const headRoom = () => wide.matches && !short.matches ? $('.c-mast').getBoundingClientRect().height - 24 : 0;
 const NET_MS = 700, PAGE = 30, AT_REST = 3, LEAD = 3, WHO_ROWS = 12, QUIET_DAYS = 7, DAY = 864e5; // LEAD: the newest entries stand without a day heading (story.md)
 const IC = { ...ICONS, info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r="1" fill="currentColor" stroke="none"/>' };
 const LANG = { en: 'English', hi: 'हिन्दी', ml: 'മലയാളം', or: 'ଓଡ଼ିଆ', ta: 'தமிழ்', kn: 'ಕನ್ನಡ', te: 'తెలుగు', ur: 'اردو', mr: 'मराठी', bn: 'বাংলা', as: 'অসমীয়া', pa: 'ਪੰਜਾਬੀ', gu: 'ગુજરાતી' };
 const LENSES = { reader: 'Reader', cyber: 'Cyber', markets: 'Markets' };
-const root = document.documentElement, Q = window.PRISM_Q || {}, ALL = window.STORIES.stories, NOW = new Date(window.STORIES.read.at_utc).getTime();
+const pageRoot = document.documentElement, Q = window.PRISM_Q || {}, ALL = window.STORIES.stories, NOW = new Date(window.STORIES.read.at_utc).getTime();
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const ms = v => parseFloat(getComputedStyle(root).getPropertyValue(v)) || 0;
+const ms = v => parseFloat(getComputedStyle(pageRoot).getPropertyValue(v)) || 0;
 const wait = n => new Promise(r => setTimeout(r, n));
 const wide = matchMedia('(min-width: 1024px)'), anchored = matchMedia('(min-width: 600px)'), short = matchMedia('(max-height: 479.98px)');
 let kbd = false;
 addEventListener('keydown', () => { kbd = true; }, true);
 addEventListener('pointerdown', () => { kbd = false; }, true);
 
-const S = { story: Q.story || 'long', theme: root.dataset.theme, glass: root.dataset.glass, motion: root.dataset.motion, lang: Q.lang || Q.langs || 'all',
+const S = { story: Q.story || 'long', theme: pageRoot.dataset.theme, glass: pageRoot.dataset.glass, motion: pageRoot.dataset.motion, lang: Q.lang || Q.langs || 'all',
   read: Q.read || null, at: Q.at || null, fail: false, follow: 'off', remember: null, lens: 'reader', alerts: false,
   chosen: null, open: null, other: new Set(), shown: new Map(), whoAll: false, win: { start: 0, end: PAGE }, glassPicked: !!Q.glass, setPage: 30 };
 let ST, D, IDX; // the story, its developments (newest first), id -> index
@@ -89,126 +88,8 @@ function loadStory() {
   if (S.read && !IDX.has(S.read)) S.read = null;
   if (S.at && !IDX.has(S.at)) S.at = null;
   S.follow = S.read ? 'on' : 'off'; S.remember = S.read ? 'yes' : null;
-  S.chosen = null; S.open = null; S.other.clear(); S.shown.clear(); S.whoAll = false; S.win = { start: 0, end: Math.min(PAGE, D.length) };
+  S.alerts = false; S.chosen = null; S.open = null; S.other.clear(); S.shown.clear(); S.whoAll = false; S.win = { start: 0, end: Math.min(PAGE, D.length) };
 }
-
-/* ---- the seat (prototype.js): measured, moved by transform only, instant by keyboard ---- */
-function seatTo(grp, item, instant) {
-  const s = grp.querySelector(':scope > .c-seat'); if (!s) return;
-  if (!item) { s.classList.remove('on'); return; }
-  const g = grp.getBoundingClientRect(), r = item.getBoundingClientRect();
-  const o = instant || kbd || !s.classList.contains('on') ? null : s.getBoundingClientRect();
-  s.classList.add('now');
-  s.style.width = r.width + 'px'; s.style.height = r.height + 'px'; s.style.translate = (r.left - g.left) + 'px ' + (r.top - g.top) + 'px';
-  s.style.transform = o ? `translate(${o.left + o.width / 2 - r.left - r.width / 2}px, ${o.top + o.height / 2 - r.top - r.height / 2}px) scale(${o.width / r.width}, ${o.height / r.height})` : '';
-  s.getBoundingClientRect(); s.classList.remove('now'); s.style.transform = ''; s.classList.add('on');
-}
-const CHOSEN = ':scope > :is([aria-pressed="true"], [aria-current="page"], [aria-checked="true"])';
-function reseat() {
-  $$('.c-grp').filter(g => g.offsetParent).forEach(g => seatTo(g, g.querySelector(CHOSEN), true));
-}
-const seatOf = el => el.querySelector(':scope > .c-seat') || el.parentElement.querySelector(':scope > .c-seat');
-function busy(seat, on) { if (!seat) return; if (on) seat.removeAttribute('data-done'); seat.toggleAttribute('data-busy', on); }
-async function done(seat) { if (!seat) return; seat.removeAttribute('data-busy'); seat.setAttribute('data-done', ''); await wait(ms('--t-fade') + ms('--t-hold') / 3); seat.removeAttribute('data-done'); }
-function say(el, text) { if (!el) return; el.replaceChildren(icon('info', true), h('span', { text })); }
-function alertLine(el, text) { if (!el) return; el.textContent = ''; requestAnimationFrame(() => say(el, text)); }
-function announce(text) { const el = $('#said'); el.textContent = ''; requestAnimationFrame(() => { el.textContent = text; }); }
-function setBusy(b, on) { if (on) { b.setAttribute('aria-busy', 'true'); b.setAttribute('aria-disabled', 'true'); } else { b.removeAttribute('aria-busy'); b.removeAttribute('aria-disabled'); } busy(seatOf(b), on); }
-
-/* ---- press, painted on pointer-down and held at least --t-press-min; the first-answer time goes to the readout ---- */
-let lastPress = null;
-document.addEventListener('pointerdown', e => {
-  const el = e.target.closest('button, a, [role="radio"]'); if (!el) return;
-  const t0 = performance.now(); el.dataset.pressed = t0;
-  requestAnimationFrame(() => requestAnimationFrame(() => { lastPress = Math.round(performance.now() - t0); paintReadout(); }));
-  const up = () => { ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => el.removeEventListener(n, up));
-    setTimeout(() => { if (el.dataset.pressed === String(t0)) delete el.dataset.pressed; }, Math.max(0, ms('--t-press-min') - (performance.now() - t0))); };
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => el.addEventListener(n, up));
-});
-
-/* ---- the blur budget (prototype.js): every visible surface whose backdrop-filter is live, capped per tier and width ---- */
-const CAP_AREA = 25, CAP_ONE = 15, CAP_KEYS = [['c-lip', 'lip'], ['c-band', 'band'], ['c-mast', 'mast'], ['c-pop', 'pop'], ['c-toast', 'toast']];
-const capLayers = () => ({ full: wide.matches ? 3 : 2, lean: 1, solid: 0 })[S.glass] ?? 0;
-function liveSurfaces(vw, vh) {
-  return $$('.c-gl, .c-lip, .c-mast, .st-pane').map(el => {
-    const cs = getComputedStyle(el), bf = cs.backdropFilter || cs.webkitBackdropFilter;
-    if (!bf || bf === 'none' || cs.display === 'none' || el.closest('dialog:not([open])')) return null;
-    const r = el.getBoundingClientRect(), w = Math.min(vw, r.right) - Math.max(0, r.left), ht = Math.min(vh, r.bottom) - Math.max(0, r.top);
-    const key = CAP_KEYS.find(([c]) => el.classList.contains(c)) || ['pane', 'pane'];
-    return w > 0 && ht > 0 ? { key: key[1], pri: CAP_KEYS.indexOf(key), pct: w * ht / (vw * vh) * 100 } : null;
-  }).filter(Boolean);
-}
-function countBlur() {
-  const vw = innerWidth, vh = innerHeight;
-  root.classList.remove(...CAP_KEYS.map(k => 'cap-' + k[1])); if (short.matches) root.classList.add('cap-band');
-  let live = liveSurfaces(vw, vh).filter(x => { if (x.pct <= CAP_ONE) return true; root.classList.add('cap-' + x.key); return false; });
-  live.sort((a, b) => a.pri - b.pri);
-  while (live.length > capLayers() || live.reduce((a, x) => a + x.pct, 0) > CAP_AREA) root.classList.add('cap-' + live.pop().key);
-  root.dataset.layers = live.length; root.dataset.area = Math.round(live.reduce((a, x) => a + x.pct, 0) * 10) / 10;
-  root.dataset.liveKeys = live.map(x => x.key).join(' ');
-  paintReadout();
-}
-let rcT = [];
-function recount() { rcT.forEach(clearTimeout); requestAnimationFrame(countBlur); rcT = [ms('--t-fade') / 2, Math.max(ms('--t-sheet'), ms('--t-toast-in')) + ms('--t-fade')].map(d => setTimeout(countBlur, d)); }
-addEventListener('resize', recount); addEventListener('scrollend', countBlur);
-function paintReadout() {
-  $('#readout').replaceChildren('Blurred layers: ', h('b', { text: root.dataset.layers || '0' }), ` · ${root.dataset.area || 0}% of the screen` + (lastPress != null ? ` · last press painted in ${lastPress} ms` : ''));
-}
-let holdT = 0;
-function holdOn() { root.classList.add('modal-open'); clearTimeout(holdT); const after = S.glass === 'full' ? (wide.matches ? ms('--t-fade') : ms('--t-sheet')) : 0; if (after) holdT = setTimeout(() => { root.classList.add('held'); countBlur(); }, after); else root.classList.add('held'); }
-function holdOff() { clearTimeout(holdT); root.classList.remove('held', 'modal-open'); }
-
-/* ---- toast: one at a time, glass whole, --t-toast on screen ---- */
-let toastT = 0;
-function toast(text) {
-  const el = $('#toastEl'); clearTimeout(toastT); el.classList.remove('in');
-  requestAnimationFrame(() => { el.replaceChildren(icon('check', true), h('span', { text })); el.getBoundingClientRect(); el.classList.add('in'); recount();
-    toastT = setTimeout(() => { el.classList.remove('in'); recount(); setTimeout(() => { if (!el.classList.contains('in')) { el.replaceChildren(); countBlur(); } }, ms('--t-toast-out') + 20); }, ms('--t-toast')); });
-}
-
-/* ---- sheet (<1024) or centred dialog (>=1024), and the anchored panel (>=600; a sheet below) ---- */
-let sheetOpener = null, popOpener = null;
-const expanded = (el, v) => { if (el && el.hasAttribute('aria-haspopup')) el.setAttribute('aria-expanded', String(v)); };
-function closeBtn(fn) { const b = h('button', { class: 'c-q ic press', type: 'button', 'aria-label': 'Close' }, icon('close')); b.onclick = fn; return b; }
-function openSheet(title, body, from) {
-  const d = $('#sheetEl'); delete d.dataset.closing; sheetOpener = from;
-  d.replaceChildren(h('div', { class: 'c-lip' }, h('h2', { id: 'sheetT', text: title }), closeBtn(() => closeSheet(true))), h('div', { class: 'c-shb' }, body));
-  holdOn(); if (!d.open) d.showModal(); d.getBoundingClientRect(); d.classList.add('in'); expanded(from, true);
-  $$('.c-grp', d).forEach(g => seatTo(g, g.querySelector(CHOSEN), true)); recount();
-  requestAnimationFrame(() => { const f = d.querySelector('[aria-checked="true"].c-opt, .c-opt, .c-shb button, .c-shb a'); if (f) f.focus(); });
-}
-async function closeSheet(restore) {
-  const d = $('#sheetEl'); if (!d.open || d.dataset.closing != null) return false;
-  d.dataset.closing = ''; d.classList.remove('in'); if (S.glass === 'full') root.classList.remove('held'); recount();
-  await wait(wide.matches ? ms('--t-fade-out') : ms('--t-sheet-out'));
-  delete d.dataset.closing; d.close(); holdOff(); expanded(sheetOpener, false); if (restore && sheetOpener && sheetOpener.isConnected) sheetOpener.focus(); recount(); return true;
-}
-$('#sheetEl').addEventListener('cancel', e => { e.preventDefault(); closeSheet(true); });
-let downOnScrim = false;
-$('#sheetEl').addEventListener('pointerdown', e => { downOnScrim = e.target === e.currentTarget; });
-$('#sheetEl').addEventListener('click', e => { if (e.target === e.currentTarget && downOnScrim) closeSheet(true); downOnScrim = false; });
-function openPop(title, body, from) {
-  if (!anchored.matches) return openSheet(title, body, from);
-  const d = $('#popEl'); delete d.dataset.closing; if (popOpener && popOpener !== from) expanded(popOpener, false); popOpener = from;
-  d.replaceChildren(h('div', { class: 'c-shh' }, h('h2', { id: 'popT', text: title }), closeBtn(() => closePop(true))), body); d.setAttribute('aria-labelledby', 'popT');
-  const r = from.getBoundingClientRect(), w = Math.min(ms('--sheet-anchor-w'), innerWidth - 24);
-  const x = Math.max(12, Math.min(innerWidth - w - 12, r.left + w <= innerWidth - 12 ? r.left : r.right - w));
-  d.style.left = x + 'px'; d.style.top = (r.bottom + 8 + scrollY) + 'px'; d.style.setProperty('--org', Math.round(r.left + r.width / 2 - x) + 'px top');
-  d.classList.toggle('now', kbd); if (!wide.matches) root.classList.add('pop-open');
-  if (!d.open) d.show(); d.getBoundingClientRect(); d.classList.add('in'); expanded(from, true);
-  $$('.c-grp', d).forEach(g => seatTo(g, g.querySelector(CHOSEN), true)); recount();
-  requestAnimationFrame(() => { const f = d.querySelector('[aria-checked="true"].c-opt, .c-opt, .c-sw, .c-fp button'); if (f) f.focus(); });
-}
-async function closePop(restore) {
-  const d = $('#popEl'); if (!d.open) return closeSheet(restore);
-  if (d.dataset.closing != null) return false;
-  d.dataset.closing = ''; d.classList.remove('in'); recount();
-  await wait(d.classList.contains('now') ? 0 : ms('--t-fade-out'));
-  delete d.dataset.closing; d.close(); root.classList.remove('pop-open'); expanded(popOpener, false); if (restore && popOpener && popOpener.isConnected) popOpener.focus(); recount(); return true;
-}
-const closeAny = () => ($('#popEl').open ? closePop(false) : closeSheet(false));
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#popEl').open && !$('#sheetEl').open) { e.preventDefault(); closePop(true); } });
-document.addEventListener('pointerdown', e => { const d = $('#popEl'); if (d.open && !d.contains(e.target) && !(popOpener && popOpener.contains(e.target))) closePop(); });
 
 /* ======================= the page ======================= */
 
@@ -220,7 +101,7 @@ function figBtn(text, go) { // the outlet and language figures open Who reported
 function renderHead() {
   const c = ST.counts, k = newCount(), last = D[D.length - 1], n = ST.label.length;
   const span = h('ul', { class: 'st-span', 'aria-label': 'The story in counts' },
-    h('li', {}, D.length > 1 ? h('button', { class: 'st-fig press', type: 'button', 'data-go': 'began' }, plural(c.days, 'day running', 'days running'), h('span', { class: 'st-since', text: ', since ' + fShort.format(new Date(last.at)) })) : h('span', { class: 'st-fig' }, plural(c.days, 'day running', 'days running'))),
+    h('li', {}, D.length > 1 ? h('button', { class: 'st-fig press', type: 'button', 'data-go': 'began' }, plural(c.days, 'day running', 'days running') + (wide.matches ? '' : ', since ' + fShort.format(new Date(last.at)))) : h('span', { class: 'st-fig' }, plural(c.days, 'day running', 'days running'))),
     h('li', {}, h('a', { class: 'st-fig press', href: '#h-line', 'data-go': 'line' }, plural(c.developments, 'development', 'developments'))),
     h('li', {}, figBtn(plural(c.outlets, 'outlet', 'outlets'), 'who')),
     h('li', {}, figBtn(plural(c.languages, 'language', 'languages'), 'who')));
@@ -245,8 +126,9 @@ function rememberOffer() {
   const box = h('div', { class: 'rem', role: 'group', 'aria-labelledby': 'rem-t' }, h('p', { id: 'rem-t', text: 'Prism can remember what you have read in the stories you follow, so it can show you what is new. Prism keeps it until you turn this off.' }));
   const st = h('p', { class: 'c-err', role: 'alert' });
   const pick = (v, label) => { const b = h('button', { class: 'c-btn out press', type: 'button' }, h('span', { class: 'c-lbl' }, h('span', { class: 'cur', text: label })), seatEl());
-    b.onclick = async () => { if (b.getAttribute('aria-disabled') === 'true') return; setBusy(b, true); st.textContent = '';
+    b.onclick = async () => { if (box.querySelector('[aria-busy]')) return; setBusy(b, true); st.textContent = '';
       try { await net(); } catch { setBusy(b, false); alertLine(st, 'That did not save. Try again.'); return; }
+      if (!b.isConnected) return;
       S.remember = v; if (v === 'yes') S.read = D[0].id; // the read mark is set to now: nothing is new yet
       renderHead(); renderLine(); renderPane(false); syncStrip();
       $('.st-spanrow').after(h('p', { class: 'c-st rem-st', role: 'status', text: v === 'yes' ? 'Prism will show what is new since you read.' : 'Nothing you read is kept.' }));
@@ -311,7 +193,6 @@ function openerWords(d) {
   }
   return q ? plural(q, 'quote', 'quotes') : null;
 }
-const onlyOther = d => { const R = repsOf(d); return R.mine.length <= AT_REST && R.other.length > 0; };
 const whoseOf = d => (d.by === 'prism' ? (d.reports.length > 1 ? `Prism’s headline, from ${plural(d.reports.length, 'report', 'reports')}` : 'Prism’s headline') : `${d.by}’s headline`);
 function countWords(d) { // the closing line's count sentence (ruling C); a one-outlet story says it once, in the header
   const f = facts(d);
@@ -326,22 +207,24 @@ function entry(d) {
   const i = IDX.get(d.id), f = facts(d), R = repsOf(d), shown = R.mine.slice(0, AT_REST), isOpen = !wide.matches && S.open === d.id, isChosen = wide.matches && chosenId() === d.id;
   const label = i === 0 ? (isQuiet() ? 'Last development' : 'Latest') : i === D.length - 1 && D.length > 1 ? 'Began' : null;
   const same = d.title === ST.label;
-  const link = h('a', { class: 'ln-open', href: '?story=' + S.story + '&at=' + d.id, 'aria-controls': wide.matches ? 'pane' : 'x-' + d.id, 'aria-current': isChosen ? 'true' : null, lang: 'en',
+  const words = openerWords(d);
+  const link = h('a', { class: 'ln-open', href: storyLink(S.story) + '&at=' + d.id, 'aria-controls': wide.matches ? 'pane' : words ? 'x-' + d.id : null, 'aria-current': isChosen ? 'true' : null, lang: 'en',
     'aria-label': same ? 'Same headline as the story’s name: ' + d.title : null }, same ? h('span', { class: 'ln-same', text: 'Same headline as the story’s name' }) : d.title);
   const first = f.reps[0], firstHidden = first && S.lang !== 'all' && first[4] !== S.lang;
   const fact = firstHidden ? h('p', { class: 'ln-fact' }, 'First reported by ', h('bdi', { lang: latin(nameOf(first)) ? 'en' : null, text: nameOf(first) }), ' at ', first[2] ? timeEl(first[2]) : 'an unknown time', ', in ', h('span', { lang: first[4], text: LANG[first[4]] || first[4] })) : null;
-  const words = openerWords(d);
   const op = words ? h('button', { class: 'c-q t press ln-more', type: 'button', 'aria-expanded': wide.matches ? null : String(isOpen), 'aria-controls': wide.matches ? 'pane' : 'x-' + d.id, 'data-id': d.id },
-    h('span', { text: isOpen ? 'Show fewer' : words }), seatEl()) : null;
+    h('span', { class: 'c-lbl' }, h('span', { class: isOpen ? '' : 'cur', text: words }), h('span', { class: isOpen ? 'cur' : '', text: 'Show fewer' })), seatEl()) : null;
   const count = countWords(d);
   return h('li', { class: 'tl-e ln-e' + (i === 0 ? ' is-lead' : '') + (isChosen ? ' is-chosen' : '') + (isOpen ? ' is-open' : ''), id: 'e-' + d.id, 'data-id': d.id },
     h('span', { class: 'node' + (f.outlets <= 1 ? ' node--one' : ''), 'aria-hidden': 'true' }),
-    h('p', { class: 'ln-t' }, timeEl(d.at, i < LEAD ? stampDay(d.at) : tm(d.at)), label ? h('span', { class: 'ln-lab', text: label }) : null, isNew(d) ? h('span', { class: 'ln-new', text: 'New' }) : null),
-    h('h4', { class: 'row-h ln-h' }, link),
+    h('p', { class: 'ln-t' }, timeEl(d.at, i < LEAD || S.at === d.id ? stampDay(d.at) : tm(d.at)),
+      S.at === d.id ? h('span', { class: 'ln-lab', text: 'Linked development' }) : null, label ? h('span', { class: 'ln-lab', text: label }) : null, isNew(d) ? h('span', { class: 'ln-new', text: 'New' }) : null),
+    h(i < LEAD ? 'h3' : 'h4', { class: 'row-h ln-h' }, link),
     same ? null : h('p', { class: 'whose', text: whoseOf(d) }),
     shown.length ? [fact, repList(shown, d, false)] : R.other.length ? [h('p', { class: 'ln-fact', text: `No report in ${LANG[S.lang]} yet` }), fact] : null,
-    count || op ? h('p', { class: 'ln-c' }, count, count && op ? h('span', { class: 'ln-dot', 'aria-hidden': 'true', text: '·' }) : null, op) : null,
-    isOpen ? h('div', { class: 'ln-x', id: 'x-' + d.id }, fullSet(d, AT_REST), h('p', { class: 'ln-x-end' }, closer(d))) : null);
+    count || op ? h('p', { class: 'ln-c' }, count, op) : null,
+    !wide.matches && words ? h('div', { class: 'ln-x', id: 'x-' + d.id, hidden: !isOpen },
+      isOpen ? [fullSet(d, AT_REST), h('p', { class: 'ln-x-end' }, closer(d))] : null) : null);
 }
 function closer(d) { return h('button', { class: 'c-q t press', type: 'button', 'aria-controls': 'x-' + d.id, 'data-close': d.id }, 'Show fewer'); }
 
@@ -355,12 +238,12 @@ function renderLine() {
   let prevDay = null, dividerDone = false;
   for (let i = start; i < end; i++) {
     const d = D[i], k = dayKey(d.at);
-    if (mark != null && !dividerDone && Date.parse(d.at) <= mark && i > 0) { dividerDone = true;
+    if (mark != null && !dividerDone && Date.parse(d.at) <= mark && i > 0 && isNew(D[i - 1])) { dividerDone = true;
       items.push(h('li', { class: 'ln-read' }, h('span', {}, 'You read up to here, ', timeEl(D[IDX.get(S.read)].at, stamp(D[IDX.get(S.read)].at) + ' IST')))); }
     if (prevDay && k !== prevDay) { const gap = daysBetween(prevDay, k) - 1; if (gap > 0) items.push(h('li', { class: 'ln-gap', text: `No development for ${plural(gap, 'day', 'days')}` })); }
     if (i >= LEAD && (k !== prevDay || i === LEAD)) {
       const day = fDay.format(new Date(d.at));
-      items.push(h('li', { class: 'ln-d' }, h('h3', {}, jumpable() ? h('button', { class: 'ln-dbtn press', type: 'button', 'data-go': 'jump', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-label': day + '. Jump to a date' }, day) : day),
+      items.push(h('li', { class: 'ln-d' }, h('h3', {}, jumpable() ? h('button', { class: 'ln-dbtn press', type: 'button', 'data-go': 'jump', 'data-day': k, 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-label': day + '. Jump to a date' }, day) : day),
         h('span', { class: 'ln-dn', text: plural(dayCount.get(k), 'development', 'developments') })));
     }
     prevDay = k;
@@ -372,11 +255,11 @@ function renderLine() {
 function renderTools() {
   const t = $('#tools'), parts = [];
   put($('#jump-slot'), jumpable() ? h('button', { class: 'c-q press ln-jump', type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'data-go': 'jump' }, icon('today'), h('span', { text: 'Jump to a date' })) : null);
-  if (S.win.start > 0) {
+  if (S.win.start > 0 || S.at) {
     const b = h('a', { class: 'more-link', href: '?story=' + S.story, 'data-go': 'latest' }, 'Back to the latest', icon('back', true));
     const where = S.at && IDX.get(S.at) >= S.win.start && IDX.get(S.at) < S.win.end ? 'You opened a link to one development, ' + fShort.format(new Date(D[IDX.get(S.at)].at)) : 'You jumped to ' + fDay.format(new Date(D[S.win.start].at));
     parts.push(h('p', { class: 'ln-where' }, h('span', { text: where + '. ' }), b));
-    parts.push(h('div', { class: 'ln-older ln-newer' }, h('button', { class: 'c-btn out press', type: 'button', id: 'newer' }, h('span', { class: 'c-lbl' }, h('span', { class: 'cur', text: `Show ${fig(Math.min(PAGE, S.win.start))} newer developments` })), seatEl()),
+    if (S.win.start > 0) parts.push(h('div', { class: 'ln-older ln-newer' }, h('button', { class: 'c-btn out press', type: 'button', id: 'newer' }, h('span', { class: 'c-lbl' }, h('span', { class: 'cur', text: `Show ${fig(Math.min(PAGE, S.win.start))} newer developments` })), seatEl()),
       h('span', { class: 'ln-left', text: `${fig(S.win.start)} newer not shown` })));
   }
   put(t, ...parts);
@@ -412,22 +295,32 @@ function whoView(withHead) {
 function whoSheet(from) { openSheet('Who reported it', h('div', { class: 'who' }, whoView(false)), from); }
 
 /* ---- the other running stories: after the line under 1024, in the pane at rest from 1024 ---- */
+function storyLink(key) {
+  const params = new URLSearchParams({ story: key });
+  if (S.theme !== 'dark') params.set('theme', S.theme);
+  if (S.lang !== 'all') params.set('lang', S.lang);
+  if (S.glassPicked) params.set('glass', S.glass);
+  if (S.motion === 'reduce') params.set('motion', S.motion);
+  if (pageRoot.classList.contains('no-strip')) params.set('strip', '0');
+  return '?' + params;
+}
 function moreView(id) {
   const others = Object.keys(ALL).filter(k => k !== S.story);
   return [h('h2', { class: 'sh more-sh', id, tabindex: id ? '-1' : null }, h('span', { text: 'Stories that run for days' })),
-    h('ul', { class: 'more-l' }, others.map(k => h('li', {}, h('a', { class: 'more-a', href: '?story=' + k + (S.theme !== 'dark' ? '&theme=' + S.theme : ''), lang: 'en' }, h('span', { class: 'more-t', text: ALL[k].label }), h('span', { class: 'more-n', text: plural(ALL[k].counts.developments, 'development', 'developments') + ' · ' + plural(ALL[k].counts.days, 'day', 'days') })))))];
+    h('ul', { class: 'more-l' }, others.map(k => h('li', {}, h('a', { class: 'more-a', 'data-story': k, href: storyLink(k), lang: 'en' }, h('span', { class: 'more-t', text: ALL[k].label }), h('span', { class: 'more-n', text: plural(ALL[k].counts.developments, 'development', 'developments') + ' · ' + plural(ALL[k].counts.days, 'day', 'days') })))))];
 }
 function renderMore() { put($('.st-more'), wide.matches ? null : moreView(null)); }
 
 /* ---- the pane (from 1024): solid, in the reading flow, its own scroll. At rest: Who reported it, then the running
    stories; no headline, no report row. Chosen: the development's head, count sentence, every report, what was said ---- */
 function renderPane(focus) {
-  const p = $('#pane'); if (!wide.matches) { p.replaceChildren(); return; }
+  const p = $('#pane'); if (!wide.matches) { p.removeAttribute('aria-labelledby'); p.replaceChildren(); return; }
+  p.setAttribute('aria-labelledby', 'pane-h');
   const id = chosenId();
   if (!id) {
     put(p, oneOutlet() ? null : whoView(true), h('div', { class: 'pn-more' }, moreView(oneOutlet() ? 'pane-h' : null)));
   } else {
-    const i = IDX.get(id), d = D[i], f = facts(d), same = d.title === ST.label;
+    const i = IDX.get(id), d = D[i], same = d.title === ST.label;
     const label = i === 0 ? (isQuiet() ? 'Last development' : 'Latest') : i === D.length - 1 && D.length > 1 ? 'Began' : fDay.format(new Date(d.at));
     const step = (j, word) => { const x = D[j]; if (!x) return h('span'); return h('button', { class: 'pn-step-b press', type: 'button', 'data-step': x.id }, h('span', { class: 'pn-step-w', text: word }), h('span', { class: 'pn-step-h', lang: 'en', text: x.title })); };
     const count = countWords(d);
@@ -447,24 +340,32 @@ function renderPane(focus) {
 
 /* ---- choose (from 1024) and open in place (under 1024): one development open at a time, drawn where the width puts it.
    Choosing changes no entry's height, so the line never moves ---- */
-async function choose(id, from, { scroll } = {}) {
+let paneReturn;
+function choose(id, from, { scroll } = {}) {
   if (id && !IDX.has(id)) return;
   if (id) { const i = IDX.get(id); if (i >= S.win.end || i < S.win.start) ensureInWindow(i); }
+  if (id) {
+    paneReturn = '#e-' + CSS.escape(id) + (from === 'opener' ? ' .ln-more' : ' .ln-open');
+    if (from !== 'step') S.other.add(id);
+  }
   S.chosen = id;
   $$('#line .ln-open[aria-current]').forEach(a => a.removeAttribute('aria-current'));
   $$('#line .ln-e.is-chosen').forEach(li => li.classList.remove('is-chosen'));
   const li = id && $('#e-' + CSS.escape(id)); if (li) { li.classList.add('is-chosen'); $('.ln-open', li).setAttribute('aria-current', 'true'); }
-  renderPane(from === 'step' || from === 'kbd' || from === 'opener');
-  if (scroll && li) li.scrollIntoView({ block: 'nearest', behavior: root.dataset.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  announce(id ? 'Shown beside: ' + D[IDX.get(id)].title : 'Who reported it');
+  renderPane(from !== 'rest');
+  if (from === 'rest') ($(paneReturn) || $('#h-line')).focus();
+  if (from === 'kbd') $('#pane-h').scrollIntoView({ block: 'nearest' });
+  if (scroll && li) li.scrollIntoView({ block: 'nearest', behavior: kbd || pageRoot.dataset.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  announce(id ? 'Shown beside: ' + D[IDX.get(id)].title : $('#pane-h').textContent);
 }
 function openInPlace(id, btn) { // the pressed control keeps its place on the screen; the opener never moves
-  const y0 = btn.getBoundingClientRect().top, prev = S.open, closing = prev === id;
+  const prev = S.open, closing = prev === id;
+  const selector = btn.matches('.ln-open') ? '.ln-open' : '.ln-more', y0 = btn.getBoundingClientRect().top;
   S.open = closing ? null : id;
-  if (!closing && onlyOther(D[IDX.get(id)])) S.other.add(id);
+  if (!closing) S.other.add(id);
   if (prev && !closing) rerenderEntry(prev);
   rerenderEntry(id);
-  const op = $('#e-' + CSS.escape(id) + ' .ln-more');
+  const op = $('#e-' + CSS.escape(id) + ' ' + selector);
   if (op) { scrollBy(0, op.getBoundingClientRect().top - y0); op.focus({ preventScroll: true }); if (!closing) done(seatOf(op)); }
   announce(closing ? 'Fewer reports shown' : `${plural(D[IDX.get(id)].reports.length, 'report', 'reports')} shown`);
 }
@@ -475,17 +376,22 @@ function rerenderSet(id, b) {
   if (!wide.matches) { rerenderEntry(id); if (had && cls) $('#e-' + CSS.escape(id) + ' .' + cls)?.focus(); }
 }
 async function moreRows(b) { // past the 30 that come with the page, the next 30 are fetched
+  if (b.hasAttribute('aria-busy')) return;
   const id = b.dataset.more; setBusy(b, true);
   try { await net(); } catch { setBusy(b, false); alertLine($('#line-e'), 'More reports did not load. Try again.'); return; }
+  if (!b.isConnected) return;
   S.shown.set(id, (S.shown.get(id) || S.setPage) + S.setPage); rerenderSet(id, null);
-  const set = wide.matches ? $('#pane .set') : $('#x-' + CSS.escape(id)); set?.querySelector('.set-more, .set-other, .set-h')?.focus?.();
+  const set = wide.matches ? $('#pane .set') : $('#x-' + CSS.escape(id));
+  $$('.rp a', set)[S.shown.get(id) - S.setPage - (wide.matches ? 0 : AT_REST)]?.focus();
 }
 
 /* ---- paging and the jump: the line is a window over the developments; older pages append, newer prepend with the
    reader's place held; a jump moves the window to the day, never filters ---- */
 async function loadPage(btn, dir) {
+  if (btn.hasAttribute('aria-busy')) return;
   setBusy(btn, true); $('#line-e').textContent = '';
   try { await net(); } catch { setBusy(btn, false); alertLine($('#line-e'), (dir > 0 ? 'Older' : 'Newer') + ' developments did not load. Try again.'); return; }
+  if (!btn.isConnected) return;
   setBusy(btn, false);
   if (dir > 0) {
     const firstNew = S.win.end; S.win.end = Math.min(D.length, S.win.end + PAGE); renderLine(); renderPane(false);
@@ -495,6 +401,7 @@ async function loadPage(btn, dir) {
     const anchor = $('#e-' + CSS.escape(D[S.win.start].id)), y = anchor.getBoundingClientRect().top;
     const was = S.win.start; S.win.start = Math.max(0, S.win.start - PAGE); renderLine();
     const a2 = $('#e-' + CSS.escape(D[was].id)); scrollBy(0, a2.getBoundingClientRect().top - y);
+    $('.ln-open', a2).focus({ preventScroll: true });
     $('#line-st').textContent = `${was - S.win.start} newer developments shown`;
   }
 }
@@ -503,42 +410,50 @@ function ensureInWindow(i) { // a step or the Began link outside the window: the
   S.win = { start: s, end: Math.min(D.length, Math.max(s + PAGE, i + 1)) }; renderLine();
 }
 function jumpTo(i, { open, arriving } = {}) { // arriving from a link: scroll to it, leave focus where the browser put it
-  const k = dayKey(D[i].at), s = i < PAGE ? 0 : D.findIndex(d => dayKey(d.at) === k);
+  const k = dayKey(D[i].at), s = !jumpable() || (S.at && i < PAGE) ? 0 : D.findIndex(d => dayKey(d.at) === k);
   S.win = { start: s, end: Math.min(D.length, Math.max(s + PAGE, i + 1)) };
-  if (open) { if (wide.matches) S.chosen = D[i].id; else S.open = openerWords(D[i]) ? D[i].id : null; }
+  const id = D[i].id;
+  S.chosen = open && wide.matches ? id : null;
+  S.open = open && !wide.matches && openerWords(D[i]) ? id : null;
+  paneReturn = '#e-' + CSS.escape(id) + ' .ln-open';
   renderLine(); renderPane(false);
   const li = $('#e-' + CSS.escape(D[i].id)) || $('#line');
-  requestAnimationFrame(() => { if (i === 0) $('#main').scrollIntoView({ block: 'start' }); else li.scrollIntoView({ block: 'start' }); scrollBy(0, -HEAD_ROOM); if (!arriving) $('.ln-open', li)?.focus({ preventScroll: true }); });
+  syncURL();
+  requestAnimationFrame(() => {
+    const anchor = !open && i === s && s > 0 ? $('#tools') : li;
+    anchor.scrollIntoView({ block: 'start' });
+    if (!arriving) $('.ln-open', li)?.focus({ preventScroll: true });
+  });
 }
-function toLatest() { S.win = { start: 0, end: Math.min(PAGE, D.length) }; S.at = null; renderLine(); renderPane(false); $('#h-line').scrollIntoView({ block: 'start' }); scrollBy(0, -HEAD_ROOM); $('#h-line').focus({ preventScroll: true }); syncURL(); }
+function toLatest() { S.open = S.chosen = null; S.win = { start: 0, end: Math.min(PAGE, D.length) }; S.at = null; renderLine(); renderPane(false); $('#h-line').scrollIntoView({ block: 'start' }); $('#h-line').focus({ preventScroll: true }); syncURL(); }
 function jumpPanel(from) {
   const months = new Map(); D.forEach((d, i) => { const m = monthKey(d.at); if (!months.has(m)) months.set(m, { n: 0, i }); months.get(m).n++; });
-  const cur = monthKey(D[S.win.start].at), body = h('div', { class: 'jp' }), last = D.length - 1, mark = readMark();
-  const go = (fn, text) => async () => { await closeAny(); fn(); announce(text); };
+  const current = from.dataset.day || dayKey(D[S.win.start].at), cur = current.slice(0, 7), body = h('div', { class: 'jp' }), last = D.length - 1, mark = readMark();
+  const go = (fn, text) => async () => { if (await closeAny()) { fn(); announce(text); } };
   const place = (word, iso, fn) => { const b = h('button', { class: 'c-opt press', type: 'button' }, h('span', { class: 'jp-n', text: word }), h('span', { class: 'jp-c' }, timeEl(iso, stamp(iso)))); b.onclick = go(fn, word); return b; };
   const showMonths = () => {
     const places = h('div', { class: 'c-opts jp-top', role: 'group', 'aria-label': 'Places in the story' },
       place(isQuiet() ? 'Last development' : 'Latest', D[0].at, () => { S.at = null; toLatest(); }),
       mark != null ? place('Where you read up to', D[IDX.get(S.read)].at, () => { S.at = null; jumpTo(IDX.get(S.read)); }) : null,
       place('Began', D[last].at, () => { S.at = null; jumpTo(last); }));
-    const g = h('div', { class: 'c-opts c-grp', role: 'radiogroup', 'aria-label': 'Months with developments' });
-    months.forEach((v, m) => { const b = h('button', { class: 'c-opt press', role: 'radio', type: 'button', 'aria-checked': String(m === cur) }, h('span', { class: 'jp-n', text: fMonth.format(new Date(D[v.i].at)) }), h('span', { class: 'jp-c', text: plural(v.n, 'development', 'developments') }), h('span', { class: 'ck' }, icon('chevron', true)));
+    const g = h('div', { class: 'c-opts c-grp', role: 'group', 'aria-label': 'Months with developments' });
+    months.forEach((v, m) => { const b = h('button', { class: 'c-opt press', type: 'button', 'aria-current': m === cur ? 'date' : null }, h('span', { class: 'jp-n', text: fMonth.format(new Date(D[v.i].at)) }), h('span', { class: 'jp-c', text: plural(v.n, 'development', 'developments') }), h('span', { class: 'ck' }, icon('chevron', true)));
       b.onclick = () => showDays(m); g.append(b); });
     g.append(seatEl());
     body.replaceChildren(places, h('p', { class: 'c-sub', text: 'Only months and days with a development are listed. The line keeps the days around the one you choose.' }), g);
-    requestAnimationFrame(() => { seatTo(g, g.querySelector(CHOSEN), true); g.querySelector(CHOSEN)?.focus(); });
+    requestAnimationFrame(() => { placePop(); reseat(); if (body.isConnected && body.closest('dialog').open) body.querySelector('.c-opt').focus(); });
   };
   const showDays = m => {
     const days = new Map(); D.forEach((d, i) => { if (monthKey(d.at) !== m) return; const k = dayKey(d.at); if (!days.has(k)) days.set(k, { n: 0, i }); days.get(k).n++; });
     const back = h('button', { class: 'c-q press', type: 'button' }, icon('back', true), h('span', { text: 'Months' })); back.onclick = showMonths;
-    const g = h('div', { class: 'c-opts c-grp', role: 'radiogroup', 'aria-label': 'Days in ' + fMonth.format(new Date(D[days.values().next().value.i].at)) });
-    const curDay = dayKey(D[S.win.start].at);
-    days.forEach((v, k) => { const b = h('button', { class: 'c-opt press', role: 'radio', type: 'button', 'aria-checked': String(k === curDay) }, h('span', { class: 'jp-n', text: fDay.format(new Date(D[v.i].at)) }), h('span', { class: 'jp-c', text: plural(v.n, 'development', 'developments') }), h('span', { class: 'ck' }, icon('check')));
-      b.onclick = async () => { $$('.c-opt', g).forEach(o => o.setAttribute('aria-checked', String(o === b))); seatTo(g, b); await wait(ms('--t-seat')); await closeAny(); S.at = null; jumpTo(v.i); announce('You jumped to ' + fDay.format(new Date(D[v.i].at))); };
+    const g = h('div', { class: 'c-opts c-grp', role: 'group', 'aria-label': 'Days in ' + fMonth.format(new Date(D[days.values().next().value.i].at)) });
+
+    days.forEach((v, k) => { const b = h('button', { class: 'c-opt press', type: 'button', 'aria-current': k === current ? 'date' : null }, h('span', { class: 'jp-n', text: fDay.format(new Date(D[v.i].at)) }), h('span', { class: 'jp-c', text: plural(v.n, 'development', 'developments') }), h('span', { class: 'ck' }, icon('check')));
+      b.onclick = async () => { if (g.hasAttribute('aria-busy')) return; g.setAttribute('aria-busy', 'true'); g.querySelector('[aria-current]')?.removeAttribute('aria-current'); b.setAttribute('aria-current', 'date'); seatTo(g, b); if (!kbd) await wait(ms('--t-seat')); if (!b.isConnected || !await closeAny()) return; S.at = null; jumpTo(v.i); announce('You jumped to ' + fDay.format(new Date(D[v.i].at))); };
       g.append(b); });
     g.append(seatEl());
     body.replaceChildren(back, g);
-    requestAnimationFrame(() => { seatTo(g, g.querySelector(CHOSEN), true); (g.querySelector(CHOSEN) || g.querySelector('.c-opt')).focus(); });
+    requestAnimationFrame(() => { placePop(); recount(); reseat(); (g.querySelector('[aria-current]') || g.querySelector('.c-opt')).focus(); });
   };
   showMonths();
   openPop('Jump to a date', body, from);
@@ -558,74 +473,79 @@ async function pressFollow(b) {
   const st = b.dataset.st; if (st.startsWith('busy')) return;
   if (st === 'on') { followPanel(b); return; }
   $('#follow-e').textContent = ''; paintFollow('busyOn');
-  try { await net(); paintFollow('on'); done(seatOf(b)); toast('Following on this device.');
+  const story = ST;
+  try {
+    await net();
+    if (story !== ST || S.follow !== 'busyOn') return;
+    paintFollow('on'); done(seatOf($('#follow'))); toast('Following on this device.');
     if (S.remember == null) { S.remember = 'ask'; $('.st-spanrow').after(rememberOffer()); } }
-  catch { paintFollow('off'); alertLine($('#follow-e'), 'That did not save. Try again.'); }
+  catch { if (story !== ST || S.follow !== 'busyOn') return; paintFollow('off'); alertLine($('#follow-e'), 'That did not save. Try again.'); }
 }
 function followPanel(b) {
   const sw = h('button', { class: 'c-sw', role: 'switch', type: 'button', 'aria-checked': String(S.alerts), 'aria-labelledby': 'al-l', 'aria-describedby': 'al-d al-e' },
     h('span', { class: 'c-trk', 'aria-hidden': 'true' }, h('span', { class: 'w on', text: 'On' }), h('span', { class: 'w off', text: 'Off' }), seatEl()));
   sw.onclick = async () => { if (sw.getAttribute('aria-disabled') === 'true') return; const was = sw.getAttribute('aria-checked') === 'true', e = $('#al-e'); e.textContent = '';
     sw.setAttribute('aria-checked', String(!was)); setBusy(sw, true);
-    try { await net(); S.alerts = !was; setBusy(sw, false); done(seatOf(sw)); } catch { setBusy(sw, false); sw.setAttribute('aria-checked', String(was)); alertLine(e, 'That did not save. Try again.'); } };
+    const story = ST;
+    try { await net(); if (story !== ST || !following()) return; S.alerts = !was; setBusy(sw, false); done(seatOf(sw)); } catch { setBusy(sw, false); sw.setAttribute('aria-checked', String(was)); alertLine(e, 'That did not save. Try again.'); } };
   const un = h('button', { class: 'c-btn out press', type: 'button' }, h('span', { class: 'c-lbl' }, h('span', { class: 'cur', text: 'Unfollow' })), seatEl());
-  un.onclick = async () => { await closeAny(); b.focus(); paintFollow('busyOff');
-    try { await net(); paintFollow('off'); S.read = null; if (S.remember === 'ask') S.remember = null; renderHead(); renderLine(); renderPane(false); $('#follow').focus(); toast('Unfollowed.'); syncStrip(); }
-    catch { paintFollow('on'); alertLine($('#follow-e'), 'That did not save. Try again.'); } };
+  un.onclick = async () => { if (!await closeAny()) return; const story = ST; $('#follow').focus(); paintFollow('busyOff');
+    try { await net(); if (story !== ST || S.follow !== 'busyOff') return; paintFollow('off'); S.read = null; S.alerts = false; if (S.remember === 'ask') S.remember = null; renderHead(); renderLine(); renderPane(false); $('#follow').focus(); toast('Unfollowed.'); syncStrip(); }
+    catch { if (story !== ST || S.follow !== 'busyOff') return; paintFollow('on'); alertLine($('#follow-e'), 'That did not save. Try again.'); } };
   openPop(ST.label, h('div', { class: 'c-fp' },
     h('div', { class: 'c-swrow' }, h('span', {}, h('span', { id: 'al-l', text: 'Alerts for this story' }), h('br'), h('span', { class: 'c-st', id: 'al-d', text: 'When a development is reported by 2 or more outlets. At most 3 a day.' })), sw, h('p', { class: 'c-err', role: 'alert', id: 'al-e' })), un), b);
 }
 
-/* ---- the lens bar: one radio group; under any lens the honest line, since this story carries no lens reading ---- */
-async function chooseLens(l) {
-  if (l === S.lens) return; const tr = $('#bar .c-track'), was = S.lens; S.lens = l; $('#bar').dataset.lens = l;
-  $$('.c-lk', tr).forEach(b => { const on = b.dataset.l === l; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
-  seatTo(tr, $(`.c-lk[data-l="${l}"]`, tr)); const s = seatOf(tr.firstElementChild); busy(s, true); tr.setAttribute('aria-busy', 'true');
-  try { await net(); tr.removeAttribute('aria-busy'); done(s); $('#lens-line').textContent = l === 'reader' ? '' : `No ${LENSES[l]} reading here`; }
-  catch { tr.removeAttribute('aria-busy'); busy(s, false); S.lens = was; $('#bar').dataset.lens = was; $$('.c-lk', tr).forEach(b => { const on = b.dataset.l === was; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; }); seatTo(tr, $(`.c-lk[data-l="${was}"]`, tr)); alertLine($('#line-e'), 'The lens did not change. Try again.'); }
-}
-$('#bar').addEventListener('click', e => { const b = e.target.closest('.c-lk'); if (b) chooseLens(b.dataset.l); });
-$('#bar').addEventListener('keydown', e => {
-  const ls = Object.keys(LENSES), i = ls.indexOf(S.lens), k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-  const n = e.key === 'Home' ? 0 : e.key === 'End' ? ls.length - 1 : k != null ? (i + k + ls.length) % ls.length : null; if (n == null) return;
-  e.preventDefault(); chooseLens(ls[n]); $(`.c-lk[data-l="${ls[n]}"]`).focus();
-});
-$('#dests').addEventListener('click', async e => { // the seat travels, busy while the next page loads, then it goes
-  const a = e.target.closest('.c-dest'); if (!a || a.hasAttribute('aria-current')) { if (a) e.preventDefault(); return; }
-  e.preventDefault(); const nav = $('#dests'); $$('.c-dest', nav).forEach(x => x.removeAttribute('aria-current')); a.setAttribute('aria-current', 'page');
-  seatTo(nav, a); busy(seatOf(nav.firstElementChild), true); await wait(NET_MS); location.href = a.href;
-});
-
-/* ---- the band under 1024, the masthead from 1024 ---- */
-function dock() { const nav = $('#dests'), bar = $('#bar'); if (wide.matches) { $('.c-slot-d').append(nav); $('.c-slot-b').append(bar); } else $('#band').append(bar, nav); requestAnimationFrame(reseat); recount(); }
-const bandH = () => { root.style.setProperty('--band-h', (short.matches || wide.matches ? 0 : $('#band').offsetHeight) + 'px'); recount(); };
-new ResizeObserver(bandH).observe($('#band'));
-
 /* ---- the switch at 1024: an open set in place becomes the chosen development beside; the chosen one opens in place
    below 1024. The entry keeps its place on the screen across the switch ---- */
 wide.addEventListener('change', () => {
-  const id = wide.matches ? S.open : S.chosen, li = id && $('#e-' + CSS.escape(id)), y = li ? li.getBoundingClientRect().top : null;
-  if (wide.matches) { S.chosen = id; S.open = null; } else { S.open = id && openerWords(D[IDX.get(id)]) ? id : null; }
-  dock(); bandH(); renderHead(); renderLine(); renderPane(false); renderMore();
-  if (y != null) requestAnimationFrame(() => requestAnimationFrame(() => { const l2 = $('#e-' + CSS.escape(id)); if (l2) scrollBy(0, l2.getBoundingClientRect().top - Math.max(y, HEAD_ROOM)); })); // the entry stays where the reader's eye was, its head never under the masthead
+  const active = document.activeElement, id = wide.matches ? S.open : chosenId(), li = id && $('#e-' + CSS.escape(id)), y = li ? li.getBoundingClientRect().top : null;
+  S.chosen = wide.matches ? id : null;
+  S.open = !wide.matches && id && openerWords(D[IDX.get(id)]) ? id : null;
+  const origin = active.closest('.ln-e')?.dataset.id || id;
+  const key = active.matches('.ln-more') ? '.ln-more' : '.ln-open';
+  if (id) paneReturn = '#e-' + CSS.escape(id) + ' ' + key;
+  const wasReport = active.closest('.rp') && active.href;
+  const wasReader = active.closest('#line, #pane');
+  const wasFigure = active.dataset.go;
+  dock(); renderHead(); renderLine(); renderPane(false); renderMore();
+  const entry = origin && $('#e-' + CSS.escape(origin));
+  if (y != null) {
+    const next = $('#e-' + CSS.escape(id));
+    scrollBy(0, next.getBoundingClientRect().top - Math.max(y, headRoom() + 12));
+  }
+  if (wasReader) {
+    const report = wasReport && $$('.rp a').find(a => a.href === wasReport);
+    (report || entry?.querySelector(key) || $('#h-line')).focus({ preventScroll: true });
+  } else if (!active.isConnected && (active.id || wasFigure)) {
+    (active.id ? document.getElementById(active.id) : $('[data-go="' + wasFigure + '"]'))?.focus({ preventScroll: true });
+  }
 });
 
 /* ---- one delegated listener for the page's controls ---- */
-document.addEventListener('click', async e => {
+document.addEventListener('click', e => {
   const t = e.target;
-  const more = t.closest('.ln-more'); if (more) { e.preventDefault(); if (more.getAttribute('aria-busy') === 'true') return; if (wide.matches) await choose(more.dataset.id, 'opener'); else openInPlace(more.dataset.id, more); return; }
+  const more = t.closest('.ln-more'); if (more) { e.preventDefault(); if (more.getAttribute('aria-busy') === 'true') return; if (wide.matches) choose(more.dataset.id, 'opener'); else openInPlace(more.dataset.id, more); return; }
   const cl = t.closest('[data-close]'); if (cl) { openInPlace(cl.dataset.close, cl); return; }
-  const op = t.closest('.ln-open'); if (op) { e.preventDefault(); const id = op.closest('.ln-e').dataset.id;
-    if (wide.matches) choose(id, 'click'); else { const b = $('#e-' + CSS.escape(id) + ' .ln-more'); if (b && S.open !== id) openInPlace(id, b); else if (!b) announce('All of this development’s reports are shown.'); } return; }
-  const st = t.closest('[data-step]'); if (st) { await choose(st.dataset.step, 'step', { scroll: true }); return; }
+  const op = t.closest('.ln-open'); if (op) { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); const id = op.closest('.ln-e').dataset.id;
+    if (wide.matches) choose(id, 'click');
+    else if (op.hasAttribute('aria-controls')) openInPlace(id, op);
+    else {
+      // The whole set is already printed. Follow its permalink without resetting reader state.
+      S.at = id;
+      jumpTo(IDX.get(id));
+      announce('Linked development, ' + stampDay(D[IDX.get(id)].at));
+    }
+    return; }
+  const st = t.closest('[data-step]'); if (st) { choose(st.dataset.step, 'step', { scroll: true }); return; }
   const go = t.closest('[data-go]');
   if (go) { const k = go.dataset.go; e.preventDefault();
-    if (k === 'began') jumpTo(D.length - 1, { open: true });
+    if (k === 'began') { S.at = null; jumpTo(D.length - 1, { open: true }); }
     else if (k === 'line') { $('#h-line').scrollIntoView({ block: 'start' }); $('#h-line').focus({ preventScroll: true }); }
     else if (k === 'who') { if (wide.matches) choose(null, 'kbd'); else whoSheet(go); }
     else if (k === 'who-all') { S.whoAll = true; const sh = go.closest('.c-shb'); if (sh) sh.replaceChildren(h('div', { class: 'who' }, whoView(false))); else renderPane(false); $((sh ? '#sheetEl' : '#pane') + ' .who-list')?.focus({ preventScroll: true }); }
     else if (k === 'latest') toLatest();
-    else if (k === 'pane-rest') { await choose(null, 'kbd'); }
+    else if (k === 'pane-rest') choose(null, 'rest');
     else if (k === 'jump') jumpPanel(go);
     return; }
   if (t.closest('[data-more]')) { moreRows(t.closest('[data-more]')); return; }
@@ -635,17 +555,22 @@ document.addEventListener('click', async e => {
   if (t.closest('#share')) { share(); return; }
 });
 async function share() {
-  const b = $('#share'), st = $('#share-st'); $('#share-e').textContent = '';
-  try { await navigator.clipboard.writeText(location.href); st.textContent = 'Link copied'; setTimeout(() => { st.textContent = ''; }, ms('--t-hold')); }
-  catch { alertLine($('#share-e'), 'Could not copy the link'); }
+  const st = $('#share-st'); $('#share-e').textContent = '';
+  try {
+    const url = new URL(location.href); url.searchParams.delete('read');
+    const development = S.open || chosenId();
+    if (development) url.searchParams.set('at', development);
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: ST.label, url: url.href }); return; }
+    await navigator.clipboard.writeText(url.href); st.textContent = 'Link copied'; setTimeout(() => { st.textContent = ''; }, ms('--t-hold')); }
+  catch (error) { if (error.name === 'AbortError') return; alertLine($('#share-e'), 'Could not copy the link'); }
 }
 
 /* ---- the strip: story, theme, tier, the reader's languages and state, reduced motion, fail-next; the address keeps it ---- */
 function syncURL() {
-  const u = new URLSearchParams();
-  if (S.story !== 'long') u.set('story', S.story); if (S.theme !== 'dark') u.set('theme', S.theme); if (S.glassPicked) u.set('glass', S.glass);
-  if (S.lang !== 'all') u.set('lang', S.lang); if (S.read && following()) u.set('read', S.read); if (S.at) u.set('at', S.at); if (S.motion === 'reduce') u.set('motion', 'reduce');
-  if (root.classList.contains('no-strip')) u.set('strip', '0');
+  const u = new URLSearchParams(storyLink(S.story));
+  if (S.story === 'long') u.delete('story');
+  if (S.read && following()) u.set('read', S.read);
+  if (S.at) u.set('at', S.at);
   try { history.replaceState(null, '', '?' + u); } catch { /* file:// may refuse: the page still renders */ }
 }
 function stripGroups() {
@@ -656,11 +581,16 @@ function stripGroups() {
   const fill = (g, opts, cur) => g.replaceChildren(...opts.map(([v, l]) => h('button', { class: 'c-chip press', type: 'button', 'data-v': v || '', 'aria-pressed': String((cur || '') === (v || '')), text: l })), h('span', { class: 'c-seat' }));
   fill($('#g-read'), readOpts, following() ? S.read : null); fill($('#g-at'), atOpts, S.at);
 }
+$('#tc').addEventListener('toggle', () => reseat());
+$('#view-story').onclick = () => { $('#tc').open = false; $('#main').focus(); $('#main').scrollIntoView(); };
 function syncStrip() {
   $$('.c-ctrls .c-grp').forEach(g => { const k = g.dataset.k; if (k === 'read' || k === 'at') return; $$('button', g).forEach(b => b.setAttribute('aria-pressed', String(String(S[k]) === b.dataset.v))); });
+  const active = document.activeElement, group = active.closest('#g-at, #g-read');
   stripGroups();
+  if (group) group.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
   $('.c-sw[data-k="motion"]').setAttribute('aria-checked', String(S.motion === 'reduce'));
   $('#sum').textContent = `${ST.label.length > 40 ? ST.label.slice(0, 38) + '…' : ST.label} · ${S.theme} · ${S.glass}`;
+  $$('.more-a').forEach(a => { a.href = storyLink(a.dataset.story); });
   syncURL(); requestAnimationFrame(reseat);
 }
 function setFail(v) { S.fail = v; $('.c-sw[data-k="fail"]').setAttribute('aria-checked', String(v)); }
@@ -668,26 +598,27 @@ $('.c-ctrls').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const g = b.closest('.c-grp');
   if (g) { const k = g.dataset.k, v = b.dataset.v || null;
-    if (k === 'story') { S.story = v; S.read = null; S.at = null; loadStory(); start(); return; }
-    if (k === 'theme') { S.theme = v; root.dataset.theme = v; }
-    if (k === 'glass') { S.glass = v; S.glassPicked = true; root.dataset.glass = v; }
-    if (k === 'lang') { S.lang = v; S.other.clear(); if (S.open && !openerWords(D[IDX.get(S.open)])) S.open = null; renderLine(); renderPane(false); }
+    if (k === 'story') { $('#tc').open = false; $('#tc summary').focus(); S.story = v; S.read = null; S.at = null; loadStory(); start(); return; }
+    if (k === 'theme') { S.theme = v; pageRoot.dataset.theme = v; }
+    if (k === 'glass') { S.glass = v; S.glassPicked = true; pageRoot.dataset.glass = v; }
+    if (k === 'lang') { S.lang = v; pageRoot.dir = dirOf(v); fitShell(); S.other.clear(); if (S.open && !openerWords(D[IDX.get(S.open)])) S.open = null; renderLine(); renderPane(false); }
     if (k === 'read') { S.read = v; S.remember = v ? 'yes' : null; paintFollow(v ? 'on' : 'off'); renderHead(); renderLine(); renderPane(false); }
-    if (k === 'at') { S.at = v; if (v) jumpTo(IDX.get(v), { open: true }); else toLatest(); }
+    if (k === 'at') { $('#tc').open = false; S.at = v; if (v) jumpTo(IDX.get(v), { open: true }); else toLatest(); }
     syncStrip(); recount(); return; }
-  if (b.dataset.k === 'motion') { S.motion = S.motion === 'reduce' ? 'full' : 'reduce'; root.dataset.motion = S.motion; syncStrip(); }
+  if (b.dataset.k === 'motion') { S.motion = S.motion === 'reduce' ? 'full' : 'reduce'; pageRoot.dataset.motion = S.motion; syncStrip(); }
   if (b.dataset.k === 'fail') setFail(!S.fail);
 });
 
 /* ---- start ---- */
 function start() {
-  renderHead(); renderLine(); renderPane(false); renderMore(); syncStrip(); recount();
-  if (S.at) { const i = IDX.get(S.at); jumpTo(i, { open: true, arriving: true }); }
+  renderHead(); renderMore(); syncStrip();
+  if (S.at) jumpTo(IDX.get(S.at), { open: true, arriving: true });
+  else { renderLine(); renderPane(false); }
+  recount();
 }
 document.addEventListener('DOMContentLoaded', () => {
   $$('svg[data-i]').forEach(s => { s.innerHTML = IC[s.dataset.i]; });
   loadStory(); dock(); start();
-  document.fonts.ready.then(() => requestAnimationFrame(reseat));
+  window.PRISM_S = { S, get D() { return D; }, countBlur, choose, jumpTo };
+  document.fonts.ready.then(() => { fitShell(); if (S.at && !kbd) $('#e-' + CSS.escape(S.at))?.scrollIntoView({ block: 'start' }); });
 });
-window.PRISM_S = { S, get D() { return D; }, countBlur, choose, jumpTo }; // for the measurement scripts
-}
