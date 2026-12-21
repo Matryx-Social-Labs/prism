@@ -69,8 +69,10 @@
   var ROOT = { technology: 'tech', finance: 'business', science: 'health' };
   function rootOf(r) { var p = (r.path || r.sector || 'other').split('.')[0]; return ROOT[p] || p; }
   function scopes(r) {
-    var g = r.regions || [];
-    return [g.some(function (x) { return /^IN/.test(x); }) ? 'national' : '', g.some(function (x) { return !/^IN/.test(x); }) ? 'world' : ''].concat(g.filter(function (x) { return /^IN-/.test(x); })).filter(Boolean).join(' ');
+    if (!Array.isArray(r.regions)) return ''; // Missing field: All only. The feed sends [] for no tags.
+    var states = r.regions.filter(function (code) { return code.startsWith('IN-'); });
+    if (states.length) return states.join(' ');
+    return r.regions.includes('IN') ? 'national' : 'world';
   }
   function row(r, hidden) {
     var it = { id: r.id, outlets: r.n, languages: r.langs, latestPublishedAt: r.at, subject: rootOf(r), hub: { text: r.title, lang: r.lang || 'en' } };
@@ -222,7 +224,8 @@
     var groups = keys.map(function (k) {
       var list = g[k].slice().sort(function (a, b) { return b.n - a.n; }), n = list.length;
       var sub = n > GROUP ? w('topK', { k: GROUP, n: n }) : n > 1 ? w('mostFirst') : '';
-      var rest = '<span class="vh">' + w('restOf', {}, { group: '<span' + la(P.params.lang) + '>' + esc(P.subject(k)) + '</span>' }) + '</span>'; // names its group (R15)
+      var group = '<span lang="' + esc(P.params.lang) + '" dir="' + P.dirOf(P.params.lang) + '">' + esc(P.subject(k)) + '</span>';
+      var rest = '<span class="vh">' + w('restOf', {}, { group: group }) + '</span>'; // names its group (R15)
       return section('g-' + k, esc(P.subject(k)), null, sub, rows(list, GROUP) + (n > GROUP ? '<p class="hub-more"><button type="button" class="c-btn out press" data-reveal>' + w('showRest', { n: n - GROUP }) + rest + '</button></p>' : ''));
     }).join('');
     var idx = '<nav class="hub-side hub-stick hub-idx" aria-labelledby="by-h">' + head('by-h', w('bySubject'), null, '') + '<ul class="hub-l" role="list">' +
