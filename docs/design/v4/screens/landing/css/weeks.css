@@ -1,4 +1,6 @@
-/* Twelve weeks of one story. A column is a day, a sheet of glass is a report, and the promise stands in the quiet weeks between the two loud days. */
+/* Weeks of one story. A column is a day, a sheet of glass is a report, and the promise stands in the quiet weeks between the two loud days (columns --a and --b). */
+/* The light is under the glass at the foot of the screen, clear of the words and of the days with few reports, whose sheets are the same colour. */
+#room{--low:92vh;--ss:11}@media (min-width:1000px){#room{--low:102vh;--ss:17}}
 .hero{position:relative;--pitch:7px;--sheet-h:3.5px;padding:0}
 .field{position:relative}
 .axis{cursor:grab;border-radius:10px}
@@ -9,42 +11,41 @@
 .hero .axis i.none{background:var(--dim);opacity:.4}
 .names span{position:absolute;font-size:.875rem;font-weight:560;color:var(--tx);white-space:nowrap}
 .peak{position:absolute;font-size:.9375rem;font-weight:560;color:var(--tx);line-height:1.3}.peak b{color:var(--tx);font-weight:700;display:block}.peak .own{font-size:1.0625rem;font-weight:600;color:var(--tx);margin-top:10px;line-height:1.18}
-.say{display:grid;gap:14px;align-content:center}
+.say{gap:16px;align-content:center}
 .sub,.say .note{color:var(--tx)}
-.seg{display:inline-flex;justify-self:start;border-radius:22px;background:var(--well);position:relative}
-.seg button{min-height:44px;padding:0 16px;font-weight:600;font-size:.9375rem;border-radius:22px;position:relative;z-index:1;white-space:nowrap}
-.seg button[aria-pressed=true]{color:var(--ink)}
-.seg i{position:absolute;inset:4px auto 4px 0;width:0;border-radius:18px;background:var(--body);box-shadow:var(--bevel)}.seg.set i{transition:transform .42s var(--smooth),width .42s var(--smooth)}
-.seg:not(.set) button[aria-pressed=true]{background:var(--mid)}
+.seg{display:inline-flex;justify-self:start;border-radius:22px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line)}
+.seg button{min-height:44px;padding:0 16px;font-weight:600;font-size:.9375rem;border-radius:22px;white-space:nowrap;box-shadow:inset 0 0 0 4px transparent}
+.seg button[aria-pressed=true]{color:var(--ink);background:var(--body);box-shadow:var(--bevel)}
 @media (hover:hover){.seg button[aria-pressed=false]:hover{background:var(--over)}}
-.loupe{display:grid;grid-template-columns:auto 1fr auto;gap:2px 14px;align-items:center;border-radius:var(--r-slab);padding:12px 16px 14px}
+.loupe{display:grid;grid-template-columns:auto 1fr auto;gap:2px 14px;align-items:center;border-radius:var(--r-slab);padding:12px 16px 16px}
 .date{font-weight:560;font-size:.9375rem;color:var(--tx-2);display:grid;line-height:1.15}.date b{font-weight:330;font-stretch:112%;font-size:3rem;line-height:.86;letter-spacing:-.06em;color:var(--tx)}
 .loupe .what{min-width:0}.loupe .own{font-size:1.0625rem;margin-top:3px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .loupe .n{font-weight:560;font-size:.9375rem;color:var(--tx-2)}
 
 @media (max-width:999.9px){
-  .hero{padding:12px 0 0;--low:56px}
+  .hero{padding:12px 0 0;--from:56px;gap:0}
   .axis{--dir:90deg;display:grid;grid-template-rows:repeat(var(--days),var(--pitch));width:100%;pointer-events:none}
   .axis i{height:calc(var(--pitch) - 1.6px);width:calc(var(--n)*var(--sheet-h));border-radius:0 2.5px 2.5px 0;transform-origin:0 50%;-webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(var(--sheet-h) - 1px),transparent 0 var(--sheet-h));mask:repeating-linear-gradient(90deg,#000 0 calc(var(--sheet-h) - 1px),transparent 0 var(--sheet-h))}
   .hero .axis i.none{width:4px;height:1.5px;align-self:center;-webkit-mask:none;mask:none}
   .axis::before{content:"";position:absolute;left:0;top:0;bottom:0;width:44px;pointer-events:auto;touch-action:none}   /* the hand's own strip: a drag here moves through the days, a drag anywhere else scrolls the page */
   .names span{right:var(--gut);top:calc(var(--i)*var(--pitch) - 9px)}
   .names span:nth-child(1){top:-4px}
+  @media (max-width:374.9px){.hero{--pitch:7.6px}.seg button{padding:0 8px;font-size:.875rem}}
   .peak{left:calc(var(--n)*var(--sheet-h) + 8px);top:calc((var(--i) + .5)*var(--pitch) - .65em);font-size:.875rem;white-space:nowrap}.peak b,.peak .own{display:none}
-  .say{position:absolute;left:var(--low);right:52px;top:calc(12px + 13*var(--pitch));height:calc(55*var(--pitch))}
-  h1{font-size:clamp(2.75rem,12.6vw,3.5rem);line-height:.93;text-wrap:initial}h1 .b3{display:inline}h1 .b2{display:none}.sub{font-size:1rem}
+  .say{position:absolute;left:var(--from);right:48px;top:calc(12px + (var(--a) + 2)*var(--pitch));height:calc((var(--b) - var(--a) - 3)*var(--pitch));gap:12px;grid-template-columns:minmax(0,1fr)}   /* the months keep the 48px at the right */
+  h1{font-size:clamp(2.25rem,12.2vw,3.5rem);line-height:.93;text-wrap:initial}h1 .b3{display:inline}h1 .b2{display:none}.sub{font-size:1rem}
   .hero .note{display:none}
   .loupe{margin:10px var(--gut) 0;min-height:122px}.loupe .own{-webkit-line-clamp:3}.loupe .date{grid-column:1;grid-row:1/3}.loupe .what{grid-column:2;grid-row:1}.loupe .n{grid-column:2;grid-row:2}.loupe>svg{grid-column:3;grid-row:1;align-self:start}
 }
 @media (min-width:1000px){
-  .hero{--pitch:calc((min(100vw,1536px) - 2*var(--gut))/var(--days));--sheet-h:min(9px,calc((100svh - 66px - 178px)/var(--peak)));height:calc(100svh - 66px);min-height:600px;max-height:900px;max-width:1536px;margin:0 auto;padding:0 var(--gut) 22px;display:grid;grid-template-rows:1fr auto;gap:18px}
+  .hero{--pitch:calc((min(100vw,1536px) - 2*var(--gut))/var(--days));--sheet-h:min(9px,calc((100svh - 64px - 180px)/var(--peak)));height:calc(100svh - 64px);min-height:600px;max-height:900px;max-width:1536px;margin:0 auto;padding:0 var(--gut) 22px;display:grid;grid-template-rows:1fr auto;gap:18px}
   .field{display:grid;grid-template-rows:1fr 26px;touch-action:pan-y}
   .axis{--dir:0deg;display:grid;grid-template-columns:repeat(var(--days),1fr);align-items:end;border-bottom:1px solid var(--line)}
   .axis i{margin:0 1.2px;height:calc(var(--n)*var(--sheet-h));border-radius:3px 3px 0 0;transform-origin:50% 100%;-webkit-mask:repeating-linear-gradient(0deg,#000 0 calc(var(--sheet-h) - 1.6px),transparent 0 var(--sheet-h));mask:repeating-linear-gradient(0deg,#000 0 calc(var(--sheet-h) - 1.6px),transparent 0 var(--sheet-h))}
   .hero .axis i.none{height:3px;-webkit-mask:none;mask:none;opacity:.32}
   .names{position:relative}.names span{left:calc(var(--i)*var(--pitch) + 1px);top:7px}
-  .peak{width:calc(10.4*var(--pitch))}.peak.before{left:0;top:calc(100% - 26px - var(--n)*var(--sheet-h))}.peak.after{left:calc((var(--i) + 1)*var(--pitch) + 12px);top:calc(100% - 26px - var(--n)*var(--sheet-h));right:0;width:auto}
-  .say{position:absolute;left:calc(var(--gut) + 14.6*var(--pitch));right:calc(var(--gut) + 13*var(--pitch));top:clamp(0px,2.2vh,24px);gap:clamp(14px,2.2vh,22px);pointer-events:none}.say :is(a,button,.seg){pointer-events:auto}
+  .peak{width:calc((var(--a) - .6)*var(--pitch))}.peak.before{left:0;top:calc(100% - 26px - var(--n)*var(--sheet-h))}.peak.after{left:calc((var(--i) + 1)*var(--pitch) + 12px);top:calc(100% - 26px - var(--n)*var(--sheet-h));right:0;width:auto}
+  .say{position:absolute;left:calc(var(--gut) + (var(--a) + 3.6)*var(--pitch));right:calc(var(--gut) + (var(--days) - var(--b) + 1)*var(--pitch));top:clamp(0px,2.2vh,24px);gap:clamp(12px,2.2vh,20px);pointer-events:none}.say :is(a,button,.seg){pointer-events:auto}
   h1{font-size:clamp(3.5rem,6.7vw,6.75rem);line-height:.93;margin-left:-.035em}
   .sub{max-width:52ch;font-size:1.125rem;min-height:3em}
   .loupe{grid-template-columns:auto 1fr auto auto;gap:28px;padding:14px 24px 14px 22px}
@@ -60,7 +61,6 @@
 /* The weeks fill in the order they passed. */
 @keyframes rise{from{transform:scale(var(--from-x,1),var(--from-y,0));opacity:0}}
 @media (max-width:999.9px){.axis{--from-x:0;--from-y:1}}
-.axis i{animation:rise .55s var(--snap) backwards;animation-delay:calc(.35s + var(--i)*22ms)}
-@keyframes come{from{opacity:0}}
-.hero>.loupe,.after{animation:come .5s ease 1.9s backwards}.before{animation:come .5s ease .8s backwards}
-@media (prefers-reduced-motion:reduce){.axis i,.seg.set i,.names{transition:none}.one .axis i:not(.on){transform:none}}
+.axis i{animation:rise .55s var(--snap) backwards;animation-delay:calc(.3s + var(--i)*16ms)}
+.hero>.loupe,.after{animation:come .4s ease 1.5s backwards}.before{animation:come .4s ease .6s backwards}
+@media (prefers-reduced-motion:reduce){.hero .axis i,.names,.peak{transition:none}.one .axis i:not(.on){transform:none}}

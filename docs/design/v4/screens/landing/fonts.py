@@ -1,7 +1,7 @@
 """Cuts the pages' typefaces down to what the pages say. Run after build.mjs, from this folder:
     uv run --no-project --with fonttools --with brotli python fonts.py
 Mona Sans, the Anek family and Noto Nastaliq Urdu are all under the SIL Open Font License. Full files are fetched once and kept outside the repository."""
-import base64, json, os, urllib.parse, urllib.request
+import base64, json, os, unicodedata, urllib.parse, urllib.request
 from fontTools import subset
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
@@ -30,7 +30,7 @@ def cut(family, text, limits, out):
     options = subset.Options()
     options.flavor, options.hinting, options.layout_features = "woff2", False, ["*"] if family != "Mona Sans" else ["kern", "calt", "ccmp", "locl", "mark", "mkmk"]
     cutter = subset.Subsetter(options)
-    cutter.populate(text=text)
+    cutter.populate(text=text + unicodedata.normalize("NFD", text))  # Safari draws some vowel signs from their parts
     cutter.subset(font)
     font.flavor = "woff2"
     font.save(out)

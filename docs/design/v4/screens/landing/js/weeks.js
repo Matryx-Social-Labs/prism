@@ -25,11 +25,9 @@ scrub(axis, {
 });
 axis.dataset.hover = '';
 
-const buttons = $$('button', seg), thumb = $('i', seg);
-const slide = () => { const b = buttons.find((x) => x.getAttribute('aria-pressed') === 'true'); thumb.style.cssText = `width:${b.offsetWidth - 8}px;transform:translateX(${b.offsetLeft + 4}px)`; };
+const buttons = $$('button', seg);
 function show(v) {
-  buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.show === v))); slide();
-  hero.classList.toggle('one', v === 'day'); sub.textContent = sub.dataset[v];
+  buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.show === v)));
+  hero.classList.toggle('one', v === 'day'); for (const t of $$('[data-for]', sub)) t.hidden = t.dataset.for !== v;
 }
-buttons.forEach((b) => b.addEventListener('click', async () => { if (b.dataset.show === 'day') await go(only).catch(() => {}); show(b.dataset.show); say(sub.textContent); }));
-slide(); requestAnimationFrame(() => requestAnimationFrame(() => seg.classList.add('set'))); addEventListener('resize', slide); document.fonts?.ready.then(slide);
+buttons.forEach((b) => b.addEventListener('click', async () => { if (b.dataset.show === 'day') await go(only).catch(() => {}); show(b.dataset.show); say($('[data-for]:not([hidden])', sub).textContent); }));

@@ -15,9 +15,15 @@ async function go(to) {
   cols.setAttribute('aria-valuenow', n + 1); cols.setAttribute('aria-valuetext', `${r.name}, ${week(r.t)} ${date(r.t)}, ${time(r.t)}: ${r.own}`);
 }
 /* The nearest day under the finger, then the nearest sheet in it. */
-const near = (els, v, mid) => els.reduce((a, b) => (Math.abs(mid(b) - v) < Math.abs(mid(a) - v) ? b : a));
-const x = (el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; }, y = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
-scrub(cols, { at: (e) => +near($$('i', near($$('.col', cols), e.clientX, x)), e.clientY, y).dataset.n, go: (v) => go(v).catch(() => {}), now: () => n, min: 0, max: sheets.length - 1 });
+const far = (e) => (i) => { const r = i.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY); };
+const nearest = (els, f) => els.reduce((a, b) => (f(b) < f(a) ? b : a)), full = $$('.col', cols).filter((c) => $('i', c));
+const across = (e) => (c) => { const r = c.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - e.clientX); };
+scrub(cols, { at: (e) => +nearest($$('i', nearest(full, across(e))), far(e)).dataset.n, go: (v) => go(v).catch(() => {}), now: () => n, min: 0, max: sheets.length - 1 });
 cols.dataset.hover = '';
 const warm = () => reports().catch(() => {});
 cols.addEventListener('pointerenter', warm, { once: true }); cols.addEventListener('focus', warm, { once: true });
+
+/* A photograph that does not come: both panes take the form without one. */
+const gap = $('.gap'), pictures = $$('.end img');
+const bare = () => { gap.classList.replace('photos', 'bare'); for (const e of $$('.end')) { e.classList.add([...$('.slab', e).classList].find((c) => c !== 'slab')); $('.credit', e)?.remove(); $('img', e)?.remove(); } };
+for (const i of pictures) { if (i.complete && !i.naturalWidth) bare(); else i.addEventListener('error', bare, { once: true }); }
