@@ -1,0 +1,136 @@
+{
+ "read": "2026-12-22",
+ "from": "the public API",
+ "corrections": 0,
+ "window_days": 30,
+ "states": [
+  {
+   "name": "Karnataka",
+   "slug": "karnataka",
+   "multi_outlet": 1069
+  },
+  {
+   "name": "Kerala",
+   "slug": "kerala",
+   "multi_outlet": 827
+  },
+  {
+   "name": "Tamil Nadu",
+   "slug": "tamil-nadu",
+   "multi_outlet": 608
+  },
+  {
+   "name": "Uttar Pradesh",
+   "slug": "uttar-pradesh",
+   "multi_outlet": 606
+  },
+  {
+   "name": "Telangana",
+   "slug": "telangana",
+   "multi_outlet": 576
+  },
+  {
+   "name": "Maharashtra",
+   "slug": "maharashtra",
+   "multi_outlet": 559
+  },
+  {
+   "name": "Delhi",
+   "slug": "delhi",
+   "multi_outlet": 417
+  },
+  {
+   "name": "Andhra Pradesh",
+   "slug": "andhra-pradesh",
+   "multi_outlet": 351
+  },
+  {
+   "name": "Odisha",
+   "slug": "odisha",
+   "multi_outlet": 226
+  },
+  {
+   "name": "Bihar",
+   "slug": "bihar",
+   "multi_outlet": 203
+  },
+  {
+   "name": "Madhya Pradesh",
+   "slug": "madhya-pradesh",
+   "multi_outlet": 160
+  },
+  {
+   "name": "West Bengal",
+   "slug": "west-bengal",
+   "multi_outlet": 158
+  },
+  {
+   "name": "Punjab",
+   "slug": "punjab",
+   "multi_outlet": 100
+  },
+  {
+   "name": "Rajasthan",
+   "slug": "rajasthan",
+   "multi_outlet": 99
+  },
+  {
+   "name": "Jammu & Kashmir",
+   "slug": "jammu-and-kashmir",
+   "multi_outlet": 90
+  },
+  {
+   "name": "Gujarat",
+   "slug": "gujarat",
+   "multi_outlet": 85
+  },
+  {
+   "name": "Haryana",
+   "slug": "haryana",
+   "multi_outlet": 74
+  },
+  {
+   "name": "Assam",
+   "slug": "assam",
+   "multi_outlet": 54
+  },
+  {
+   "name": "Jharkhand",
+   "slug": "jharkhand",
+   "multi_outlet": 44
+  },
+  {
+   "name": "Chhattisgarh",
+   "slug": "chhattisgarh",
+   "multi_outlet": 42
+  },
+  {
+   "name": "Uttarakhand",
+   "slug": "uttarakhand",
+   "multi_outlet": 37
+  },
+  {
+   "name": "Goa",
+   "slug": "goa",
+   "multi_outlet": 32
+  },
+  {
+   "name": "Ladakh",
+   "slug": "ladakh",
+   "multi_outlet": 26
+  },
+  {
+   "name": "Manipur",
+   "slug": "manipur",
+   "multi_outlet": 23
+  }
+ ],
+ "titled": {
+  "id": "f62f94fa-2b72-4765-b6be-5a52e0529f19",
+  "title": "Microsoft Azure Outage Causes Cancellation of Over 250 IndiGo Flights",
+  "by": "prism",
+  "reports": 63,
+  "outlets": 23,
+  "languages": 10
+ }
+}
