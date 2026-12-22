@@ -154,7 +154,7 @@
 .all,.rest{background:color-mix(in oklab,var(--rim) var(--t-hold),transparent);margin-bottom:calc(-1*var(--foot))}
 
 /* ---- everything reported today ---- */
-.all{padding:72px 0 calc(var(--foot) + 40px)}
+.all{padding:72px 0 calc(var(--foot) + 40px);scroll-margin-top:calc(-1*var(--cap))}
 .top{padding:0 var(--gut) 20px}
 .top h2{font-size:2.75rem;font-weight:300;letter-spacing:-.055em;line-height:.94;outline-offset:8px}
 .top p{margin-top:16px;color:var(--tx-2);max-width:38em;text-wrap:pretty}
@@ -171,7 +171,7 @@
 .sheet2 .h{display:block;font-size:1.25rem;font-weight:600;letter-spacing:-.024em;line-height:1.12;text-wrap:pretty}
 .sheet2 .h[lang]:not([lang=en]){line-height:var(--lh);letter-spacing:0}
 .sheet2 .h[lang=ur]{font-size:1.0625rem}
-.sheet2 .f{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:.875rem;line-height:1.36;color:var(--tx-2);margin-top:4px}
+.sheet2 .f{display:flex;flex-wrap:wrap;gap:2px 14px;text-wrap:pretty;font-size:.875rem;line-height:1.36;color:var(--tx-2);margin-top:4px}
 .sheet2 .f .s{font-weight:640;color:var(--glow)}
 .sheet2 .kind{font-weight:560;gap:5px}.sheet2 .kind svg{width:16px;height:16px}
 .sheet2 [data-mark]:empty{display:none}.sheet2 [data-mark]{font-weight:640;color:var(--tx)}
@@ -229,12 +229,13 @@
 .wall{padding:52px var(--gut) 0;position:relative}
 .wall h2{font-size:2.5rem;font-weight:280;letter-spacing:-.055em;line-height:.94}
 :is(.page,.slab):has(.shot .ph.none) .by span+span{display:none}   /* no photograph on the page, no credit for one */
-.langs2{position:sticky;z-index:3;top:0;margin:14px calc(-1*var(--gut)) 0;padding:max(8px,env(safe-area-inset-top)) 0 14px}
+.langs2{position:sticky;z-index:3;top:max(var(--cap),env(safe-area-inset-top));margin:14px calc(-1*var(--gut)) 0;padding:8px 0 14px}
 .langs2::before{content:"";position:absolute;inset:-16px 0 0;pointer-events:none;background:color-mix(in oklab,var(--mid) 62%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);-webkit-mask:linear-gradient(transparent,#000 16px,#000 72%,transparent);mask:linear-gradient(transparent,#000 16px,#000 72%,transparent)}   /* fades in from above, off the window once the row is held at the top */
 .half .langs2::before{background:color-mix(in oklab,var(--half) 70%,transparent)}.unlit .langs2::before{background:color-mix(in oklab,var(--rim) 66%,transparent)}
 .langs2 .chips{position:relative}
 .wall ol{margin-top:8px}
-.wall li{break-inside:avoid;scroll-margin:120px 0 var(--foot);border-top:1px solid var(--line);position:relative}
+.wall :is(li,li>a){scroll-margin:96px 0 0}   /* clear of the languages, which stay at the top */
+.wall li{break-inside:avoid;border-top:1px solid var(--line);position:relative}
 .wall li>a{position:relative;display:block;padding:14px 0 18px;transition:transform var(--quick) var(--snap)}
 .wall li>a:active{transform:scale(.985)}
 /* Light gathers behind the headlines in the language asked for; the rest go quiet and can still be read. */
@@ -302,6 +303,9 @@
 .rec>.fail,.wall>.note{min-height:60vh}.wall>.note{min-height:0;background:var(--over)}.wall>.note h2{font-size:1.5rem;font-weight:620;font-stretch:100%;letter-spacing:-.025em;line-height:1.15}
 .wait2 .slab{min-height:100vh;background:var(--unlit)}.wait2 .bone{display:block}.c1{height:132px;margin-top:26px}.c2{height:92px;margin-top:44px}.c3{height:120px;margin-top:40px}
 
+/* A press answers at once; letting go may take its time. */
+:is(.turn,.index button,.again a,.door,.sheet2 li>a,.wall li>a,.plain li>a,.sits li>a,.onward):active{transition-duration:var(--press)}
+
 /* The story grows into its page: the photograph and the headline are the same two things in both. */
 .page.now .shot,.slab .shot{view-transition-name:photo}
 .page.now h2,.rec h1,.going{view-transition-name:headline}
@@ -310,12 +314,29 @@
 /* While a photograph travels between pages it is drawn over the frosted layer; that layer then comes up softly, not all at once. */
 .melt{transition:opacity .45s ease}
 :root:active-view-transition .melt{opacity:0;transition:none}
-#nav>*{view-transition-name:nav}
+#nav>.rail,#nav>.dock:only-child{view-transition-name:nav}#nav>.dock:not(:only-child){view-transition-name:dock}
 ::view-transition-group(*){animation-duration:.52s;animation-timing-function:var(--smooth)}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.28s}
 ::view-transition-old(photo),::view-transition-new(photo){height:100%;object-fit:cover;object-position:50% 0}
-::view-transition-group(nav){z-index:9}
+::view-transition-group(nav){z-index:9}::view-transition-group(dock){z-index:8}
 [data-way=back]::view-transition-group(*){animation-duration:.42s}
+
+/* ---- 600 to 999 px: the phone's page beside the rail. The story's glass fills the window and goes on under the rail; its words, 760 px at most, stand beside it. ---- */
+@media (min-width:600px) and (max-width:999.98px){
+  :root{--left:var(--rail);--gut:max(24px,calc((100vw - var(--left) - 760px)/2))}
+  main{margin-left:0}
+  .head{left:var(--left)}.head::before,.langs2::before{left:calc(-1*var(--left))}
+  .words,.fin,.step,.wait .stage .bone{margin-left:var(--left)}
+  .slab,.all{padding-left:var(--left)}.rest,.fail{padding-left:calc(var(--left) + var(--gut))}
+  .onward{margin-inline:-8px}
+  .sum2 p{max-width:36em}
+}
+@media (min-width:600px) and (max-width:999.98px) and (min-height:781px){
+  .z1{font-size:3.5rem}.z2{font-size:3.125rem}.z3{font-size:2.875rem}.z4{font-size:2.5rem}
+  .z1[lang]:not([lang=en],[lang=ur]){font-size:3rem}.z2[lang]:not([lang=en],[lang=ur]){font-size:2.75rem}.z3[lang]:not([lang=en],[lang=ur]){font-size:2.5rem}.z4[lang]:not([lang=en],[lang=ur]){font-size:2.125rem}
+  :is(.words h2,.lede h1)[lang=ml][lang],:is(.words h2,.lede h1)[lang=ur]{font-size:2.125rem}
+  .say blockquote{font-size:1.375rem}
+}
 
 /* ---- 1000 px and over: a rail, the seven in words, and a stage ---- */
 @media (min-width:1000px){
@@ -325,7 +346,7 @@
   .head::before{display:none}
   .head .brand{align-self:flex-start;margin-bottom:12px}
   .date{display:block;position:relative;margin:0}
-  .date h1{display:flex;flex-direction:column-reverse;text-align:left;font-size:clamp(2.25rem,3.5vw,4rem);font-weight:280;letter-spacing:-.055em;line-height:.96}
+  .date h1{display:flex;flex-direction:column-reverse;text-align:left;font-size:clamp(2.25rem,3.5vw,4rem);font-weight:280;letter-spacing:-.055em;line-height:.96;margin:0}
   .date h1 small{height:44px;display:flex;align-items:center;font-size:1rem;font-weight:620;letter-spacing:-.01em;color:var(--tx)}
   .date .full{display:inline}.date .brief{display:none}
   .turn{position:absolute;top:0;right:0}.turn:first-child{right:44px}
@@ -427,7 +448,7 @@
   .lede .about{align-self:end;grid-row:2}
   .lede h1:not([lang=ur]){max-width:10.4em}
   .lede h1{margin-top:10px;letter-spacing:-.04em;line-height:.99}
-  .lede h1[lang]:not([lang=en],[lang=ur]){font-size:clamp(1.875rem,3.3vw,4rem);max-width:17em}.lede h1[lang=ur]{font-size:clamp(1.75rem,2.7vw,3.25rem)}
+  .lede h1[lang]:not([lang=en],[lang=ur]){font-size:clamp(1.875rem,3.3vw,4rem);max-width:17em}.lede h1[lang=ur]{font-size:clamp(1.75rem,2.7vw,3.25rem);max-width:15.5em}
   .lede .by{grid-column:1/-1}
   .nums{justify-content:flex-start;gap:clamp(32px,4.4vw,84px);margin-top:44px}
   .nums dd{font-size:clamp(6.5rem,10.4vw,13rem);font-weight:210}
@@ -475,6 +496,13 @@
   .z1{font-size:2.125rem}.z2{font-size:2rem}.z3{font-size:1.75rem}.z4{font-size:1.5rem}
 }
 @media (max-width:999px) and (max-height:720px),(max-width:374px) and (max-height:780px){.say{display:none}}   /* the quote is on the record page too; it is the first thing to give way */
+/* A phone held sideways: the count stands beside the headline, so the story still fits the window. */
+@media (min-width:600px) and (max-width:999.98px) and (max-height:500px){
+  .words{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:28px;align-content:end;padding-top:96px}
+  .about{grid-area:1/1;margin-top:0;justify-content:flex-start;gap:20px}.count{grid-area:2/1/4/2;align-self:end}.count>b{font-size:5rem}
+  .words h2{grid-area:1/2/3/3;align-self:end;margin-top:0}.by{grid-area:3/2}.part,.read{grid-column:1/-1}.read{justify-self:start}
+  .page .melt{top:calc(var(--yh,120px) - 140px)}   /* the headline starts level with the subject here, and needs the frosted part behind all of it */
+}
 @media (min-width:1000px) and (max-height:820px){
   :root{--low:28px}
   .words{padding-top:28px}

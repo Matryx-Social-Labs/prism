@@ -54,6 +54,8 @@ export function upTo(reports, ms) {
   return { outlets: pubs.size, reports: then.length, langs: [...new Set(then.map((r) => r.lang))], laterOutlets: known.size - pubs.size, laterReports: dated.length - then.length,
     untimed: reports.length - dated.length, untimedOutlets: names(reports).size - known.size };   // outlets whose only report gives no time
 }
+/** In a sentence of counts, a number stays on the line of what it counts: "1 more outlet" never ends a line at "1". */
+export const bind = (t) => t.replace(/\d (more )?/g, (m) => m.replaceAll(' ', '\u00a0'));
 /** "latest 15 Dec, 10:33 am": says by itself that a count goes past the day being read. */
 export const latest = (item, date) => `latest ${dayKey(item.z) === date ? '' : `${dayShort(item.z)}, `}${time(item.z)}`;
 export const reportedBy = (item) => `Reported by ${count(item.o, 'outlet')} in ${count(item.l.length, 'language')}`;
@@ -61,7 +63,7 @@ export const reportedBy = (item) => `Reported by ${count(item.o, 'outlet')} in $
 /* A headline is an outlet's own, in the reader's language when an outlet wrote one in it. */
 export function headline(item, lang = pref.lang) {
   const l = [lang, 'en', item.l[0], ...Object.keys(item.h)].find((k) => item.h[k]), [text, by] = item.h[l];
-  return { text, lang: l, by, line: `${by}’s headline${l === lang ? '' : ` in ${LANGS[l][1]}`}` };
+  return { text, lang: l, by, line: `${by}’s\u00a0headline${l === lang ? '' : ` in ${LANGS[l][1]}`}` };
 }
 export const headAttr = (h) => `lang="${esc(h.lang)}"${h.lang === 'ur' ? ' dir="rtl"' : ''}`;
 

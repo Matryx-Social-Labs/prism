@@ -1,6 +1,6 @@
 /* The record page: a wall of what every outlet wrote, set as type on the subject's own glass. */
 import { $, $$, esc, web, SUBJECTS, LANGS, kind, count, time, at, dayKey, day as dates, lux, GLASS, still, say, wide } from './sys.js';
-import { DAY, loadRecord, findItem, headline, headAttr, photo, upTo, midnight, latest, markRead, storiesReady, storyLink, recordLink, offline } from './data.js';
+import { DAY, loadRecord, findItem, headline, headAttr, photo, upTo, bind, midnight, latest, markRead, storiesReady, storyLink, recordLink, offline } from './data.js';
 import { place, room, icons, failed, share, wayBack } from './chrome.js';
 import { sizeOf, followPill, rise } from './steps.js';
 
@@ -12,7 +12,7 @@ const out = 'target="_blank" rel="noopener"';
 function split(reports, d) {
   if (!d.whole) return `Counted so far. Prism last read the news at ${time(d.to)} on ${dates.long(d.date)}.`;
   const k = upTo(reports, midnight(d.date)), late = reports.filter((r) => r.at && Date.parse(r.at) >= midnight(d.date)), next = dates.next(d.date);
-  const and = (a, b) => [a && count(a, 'outlet'), b && count(b, 'report')].filter(Boolean).join(' and '), none = k.untimed ? ` ${and(k.untimedOutlets, k.untimed)} ${k.untimed + k.untimedOutlets === 1 ? 'gives' : 'give'} no time.` : '';
+  const and = (a, b) => [a && count(a, 'outlet'), b && count(b, 'report')].filter(Boolean).join(' and '), none = k.untimed ? ` ${and(k.untimedOutlets, k.untimed)} ${k.untimed + k.untimedOutlets === 1 ? 'has' : 'have'} no certain time.` : '';
   if (!late.length) return `${k.untimed ? and(k.outlets, k.reports) || 'None of it' : 'All of it'} by midnight on ${dates.long(d.date)}.${none}`;
   const more = [k.laterOutlets && `${k.laterOutlets} more ${k.laterOutlets === 1 ? 'outlet' : 'outlets'}`, `${k.laterReports} more ${k.laterReports === 1 ? 'report' : 'reports'}`].filter(Boolean).join(' and ');
   return `${and(k.outlets, k.reports)} by midnight, ${more} ${late.every((r) => dayKey(r.at) === next) ? `on ${dates.long(next)}` : 'after it'}.${none}`;
@@ -61,7 +61,7 @@ function words(quotes, date) {
 /* ---- the plain list, in time order ---- */
 function list(reports, date) {
   let last = '';
-  return reports.map((r) => { const k = r.at ? dayKey(r.at) : 'none', head = k === last ? '' : `<li class="on-day"><h3>${k === 'none' ? 'Time not given' : dates.long(k)}</h3></li>`; last = k;
+  return reports.map((r) => { const k = r.at ? dayKey(r.at) : 'none', head = k === last ? '' : `<li class="on-day"><h3>${k === 'none' ? 'No certain time' : dates.long(k)}</h3></li>`; last = k;
     return `${head}<li><a href="${web(r.url)}" ${out}><span class="t">${r.at ? time(r.at) : ''}</span><b>${esc(r.name)}</b><span class="l">${tongue(r.lang)}</span><span class="h" ${langOf(r.lang)}>${esc(r.title)}</span>${icons.out}</a></li>`; }).join('');
 }
 
@@ -99,7 +99,7 @@ export async function record(main, r, how) {
         <h1 class="z${sizeOf(h)}" ${headAttr(h)}>${esc(h.text)}</h1>
         <p class="by"><span>${esc(h.line)}</span>${item.p?.[1] ? `<span>Photo: ${esc(item.p[1])}</span>` : ''}</p>
         <div class="tally"><dl class="nums">${big(item.o, 'outlet')}${big(item.l.length, 'language')}${big(item.r, 'report')}</dl>
-        <p class="split">${rec ? split(rec.reports, d) : latest(item, d.date)}</p></div>
+        <p class="split">${rec ? bind(split(rec.reports, d)) : latest(item, d.date)}</p></div>
       </header>
       ${rec?.summary ? `<section class="sum2"><h2>Summary</h2><p class="s1">${esc(rec.summary)}</p><p class="note2">Written by software from ${count(item.r, 'report')}.</p>${rec.brief ? `<details${wide.matches ? ' open' : ''}><summary>The longer summary${icons.down}</summary><p>${esc(rec.brief)}</p></details>` : ''}</section>` : ''}
       <section class="wall" id="wall" aria-labelledby="wall-h"></section></div>

@@ -10,12 +10,12 @@ import { record } from './hours-record.js';
 const root = document.documentElement, main = $('#main');
 const st = { date: null, m: null, open: null, subj: null, lang: null };   // what the reader left, for the way back
 let page = null;                                                          // the page on screen: its loop, observers and listeners end together
-mount('top');
+mount('top', false);   // on a phone the clock and the ruler are the bar at the top
 
 /* ---- words ---- */
 const edition = (date) => (date === DAY ? 'Today’s edition' : `The edition of ${day.long(date)}`);
 const readOfSeven = (d) => d.seven.filter((i) => readOf(d.date).has(i.id)).length;
-const facts = (d) => { const k = readOfSeven(d); return `<span>${count(d.seven.length, 'story', 'stories')}</span><span>updated ${time(d.to)}</span>${k ? `<span>${k} of ${d.seven.length} read</span>` : ''}`; };
+const facts = (d) => { const k = readOfSeven(d); return `<span>${count(d.seven.length, 'story', 'stories')}</span><span>${d.whole ? 'updated' : 'last read'} ${time(d.to)}</span>${k ? `<span>${k} of ${d.seven.length} read</span>` : ''}`; };
 const days = (date) => { const a = daysBefore(date, 1), b = day.next(date);
   return `<nav class="days" aria-label="Days"><a class="pill glass touch" ${dayHref(a)} aria-label="${day.long(a)}, the day before">${icons.back}</a>${b > '2026-12-16' ? '' : `<a class="pill glass touch" ${dayHref(b)} aria-label="${day.long(b)}, the day after">${icons.next}</a>`}</nav>`; };
 const LABELS = [[0, 'midnight'], [360, '6 am'], [720, 'noon'], [1080, '6 pm'], [1440, 'midnight']];
@@ -41,7 +41,7 @@ async function today(r, { from, back, same, live }) {
   if (live()) build(d, recs, { keep, from, again });
 }
 function empty(d) {
-  delete document.body.dataset.s; delete $('#room').dataset.s; room.set({ img: null });
+  room.set({ s: null, img: null });
   main.innerHTML = shell(d.date, `<div class="none"><p>No edition today.</p><p>Prism was not reading the news on ${day.long(d.date)}.</p><a class="pill go" ${dayHref(daysBefore(d.date, 1))}>${icons.back}Go to ${day.long(daysBefore(d.date, 1))}</a></div>`, '', true);
 }
 
@@ -160,7 +160,7 @@ function build(d, recs, { keep, from, again }) {
   addEventListener('today:read', (e) => $(`[data-item="${CSS.escape(e.detail.id)}"] .meta`, list.host)?.insertAdjacentHTML('beforeend', '<b class="seen">Read</b>'), sig);
   document.addEventListener('click', act, { signal: life.signal });
 
-  const m0 = keep ? st.m : null; measure(); light(st.open ?? bands[0].id, { plain: true }); hour.now(m0 ?? max);
+  const m0 = keep ? st.m : null; measure(); light(keep && bands.some((b) => b.id === from?.id) ? from.id : st.open ?? bands[0].id, { plain: true }); hour.now(m0 ?? max);
   /* On the way back the photograph and the headline go home to the pane, the band or the row they came from. */
   if (keep && from?.page === 'record') morph((side ? st.open === from.id && pane.lastChild : bands.find((b) => b.id === from.id)?.el) || $(`.hours [data-item="${CSS.escape(from.id)}"]`));
   else if (!keep && !failedAll && !still()) { hour.now(0); hour.play(0, max, 1600, (p) => 1 - (1 - p) ** 2.6); }
@@ -170,7 +170,7 @@ function build(d, recs, { keep, from, again }) {
 }
 
 /* ---- the end ---- */
-const endFacts = (d) => { const t = sitting(), k = readOfSeven(d), of = d.seven.length; return `<span><b>${k} of ${of}</b>${k < of ? ' read' : ''}</span><span>updated ${time(d.to)}</span>${t && k === of ? `<span>read in ${t}</span>` : ''}`; };
+const endFacts = (d) => { const t = sitting(), k = readOfSeven(d), of = d.seven.length; return `<span><b>${k} of ${of}</b>${k < of ? ' read' : ''}</span><span>${d.whole ? 'updated' : 'last read'} ${time(d.to)}</span>${t && k === of ? `<span>read in ${t}</span>` : ''}`; };
 function mine(d) {
   const list = [...followed()].map((s) => d.items.find((i) => i.st?.[0] === s)).filter(Boolean).slice(0, 3);
   return list.length ? `<h3>Stories you follow</h3><ul>${list.map((i) => `<li><a ${storyLink(i.st[0])}><span>${esc(i.st[1])}</span><span>${latest(i, d.date)}</span></a></li>`).join('')}</ul>` : '<p>Follow a story and its changes appear here.</p>';

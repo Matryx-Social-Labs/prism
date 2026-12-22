@@ -32,7 +32,7 @@ function today(date, { from, back, same }) {
   });
 }
 function empty(d) {
-  delete document.body.dataset.s; room.set({ img: null });
+  room.set({ s: null, img: null });
   main.innerHTML = `<div class="page none">${head(d.date, '', d)}<section class="whole unlit glass"><h2>No edition today.</h2><p>Prism was not reading the news on ${day.long(d.date)}.</p><a class="pill touch" ${dayHref(d.prev)}>${icons.back}<span>Read ${day.long(d.prev)}</span></a></section></div>`;
 }
 /* One exact quote for a line: direct speech, whole, in the language of the headline when somebody was quoted in it. */

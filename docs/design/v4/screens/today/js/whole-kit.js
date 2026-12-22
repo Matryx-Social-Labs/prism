@@ -1,5 +1,5 @@
 /* One sheet: what Today, the index under it and the record page all use. Every string from the data goes through esc() here or where it is printed. */
-import { $, $$, esc, kind, KINDS, count, still, time, dayKey, dayShort } from './sys.js';
+import { $, $$, esc, kind, KINDS, count, still, time, dayKey, dayShort, wide } from './sys.js';
 import { DAY, headAttr, latest, followed, toggleFollow, offline } from './data.js';
 import { icons } from './chrome.js';
 
@@ -11,7 +11,7 @@ export const kindOf = (k) => (KINDS[k] ? kind(k) : '');
 const tight = (t) => t.replace(/ (?=[ap]m)/g, '\u00a0');     // the hour and its am or pm stay on one line
 export const last = (i, date) => tight(latest(i, date));
 /** A time beside the day it is read on: the day is named only when it is another one. */
-export const when = (t, date) => (!t ? 'time not given' : `${dayKey(t) === date ? '' : `${dayShort(t)}, `}${tight(time(t))}`);
+export const when = (t, date) => (!t ? 'no certain time' : `${dayKey(t) === date ? '' : `${dayShort(t)}, `}${tight(time(t))}`);
 /** Only the day the preview opens on is called today. */
 export const allOf = (date) => `Everything reported${date === DAY ? ' today' : ''}`;
 export const devs = (n) => count(n, 'development');
@@ -42,7 +42,7 @@ export function settle(els, change, see) {
   slide(els, was, tops(els));
 }
 export function intoView(el) {
-  const r = el.getBoundingClientRect(), lo = innerWidth >= 1000 ? 96 : 12, hi = innerHeight - (innerWidth >= 1000 ? 16 : 104);
+  const r = el.getBoundingClientRect(), pad = getComputedStyle(document.documentElement), lo = wide.matches ? 96 : parseFloat(pad.scrollPaddingTop), hi = innerHeight - (wide.matches ? 16 : parseFloat(pad.scrollPaddingBottom));
   const by = r.top < lo || r.height > hi - lo ? r.top - lo : r.bottom > hi ? r.bottom - hi : 0;
   if (by) scrollTo({ top: scrollY + by, behavior: 'instant' });
 }
@@ -52,7 +52,7 @@ export const fade = (e, ms = 260, delay = 0) => e?.animate([{ opacity: 0 }, { op
 /** Give the parts that travel their names, and take them back when the change is over: a name that stays would travel on the next change too.
     Resolves when the photograph is ready to be drawn, so the change does not start from an empty box. */
 export function carry(parts) {
-  document.documentElement.dataset.s = document.body.dataset.s ?? '';          // the pieces in flight hang from the root, and take their glass from it
+  const { s } = document.body.dataset; if (s) document.documentElement.dataset.s = s; else delete document.documentElement.dataset.s;   // the pieces in flight hang from the root, and take their glass from it. An empty subject would be green
   const set = Object.entries(parts).filter(([, e]) => e);
   set.forEach(([k, e]) => { e.style.viewTransitionName = `w-${k}`; });
   setTimeout(() => set.forEach(([, e]) => { e.style.viewTransitionName = ''; }), 1200);

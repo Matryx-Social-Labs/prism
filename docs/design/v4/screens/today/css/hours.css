@@ -1,7 +1,9 @@
 /* Composition 3, By the hour. One axis: --col is where it starts, --ins where it stops short of the edge; the ruler and every band share both.
    From 1000 px, --pane is the story being read, --gap the space beside it, --bh the height of a band. --bead is set by hours-band.js: a column is one bead wide. */
-:root{--ins:14px;--bead:6px;--stick:8px;--sh:122px}
+:root{--ins:14px;--bead:6px;--stick:8px;--sh:130px}
 @media (min-width:1000px){:root{--pane:clamp(340px,29.2vw,560px);--gap:28px;--col:clamp(238px,28vw,540px);--bh:clamp(68px,calc((100dvh - 342px)/7),96px);--ins:16px;--stick:92px;--sh:70px}html{scroll-padding-top:190px}}
+@media (max-width:999.98px){html{scroll-padding-top:calc(var(--stick) + var(--sh) + 10px)}}
+@media (min-width:600px) and (max-width:999.98px){.day,.rec{max-width:792px;margin:0 auto}.sumy p{max-width:36em}}
 .day,.rec{--ptx:var(--tx)}
 .bone{color:transparent}
 .hl,.day h2 a,.rec h1{text-wrap:pretty;overflow-wrap:anywhere}
@@ -24,7 +26,7 @@
 .day{padding:0 var(--gut)}
 main{display:flow-root}
 .sum[hidden]{display:none}
-.top{position:sticky;z-index:40;top:calc(var(--stick) + var(--sh) - var(--hh,100vh));display:grid;grid-template-columns:auto minmax(0,1fr);margin:0 calc(var(--gut)*-1);padding:max(8px,env(safe-area-inset-top)) var(--gut) 0}
+.top{position:sticky;z-index:40;top:calc(var(--stick) + var(--sh) - var(--hh,100vh));display:grid;grid-template-columns:auto minmax(0,1fr);margin:0 calc(var(--gut)*-1);padding:max(8px,env(safe-area-inset-top)) var(--gut) 8px}   /* the 8 keep the ruler's first and last word inside the bar's round corners */
 .glassbar{position:absolute;left:-8px;right:-8px;bottom:0;height:var(--sh);border-radius:30px;opacity:0;visibility:hidden;transition:opacity var(--quick) ease,visibility 0s var(--quick)}
 :is(.glassbar,.figbar).chrome{box-shadow:0 6px 14px -8px var(--cast)}
 .stuck .glassbar{opacity:1;visibility:visible;transition-delay:0s}
@@ -81,7 +83,7 @@ main{display:flow-root}
 .holding .sun{transition:transform .22s linear}
 
 /* ---- the seven ---- */
-.bands{display:grid;gap:26px;padding-top:26px}
+.bands{display:grid;gap:26px;padding-top:18px}
 .band{position:relative;display:grid;grid-template-columns:1fr auto;border-radius:26px}
 .clip{position:absolute;inset:0;border-radius:inherit;overflow:hidden;z-index:-1;pointer-events:none}
 .band:not(.open) .clip{display:none}
@@ -187,7 +189,7 @@ main{display:flow-root}
   .band.open .bead.ring.in::before{box-shadow:inset 0 0 0 1.75px var(--lit)}
   [data-theme=light] .band.open .bead.one::after{background:var(--dim)}
   [data-theme=light] .band.open .bead.ring.in::before{box-shadow:inset 0 0 0 1.75px var(--dim)}
-  .band:active .n{transform:scale(.94)}
+  .band:active .n{transform:scale(.94);transition-duration:var(--press)}
   .lane{align-self:stretch;height:auto;min-height:0;overflow:visible}
   .lane .ax{left:0;bottom:4px}
   .lane .base{bottom:-4px;opacity:1;border-color:var(--line)}
@@ -238,7 +240,7 @@ main{display:flow-root}
 /* ---- the end ---- */
 .closed #room::after{opacity:.68}
 .end{min-height:min(86vh,760px);display:grid;align-content:center;gap:16px;padding:72px 0 56px}
-.end h2{font-size:clamp(4rem,10.4vw,10.5rem);font-weight:230;letter-spacing:-.062em;line-height:.92;transition:opacity .7s ease,transform .7s var(--smooth);opacity:.6;transform:translateY(20px)}
+.end h2{font-size:clamp(3.4rem,18vw,4rem);font-weight:230;letter-spacing:-.062em;line-height:.92;transition:opacity .7s ease,transform .7s var(--smooth);opacity:.6;transform:translateY(20px)}
 .end.on h2{opacity:1;transform:none}
 .end .facts{font-size:1.0625rem}
 .end .facts b{font-size:1.0625rem}
@@ -246,12 +248,14 @@ main{display:flow-root}
 .mine h3{font-size:1rem;margin-bottom:4px}
 .mine li a{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 20px;padding:12px 0;min-height:44px;border-bottom:1px solid var(--line);font-weight:600}
 .mine li a span+span{font-weight:450;color:var(--tx-2)}
-.mine li a:hover span:first-child{text-decoration:underline;text-underline-offset:.2em}
+@media (hover:hover) and (pointer:fine){.mine li a:hover span:first-child{text-decoration:underline;text-underline-offset:.2em}}
 .end .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}
 .end .tell{transition:transform var(--quick) var(--snap),background-color .6s ease}
+@media (max-width:359.98px){.end{grid-template-columns:minmax(0,1fr)}.end .tell{white-space:normal;height:auto;min-height:48px;padding-block:10px;text-align:start}}
 .end.on .tell{background:var(--body);color:var(--ink);--gather:oklch(1 0 0/.34)}
 .told{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-weight:600;min-height:44px;outline-offset:6px}
 
+@media (min-width:640px){.end h2{font-size:clamp(4rem,10.4vw,10.5rem)}}
 @media (min-width:1000px){.end{grid-template-columns:var(--pane) minmax(0,1fr);gap:28px var(--gap);padding:130px 0 40px}.end h2{grid-column:1/-1;margin-left:-.05em}.end .facts{flex-direction:column;align-items:flex-start;align-self:start;font-size:1.25rem}.end .facts b{font-size:4rem;font-weight:240;letter-spacing:-.06em;line-height:1}.end .facts{grid-row:2/4}.end :is(.mine,.acts){grid-column:2}.mine{grid-row:2;margin-top:10px;font-size:1.25rem}.end .acts{grid-row:3;margin:0}}
 
 /* ---- everything, by hour ---- */
@@ -314,7 +318,7 @@ main{display:flow-root}
 .pane dl div{display:flex;flex-direction:column-reverse}
 .pane dd{margin:0;font-size:3.25rem;font-weight:240;letter-spacing:-.06em;line-height:1}
 .pane dt{font-size:.875rem;font-weight:560}
-.split{margin-top:10px;font-size:.9375rem;font-weight:560}
+.split{text-wrap:pretty;margin-top:10px;font-size:.9375rem;font-weight:560}
 :is(.pane,.open,.leaf) .credit{padding:5px 11px;border-radius:14px;font-size:.75rem;line-height:1.3;background:var(--chrome-solid);color:var(--ptx)}
 .pane .credit{position:absolute!important;right:14px;bottom:14px}
 .pane:has(.ph.none){padding-bottom:26px}:is(.pane,.open,.leaf):has(.ph.none) .credit{display:none}
@@ -341,7 +345,7 @@ main{display:flow-root}
 .reps{--ptx:var(--tx);position:relative;margin-top:22px}
 .rep{padding:5px 0}
 .slab{display:grid;grid-template-columns:50px minmax(0,1fr);gap:0 8px;padding:15px 18px 14px 10px;border-radius:24px}
-.mark{display:grid;justify-items:center;align-content:start}
+.rep .mark{display:grid;justify-items:center;align-content:start}
 .first .mark{font-size:2.375rem;font-weight:250;letter-spacing:-.06em;line-height:1}
 .again .slab{padding-block:9px}
 .again .mark{padding-top:5px}
@@ -378,7 +382,8 @@ main{display:flow-root}
   .pane{padding:30px 40% 32px 36px;min-height:432px;display:grid;align-content:start}
   .pane.bone{height:432px}
   .pane:has(.ph.none){padding:30px 36px 32px;min-height:0}
-  .rec h1{font-size:clamp(2.75rem,4.3vw,4.75rem);line-height:.98;margin:18px 0 12px}
+  .rec h1{font-size:clamp(2.75rem,4.3vw,4.75rem);line-height:.98;margin:18px 0 12px;max-width:82%}
+  .rec h1[lang=ur]{max-width:76%}   /* a headline ends before the photograph begins, and Urdu starts there */
   .cut{margin-top:28px;font-size:1rem}.pane dl{gap:44px;margin-top:8px}.pane dd{font-size:5.5rem}.pane dt{font-size:1rem}
   .pane .pic{left:auto;width:52%;height:100%;-webkit-mask:linear-gradient(90deg,transparent,#000 46%);mask:linear-gradient(90deg,transparent,#000 46%)}
   .sumy{display:grid;grid-template-columns:var(--col) 1fr;padding:36px 8px 0 36px}
@@ -407,6 +412,23 @@ main{display:flow-root}
   .nxt{grid-column:1/-1}.nxt.glass{padding:28px 34px 32px}.nxt .hl{font-size:2.5rem;letter-spacing:-.04em}
 }
 .fig .tube{background:linear-gradient(90deg,var(--mid),var(--lit))}
+/* On a phone the mark keeps one place: over the page until the clock and the ruler, or the count of a story, have become the bar, and then at the head of that bar. */
+@media (max-width:599.98px){
+  .cap{left:16px;top:16px}
+  [data-kind=record] .cap{left:24px;right:24px}[data-kind=record] .slip{inset:0 -12px;padding-left:58px}
+  :root:has(.stuck) .slip{opacity:0;visibility:hidden}
+  .top .seat{position:relative;left:46px}
+  .top>.sum{transform-origin:100% 50%;transition:transform var(--quick) var(--snap)}.stuck>.sum{transform:scale(.86)}   /* room for the mark and the hour beside it */
+  .rec{padding-top:8px}.pane{padding-top:8px}.pane .meta{min-height:44px;padding-left:44px}
+  .fig .big{transition:transform var(--quick) var(--snap)}.fig.stuck .big{transform:translateX(50px)}
+}
+@media (max-width:379.98px){.top .seat{height:26px}}@media (max-width:339.98px){.top .seat{height:20px}}
+
+@media (max-width:999.98px){
+  .stuck .clock i{font-size:.36em;font-weight:500}   /* the clock is drawn at a third of its size in the bar: its am and pm are 12 px there */
+  .langs li>[lang]:not([lang=en],[lang=ur]){transform:translateY(.16em)}.langs li>[lang=ur]{transform:translateY(-.2em)}   /* level with their beads */
+}
+@media (min-width:360px) and (max-width:379.98px){.stuck .clock i{font-size:.43em}}
 
 /* ---- from a band to its record ---- */
 .vt[data-vt=h]{view-transition-name:hours-head}
@@ -423,4 +445,4 @@ main{display:flow-root}
 
 [data-glass=solid] :is(.glassbar,.figbar){background:var(--chrome-solid)!important}
 [data-glass=solid] :is(.band.unlit,.slab.unlit,.band:not(.open) .lane){background-color:var(--sheet)}
-@media (prefers-reduced-motion:reduce){.bead::after,.hand,.end h2,#room::after,.row{transition:none}.end h2{transform:none;opacity:1}.hand,.row:active{transform:none!important}}
+@media (prefers-reduced-motion:reduce){.bead::after,.hand,.end h2,#room::after,.row,.fig .big,.top>.sum{transition:none}.end h2{transform:none;opacity:1}.hand,.row:active{transform:none!important}}

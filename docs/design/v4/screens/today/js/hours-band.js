@@ -23,7 +23,7 @@ function facts(item, pos, rec, d, S) {
   b.quote = rec && pick(rec, h, S);
   const more = cut && (cut.laterOutlets ? count(cut.laterOutlets, 'more outlet') : cut.laterReports ? count(cut.laterReports, 'more report') : '');
   b.late = more ? `${more} on ${dayKey(item.z) === day.next(d.date) ? day.long(day.next(d.date)) : 'a later day'}` : rec ? '' : latest(item, d.date);
-  b.loose = cut?.untimed ? count(cut.untimed, 'report gives no time', 'reports give no time') : '';
+  b.loose = cut?.untimed ? count(cut.untimed, 'report has no certain time', 'reports have no certain time') : '';
   return b;
 }
 

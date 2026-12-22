@@ -1,7 +1,7 @@
 /* One at a time: a story fills the window, a day is seven of them and an end. This file is Today; the list under it is steps-list.js, the record page steps-record.js. */
 import { $, $$, esc, SUBJECTS, LANGS, kind, count, time, day, lux, GLASS, still, say, saved, wide } from './sys.js';
 import { DAY, loadDay, loadRecord, headline, headAttr, photo, latest, markRead, readOf, sitting, followed, toggleFollow, storiesReady, storyLink, recordLink, offline, pref } from './data.js';
-import { mount, place, room, router, brand, icons, dayHref, failed, share, toast, onward } from './chrome.js';
+import { mount, place, room, router, brand, icons, dayHref, failed, share, toast } from './chrome.js';
 import { everything, land } from './steps-list.js';
 import { record } from './steps-record.js';
 
@@ -63,7 +63,7 @@ function end(d) {
         <p class="line" data-ends>${ends(d)}</p></div>
       <ol class="again" role="list" aria-label="The ${k} stories">${d.seven.map((x, i) => { const h = headline(x); return `<li><a href="#/r/${esc(x.id)}"><b>${i + 1}</b><span ${headAttr(h)}>${esc(h.text)}</span><em data-mark="${esc(x.id)}">${read.has(x.id) ? 'Read' : ''}</em></a></li>`; }).join('')}</ol>
       <div class="mine"><h3>Your stories</h3><div data-mine>${theirs(d)}</div></div>
-      <div class="acts">${tell()}<button class="pill" type="button" data-share>Share today’s edition</button></div>
+      <div class="acts">${tell()}<button class="pill" type="button" data-share>Share ${d.date === DAY ? 'today’s' : 'this'} edition</button></div>
       <button class="door" type="button" data-all><span>Everything reported today</span>${icons.down}</button>
     </div></section></li>`;
 }
@@ -157,7 +157,7 @@ async function today(r, { from, back }) {
 }
 /* A day Prism was not reading the news. */
 function nothing(d) {
-  live?.stop(); live = null; root.setAttribute('data-end', '');
+  live?.stop(); live = null; root.setAttribute('data-end', ''); room.set({ s: null, img: null });
   main.innerHTML = `<div class="day none"><header class="head">${brand}${dates(d)}</header><div class="stage"><div class="page end"><i class="silver"></i><div class="fin"><div class="close"><h2>No edition today.</h2>
     <p class="sum">Prism was not reading the news on ${day.long(d.date)}.</p></div>${d.prev ? `<div class="acts"><a class="pill" ${dayHref(d.prev)}>Go to ${day.long(d.prev)}</a></div>` : ''}</div></div></div></div>`;
 }
@@ -177,7 +177,6 @@ document.addEventListener('click', (e) => {
     if ($('[data-mine]')) $('[data-mine]').innerHTML = theirs(live.d);
     return toast(on ? 'Following this story' : 'No longer following this story');
   }
-  if (b('next')) { e.preventDefault(); return onward(b('next').hash); }   // the way back stays Today, not the record before
   if (b('fin')) { at.set(b('fin').hash.split('/')[2] || DAY, Infinity); return; }
   const p = !t && e.target.closest('.page[data-s]'); if (p && !String(getSelection())) $('h2 a', p).click();
 });
@@ -192,7 +191,7 @@ addEventListener('today:read', ({ detail: { id } }) => {
   $$('[data-mark]').filter((i) => i.dataset.mark === id).forEach((i) => { i.textContent = 'Read'; });
   if ($('[data-facts]') && live) $('[data-facts]').innerHTML = facts(live.d);
 });
-wide.addEventListener('change', () => { if ($('.pager')) live.go(live.now(), false); });
+wide.addEventListener('change', () => { if (!$('.pager')) return; const y = scrollY; live.go(live.now(), false); scrollTo({ top: y, behavior: 'instant' }); });
 
 mount('rail');
 router(async (r, how) => {

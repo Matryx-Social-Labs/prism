@@ -19,10 +19,13 @@
 
 .page{overflow-anchor:none;padding:max(6px,env(safe-area-inset-top)) 8px 0;max-width:1600px;margin:0 auto}
 .top{padding:0 10px}
+/* The ground the logo's quiet letters need runs across the whole width and lies behind the date. As a patch around the logo it showed on the light page, and dimmed the date. */
+@media (max-width:999.98px){.page{position:relative;isolation:isolate}.page:has(>.top)::before{content:"";position:absolute;z-index:-1;inset:0 -100vw auto;height:112px;background:linear-gradient(var(--behind) 52px,transparent);pointer-events:none}
+  .top>.logo{background:none;box-shadow:none}}
 .own{text-wrap:pretty;overflow-wrap:break-word}
 .page .own[lang]:not([lang=en]){line-height:var(--lh);letter-spacing:0}
 .page .own[lang=ur]{display:block;text-align:right}.ln .own[lang=ur]{text-align:left}
-:is(.t,.say,.now>div):has(>.own[lang=ur],>.hl .own[lang=ur])>.whose,.big:has([lang=ur])+.whose{text-align:right}
+:is(.t,.say):has(>.own[lang=ur],>.hl .own[lang=ur])>.whose,.big:has([lang=ur])+.whose{text-align:right}
 .whose,.k,.z,.kick,.more,.by{color:var(--tx-2)}
 .seen{display:inline-flex;align-items:center;gap:4px;font-weight:620;color:var(--tx)}
 .kick{display:flex;flex-wrap:wrap;align-items:center;gap:2px 16px;font-size:.875rem;font-weight:580}
@@ -54,7 +57,7 @@
 .whole{border-radius:var(--r-room);box-shadow:0 40px 80px -50px var(--cast)}
 .lines{padding:var(--t-in) 0 0}
 .line{position:relative;padding:0 var(--t-in)}
-.line+.line::before{content:"";position:absolute;left:26px;right:26px;top:0;height:1px;background:var(--line)}
+.line+.line::before{content:"";position:absolute;left:16px;right:16px;top:0;height:1px;background:var(--line)}
 .line.open::before,.line.open+.line::before{opacity:0}
 .line.open{z-index:2;padding-bottom:6px}.line+.line.open{padding-top:6px}
 .shut{font-size:inherit;font-weight:inherit;text-wrap:inherit}
@@ -124,14 +127,15 @@ blockquote footer{font-size:.875rem;color:var(--tx-2);margin-top:4px;font-weight
   .face .by,.face blockquote,.story>:not(.follow){display:none}
   .go{flex-wrap:nowrap;gap:6px;padding:7px 7px 0}
   .go .main{flex:1;justify-content:center}
+  @media (max-width:359.98px){.go .main{padding:0 8px;gap:4px}.go .follow{padding:0 10px 0 8px;gap:4px}}
   .story{display:block;flex:none}
   .fold{right:4px;top:4px;padding:6px;background-clip:content-box}.fold::after{inset:6px}
 }
 
 /* ---- the foot, and the end ---- */
 .foot{padding:0 var(--t-in) var(--t-in);position:relative}
-.foot:not(.done){display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:64px;padding:0 12px 0 20px}
-.foot:not(.done)::before{content:"";position:absolute;left:26px;right:26px;top:0;height:1px;background:var(--line)}
+.foot:not(.done){display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:64px;padding:0 12px 0 16px}
+.foot:not(.done)::before{content:"";position:absolute;left:16px;right:16px;top:0;height:1px;background:var(--line)}
 .foot .n{font-size:.9375rem;color:var(--tx-2);font-weight:560;white-space:nowrap}
 .foot .n b{font-size:1.75rem;font-weight:300;font-stretch:90%;color:var(--tx);letter-spacing:-.03em;margin-right:2px}
 .foot .jump{background:none;padding:0 6px;min-width:0}
@@ -153,7 +157,7 @@ blockquote footer{font-size:.875rem;color:var(--tx-2);margin-top:4px;font-weight
 .none .whole p{color:var(--tx-2);font-size:1.0625rem;margin-bottom:14px;max-width:46ch}
 
 /* ---- everything reported today: an index in type ---- */
-.all{padding:84px 0 0;scroll-margin-top:0}
+.all{padding:84px 0 0;scroll-margin-top:calc(-1*var(--cap))}
 .all header{padding:0 10px}
 .all h2{font-size:clamp(2.25rem,10.4vw,4rem);font-weight:300;letter-spacing:-.05em;line-height:.98;outline:none}
 .all header p{margin-top:12px;color:var(--tx-2);max-width:68ch;text-wrap:pretty}
@@ -162,7 +166,6 @@ blockquote footer{font-size:.875rem;color:var(--tx-2);margin-top:4px;font-weight
 .langs .pill{flex:none;position:relative;padding:0 14px}
 .langs small{font-size:.8125rem;font-weight:540;color:var(--tx-2)}
 .langs [aria-pressed=true] small{color:var(--ink-2)}
-.pill [lang]:not([lang=en]){transform:translateY(.08em)}.pill [lang=ur]{line-height:1.5;transform:translateY(-.1em)}
 .group{border-top:1px solid var(--line)}
 .group h3{font-size:1.5rem;font-weight:420;letter-spacing:-.025em}
 .group h3 button{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:0 10px;border-radius:18px;text-align:left}
@@ -231,13 +234,6 @@ blockquote footer{font-size:.875rem;color:var(--tx-2);margin-top:4px;font-weight
 .rep button[aria-pressed=true]{--gather:oklch(1 0 0/.34);background:var(--body);color:var(--ink);box-shadow:inset 0 1px 0 oklch(1 0 0/.7)}
 .rep button[aria-pressed=true] .own{font-weight:620}
 
-.now{position:sticky;z-index:5;top:max(8px,env(safe-area-inset-top));height:0;opacity:0;visibility:hidden;transition:opacity .2s ease,visibility 0s .2s}
-.now.on{opacity:1;visibility:visible;transition:opacity .2s ease}
-.now>div{position:absolute;inset:0 0 auto;border-radius:var(--r-slab);padding:11px 18px 12px;box-shadow:var(--bevel),0 18px 30px -16px var(--cast)}
-.now .own{display:block;font-size:1rem;font-weight:620;line-height:1.26}
-.now .own[lang=ur]{line-height:2.1}
-.now .whose{display:block;font-size:.8125rem;margin-top:2px}
-html:has(.now.on){scroll-padding-top:150px}
 
 .words,.where,.fixed{padding:48px 20px 0}
 .who section{padding:18px 0 4px;border-top:1px solid var(--line);margin-top:18px}
@@ -306,12 +302,12 @@ html:has(.now.on){scroll-padding-top:150px}
   .shut .z{text-align:right}
   .shut .m{justify-content:flex-end}
 
-  .face{display:grid;grid-template-columns:128px minmax(0,1fr) 38%;grid-template-rows:1fr auto;column-gap:20px;min-height:312px;padding:20px 24px 16px 20px}
+  .face{display:grid;grid-template-columns:124px minmax(0,1fr) 38%;grid-template-rows:1fr auto;column-gap:20px;min-height:312px;padding:20px 24px 16px 20px}
   .face .shot{position:absolute;right:0;top:0;bottom:0;width:46%;-webkit-mask:linear-gradient(90deg,transparent,#000 44%);mask:linear-gradient(90deg,transparent,#000 44%)}
   .face .n{align-content:start;grid-row:1/3}
   .face .n b{font-size:7.75rem;margin:0 0 12px -.05em}
   .face>*:not(.shot,.by,.fold){position:relative}
-  .face:has(>.shot.none){grid-template-columns:128px minmax(0,1fr) 64px}
+  .face:has(>.shot.none){grid-template-columns:124px minmax(0,1fr) 64px}
   .hl .own{font-size:2.25rem;font-stretch:94%;margin-top:5px;line-height:1.05}
   .hl .own[lang]:not([lang=en]){font-size:1.875rem}
   .hl .own[lang=ur]{font-size:1.5rem;line-height:2.2}
@@ -323,7 +319,8 @@ html:has(.now.on){scroll-padding-top:150px}
   .by{right:16px;bottom:14px}
   .fold{right:14px;top:14px}
 
-  .foot:not(.done){min-height:52px;padding:0 20px 0 28px}
+  .foot:not(.done){min-height:52px;padding:0 16px 0 28px}
+  .line+.line::before,.foot:not(.done)::before{left:26px;right:26px}
   /* The end in two columns that meet: what was read, and beside it what comes next. */
   .end{grid-template-columns:auto minmax(0,1fr);grid-template-rows:1fr auto;gap:16px 60px;padding:36px 32px 34px 34px}
   .end>:first-child{grid-row:1/3;align-self:end}
@@ -347,13 +344,13 @@ html:has(.now.on){scroll-padding-top:150px}
   .spread>.strip{grid-column:1/-1;margin:0}
   .left{position:sticky;top:96px;margin:0;border-radius:var(--r-room);min-height:calc(100vh - 120px);justify-content:flex-end}
   .left .shot{flex:1 1 0;min-height:230px}
-  .left .by{left:18px;top:16px;right:auto;bottom:auto}
+  .left .by{right:18px;top:16px;left:auto;bottom:auto}
+  .page .left>.pill.home{position:absolute;z-index:3;left:16px;top:16px;gap:4px;padding:0 18px 0 10px;--gather:transparent;background:var(--chrome-solid);color:var(--ring)}   /* like the photograph's credit: nothing is known of what is behind it */
   .plate{margin-top:-52px;padding:0 32px 28px}
   .base{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:28px;margin-top:22px}.base .counts,.base .sum{margin-top:0}
   .big{margin-top:10px}
   .counts{gap:28px}
   .counts b{font-size:3.5rem}
-  .now{display:none}
   /* The right page has no pane: its edges would run under the bar as it scrolls. Its words stand on the room, and the light behind them is held back. */
   :root .spread .right.whole{background:none!important;box-shadow:none;border-radius:0}.right.whole::after{display:none}
   html:has(.spread) #room :is(.sun,.wash){opacity:.3}
@@ -370,12 +367,21 @@ html:has(.now.on){scroll-padding-top:150px}
   .left>.bone{position:absolute;inset:0;height:auto;border-radius:inherit}
 }
 
+/* From 600 to 999 px: the phone's page, one column beside the rail. */
+@media (min-width:600px) and (max-width:999.98px){
+  .page{max-width:776px;padding-top:12px}.days{top:12px}
+  .left{margin:0;border-radius:var(--r-room)}
+  .shut button{padding-block:8px}
+  .left .shot:not(.none){height:min(44vh,440px)}
+  .sum p,.all header p{max-width:36em}
+}
+
 /* A small laptop: the slab's foot takes two rows, and the index two columns. */
 @media (min-width:1000px) and (max-width:1199px){
   .date h1{font-size:4.75rem;white-space:nowrap}
   .date{gap:0 22px}
   .shut button{grid-template-columns:112px minmax(0,1fr) 140px 150px 64px;gap:0 14px}
-  .face{grid-template-columns:112px minmax(0,1fr) 34%}
+  .face{grid-template-columns:106px minmax(0,1fr) 34%}.face:has(>.shot.none){grid-template-columns:106px minmax(0,1fr) 64px}   /* the lit headline starts where the others do */
   .face .n b{font-size:6.5rem}
   .face .shot{width:40%}
   .hl .own{font-size:1.875rem}
@@ -404,6 +410,6 @@ html:has(.now.on){scroll-padding-top:150px}
 [data-glass=solid] .whole{background:var(--sheet)!important}
 [data-glass=solid] .by{background:var(--chrome-solid)}
 @media (prefers-reduced-motion:reduce){
-  #room :is(.sun,.wash),.big,.shut,.now,.out svg,.group h3 svg,.tongue h3 svg,.fold{transition:none!important}
+  #room :is(.sun,.wash),.big,.shut,.out svg,.group h3 svg,.tongue h3 svg,.fold{transition:none!important}
   .fold:active{transform:none}
 }

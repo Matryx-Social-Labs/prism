@@ -1,6 +1,6 @@
 /* Everything round the page: the five places, the room and its light, the panels, messages, and moving between pages. */
-import { $, $$, node, icon, LANGS, saved, still, wide, say, lightAt, lightUp, ambience, refract, A } from './sys.js';
-import { DAY, pref, setLang, begin, retry } from './data.js';
+import { $, $$, node, icon, LANGS, day, saved, still, wide, say, lightAt, lightUp, ambience, refract, A } from './sys.js';
+import { DAY, pref, setLang, begin, retry, loadDay, readOf } from './data.js';
 
 const root = document.documentElement, S = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">${d}</svg>`;
 export const icons = { ...icon,
@@ -12,39 +12,66 @@ export const brand = '<a class="logo brand" href="#/" aria-label="readPrism.news
 const PLACES = [['today', 'Today', '#/'], ['stories', 'Stories', A], ['search', 'Search', '#search'], ['following', 'Following', '#following'], ['you', 'You', '#you']];
 
 /* ---- navigation ---- */
+const mid = matchMedia('(min-width:600px) and (max-width:999.98px)');
 let form = 'top', where = { kind: 'app' };
-/** form: 'top' (a bar across the top) or 'rail' (down the left edge), from 1000 px. Under that it is always the bar under the thumb. */
-export function mount(f = 'top') {
-  form = f; root.dataset.nav = f;
+/** form: 'top' (a bar across the top) or 'rail' (down the left edge), from 1000 px. From 600 to 999 it is always the rail, and under that the bar under the thumb.
+    bar: false when Today has a bar of its own at the top of a phone. The cap is then only the mark, which stands at the head of that bar. */
+export function mount(f = 'top', bar = true) {
+  form = f; capBar = bar;
   document.body.insertAdjacentHTML('afterbegin', `<button class="skip" type="button">Skip to the content</button>`);
   $('.skip').onclick = () => { const m = $('main'); m.focus({ preventScroll: true }); m.scrollIntoView(); };
-  $('main').before(node('<nav id="nav" aria-label="Primary"></nav>'));
+  $('main').before(node(`<header class="cap"><div class="slip glass chrome" aria-hidden="true"><p></p><p></p></div>${mark.replace('mark', 'mark glass chrome')}</header>`), node('<nav id="nav" aria-label="Primary"></nav>'));
   document.body.append(node('<div class="toast glass chrome shut" aria-hidden="true"></div>'));
   grain(); setGlass(); place(where);
-  wide.addEventListener('change', () => place(where));
+  for (const m of [wide, mid]) m.addEventListener('change', () => place(where));
+  new MutationObserver(watch).observe($('main'), { childList: true }); addEventListener('today:read', words);
 }
 /** What the navigation shows. kind 'app': Today is current. kind 'record': the reader came through Today when `via` is set.
-    On a phone a record page swaps the five for: the way back, `act` (html of one <a> or <button> with class "act"), and Menu. */
+    On a phone a record page swaps the five for: the way back, `act` (html of one <a> or <button> with class "act"), and Menu. Beside the rail of 600 to 999 px
+    it has the first two. */
 export function place(next) {
-  where = next; const nav = $('#nav'), cur = next.kind === 'app' ? 'page' : next.via ? 'true' : null;
+  where = next; root.dataset.kind = next.kind; const nav = $('#nav'), rail = mid.matches || form === 'rail', cur = next.kind === 'app' ? 'page' : next.via ? 'true' : null;
   const here = (k) => (k === 'today' && cur ? ` aria-current="${cur}"` : '');
-  if (wide.matches) {
-    const link = ([k, l, h]) => (k === 'search' && form === 'top'
+  const dock = (menu) => `<div class="dock"><div class="parts"><a class="way glass chrome" href="#/" data-back aria-label="${wayBack().name}">${icons.back}${wayBack().word}</a>${next.act ?? '<span style="flex:1"></span>'}${menu}</div></div>`;
+  if (wide.matches || mid.matches) {
+    const link = ([k, l, h]) => (k === 'search' && !rail
       ? `<label class="field">${icons.search}<span class="vh">Search</span><input type="search" placeholder="Search stories, people, places" enterkeyhint="search"></label>`
-      : `<a class="pill" href="${h}" data-place="${k}"${here(k)}>${form === 'rail' ? icons[k] : ''}${l}</a>`);
+      : `<a class="pill" href="${h}" data-place="${k}"${here(k)}>${rail ? icons[k] : ''}${l}</a>`);
     const [a, b, c, d, e] = PLACES.map(link);
-    nav.innerHTML = form === 'rail' ? `<div class="rail glass chrome">${mark}<div class="links">${a + b + c + d + e}</div></div>`
+    nav.innerHTML = rail ? `${mid.matches && next.kind === 'record' ? dock('') : ''}<div class="rail glass chrome">${mark}<div class="links">${a + b + c + d + e}</div></div>`
       : `<div class="topbar glass chrome"><div class="links"><div>${brand}${a}${b}</div>${c}<div>${d}${e}</div></div></div>`;
   } else if (next.kind === 'record') {
-    nav.innerHTML = `<div class="dock"><div class="parts"><div class="lead glass chrome">${mark}<a class="way" href="#/" data-back aria-label="${wayBack().name}">${icons.back}${wayBack().word}</a></div>${next.act ?? '<span style="flex:1"></span>'}<button class="menu-btn glass chrome" type="button" aria-haspopup="dialog">Menu</button></div></div>`;
+    nav.innerHTML = dock('<button class="menu-btn glass chrome" type="button" aria-haspopup="dialog">Menu</button>');
   } else {
     nav.innerHTML = `<div class="dock"><div class="places glass chrome">${cur ? '<i class="drop"></i>' : ''}${PLACES.map(([k, l, h]) => `<a href="${h}" data-place="${k}"${here(k)}>${icons[k]}<span>${l}</span></a>`).join('')}</div></div>`;
   }
-  $$('.places,.lead,.menu-btn', nav).forEach((e) => refract(e));
+  $$('.places,.way,.menu-btn', nav).forEach((e) => refract(e)); look();
 }
 
 /** The way back is named for where it goes: Today, or plain "Back" when it leads to another story. */
 export const wayBack = () => (history.state?.from === 'record' ? { word: 'Back', name: 'Back' } : { word: 'Today', name: 'Back to Today' });
+
+/* ---- exactly one logo on screen ---- */
+/* The lockup while the head of Today is in the window. When it is not, the mark alone: in the cap on a phone, at the head of the rail where there is one (css: data-lockup).
+   A phone's cap carries the date once the lockup has left, and on a record page the headline once that has left. */
+let capBar = true;
+const box = (s) => $(s)?.getBoundingClientRect(), eye = new IntersectionObserver(look), retold = new MutationObserver(words);
+function look() {
+  const l = box('main .logo i'), h = box('main h1');
+  root.toggleAttribute('data-lockup', l ? l.bottom >= 0 : where.kind === 'app');
+  $('.cap').classList.toggle('bar', where.kind === 'app' ? capBar : !!h?.height && h.bottom < 0);
+}
+function watch() {
+  eye.disconnect(); retold.disconnect(); $$('main :is(.logo i,h1)').forEach((e) => eye.observe(e)); if ($('main h1')) retold.observe($('main h1'), { childList: true });
+  look(); words();
+}
+async function words() {
+  const [line, tally] = $$('.slip p'), app = where.kind === 'app', h = $('main h1'), said = app ? null : h && ($('[lang]', h) ?? h), { date = DAY } = parse();
+  line.textContent = app ? day.long(date) : h?.textContent ?? ''; line.lang = said?.lang || 'en'; line.dir = said?.dir || 'ltr'; tally.textContent = '';
+  if (!app) return;
+  const d = await loadDay(date).catch(() => null), k = d?.seven.filter((i) => readOf(date).has(i.id)).length;   // a day that could not load says so in the page
+  if (k && where.kind === 'app') tally.textContent = `${k} of ${d.seven.length} read`;
+}
 
 /* ---- panels ---- */
 function sheet(from, title, html) {
@@ -76,10 +103,14 @@ function you(from) {
   });
 }
 document.addEventListener('click', (e) => {
-  const p = e.target.closest('[data-place]'), back = e.target.closest('[data-back]');
+  const p = e.target.closest('[data-place]'), back = e.target.closest('[data-back]'), next = e.target.closest('[data-next]');
   if (e.target.closest('.menu-btn')) return menu(e.target.closest('.menu-btn'));
+  if (next && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); return onward(next.hash); }
   if (back && history.state?.from) { e.preventDefault(); return history.back(); }
   if (e.target.closest('[data-away]')) { e.preventDefault(); return toast('That day is not in this preview'); }
+  if (e.target.closest('.brand,[data-place=today]') && where.kind === 'app' && parse().date === DAY) {   // already here: the way to the top
+    e.preventDefault(); scrollTo({ top: 0, behavior: still() ? 'instant' : 'smooth' }); return $('main').focus({ preventScroll: true });
+  }
   if (!p) return;
   const k = p.dataset.place; if (k === 'today' || k === 'stories') return;
   e.preventDefault();
@@ -91,9 +122,10 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.
 /* ---- the room ---- */
 let cast = null, img0 = null;
 export const room = {
-  /** s: the subject; t: the time whose light it is; img: the photograph on screen, or null. */
+  /** s: the subject, or null for a page that has none; t: the time whose light it is; img: the photograph on screen, or null. */
   set({ s, t, img } = {}) {
     const r = $('#room'), sun = $('.sun', r);
+    if (s === null) for (const e of [root, document.body, r]) delete e.dataset.s;
     if (s && document.body.dataset.s !== s) { document.body.dataset.s = s; r.dataset.s = s; img0 = null; }
     if (t) { sun.style.transform = lightAt(t); lightUp(sun, t); }
     cast ??= ambience($$('canvas', r));
@@ -135,8 +167,8 @@ export function parse() {
   return { page: 'today', date: a === 'day' && /^\d{4}-\d\d-\d\d$/.test(b) ? b : DAY };
 }
 const ys = new Map(), pressed = new Map(); let k = 0, moving = false, now = null, kept = null;
-/** Go on to the next story in place of this one: the way back stays where it was. */
-export const onward = (hash) => { kept = { from: history.state?.from }; location.replace(hash); };
+/* Going on (a link with data-next) puts the next story in place of this one, so the way back stays where it was. */
+const onward = (hash) => { kept = { from: history.state?.from }; location.replace(hash); };
 /** render(route, { from, back }) draws the page and may return a promise; it is given one call at a time. Scroll and focus are put back on the way back.
     `type` names the view transition so a composition can style each way. */
 export function router(render) {
@@ -146,13 +178,15 @@ export function router(render) {
   /* A story can be linked twice on a page (the seven, and everything below): remember which link was used, so focus returns to that one. */
   document.addEventListener('click', (e) => { const a = e.target.closest('main a[href^="#/r/"]'); if (a) pressed.set(history.state?.k, twins(a.getAttribute('href')).indexOf(a)); }, true);
   const twins = (href) => $$('main a[href^="#/r/"]').filter((a) => a.getAttribute('href') === href);
+  /* The place on the page is put back first. After a few "Next" the link to return to can be further down than that. */
+  const home = (e) => { e.focus({ preventScroll: true }); const r = e.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) e.scrollIntoView({ block: 'center', behavior: 'instant' }); };
   const go = async () => {
     const isNew = !history.state, from = now, r = parse(); now = r; moving = true;
     if (isNew) history.replaceState({ k: ++k, from: kept ? kept.from : from && (from.page === 'record' ? 'record' : 'today') }, '');
     kept = null;
     const back = !isNew && !!from, y = back ? ys.get(history.state.k) ?? 0 : 0;
-    await swap(async () => { await render(r, { from, back }); scrollTo(0, y); }, back ? 'back' : 'on', !from);
-    if (back && from?.page === 'record') { const t = twins(`#/r/${from.id}`); (t[pressed.get(history.state.k)] ?? t[0] ?? $('main')).focus({ preventScroll: true }); } else if (from) $('main').focus({ preventScroll: true });
+    await swap(async () => { await render(r, { from, back }); scrollTo(0, y); look(); }, back ? 'back' : 'on', !from);
+    if (back && from?.page === 'record') { const t = twins(`#/r/${from.id}`); home(t[pressed.get(history.state.k)] ?? t[0] ?? $('main')); } else if (from) $('main').focus({ preventScroll: true });
     moving = false; begin();
   };
   addEventListener('popstate', go);

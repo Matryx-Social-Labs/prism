@@ -15,7 +15,11 @@ const REFUSES = /^https?:\/\/(\w+\.ndtvimg\.com|img-mm\.manoramaonline\.com|etim
 const picture = (u) => (URL.canParse(u || '') && !REFUSES.test(u) ? u.replace(/&amp;/g, '&').replace(/(mathrubhumi\.com.*)\?w=384$/, '$1?w=1200').replace(/(assettype\.com.*)\?w=\d+$/, '$1?w=1200') : null);
 
 /* A feed's printed name: its publisher, then the edition when the publisher has several. BBC · Telugu; The Hindu · Kerala. */
+/* Prism has read this outlet's 12-hour clock without its "pm", so an afternoon report is stored 12 hours early and a morning one is not, and nothing says which is which.
+   Until that is repaired its reports carry no time here: they are listed and counted, never placed at an hour and never first. Then empty this set and build again. */
+const CLOCK_WRONG = new Set(['Amar Ujala']);
 const all = fs.readdirSync(`${IN}/ev`).map((f) => J(`ev/${f}`)), main = new Map();
+for (const e of all) for (const x of [...e.sources, ...e.claims.flatMap((g) => g.claims)]) if (CLOCK_WRONG.has(x.source_name)) x.published_at = null;
 for (const e of all) for (const s of e.sources) if (s.source_slug === s.publisher) main.set(s.publisher, s.source_name);
 const named = (s) => {
   if (s.publisher === 'bbc') return ['BBC', LANG[s.language]];
@@ -25,10 +29,11 @@ const named = (s) => {
 const say = ([p, e]) => (e ? `${p} · ${e}` : p);
 
 const stories = new Map(fs.readdirSync(`${IN}/st`).map((f) => { const s = J(`st/${f}`); return [f.slice(0, -5), s]; }));
-const shard = {};
+const shard = {}, timesOf = (e) => e.sources.map((s) => s.published_at).filter(Boolean).sort();
+const firstAt = (d) => { const e = all.find((x) => x.id === d.id); return e ? timesOf(e)[0] ?? null : d.first_published_at; };   // a development that is not in this folder keeps the time Prism gave
 function record(e) {
   const src = [...e.sources].sort((a, b) => ((a.published_at || '9') < (b.published_at || '9') ? -1 : 1)), st = stories.get(e.story_slug);
-  const devs = st?.developments ?? [], i = devs.findIndex((d) => d.id === e.id), brief = (d) => d && [d.id, d.title, d.first_published_at, d.facet];
+  const devs = st?.developments ?? [], i = devs.findIndex((d) => d.id === e.id), brief = (d) => d && [d.id, d.title, firstAt(d), d.facet];
   const quotes = e.claims.flatMap((g) => g.claims.map((c) => {
     const k = src.findIndex((x) => x.article_id === c.article_id);
     return [g.speaker, g.role, c.quote_text, c.lang, c.speech === 'reported' ? 1 : 0, k, c.translated ? 1 : 0, k < 0 ? [c.source_name, c.published_at, c.url] : 0];
@@ -45,7 +50,7 @@ function item(e) {
   for (const h of e.projection.headlines ?? []) { const s = bySlug.get(h.source_slug); if (s && h.title) heads[h.lang] = [h.title, say(named(s))]; }
   if (!Object.keys(heads).length) e.sources.forEach((s) => { heads[s.language] ??= [s.title, say(named(s))]; });
   const own = PHOTO[e.id.slice(0, 8)], p = own ? e.sources[own[0]] : e.sources.find((s) => picture(s.image_url)), st = stories.get(e.story_slug), dev = st?.developments.find((d) => d.id === e.id);
-  const times = e.sources.map((s) => s.published_at).filter(Boolean).sort();
+  const times = timesOf(e);
   return {
     id: e.id, s: SECTOR[e.sector] ?? (e.subject_path ?? 'civic').split('.')[0], o: pubs.size, l: Object.keys(langs).sort((a, b) => langs[b] - langs[a]), r: e.sources.length,
     a: times[0] ?? null, z: times.at(-1) ?? null, k: dev?.facet ?? null, st: st ? [st.slug, st.label, st.counts.developments] : null, p: p ? [picture(p.image_url), say(named(p)), own?.[1] ?? '50% 24%'] : null, h: heads,

@@ -1,6 +1,6 @@
 /* Everything reported today: one long list of headlines. On a desktop the one under the hand lights the room and shows its photograph beside the list. */
 import { $, $$, esc, SUBJECTS, LANGS, kind, count, node, say, lux, GLASS, wide, day } from './sys.js';
-import { headline, headAttr, photo, latest, readOf } from './data.js';
+import { headline, headAttr, photo, latest, readOf, bind } from './data.js';
 import { room } from './chrome.js';
 
 const row = (x, d) => { const h = headline(x);
@@ -18,7 +18,7 @@ export const land = () => { put?.(); put = null; };
 export function everything(host, d, { room: home, from }) {
   const n = (k) => k.toLocaleString('en-IN'), items = d.items;
   host.innerHTML = `<div class="top"><h2 id="all-h" tabindex="-1">Everything reported today</h2>
-    <p>${count(d.multi, 'story', 'stories')} from two outlets or more on ${day.long(d.date)}${d.whole ? '' : ' so far'}. Another ${n(d.single)} came from one outlet each${items.length > d.multi ? `, and ${items.length - d.multi} of them are listed here` : ' and are not listed'}.</p></div>
+    <p>${bind(`${count(d.multi, 'story', 'stories')} from two outlets or more on ${day.long(d.date)}${d.whole ? '' : ' so far'}. Another ${n(d.single)} came from one outlet each${items.length > d.multi ? `, and ${items.length - d.multi} of them are listed here` : ' and are not listed'}.`)}</p></div>
     <div class="chips" data-scroller role="group" aria-label="Subject"></div><div class="chips" data-scroller role="group" aria-label="Language"></div>
     <div class="sheet2"><div><ol role="list">${items.map((x) => row(x, d)).join('')}</ol><button class="pill every" type="button" data-every></button></div><aside class="beside glass" aria-hidden="true"></aside></div>`;
   const rows = $$('ol>li', host), [subs, langs] = $$('.chips', host), side = $('.beside', host), every = $('.every', host);

@@ -1,15 +1,20 @@
 /* What Today and the record page share in all three compositions. Colour, glass, type and motion come from direction A by link; nothing here restates them. */
-:root{--lit:oklch(.97 0 0);--mid:oklch(.86 0 0);--far:oklch(.74 0 0);--deep:oklch(.33 0 0);--dim:oklch(.46 0 0)}   /* until there is a subject, glass is plain: without these it has no body at all */
+:root:not([data-s]){--lit:oklch(.97 0 0);--mid:oklch(.86 0 0);--far:oklch(.74 0 0);--deep:oklch(.33 0 0);--dim:oklch(.46 0 0);--h:262}   /* until there is a subject, glass is plain: without these it has no body at all. Only until then: a pane in flight between pages takes its colour from the root (carry, js/whole-kit.js) */
 /* glass.css greys the whole body until then, and a filter on the body unpins everything fixed to the window. Grey the parts instead. */
 body:not([data-s]){filter:none}
 body:not([data-s]) :is(#room,.places){filter:grayscale(1)}
 #room i{display:none}   /* direction A moves this light with its list; here the sun and the photograph do that work */
-:root{--bar:64px;--gut:16px;--foot:calc(var(--bar) + max(18px,env(safe-area-inset-bottom)) + 28px)}
-html{height:auto;overflow:visible;overflow-x:clip;scroll-padding:24px 0 var(--foot);background:var(--ground)}
+/* --foot is the room kept for the dock; --cap is where the cap ends on a phone, and 0 where there is none: whatever sticks to the top of the window sticks under it. */
+:root{--bar:64px;--gut:16px;--foot:calc(var(--bar) + max(18px,env(safe-area-inset-bottom)) + 28px);--cap:0px}
+@media (max-width:599.98px){:root{--cap:calc(max(8px,env(safe-area-inset-top)) + 44px)}}
+html{height:auto;overflow:visible;overflow-x:clip;scroll-padding:calc(var(--cap) + 24px) 0 var(--foot);background:var(--ground)}
 body{height:auto;min-height:100vh;min-height:100dvh;overflow:visible;overflow-x:clip;background:transparent;transition:color .4s ease}
-main{position:relative;z-index:1;display:block;padding-bottom:var(--foot);outline:none}
+main{position:relative;z-index:1;display:block;padding-bottom:var(--foot)}
+main:focus-visible{outline:none}   /* it takes the focus when a page changes, and is not a control: its ring drew a line across a short page */
 b{font-weight:680}
 main p a:not([class]){text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em}
+/* The system's own tap mark is off, so a link in words answers a press with its line. */
+:is(.part,.yours,.mine,.where h2,.sits h2,.said figcaption,.words h2,.open h2,.leaf h2) a:active{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:.16em}
 button,a,summary,input{touch-action:manipulation}
 [aria-disabled=true]{cursor:default}
 @media (min-width:1000px){:root{--foot:72px;--gut:24px}html{scroll-padding-top:104px}}
@@ -24,6 +29,25 @@ button,a,summary,input{touch-action:manipulation}
 /* The logo is direction A's shared form (css/logo.css). glass.css would shrink it under a press; it is never moved. */
 .brand:active{transform:none!important}
 .rail .logo.mark{--s:36px;width:64px;height:56px}
+/* One logo on screen (js/chrome.js, look()). When the lockup comes back the mark goes at once; the bar under it may take its time. */
+[data-lockup] :is(.rail,.cap) .logo.mark{visibility:hidden}
+/* The cap, on a phone: the mark on a round of glass, and the bar it stands at the head of once the page's own head has left. */
+.cap{position:fixed;z-index:50;left:12px;right:12px;top:max(8px,env(safe-area-inset-top));height:44px;pointer-events:none;transition:opacity var(--quick) ease,transform var(--quick) var(--snap),visibility 0s}
+[data-lockup] .cap{opacity:0;visibility:hidden;transform:translateY(-8px);transition-delay:0s,0s,var(--quick)}
+.cap :is(.slip,.mark){background:var(--behind)}
+.cap .mark{pointer-events:auto}
+.cap.bar .mark,:root:has(.stuck) .cap .mark{background:none!important;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.cap.bar .mark::after,:root:has(.stuck) .cap .mark::after{display:none}
+.slip{position:absolute;inset:0;border-radius:22px;display:flex;align-items:center;gap:14px;padding:0 16px 0 46px;pointer-events:auto;transition:opacity var(--quick) ease,transform var(--quick) var(--snap),visibility 0s}
+.cap:not(.bar) .slip{opacity:0;visibility:hidden;transform:translateX(-8px);transition-delay:0s,0s,var(--quick)}
+.slip p{font-size:.8125rem;font-weight:560;white-space:nowrap}
+.slip p:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:.9375rem;font-weight:640;letter-spacing:-.01em}
+.slip p[lang]:not([lang=en]){line-height:var(--lh);letter-spacing:0}
+/* Between two pages it stands still: it is no part of what changes. */
+[data-way] .cap,[data-way] .slip{transition:none}
+[data-way]:not([data-lockup]) .cap{view-transition-name:cap}
+::view-transition-old(cap){display:none}::view-transition-group(cap),::view-transition-new(cap){animation:none}::view-transition-group(cap){z-index:10}
+@media (min-width:600px){.cap{display:none}}
 /* Its quiet letters need a steady ground. On a phone the room's light stops short of the top edge; in the desktop bar the glass is dense under the logo. */
 @media (max-width:999.98px){body::before{content:"";position:absolute;z-index:0;left:0;right:0;top:0;height:132px;pointer-events:none;background:linear-gradient(var(--ground) 52%,transparent)}}
 
@@ -33,25 +57,24 @@ button,a,summary,input{touch-action:manipulation}
 .dock::before{content:"";position:fixed;left:0;right:0;bottom:0;height:128px;background:linear-gradient(transparent,color-mix(in oklab,var(--rim) 78%,transparent) 70%);-webkit-mask:linear-gradient(transparent,#000 52%);mask:linear-gradient(transparent,#000 52%);z-index:-1;pointer-events:none}
 .dock .chrome,.dock.chrome{background:color-mix(in oklch,var(--chrome-solid) 58%,transparent)}
 .places{height:100%;border-radius:32px;display:grid;grid-template-columns:repeat(5,1fr);padding:5px;position:relative}
-.places a{position:relative;z-index:1;border-radius:27px;display:grid;place-content:center;justify-items:center;gap:2px;font-size:.6875rem;font-weight:620;font-stretch:94%;transition:transform var(--quick) var(--snap)}
-.places a:active{transform:scale(.94)}
+.places a{position:relative;z-index:1;border-radius:27px;display:grid;place-content:center;justify-items:center;gap:2px;font-size:.75rem;font-weight:620;font-stretch:94%;transition:transform var(--quick) var(--snap)}
+.places a:active{transform:scale(.94);transition-duration:var(--press)}
 .places svg{width:24px;height:24px}
 .places a[aria-current]{color:var(--ink)}
 .places .drop{position:absolute;z-index:0;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/5);border-radius:27px;background:var(--body);box-shadow:inset 0 1px 0 oklch(1 0 0/.8),inset 0 0 0 1px oklch(1 0 0/.25),0 6px 18px -8px var(--mid);transition:transform .52s var(--flick)}
 @media (hover:hover) and (pointer:fine){.places a:not([aria-current]):hover{color:var(--glow)}}
 
-/* On a record page a phone carries three things: the way back, the page's one action, and Menu. */
+/* On a record page a phone carries three things: the way back, the page's one action, and Menu. Beside a rail it needs the first two. */
 .parts{display:flex;gap:8px;height:100%}
 .parts>*{height:var(--bar);border-radius:32px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:640;font-size:.9375rem;transition:transform var(--quick) var(--snap)}
-.parts>*:not(.lead):active{transform:scale(.96)}
-.parts .lead{flex:none;gap:0;padding-left:8px}
-.parts .way{height:100%;display:flex;align-items:center;gap:4px;padding:0 16px 0 4px;border-radius:0 32px 32px 0}
-.parts .way:active{color:var(--glow)}
+.parts>*:active{transform:scale(.96);transition-duration:var(--press)}
+.parts .way{flex:none;gap:4px;padding:0 20px 0 12px}
 @media (hover:hover) and (pointer:fine){.parts .way:hover{color:var(--glow)}}
 .parts .act{flex:1;min-width:0;padding:0 14px;background:var(--body)!important;color:var(--ink);box-shadow:inset 0 1px 0 oklch(1 0 0/.8)}
 .parts .act span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .parts .menu-btn{padding:0 15px;flex:none}
-@starting-style{.parts>*:not(.lead){opacity:0;transform:scale(.86)}}
+@media (max-width:359.98px){.parts{gap:6px}.parts .way{padding:0 13px 0 7px}.parts .act{padding:0 8px}.parts .menu-btn{padding:0 11px}}
+@starting-style{.parts>*{opacity:0;transform:scale(.86)}}
 
 /* Desktop, form 1: one bar across the top. Desktop, form 2: a rail down the left edge. */
 .topbar{position:fixed;z-index:60;top:16px;left:var(--gut);right:var(--gut);height:64px;border-radius:32px;padding:0 10px 0 24px}
@@ -72,6 +95,19 @@ button,a,summary,input{touch-action:manipulation}
 .rail a.pill{flex-direction:column;gap:4px;min-height:64px;padding:8px 0;font-size:.8125rem;border-radius:24px;width:100%}
 @media (hover:hover) and (pointer:fine){:is(.topbar,.rail) a.pill:not([aria-current]):hover{background:var(--over);filter:none}}
 
+/* From 600 to 999 px: the same rail, narrower, and the phone's page in one column beside it. Its places keep 44 px in a window 390 px high. */
+@media (min-width:600px) and (max-width:999.98px){
+  :root{--rail:112px}
+  [data-kind=app]{--foot:32px}
+  main{margin-left:var(--rail)}
+  .rail{left:12px;top:12px;bottom:12px;width:88px;border-radius:30px;padding:8px 6px;gap:2px}
+  .rail .logo.mark{--s:30px;height:48px}
+  .rail .links{gap:clamp(2px,1vh,8px)}
+  .rail a.pill{min-height:clamp(48px,8vh,68px);gap:2px;padding:4px 0;font-size:.75rem;border-radius:22px}
+  .dock{left:var(--rail);right:0;margin:0 auto;width:min(420px,calc(100vw - var(--rail) - 2*var(--gut)))}
+  [data-kind=app] .toast{bottom:24px}
+}
+
 /* Panels that block the page: Menu on a phone record page, and You. */
 dialog.sheet{position:fixed;margin:0;border:0;color:var(--tx);border-radius:28px;padding:10px;width:min(320px,calc(100vw - 32px));max-height:min(78vh,600px);overflow-y:auto;overscroll-behavior:contain;background:var(--chrome-solid);
   transform-origin:var(--ox,100%) var(--oy,100%);transition:transform .28s var(--smooth),opacity .16s ease,display .28s allow-discrete,overlay .28s allow-discrete;opacity:0;transform:scale(.9);box-shadow:0 30px 60px -20px var(--cast)}
@@ -80,7 +116,7 @@ dialog.sheet[open]{opacity:1;transform:none}
 dialog.sheet::backdrop{background:oklch(0 0 0/.34)}
 dialog.sheet h2{font-size:.875rem;font-weight:600;color:var(--tx-2);padding:12px 14px 6px}
 dialog.sheet .row{display:flex;width:100%;align-items:center;gap:14px;min-height:52px;padding:0 14px;border-radius:18px;font-weight:600;text-align:left;transition:background-color var(--press) ease,transform var(--quick) var(--snap)}
-dialog.sheet .row:active{transform:scale(.98)}
+dialog.sheet .row:active{transform:scale(.98);transition-duration:var(--press)}
 dialog.sheet .row small{margin-left:auto;color:var(--tx-2);font-size:.875rem;font-weight:500}
 dialog.sheet .row[aria-current],dialog.sheet .row[aria-pressed=true]{background:var(--body);color:var(--ink)}
 dialog.sheet .row[aria-pressed=true] small{color:var(--ink)}
@@ -95,6 +131,7 @@ dialog.sheet .row[aria-pressed=true] small{color:var(--ink)}
 .ph img{width:100%;height:100%;object-fit:cover;object-position:var(--fp,50% 24%);transition:opacity .4s ease}
 .ph:not(.in) img{opacity:0}
 .ph.none img{display:none}
+.pill [lang]:not([lang=en],[lang=ur]){transform:translateY(.16em)}.pill [lang=ur]{line-height:1.5;transform:translateY(-.1em)}   /* level with the count beside it */
 .kind{display:inline-flex;align-items:center;gap:7px;font-weight:620;white-space:nowrap}
 
 /* Nothing to show yet: a box of the size that is coming, with no words in it. */
@@ -113,9 +150,9 @@ dialog.sheet .row[aria-pressed=true] small{color:var(--ink)}
 [data-glass=solid] :is(.note,.strip){background:var(--sheet)}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important}
-  #room canvas,.places .drop,.parts>*,.places a,.ph img{transition:none}
+  #room canvas,.places .drop,.parts>*,.places a,.ph img,.cap,.slip{transition:none}
   dialog.sheet{transition-property:opacity,display,overlay;transform:none}@starting-style{dialog.sheet[open]{transform:none}}
   .toast{transition-property:opacity}
   .bone::after{animation:none}
 }
-@media print{#nav,#room,#grain,.toast{display:none}}
+@media print{.cap,#nav,#room,#grain,.toast{display:none}}
