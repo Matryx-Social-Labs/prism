@@ -1,4 +1,4 @@
-import { $, $$, esc, web, icon, n, count, at, dayKey, day, lux, GLASS, SUBJECTS, LANGS, wide, kind, LOGO } from './util.js';
+import { $, $$, esc, tongue, web, icon, n, count, at, dayKey, day, lux, GLASS, SUBJECTS, LANGS, wide, kind, LOGO } from './util.js';
 import { DAYS, db, state, visible, headline, loadStory } from './data.js';
 import { flip } from './motion.js';
 import { REST } from './ambience.js';
@@ -18,10 +18,14 @@ function shape(s, i, first) {
 function pane(s, i, first) {
   const g = GLASS[lux(s.outlets)], sh = shape(s, i, first), h = headline(s), photo = s.photo && (wide.matches || !/field|bare/.test(sh));
   const own = /field|row/.test(sh) || wide.matches;
-  const facts = `<p class="facts">${n(s.outlets, 'outlet')}${n(s.languages, 'language')}</p>${last(s)}`;
+  const slim = sh.startsWith('row'), subject = SUBJECTS[s.subject];   // the subject is said in words too: colour alone tells nobody
+  const facts = `<p class="facts">${slim ? `<span class="subject">${subject}</span>` : ''}${n(s.outlets, 'outlet')}${slim ? '' : n(s.languages, 'language')}</p>${last(s)}${slim || s.new[1] === h.text ? '' : `<p class="late">${esc(s.new[1])}</p>`}`;
   return `<a class="pane touch glass ${sh}${own ? ' ' + g : ''}${photo ? '' : ' bare'} lux${lux(s.outlets)}" data-k="${s.slug}" data-s="${s.subject}" style="--i:${i}" href="#/s/${s.slug}"${s.slug === current && wide.matches ? ' aria-current="true"' : ''}>
-    ${photo && !own ? img(s, i) : ''}<div class="slab${own ? '' : ` glass ${g}`}"><h2 lang="${h.lang}">${esc(h.text)}</h2>${h.by ? `<span class="said">${esc(h.by)}</span>` : ''}${facts}</div>${photo && own ? img(s, i) : ''}</a>`;
+    ${photo && !own ? img(s, i) + soft(s) : ''}<div class="slab${own ? '' : ` glass ${g}`}">${slim ? '' : `<p class="subject">${subject}</p>`}<h2 ${tongue(h.lang, h.text)}>${esc(h.text)}</h2>${said(h)}${facts}</div>${photo && own ? img(s, i) : ''}</a>`;
 }
+/* A headline lent by a report: whose it is, and the name of the story it stands for. */
+export const said = (h) => (h.by ? `<p class="said">${esc(h.by)}</p><p class="said name" lang="en">${esc(h.story)}</p>` : '');
+export const soft = (s) => `<i class="soft" data-g="${GLASS[lux(s.outlets)]}" style="--soft:url(${esc(s.photo[5])})"></i>`;
 const img = (s, i) => `<img src="${web(s.photo[0])}" style="object-position:${esc(s.photo[3])}" alt="" referrerpolicy="no-referrer" decoding="async" ${i > 3 ? 'loading="lazy"' : ''}>`;
 export const today = () => dayKey(db.at);
 /* The development the story opens on, and when it was first reported. */
@@ -63,7 +67,7 @@ export function chips() {
 }
 export const finder = (hide) => `<label class="find glass"${hide ? ' hidden style="display:none"' : ''}>${icon.search}<span class="vh">Search stories</span><input type="search" enterkeyhint="search" placeholder="Search stories" value="${esc(state.query)}"><button type="button" data-act="clear" aria-label="Clear search"${state.query ? '' : ' hidden'}>${icon.x}</button></label>`;
 /* A desktop keeps these beside the wordmark, on the front page and on the shelf. */
-export const TOOLS = `<div class="tools"><button class="pill sq" data-tab="following" data-toggle></button><button class="pill" data-act="lang" aria-haspopup="menu"></button><button class="pill sq" data-act="look" aria-haspopup="menu" aria-label="Settings">${icon.settings}</button></div>`;
+export const TOOLS = `<div class="tools"><button class="pill sq" data-tab="following" data-toggle></button><button class="pill" data-act="lang" aria-haspopup="menu"></button><button class="pill sq" data-act="look" aria-haspopup="menu" aria-label="Settings" title="Settings">${icon.settings}</button></div>`;
 /* While the stories load their places are already there, and if they do not load it is said in the same place. */
 export function waitingList() {
   list.innerHTML = `<div class="top">${LOGO}</div><div class="masthead"><h1>Loading</h1></div><div class="chips" aria-hidden="true">${[64, 108, 138, 150].map((w, i) => `<i class="pill glass unlit ghost" style="--i:${i};width:${w}px"></i>`).join('')}</div>

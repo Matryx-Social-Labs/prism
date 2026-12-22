@@ -2,7 +2,8 @@ import { $, $$, SUBJECTS, KINDS, GLASS, icon, kind, litFrom, wide, LOGO } from '
 import { followLight } from './motion.js';
 
 /* The specimen of the grave colours. Its words describe the part they stand on. It holds no story, no outlet and no count of anything. */
-const PHOTO = { src: 'https://media.telanganatoday.com/wp-content/uploads/2026/09/SC-3.jpg', by: 'Telangana Today', page: 'https://telanganatoday.com/sc-split-verdict-on-law-replacing-cji-from-cec-appointment-panel' };
+const PHOTO = { src: 'https://media.telanganatoday.com/wp-content/uploads/2026/09/SC-3.jpg', by: 'Telangana Today', page: 'https://telanganatoday.com/sc-split-verdict-on-law-replacing-cji-from-cec-appointment-panel',
+  soft: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAFCAIAAAD38zoCAAAAiElEQVR42gF9AIL/AFx6q2WCsnSMu2+MtoCdxoujw4KWtnmPsQBoiLtrjcFlh7l2kbuQlaaNo8R3ja58lLgAa2tycnyShJGwd4CIh2xbd4iYe4acfn+JAEJCMU9KOXxtXDw/KVJLOEVGL4NyXEdEMQBzeiR2gSR+jSx0hSJ2iCR5iih/jilyfh5EEDgV//HIzAAAAABJRU5ErkJggg==' };
 const root = document.documentElement, main = $('#spec');
 const LEVELS = { lit: ['Lit', '10 outlets or more'], half: ['Half lit', '3 to 9 outlets'], unlit: ['Clear', '1 or 2 outlets'] };
 const HOURS = [['6 am', 6], ['Noon', 12], ['6 pm', 18], ['Midnight', 0]];
@@ -14,7 +15,7 @@ const img = '<img src="' + PHOTO.src + '" style="object-position:57% 35%" alt=""
 /* ---- the parts, in the product's own markup ---- */
 const words = `<h2>A headline stands here</h2>`, newest = `<p class="last">${kind('event')}<time>Hour of the newest report</time></p>`;
 const frontPane = (s) => (wide.matches
-  ? `<a class="tile touch glass std over" DATA href="#${s}" style="--w:1;--rows:1"><span class="pic">${img}${img}</span><span class="tags"><span class="subject pill lit">${SUBJECTS[s]}</span><span class="by glass chrome">Photo: ${PHOTO.by}</span></span>
+  ? `<a class="tile touch glass std over" DATA href="#${s}" style="--w:1;--rows:1;--soft:url(${PHOTO.soft});--at:57% 35%"><span class="pic"><i></i>${img}</span><span class="subject pill lit">${SUBJECTS[s]}</span><span class="by glass">Photo: ${PHOTO.by}</span><i class="soft" data-g="lit"></i>
       <div class="slab glass lit">${words}${newest}<div class="foot"><p class="fig"><b>10</b><span>outlets</span><span>or more</span></p></div></div></a>`
   : `<a class="pane touch glass wide lux3" DATA href="#${s}">${img}<div class="slab glass lit">${words}<p class="facts"><span><b>10</b> outlets or more</span></p>${newest}</div></a>`);
 const swatch = (g) => `<div class="sw glass ${g}">${LEVELS[g][0]}<span>${LEVELS[g][1]}</span></div>`;
@@ -25,10 +26,10 @@ const hero = (s) => `<div class="hero"><div class="slab glass lit"><p class="sub
     <div class="acts"><div class="seg" role="group" aria-label="Order"><i></i><button aria-pressed="true">Latest first</button><button aria-pressed="false">From the start</button></div><button class="pill follow desk" aria-pressed="false">${icon.follow}<span>Follow</span></button></div></div></div>`;
 const chips = `<div class="chips langs" role="group" aria-label="Kind of development"><button class="pill touch glass" aria-pressed="true">All kinds</button>${['event', 'response'].map((k) => `<button class="pill touch glass" aria-pressed="false">${KINDS[k][1]}${KINDS[k][0]}</button>`).join('')}</div>`;
 const hours = `<div class="hours">${HOURS.map(([t, h]) => `<div class="hour story" DATA style="${stands(h)}">${sun(h)}<div class="dev glass unlit" style="${hour(h)}">${t}</div></div>`).join('')}</div>`;
-const report = (s) => `<aside class="report glass" DATA style="${hour(9)}" aria-label="The reading surface of a report"><div class="scroll"><header><div><p class="outlet">The outlet’s name</p><p class="when">Its day, hour and language</p></div><button class="x touch glass" aria-label="Where a report is closed">${icon.x}</button></header>
-    <h2 class="own">The outlet’s own headline stands here</h2><p class="place">${kind('event')} <span>Its place among the reports</span></p>
+const report = (s) => `<aside class="report rests" DATA style="${hour(9)}" aria-label="The reading surface of a report"><header><div><p class="outlet">The outlet’s name</p><p class="when">Its day, hour and language</p></div><button class="x touch glass" aria-label="Where a report is closed">${icon.x}</button></header>
+    <div class="scroll"><h2 class="own">The outlet’s own headline stands here</h2><p class="place">${kind('event')}<span>Its place among the reports</span></p>
     <figure class="quote glass"><blockquote>A person’s own words stand here, as the report prints them.</blockquote><p><b>The speaker’s name</b>, and their role</p></figure></div>
-    <div class="leave"><button class="pill step glass touch" aria-label="Previous report">${icon.back}</button><a class="pill lit go touch glass" href="#${s}">Read at the outlet ${icon.out}</a></div></aside>`;
+    <div class="leave chrome glass"><button class="pill step touch" aria-label="Previous report">${icon.back}</button><a class="pill lit go touch glass" href="#${s}">Read at the outlet ${icon.out}</a></div></aside>`;
 
 /* On a phone the two of a pair stand one above the other, so a tall room is cut into short ones and both still fit one screen. */
 const rooms = (s) => {

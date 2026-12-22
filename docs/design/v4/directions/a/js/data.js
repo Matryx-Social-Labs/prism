@@ -13,11 +13,13 @@ export const state = {
   glass: saved.get('glass', 'clear'), followed: new Set(saved.get('followed', [])),
 };
 
+/* From the day of the first report to the day of the newest, both counted, as the day ruler shows them. */
+const span = (by) => { const k = Object.keys(by).sort(); return Math.round((Date.parse(k.at(-1)) - Date.parse(k[0])) / 864e5) + 1; };
 export async function loadIndex() {
   const j = await (await fetch('data/index.json')).json();
   /* A story stands at the development its timeline opens on, so a pane names what opening it shows. Whether it has gone quiet is told by its newest report. */
   db.at = j.stories[0].at; const first = daysBefore(dayKey(db.at), DAYS - 1);
-  db.stories = j.stories.map((s) => ({ ...s, at: s.new[2], old: dayKey(s.at) < first })); db.read_at = j.read_at; db.bySlug = new Map(db.stories.map((s) => [s.slug, s]));
+  db.stories = j.stories.map((s) => ({ ...s, at: s.new[2], days: span(s.by), old: dayKey(s.at) < first })); db.read_at = j.read_at; db.bySlug = new Map(db.stories.map((s) => [s.slug, s]));
 }
 export function loadStory(slug) {
   if (!cache.has(slug)) {
@@ -32,10 +34,10 @@ export function toggleFollow(slug) {
   state.followed = next; saved.set('followed', [...next]);
   return on;
 }
-/* A story's headline in the reader's language is a report's own headline, never a translation. */
+/* A story's headline in the reader's language is a report's own headline, never a translation. It may be about one part of the story, so the story's own name goes with it. */
 export function headline(s, lang = state.lang) {
   const h = lang !== 'en' && s.heads[lang];
-  return h ? { text: h[1], lang, by: h[0] } : { text: s.label, lang: 'en', by: null };
+  return h ? { text: h[1], lang, by: h[0], story: s.label } : { text: s.label, lang: 'en', by: null };
 }
 const ORDER = { wide: (a, b) => a.old - b.old || b.outlets - a.outlets || b.reports - a.reports, new: (a, b) => (a.at < b.at ? 1 : -1) };
 export function visible(subject = state.subject) {

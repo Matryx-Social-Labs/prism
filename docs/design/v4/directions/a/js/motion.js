@@ -122,11 +122,11 @@ export function dragDown(sheet, { scroller, handle, onDismiss }) {
   const up = (t) => {
     if (!held) return; held = false; if (!on) return; on = false;
     const s = last.filter(([q]) => t - q < FRESH), a = s[0], b = s[s.length - 1], v = s.length > 1 && b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) : 0;
-    if (dy + v * 180 > sheet.offsetHeight * 0.32) return onDismiss();
+    if (dy + v * 180 > sheet.offsetHeight * 0.32) return onDismiss(v);
     sheet.style.transform = '';
     if (dy) sheet.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: still() ? 0 : 520, easing: css('--flick') });
   };
-  sheet.addEventListener('touchstart', (e) => { if (e.touches.length === 1) down(e.touches[0].clientX, e.touches[0].clientY, e.target); else held = false; }, { passive: true });
+  sheet.addEventListener('touchstart', (e) => { if (e.touches.length === 1) down(e.touches[0].clientX, e.touches[0].clientY, e.target); else if (!on) held = false; }, { passive: true });
   sheet.addEventListener('touchmove', (e) => { if (move(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp) && e.cancelable) e.preventDefault(); }, { passive: false });
   sheet.addEventListener('touchend', (e) => up(e.timeStamp)); sheet.addEventListener('touchcancel', (e) => up(e.timeStamp));
   /* A mouse in a narrow window has the handle. */

@@ -22,8 +22,9 @@
 .past .edge{opacity:1}
 .story{--rise:min(29vh,236px)}
 .hero{position:relative;padding:var(--rise) 8px 0}
-.hero figure{position:absolute;inset:0 0 auto;height:min(76vh,620px)}
-.hero figure img{width:100%;height:100%;object-fit:cover;-webkit-mask:linear-gradient(#000 48%,transparent 82%);mask:linear-gradient(#000 48%,transparent 82%)}
+/* A phone is narrow, so a photograph is drawn only a little taller than what the glass leaves of it: two thirds of its width are then seen, not one, and faces stand above the glass. */
+.hero figure{position:absolute;inset:0 0 auto;height:max(var(--rise) + 130px,46vw)}
+.hero figure img{width:100%;height:100%;object-fit:cover;-webkit-mask:linear-gradient(#000 62%,transparent);mask:linear-gradient(#000 62%,transparent)}
 .hero figcaption{position:absolute;right:12px;top:calc(max(12px,env(safe-area-inset-top)));font-size:.75rem;font-weight:560;padding:6px 12px;border-radius:14px}
 .hero figcaption a{position:relative}.hero figcaption a::before{content:"";position:absolute;inset:-14px -12px}
 /* The photograph did not load: its place closes up and the headline rises to the top. */
@@ -78,6 +79,8 @@
 .dev::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;opacity:0;transition:opacity .45s ease;box-shadow:0 0 0 1.5px var(--rim-c),0 0 46px -4px color-mix(in oklab,var(--rim-c) 74%,transparent),0 -10px 34px -12px var(--rim-c)}
 .dev{--rim-c:oklch(from var(--sun-c) max(l,.72) min(c,.17) h)}[data-theme=light] .dev{--rim-c:oklch(from var(--sun-c) clamp(.5,l,.72) var(--bc) h/.7)}
 .dev.now::before{opacity:1}
+/* With a report open beside the days, the pane it is from carries the rim, not the one at the reading line. */
+.has-report .dev.now::before{opacity:0}.has-report .dev:has(.rep.open)::before{opacity:1}
 .dev header{padding:14px 14px 13px}
 .dev h3{font-size:1.25rem;line-height:1.17;letter-spacing:-.018em}
 .dev.big h3{font-size:1.6875rem;line-height:1.07;letter-spacing:-.034em}
@@ -122,7 +125,7 @@
 @media (hover:hover) and (pointer:fine){.hid:hover i{transform:translateY(calc(var(--k)*2.5px))}.more:hover svg{transform:translateY(2px)}}
 .hr{display:none}
 /* Days nobody reported: said in words, and given room, so a silence is felt. */
-.quiet{color:var(--tx);display:flex;align-items:center;min-height:calc(60px + var(--gap)*5px);margin-bottom:-26px;padding:18px 0 0;font-weight:560;font-size:.9375rem}
+.quiet{color:var(--tx);display:flex;align-items:center;min-height:calc(60px + var(--gap)*5px);margin-bottom:-14px;padding:18px 0 0;font-weight:560;font-size:.9375rem}
 .quiet span,.hr,.end{background:oklch(.17 .03 var(--h)/.62);border-radius:14px;padding:8px 14px}   /* words that stand in the room get a little smoke behind them, since the light can pass there */
 [data-theme=light] :is(.quiet span,.hr,.end){background:oklch(1 0 0/.62)}
 .end{color:var(--tx);margin-top:26px;padding:16px 18px;border-radius:22px;max-width:60ch}
@@ -148,7 +151,7 @@
 /* Urdu is read from the right and set as large as Latin is, because Nastaliq draws its letters small; the outlet's name starts at the same edge as its words. */
 .report .own[lang=ur]{font-size:1.75rem;font-weight:600}
 :is(.rep,.near):has(.own[lang=ur]) .who{flex-direction:row-reverse}.quote:has(blockquote[lang=ur]){text-align:right}.quote blockquote[lang=ur]{font-size:1.3125rem}
-.report .place{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;color:var(--tx-2);padding:12px 22px 0}.report .place .kind svg{align-self:center}
+.report .place{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;color:var(--tx-2);padding:12px 22px 0}.report .place .kind{align-items:baseline}.report .place .kind svg{align-self:center}
 .report .said-h{font-size:1.125rem;letter-spacing:-.01em;padding:30px 22px 12px}
 .quote{margin:0 8px 8px;padding:18px 18px 16px;border-radius:22px}
 .quote blockquote{font-size:1.1875rem;line-height:1.36;font-weight:520;letter-spacing:-.01em;overflow-wrap:anywhere}
@@ -161,8 +164,9 @@
 /* Over an open report on a phone the mark stands in the strip that is left of the story, where the story's day would be. */
 @media (max-width:999px){.date{transition:opacity var(--quick) ease}.has-report .story .date{opacity:0}}
 #panes>.logo{position:fixed;z-index:31;left:20px;top:max(4px,(100dvh - min(92dvh,100dvh - 40px) - 44px)/2)}
-.scrim{position:fixed;inset:0;z-index:30;background:oklch(.05 .02 var(--h)/.45)}
-[data-theme=light] .scrim{background:oklch(.985 .02 var(--h)/.55)}
+/* The strip of the story left above the sheet is the way back and the place of the mark, so it keeps the story's light and lets no word through. */
+.scrim{--veil:oklch(.05 .02 var(--h)/.45);position:fixed;inset:0;z-index:30;background:linear-gradient(color-mix(in oklch,var(--chrome-solid) 94%,transparent) 84px,transparent 140px),var(--veil)}
+[data-theme=light] .scrim{--veil:oklch(.985 .02 var(--h)/.55)}
 .near{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:stretch;margin:0 8px;border-radius:22px;padding:7px;min-height:96px}
 .near>span{padding:9px 0 9px 12px}
 .near .own,.report .near .own{display:block;font-size:1.0625rem;line-height:1.28;font-weight:560;letter-spacing:-.008em;padding:0;margin-top:4px}
@@ -173,21 +177,21 @@
 @media (min-width:1000px){
   .story{--rise:min(29vh,310px);--in:448px;--w:min(1324px,100vw - 448px - 148px)}
   .story .body{transition:transform var(--move) var(--smooth)}
-  .edge{display:none}
+  .edge{display:none}.has-report .story .edge{display:block}   /* the story's own bar floats over it then, and headlines would pass behind it sharp */
   .has-report .story .body{transform:translateX(-432px)}
   .wash canvas{left:62%;transform:scale(23)}
   .story .wash{background:radial-gradient(46% 90% at 102% 100%,color-mix(in oklch,var(--far) 34%,transparent),transparent),radial-gradient(44% 80% at 0% 20%,color-mix(in oklch,var(--far) 24%,transparent),transparent)}
   .hero .desk{display:inline-flex}
   .hero{padding:var(--rise) 0 0 var(--in);width:calc(var(--in) + var(--w))}
-  .hero figure{left:360px;right:auto;width:calc(100vw - 360px);height:min(80vh,740px,38vw)}
-  .hero figure img{-webkit-mask:linear-gradient(#000 52%,transparent),linear-gradient(90deg,transparent,#000 260px calc(100% - 140px),transparent);-webkit-mask-composite:source-in;mask:linear-gradient(#000 52%,transparent),linear-gradient(90deg,transparent,#000 260px calc(100% - 140px),transparent);mask-composite:intersect}
+  .hero figure{left:360px;right:auto;width:calc(100vw - 360px);height:calc(var(--rise) + 130px)}
+  .hero figure img{-webkit-mask:linear-gradient(#000 62%,transparent),linear-gradient(90deg,transparent,#000 260px calc(100% - 140px),transparent);-webkit-mask-composite:source-in;mask:linear-gradient(#000 62%,transparent),linear-gradient(90deg,transparent,#000 260px calc(100% - 140px),transparent);mask-composite:intersect}
   /* By day the photograph is a window with an edge; faded into a pale room it would only look dirty. */
-  [data-theme=light] .hero figure{top:16px;left:440px;width:calc(100vw - 456px);height:min(64vh,600px);border-radius:var(--r-room);overflow:clip}
+  [data-theme=light] .hero figure{top:16px;left:440px;width:calc(100vw - 456px);height:calc(var(--rise) + 110px);border-radius:var(--r-room);overflow:clip}
   [data-theme=light] .hero figure img{-webkit-mask:none;mask:none}
   [data-theme=light] .hero figcaption{bottom:auto;top:calc(var(--rise) - 62px);left:12px}
   .hero figcaption{top:auto;bottom:calc(100% - var(--rise) + 14px);right:auto;left:calc(var(--in) - 356px)}
   .hero.bare{padding-top:28px}
-  .hero .slab{padding:22px 30px 24px;border-radius:34px}
+  .hero .slab{padding:22px 30px 24px;border-radius:34px}.hero>.soft{inset:var(--rise) 0 0 var(--in);border-radius:34px}
   .hero h1{font-size:clamp(2.375rem,3.5vw,3.5rem);line-height:1;letter-spacing:-.044em;margin-top:6px}
   .hero .facts{font-size:1.0625rem;column-gap:20px}
   .langs{margin:14px 0 0 var(--in);padding:4px 0;width:var(--w);-webkit-mask:linear-gradient(90deg,#000 calc(100% - 48px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 48px),transparent);scroll-padding:0 48px}
@@ -245,6 +249,7 @@
   .near{margin:0 12px}.report .near .own{padding:0;font-size:1.125rem}
   .quote{margin:0 12px 10px;padding:22px 22px 20px}
   .leave{display:flex;position:absolute;left:12px;right:12px;bottom:12px;gap:4px;padding:6px;border-radius:34px;z-index:6;background:color-mix(in oklch,var(--chrome-solid) 72%,transparent)}
+  .report::after{content:"";position:absolute;z-index:5;inset:auto 0 0;height:112px;pointer-events:none;background:linear-gradient(transparent,var(--read) 52%)}   /* words end above the bar that leads out, and do not come back under it */
   .leave:empty{display:none}
   .leave .pill{min-height:56px;border-radius:28px}
   .leave .go{flex:1;font-size:1.0625rem}
@@ -258,7 +263,7 @@
   .hero figure img{animation:sink linear both;animation-timeline:scroll(nearest);animation-range:0 640px}
   @media (max-width:999px){.pane:is(.tall,.wide)>img{inset:-8% 0 auto;height:116%;animation:behind linear both;animation-timeline:view()}}
 }}
-@media (prefers-reduced-motion:reduce){.sun b,.wash canvas,.hero,.edge,.dev::before{transition:none}}
+@media (prefers-reduced-motion:reduce){.story .sun,.sun b,.wash canvas,.hero,.edge,.dev::before{transition:none}}
 @keyframes behind{from{transform:translate3d(0,-6.5%,0)}to{transform:translate3d(0,6.5%,0)}}
 @keyframes sink{to{transform:translate3d(0,14%,0)}}
 
@@ -269,7 +274,7 @@
   .has-report .up-story{display:flex}.has-report .story .date{top:86px}   /* the shelf has left, and the logo with it */
 }
 @media (min-width:1000px) and (max-width:1359px){
-  .up-story{display:flex}
+  .up-story{display:flex}.story .edge{display:block}
   .story{--in:24px;--w:calc(100vw - 172px)}
   .in-story #list{transform:translateX(-440px);visibility:hidden}
   .story .date{top:86px}

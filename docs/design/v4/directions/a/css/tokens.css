@@ -122,6 +122,6 @@ svg{display:block;flex:none}
 [lang=ur]{font-family:"Noto Nastaliq Urdu",serif;direction:rtl;text-align:right}
 /* The line height at which the lines of a script stop printing over each other, measured over the headlines in the data. The script carries it, so a rule
    for "not English" cannot flatten Urdu by outranking it. Smaller text may ask for more with max(), never for less. */
-[lang]{--lh:1.34}[lang=or],[lang=te]{--lh:1.44}[lang=ur]{--lh:2.4}
+[lang]{--lh:1.34}[lang=or],[lang=te]{--lh:1.44}[lang=ur]{--lh:2.4}[data-deep]{--lh:1.62}
 :is(h1,h2,h3,.own)[lang]:not([lang=en]){letter-spacing:0;line-height:var(--lh)}
 :is(h1,h2,h3,.own)[lang=ur]{font-weight:500}

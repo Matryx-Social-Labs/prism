@@ -1,13 +1,15 @@
 # Direction A · Light through glass
 
-T-099 (D-43), begun as T-085 (D-42). This file is also the Handoff. Last updated 2026-12-22, after the second session of T-099.
+T-099 (D-43), begun as T-085 (D-42). This file is also the Handoff. Last updated 2026-12-22, after the third session of T-099.
 
 **State:** the founder chose this direction as the base, with parts of B and C built in. The first session built the desktop front page, the key for the kind of development, and
 the rulings on colour, outlets, days and theme. The second took the desktop back to an independent critic and fixed what they found, built loading, failure, Back and Escape on every
-level, gave the report a solid sheet, made the grave palette on its own page, and started on the slow phone. The rest is under "What is unfinished", in the task file's order.
+level, gave the report a solid sheet, made the grave palette on its own page, and started on the slow phone. The third gave the page a form for slow phones that it changes to by itself, ran the
+skills and a third critic, corrected the opening photographs, and was reading everything again when the work was **paused at 19:05 UTC on 22 December**. What that reading covered, and what it still owes, is under
+"What is unfinished".
 
-**What was measured when.** Figures marked "second session" were taken after its last edit, except where a line says otherwise. Figures marked T-099 without that are the first
-session's, and T-085's are older, on the old colours. Neither was repeated unless a line says so.
+**What was measured when.** Each table says which session took it. Figures marked T-099 without a session are the first session's, and T-085's are older, on the old colours. Neither was
+repeated unless a line says so.
 
 ## Open it
 
@@ -29,6 +31,8 @@ Serve the repository root (`python3 -m http.server 8921 --bind 127.0.0.1`), then
 | Grave stories, every subject beside its normal colours | http://127.0.0.1:8921/docs/design/v4/directions/a/grave.html (`?theme=light`) |
 | One outlet, in Kannada | http://127.0.0.1:8921/docs/design/v4/directions/a/#/s/gokak-taluk-kannada-literature-conference-on-dec-382132 |
 
+The slow phone's form can be seen anywhere: run `localStorage['a.slow']='true'` in the console and load again. Settings, "Clear", undoes it.
+
 Fonts come from Google Fonts and photographs from the publishers' own servers, so it needs a network connection.
 
 ## The idea in three sentences
@@ -41,11 +45,11 @@ photograph, where the reports are laid out in time and the light stands where th
 
 | Seen | Means | Also said in words by |
 |---|---|---|
-| Hue of lit and half-lit glass, date tiles, the ruler, the foot of clear panes | the story's subject (eight) | the subject's name |
+| Hue of lit and half-lit glass, date tiles, the ruler, the foot of clear panes | the story's subject (eight) | the subject's name, on every pane, row and opening |
 | Lit, half-lit or clear glass, on stories and on each development | 10 or more outlets, 3 to 9, 1 or 2 | "21 outlets" |
 | Where the light stands in the room, and its colour | the hour of the first report of the development being read, India time: left at midnight, high at noon, right at night | the time on each pane |
 | Where light enters each development's pane, and its colour | the hour of its first report, on the same scale | the time on the pane |
-| Light on a pane's rim and in the air round it | this is the pane being read | (none needed: it is where the reader is) |
+| Light on a pane's rim and in the air round it | this is the pane being read; with a report open on a desktop, the pane that report is from | (none needed: it is where the reader is) |
 | How a date tile is lit | outlets of that day's most widely reported development | the counts on the panes under it |
 | Icon and word on a story, a development, a report | the kind of development: what happened, response, talks, reactions, impact, investigation, party politics, people, explainer | the word, always beside the icon |
 | Size of a pane on the desktop's front page, in "Most reported" | how many outlets report the story: no pane is larger than the one before it | the outlet count, in large figures |
@@ -53,6 +57,7 @@ photograph, where the reports are laid out in time and the light stands where th
 | Length of a bar on the day ruler | reports published that calendar day in India | "12 reports, up to 5 outlets" while scrubbing |
 | Colour of a bar | outlets of that day's most widely reported development: 10 or more, 3 to 9, fewer | the same words |
 | Space between two days | days with no report | a line that says so |
+| "8 on this day" on a development | it has more reports than its whole day, because it went on: how many are of that day (43 of the 1,550 developments) | the words |
 | Sheet edges under "n more reports" | reports not shown yet | the number |
 
 Brightness now always means outlets. The room no longer dims with a day's number of reports, because that was a second meaning for the same thing.
@@ -154,37 +159,40 @@ marked: what counts as grave, and who decides it, is not settled here.
 - **Its limit:** in dark, grave lit glass is about as bright as normal half-lit glass, so beside normal stories the brightness no longer tells how widely a story is reported. The number of
   outlets does, as everywhere.
 - **Exceptions:** Civic is a burnt orange and Business an old gold with dark words, because both turn brown when they are only dimmed.
-- **Measured by its maker, before two small later edits to the page (the lamp's markup and the logo):** no line under 4.5, lowest 4.56, at 390 and 1440, both themes, clear and solid, every state. 18,688 readings of
-  hue, all nearest their own subject. The page was looked at again after those edits; the contrast was not read again.
+- **Measured:** by its maker in the second session, no line under 4.5, lowest 4.56, at 390 and 1440, both themes, clear and solid, every state, and 18,688 readings of hue all nearest their own subject. In the third its markup was
+  brought up to the product's, and then only clear glass at rest was read: none failing in the four runs, lowest 4.76. Its states, solid glass and hue have not been read since that change.
+- **The third critic did not pass it:** Business, Civic and clear glass have to be drawn again (see the critic's section).
 
 ### Contrast measured on the rendered pages (T-099)
 
 The text is hidden and the pixels behind each line are read, at depth and in every state, in headless Chromium. A line fails when its worst 5% of
 pixels fall under 4.5, or under 3 for large text (`con.mjs`).
 
-Second session, after the last edit (published 16:33 UTC, read 16:33 to 16:43), with clear glass. 22,446 lines read, none failing:
+Third session, on the page as it is now (read 19:01 to 19:08 UTC): 18,203 lines, none failing. The last three rows are older and still owed.
 
 | | At rest: lines, lowest | Hover, press, focus, selected | Menus and scrubbing |
 |---|---|---|---|
-| Phone, dark | 1,753, 4.68 | 525, 4.93 | 33, 5.32 |
-| Phone, light | 1,753, 4.99 | 525, 4.90 | 33, 6.49 |
-| Desktop, dark | 7,921, 4.65 | 915, 4.61 | 94, 5.22 |
-| Desktop, light | 7,922, 4.65 | 915, 4.62 | 94, 5.19 |
+| Phone, dark, clear | 1,788, 4.68 | 543, 4.93 | 33, 5.29 |
+| Phone, dark, solid | 1,788, 4.68 | 543, 4.91 | 33, 6.75 |
+| Phone, light, clear | 1,788, 4.99 | 543, 4.90 | 33, 6.52 |
+| Phone, light, solid | 1,788, 4.93 | 543, 4.90 | 33, 7.74 |
+| Desktop, dark, clear | 7,733, 4.62 | 924, 4.62 | 90, 5.24 |
+| Desktop, light, solid (third session, before the critic's fixes) | 7,916, 4.58 | 924, 4.62 | 94, 5.19 |
+| Desktop, light, clear (second session) | 7,922, 4.65 | 915, 4.62 | 94, 5.19 |
+| Desktop, dark, solid (third session, before the critic's fixes) | 6,069, 4.57 | not read | not read |
 
-The logo, on every screen at 320, 390, 1024, 1440 and 1920, with bright and dark panes passing under it, clear and solid glass (`logo.mjs`, 173 readings in each of four runs), none failing:
+The logo, second session, on every screen at 320, 390, 1024, 1440 and 1920, with bright and dark panes passing under it, clear and solid glass (`logo.mjs`, 173 readings in each of four runs), none failing:
 
 | | Quiet letters, lowest | Name | Triangle |
 |---|---|---|---|
 | Dark, clear / solid | 4.94 / 5.07 | 11.62 / 11.94 | 11.63 / 12.37 |
 | Light, clear / solid | 4.97 / 4.97 | 14.61 / 14.61 | 13.87 / 14.70 |
 
-The rest of the page with solid glass was last read in the first session: none failing, lowest 4.59. It has not been read since.
-
 - **A fault in how early sessions measured (T-085).** The light under the pointer was painted *over* the words and washed them out on hover and press. Reading the declared
-  colour of the words cannot see that. The light now lies under the words, and `ink.mjs` checks that words are painted in the colour they declare. T-099: 164 lines on the
-  phone in each theme and 120 on desktop in light, none washed; on desktop in dark one small time, "9:01 am", falls short on hover, because its thin strokes do not reach
+  colour of the words cannot see that. The light now lies under the words, and `ink.mjs` checks that words are painted in the colour they declare. T-099, third session: 180 lines on
+  the phone in each theme, none washed. Second session: 120 on desktop in light, none washed; on desktop in dark one small time, "9:01 am", falls short on hover, because its thin strokes do not reach
   the pure white they turn.
-- Lines passing under an edge fade on purpose and were not judged: up to 191 on the phone, 86 on desktop.
+- Lines passing under an edge fade on purpose and were not judged: up to 193 on the phone, 86 on desktop.
 - Not on screen where it looked, so not read in their hover and press states: "n more reports" on a clear pane (on desktop also on a half-lit one), a fully lit row in Sports,
   "Follow" in a phone's story, and the phone's "Read at" and next in a report.
 
@@ -211,32 +219,53 @@ The rest of the page with solid glass was last read in the first session: none f
   `blur(22px) saturate(2.2) contrast(.5) brightness(1.62)` under `oklch(.985 .012 h / .66)`.
 - **Report:** three parts. The header and the bar that leads out are glass; the sheet that is read is solid, in the subject's own tint (dark `oklch(.245 c*1.2 h)`, light
   `oklch(.988 .009 h)`), with the light of its hour along the top edge. No word of a report's body lies on live blur, in either theme.
-  over a black photograph. Its words fade out under the handle once it is scrolled.
 - **Bent rim:** the dock's parts bend what is behind their edge with an SVG displacement map (bezel 22, scale 64, blur 9). Chromium
   only; other browsers get the plain chrome.
 - **Solid glass:** one set of rules, `[data-glass=solid]`, used for the reader's setting, `prefers-reduced-transparency`, and browsers with
-  no `backdrop-filter`. Surfaces keep their colour and light and lose what is behind them. `prefers-contrast: more` strengthens edges and
+  no `backdrop-filter`. Surfaces keep their colour and light and lose what is behind them. `prefers-contrast: more` also closes the glass, and strengthens edges and
   secondary text.
 - **Page edges on the phone** are a masked `blur(14px) saturate(1.5)`: words go out of focus and the room's light stays. There is no strip of colour.
 - **A trap in the CSS:** the light theme's `[data-theme=light] [data-s]` block outranks a single class, so rules that set a pane's
   ink are written `:root .lit` and `:root .half`. Without `:root`, light text goes pale again.
 
+### The slow phone's form, and how the page chooses it
+
+A phone that cannot keep up gets the same design without live blur. Nobody has to find a setting.
+
+- **What changes:** every surface that blurred what is behind it takes the solid form, except that glass over a photograph keeps the photograph's own colours, from the eight-pixel copy that the
+  front page uses (`.soft`; `data-soft` on the page). Lists, the opening of a story and the front page look nearly the same as with live blur. The dock, the report's header and the menus are plain.
+  A blurred area on the phone's list goes from 16 to 0.
+- **The rule** (`js/smooth.js`): the frames of the first second in which the page really moves are timed, once for the list, once for the front page and once for each story opened. If more than one in ten took over
+  34 ms, live blur is off from then on, and the device remembers it. Fewer than 20 frames decide nothing.
+- **When:** the change waits until the page has been still for 120 ms, so it is never seen in the middle of a scroll.
+- **The reader can overrule it.** Settings says "simpler on this device" beside "Clear"; choosing "Clear" again brings live blur back and measures again. "Solid" always wins.
+- **Tests:** `node --test docs/design/v4/directions/a/js/smooth.test.mjs`, 11 tests of the rule; eight faults put in on purpose were each caught. In a real browser, 18 checks of the change at 390 and 1440: none left blurring in the list, a
+  story or a report, remembered after a reload, and undone from Settings.
+- **Its limits.** Safari scrolls on a thread of its own, so an iPhone can drop frames that this rule cannot see. And slowing a Mac's processor does not imitate a weak graphics chip: no run here came near one in ten,
+  so **the limit has never been met by a real device.** It is to be set on the floor phone.
+
 ### Scroll smoothness, measured
 
-**Second session, the slow phone.** The long story on the phone, dark, with the processor slowed six times, old and new in turn for two rounds. **The Mac's load was 25 to 130, far above the 12 that the
-programme accepts, so these numbers are a direction and not a result.** They are to be taken again.
+**Third session, the slow phone, with the Mac's load between 8 and 12.** Dark, headless Chromium on the M1 Pro's own graphics, the processor slowed six times, old and new in turn. Each pair is one run: the share of
+frames over 20 ms, then over 34 ms. This replaces the second session's table, which was taken with a load of 25 to 130.
 
-| | Frames over 20 ms | Over 34 ms |
-|---|---|---|
-| Before | 55.9%, 51.5% | 7.7%, 9.7% |
-| After | 18.3%, 19.0% | 6.5%, 5.8% |
+| Slowed six times | Before the second session | After it | Now | Now, slow phone's form |
+|---|---|---|---|---|
+| Long story, phone | 22.6 / 1.6, 18.7 / 1.6 | 5.5 / 0.9, 9.0 / 1.9, 8.1 / 1.9 | 4.1 / 1.4, 5.5 / 1.4, 11.8 / 2.0 | 4.1 / 0.5, 9.3 / 2.9, 8.1 / 1.9 |
+| List, phone | 8.9 / 6.3, 8.6 / 3.7 | 2.3 / 1.1, 3.4 / 1.1, 3.6 / 3.6 | 1.1 / 1.1, 3.5 / 2.3, 3.4 / 2.3 | 3.4 / 1.1, 3.1 / 3.1, 3.4 / 1.1 |
+| Front page, desktop | 0 / 0, 0 / 0 | 0 / 0, three times | 0 / 0, three times | 0 / 0, three times |
 
+- **When:** this table was taken 17:0x to 17:3x UTC, before the third critic's fixes. After them, with the load at 10 to 12: the long story slowed six times 8.8 / 2.4 (longest 117 ms), the front page 0 / 0 in both forms, and not
+  slowed: long story 0.4 / 0 (longest 33.2 ms), list and front page 0 / 0. One run each. **The slowed list and the slow phone's form of the long story were not taken again:** the load rose past 12. (One run of the latter began at 10 and
+  ended at 28: 16.0 / 4.0. It is not a result.)
+- **Longest frame now:** 100 to 117 ms in the long story, 50 in the list. **Not slowed:** long story 0.4% over 20 ms and none over 34, longest 33.3 ms; list and front page none over 20.
+- **The slow phone's form is not faster here,** because on this Mac blur is the graphics chip's work and only the processor was slowed. It is meant for a phone whose graphics chip is the weak part. That is not measured.
 - **What cost most was not live blur.** It was the room's light changing colour: a colour held in a custom property and moved over 1.4 s restyles everything that reads it, on every frame.
   Now two lights lie on each other and one fades up as the other fades down, which the graphics processor does alone.
 - **What is left:** the panes of a day being laid out as they come near (74 ms at six times), one relayout of the whole page, perhaps an Indian script's typeface arriving (not proven), and
   a photograph being decoded when the page rests (about 42 ms).
-- **After that trace** the panes were made to fill by time, a row at a time while the browser has 5 ms to spare (`SPARE` in `js/story.js`), and the front page's glass lost its live blur. Neither
-  change has been timed.
+- **After that trace** the panes were made to fill by time, a row at a time while the browser has 5 ms to spare (`SPARE` in `js/story.js`), and the front page's glass lost its live blur. Both are in the
+  table above.
 
 First session, on an unslowed Mac, before these changes:
 
@@ -319,7 +348,7 @@ thrown. `--snap` is `cubic-bezier(.23,1,.32,1)`.
 | Desktop: the outgoing story fades under the new one | 160 ms | instant |
 | Desktop: shelf slides out, story moves left | 585 ms `--smooth` | instant |
 | j and k through the list | no animation, so repeated presses keep up | the same |
-| Pull the report down to close (phone) | follows the finger, can be caught in flight; returns in 520 ms `--flick`, leaves in 320 ms | follows the finger, then at once |
+| Pull the report down to close (phone) | follows the finger, can be caught in flight; returns in 520 ms `--flick`, leaves in 160 to 320 ms by how fast it was let go. A second finger changes nothing | follows the finger, then at once |
 | Dock divides into back, day ruler and follow | 520 ms; its faces crossfade in 220 ms | fade |
 | A report's headline travels between tile and report; the two faces crossfade | with the pane | 160 ms fade |
 | Folded reports unfold and the panes below make room | 520 ms `--flick`, 28 ms apart; 420 ms `--smooth` | appear in place |
@@ -333,7 +362,7 @@ thrown. `--snap` is `cubic-bezier(.23,1,.32,1)`.
 | The pane being read takes the light on its rim | .45 s fade | instant |
 | Photographs drift behind their glass while scrolling | ±6.5%, opening photograph 14% | off |
 | Filtering the list | 480 ms move; panes from off screen arrive in 320 ms | instant |
-| Next or previous report | 300 ms, 26 px | instant |
+| Next or previous report | 300 ms, 26 px; with the arrow keys at once, so repeated presses keep up | instant |
 | Order changes, on the list or the front page | as filtering | instant |
 | Theme change, top to bottom like a blind | .62 s | instant |
 | Press / menus from their button | 120 ms, scale .94 to .982 / 280 ms `--smooth` | no scale on panes and pills / fade |
@@ -361,6 +390,7 @@ thrown. `--snap` is `cubic-bezier(.23,1,.32,1)`.
 - **The glass stays off the subject of the photograph.** The picture fills the part of the pane that is not covered (72% of the height; 84% on the lead; the right half of a wide pane) and ends just under the
   glass. From there its own colours go on, from a copy of it eight pixels across (in `data/index.json`), which is also what is there until it has loaded.
 - **The panes' glass has no live blur.** Behind the tint lies the same eight-pixel copy, so nothing is blurred by the browser while the page scrolls. The bar, the shelf and the story still use live glass.
+- **Under 1,240 px** the first screen is the lead beside two wide panes, not three small ones, so each has room for its photograph: their glass covers 60% of the width, where it was 69%.
 - **The room is lit by the panes,** each in its subject's colour, as a shadow that is painted once and scrolls with it.
 - **A photograph that does not load** leaves a pane drawn as plain coloured glass from the start (`error` in `js/front.js`). With the photographs, this is the only plain pane.
 - **Subjects** are clear glass with a point of colour, and only the chosen one is filled: nine full colours in one row came too near a rainbow. The phone keeps A's filled ones,
@@ -374,6 +404,7 @@ thrown. `--snap` is `cubic-bezier(.23,1,.32,1)`.
 - **Phone:** one full-width column that changes rhythm (a tall lead that ends above the dock, photograph panes, plain lit panes,
   rows). A dock under the thumb holds Stories, Following, Search and Settings; in a story it becomes back, day ruler and follow; in
   a report it becomes back, "Read at" the outlet, and next. The story and the report are layers over the list.
+- **The opening photograph** ends 110 to 130 px below the top of the glass at every width, so what the glass covers is little and the same everywhere, and each photograph's point can be set once. Its own colours go on behind the glass.
 - **Desktop:** the front page above, then a story in its room with the shelf floating over it. The hour of each development is a tag on its pane's left edge (and not repeated
   inside the pane), the date is a glass tile, small panes sit in pairs when their heights are close and each ends where its words end, and the day ruler runs down the right
   edge (hidden on stories of three days or fewer; on a rail of 14 days or fewer each bar has its number). In light, the opening photograph is a framed window instead of a full
@@ -391,7 +422,8 @@ thrown. `--snap` is `cubic-bezier(.23,1,.32,1)`.
   own words with its name, time and photograph. Prism's headline is never put above an outlet's name.
 - **Scripts:** Mona Sans for Latin, the Anek family for nine Indian scripts, Noto Nastaliq for Urdu. Each script carries its own line height (`--lh` in
   `css/tokens.css`: Urdu 2.4, Odia and Telugu 1.44, the others 1.34). Choosing a reading language
-  replaces a story's headline with an outlet's own headline in that language, with credit; stories without one come after a divider.
+  replaces a story's headline with an outlet's own headline in that language, with credit and with the story's own name under it; stories without one come after a divider. A Hindi or Marathi
+  text with a dotted letter that also carries a vowel below it (ड़ू) reaches into the next line, so it alone is set at 1.62 (`tongue()` in `js/util.js`; 2 of 757 headlines).
 
 ## The data
 
@@ -525,6 +557,27 @@ story remembers is the same. A followed story can also be a Live Activity on the
 
 Sources for section 5, read 2026-12-22: [expo-glass-effect](https://docs.expo.dev/versions/latest/sdk/glass-effect/), [expo-blur](https://docs.expo.dev/versions/latest/sdk/blur-view/).
 
+## The proposal for five places, and what this system would change to take it
+
+`docs/design/v4/screens/today/notes.md`, "For the system (T-099)", proposes the same five places everywhere: Today, Stories, Search, Following, You. **Nothing of it is built here; it waits for a ruling.**
+To take it, this system would change the following.
+
+| Part | Now | With the proposal |
+|---|---|---|
+| Phone's dock on the main pages | Four: Stories, Following, Search, Settings | Five. A place is 56 px wide on a 320 px phone, so "Following" needs the narrow cut of the type there. `TABS` in `js/dock.js`, the fourths in `css/dock.css` |
+| Settings, and the reading language | A menu under the thumb; the language at the top of the list | A page, You, that does not exist yet. Changing the language is then two steps away instead of one, on every device |
+| Title of the stories | The date, "15 December" | "Stories". The panes print times without a day ("2:01 pm"), which the date above them explains, so the day has to be said beside the count: "28 stories, to 15 December" |
+| Dock in a story | Back, the day ruler, Follow | Back with its name, the ruler, Menu. The ruler has to stay as the page's one action, because it is the way through a long story; the name takes about 28 px from its 214 |
+| Dock on an open report | Back, "Read at", next report | Where Menu goes is not said. Next is needed more than Menu here, so the proposal should leave this dock as it is |
+| Follow | In the dock on a phone, in the opening on a desktop | In the opening on both. It then leaves the screen with the opening, after the first scroll |
+| Desktop bar | On the front page, and as a short bar over a story under 1,360 px | On every page: Today, Stories, search, Following, You. The shelf starts 74 px lower and loses its logo, tools and search; the short bar goes; the day ruler, the dates that stick, the opened report and the opening photograph all start under it |
+| Way up | One root: "All stories", Escape and the logo go to the front page | Two roots. Each entry of the history has to know whether its story was opened from Today or from Stories (`entry` in `js/main.js`), and the word on the way back follows it |
+| Address | `#/` is the stories | Today needs its own, and one of the two has to be the first page |
+| Logo on a phone's story | The mark at the top left of the photograph, a link to the stories | The proposal puts it in the way back, where one control would have two meanings. Recommended: leave it where it is |
+| 600 to 999 px | The phone's form | Not drawn in the proposal either |
+
+What the proposal gets right about this page: the date does belong to Today, and "Settings" is not a place a reader goes to.
+
 ## What the independent critic said of the desktop front page, and what was done
 
 An Opus critic who had not built it called the first screen strong and the composition worth keeping, and the page not ready. All ten of their must-fix points were acted on:
@@ -577,9 +630,49 @@ are on every pane. The one fact that would have been lost, what the columns coun
 | "5 more reports" is a tall empty tile | 84 px, at the top |
 | Light, deep in the war story: lilac on lilac | the ground has about half the colour, the cards are as they were |
 
-Faces in the opening photograph, found on the way: the photograph is held to 38% of the window's width, so in dark at 1440 six portraits are clear of the title where they were half under it. Two mouths are still covered
+Faces in the opening photograph, found on the way (replaced since: see The two compositions): the photograph is held to 38% of the window's width, so in dark at 1440 six portraits are clear of the title where they were half under it. Two mouths are still covered
 (the Karjat story and the visit to Varanasi).
 
+
+## What the third critic said, and what was done (third session)
+
+An independent critic who knew nothing of the reasoning used the whole prototype at 390 and 1440 in both themes, and judged the grave colours. Their report is `.context/tmp/t099/critic3/report.md`
+(not committed). **Their verdict:** "The desktop front page and dated timeline are strong, and Back, Escape and recovery work. It is not ready: changing language breaks stories, printed counts
+contradict each other, and no live story is grave."
+
+| Must fix | Done |
+|---|---|
+| In Hindi, Tamil and Urdu a story takes the name of one stray report, and its counts are of all languages | the outlet's own headline still leads, because no headline is translated, and **the story's own name stands under it** on every pane and in the opening. The opening counts what is shown: "53 of 211 reports in Hindi". Which report lends its headline is still only the newest one in that language; a better choice needs the API (see open) |
+| The menu of report languages opens past the top of the screen, "All languages" out of reach | a menu opens on the side with more room and is never taller than that room. If more lies below, its last line fades |
+| Day and pane disagree ("8 reports" beside "16 reports"), and a story of 7 to 15 December says 8 days | where a development has more reports than its whole day, it says how many are of that day. Days are counted on the calendar, both ends included: 8 of the 28 stories gained one |
+| No live story is grave | **not done: it needs a ruling.** What makes a story grave, and who decides it, is not settled. The critic names the war and the earthquake as the first two |
+| "Latest" is not the newest report | **left as it is, for a ruling.** The order and the time on a pane are those of the newest *development*, which is what opening the story shows. The newest *report* can be of an older development, and then the time would not match the words beside it |
+| The phone's list says "What happened, 6:47 am" and not what | the development's title stands under it, and less of the pane is photograph. The narrow rows and the desktop shelf still give only the kind and the time |
+| The phone's list and the shelf tell subjects apart by colour alone | the subject is written on every pane and row |
+
+| Should fix | |
+|---|---|
+| The bright rim marks a neighbour of the open report | done: with a report open, the pane it is from has the rim |
+| "1 day with nothing new, and 1 more report on what had begun" | done: "1 day with nothing new, only 1 more report on earlier news", clear of the next date |
+| While the stories load, the logo is grey and the dock's chosen place is blank | done: only the logo has colour then, and no place is chosen until the stories are there |
+| A hard edge across the foot of the front page, in light | done |
+| Clear glass in dark (one or two outlets) looks disabled | open. It is the palest of the three strengths on purpose, and the critic is the second to read it as switched off |
+| A phone loses the story's name after the first scroll, and so does a desktop with a report open | open |
+| "All languages 1,751" counts reports and "All kinds 877" beside it counts developments | open |
+| An Urdu lead on the desktop pushes its counts under the fold | open |
+| A credit lies on a forehead (the UAE story, phone); thumbnails cut faces | open, with the point each photograph is centred on |
+| "Explainer" at 2.97 where the row of kinds fades out | left: words that run under an edge fade on purpose, and it can be scrolled into view |
+
+**To leave out, in the critic's view, none of it done:** the second "Try again" in the phone's dock; subjects with no story and the order switch on an empty screen; an outlet's headline that repeats Prism's word for word; the small chart when
+its peak is one to three reports; two of the three ways to close a report on the phone; the arrows on a report that is the only one; order and filters on a story of two reports.
+
+**The grave colours, by the critic.** All eight keep their hue and none looks broken. Politics, Sports and Technology work, Technology best; Entertainment works and leans to Politics; Health and Education work alone and are near twins.
+**Business fails:** at full strength it is far lighter than the other seven, a faded mustard. **Civic is doubtful:** deeper, but as strong a colour as before. **Clear glass fails for all eight:** near black in dark, and in light the same as
+normal. **In light** the full strength is the heaviest thing on a pale page, so louder and not quieter; the half-lit step is the one to build from.
+
+**The skills pass** (`design-taste-frontend`, `emil-design-eng`, `apple-design`, `impeccable`, `ecc:liquid-glass-design`, `unslop:unslop`), before the critic: twelve points, eleven done. Among them: the thumb under a chosen place or order is
+neutral, because a place in the app has no subject; a second finger no longer leaves a dragged report stuck; a report leaves as fast as it was thrown; arrow keys change report without a slide; the opening photograph is not
+shown again in the first day. Set aside: a colour of our own for selected text. From the data and not from the design: Prism's headlines mix Title Case with sentence case.
 
 ## What the fourth session of T-085 changed
 
@@ -631,59 +724,69 @@ and `safari/`.
 
 ## What is unfinished
 
+### Working on this machine
+
+**On this Mac, never `pkill` or `killall`, and never stop a process by a pattern.** Other work shares the machine, and a loose pattern has taken down its containers. Stop only a process whose number you wrote down when
+you started it, and first check with `ps -p <pid> -o command=` that it is still yours. A check whose browser was closed under it can print "failing 0" with no lines read: that is no result (`final3.sh sum` says so).
+
 ### What comes next, in the task file's order
 
-- **Item 5, grave stories:** the palette and its specimen are made; nobody but their maker has judged them. No real story is marked.
-- **Item 6, faults carried over:** the Hindi headline whose lines touch is not looked at yet. The rest is done: a speaker is named once (31 of 3,270 statements repeated the name),
-  the marker under the chosen order waits for the typeface, and a story remembers what was chosen and unfolded in it. The long frame in the long story is smaller, not gone (see Scroll).
-- **Item 7, the floor phone:** the largest cost is found and removed; the rest is under Scroll. Still to do: the page's own switch from live blur to a blurred picture. A rule to try: count
-  the frames of the reader's first second of scrolling, and if more than one in ten takes over 34 ms, switch and remember it. The list and the front page slowed, Safari on an iPhone and a
-  real Android are not measured.
-- **The skills pass and a third look:** `design-taste-frontend`, `emil-design-eng`, `apple-design`, `impeccable`, `ecc:liquid-glass-design` and `unslop:unslop` were not run on this
-  session's work, and no critic has seen it.
+- **Rulings asked for:** what makes a story grave and who decides it; whether "Latest" means the newest development or the newest report; the five places (above); whether a slow phone may change to the simpler glass without
+  being asked, as it now does.
+- **Item 5, grave stories:** Business, Civic and clear glass have to be drawn again, and in light the full strength made quieter (the critic, above). Then the specimen is read again. No real story is marked.
+- **Item 7, the floor phone:** the page's form and its rule are built and tested. The rule's limit has to be set on a real phone: an Android with a weak graphics chip, and Safari on an iPhone, which this rule cannot measure.
+- **Found while stopping:** in a story read in Hindi the opening says "53 of 211 reports in Hindi", but the outlets, languages and days beside it are still the whole story's.
+- **The critic's open points,** in the table above: clear glass in dark first, then the story's name after the first scroll.
 
 ### Open since the first session
 
 - The API needs `publisher_name` beside `publisher`. The prototype's names were written from the key.
-- The point each photograph is centred on was set by hand for these 28 stories, and differs for nearly every one. The real page needs it from the picture itself, or a rule.
+- The API should choose which report lends its headline in each language: the newest is often about a side matter.
+- The point each photograph is centred on was set by hand for these 28 stories, and differs for nearly every one. The real page needs it from the picture itself, or a rule. In this session four were corrected and all 28 looked at,
+  at 390 and 1440 in dark and at 1440 in light: each shows what it is of. The Karjat photograph is so close that a chin or a forehead is always cut.
 - Some outlets' pictures have words or a mark in them, which the crop can cut.
-- From 1,000 to 1,239 px the wide panes are narrow and their glass covers more (69% of the width, against 58%).
-- On a phone the opening photograph of the G20 story shows the sign and neither of the people. The point it is centred on was set for the front page's wide pane.
-- On a phone, a word of the story shows faintly behind the mark in the strip above an open report.
-- In light on desktop the short day ruler is a dull grey where it lies over a black photograph (T-085).
+- In Urdu, two lines of one text touch in 3 of about 590 settings, by a few points of ink, as they do in print. A line height of about 2.55 instead of 2.4 clears the worst of them and makes every Urdu text 6% taller.
 
 ### Checked, and how
 
-After the last edit, on the published page, in Chromium by script, with the Mac's load between 17 and 55:
-- `front.mjs`: 47 behaviours of the desktop, none failing: order, sizes as drawn, filters, both orders, search, opening, going back by Escape, button, logo and browser, focus, links, reduced motion,
-  photographs blocked, the window made narrow and wide again, counts against rows, kinds, the calendar day.
-- `jour.mjs`: 80 behaviours at 390 and 1440, none failing. "Try again" pressed for the stories, a story and a report, failing a second time and then succeeding, without leaving the page, also from the
-  phone's dock; Back, Escape and the buttons after a direct link; a report and a story that are not there; next and then Back; what a story remembers; a speaker named once; photographs blocked; loading and
-  opening a report with reduced motion.
-- `con.mjs` and `logo.mjs`, as given under Contrast. One logo on every screen, 44 px high to the touch, with room beside it.
-- `plan.test.mjs`: 4,180 arrangements, none with a hole or out of order.
-- Looked at in frames: front page, phone list, story and report at 390 and 1440 in both themes, six opening photographs, the head of the grave page. No sideways scroll in any.
-- 21st.dev `check` on the changed styles and markup: nothing to fix. Nothing was copied.
+The page was last edited at 18:58 UTC on 22 December: one selector for readers with reduced motion. Nothing else had changed since 18:05, so what was read after 18:05 without that setting still stands.
 
-Just before the last edit (which held the opening photograph lower on desktop and corrected the time in the front page's closing line): the front page at 1024 in light and 1920 in dark.
+**Read on the page as it is now:**
 
-### Owed: checks the next session runs first
+| Check | When (UTC) | What it showed |
+|---|---|---|
+| Every kind of page opens (`alive2.mjs`) | 18:54 | no error |
+| Front page (`front.mjs`) | 18:54 | 47 hold, 0 do not |
+| List, story, report, Back, Escape, recovery (`jour.mjs`) | 18:55 | 80 hold, 0 do not |
+| The slow phone's form (`switch.mjs`), and its rule (`js/smooth.test.mjs`) | 18:55, 18:41 | 18 of 18; 11 of 11 |
+| Layouts of the front page (`plan.test.mjs`) | 18:41 | 4,180, none bad |
+| Reduced motion (`rm.mjs`), 15 actions on the phone and 13 on desktop | 18:58 | nothing moves. **It had found a fault:** the light behind a story still slid for 1.4 s. That is the 18:58 edit |
+| Lines of one text touching, Hindi and Urdu (`lines.mjs`) | 18:56 | Hindi none; Urdu 3 on the phone (2, 5 and 15 px) and 2 on desktop (4 px) |
+| Contrast: phone, both themes, clear and solid; desktop, dark, clear (`con.mjs`) | 19:01 to 19:08 | 18,203 lines, none failing, see the table under Contrast |
+| Words washed over, phone, both themes (`ink.mjs`) | 19:02, 19:04 | 180 lines each, none |
+| 21st.dev `check` | 18:20 | 24 of 25 files, no errors, no warnings; 24 notices of a colour written out, none of them real. The skipped file is `js/smooth.test.mjs` |
 
-They were not run because the machine was promised to another project from 16:45 to 17:30 UTC. From `.context/tmp/t099/`, one browser at a time (`./lk.sh node …`):
-1. **Solid glass:** `con.mjs 390/dark 14 solid`, and the same for `390/light`, `1440/dark`, `1440/light`.
-2. **The grave page:** `grave/con-grave.mjs`, 390 and 1440, both themes, clear and solid.
-3. **Frames** at 320, 768, 1024 and 1920 in both themes of front page or list, story and report; loading and failure in place at 390 and 1440 (`st.mjs` with `wait=` and `fail=`), looked at and not only pressed.
-4. **Reduced motion** on every screen (`../t085-a/rm.mjs`), words washed over (`../t085-a/ink.mjs`), hue (`hue.mjs`, because the front page's room light is new).
-5. **Urdu lines** at the new size (`../t085-a/lines.mjs`), and the Hindi headline of item 6.
-6. **Every timing,** with the load under 12: `perf.mjs` for the long story, the list and the front page, old (`base2/`) and new in turn, and one unslowed run of each.
+**Still owed, because the work was paused.** Run from `.context/tmp/t099/`, with the page served on port 8921 and one browser at a time (`lk.sh` sees to it):
+
+| Owed | How |
+|---|---|
+| Contrast on desktop in light, clear and solid | `./lk.sh node con.mjs 1440/light 14`, then again with `solid` at the end |
+| Contrast on desktop in dark with solid glass | `./lk.sh node con.mjs 1440/dark 14 solid` |
+| Words washed over, desktop, both themes | in `../t085-a/`: `../t099/lk.sh node ink.mjs 1440/dark`, then `1440/light` |
+| The logo, the grave page (rest, states, clear, solid) and hue | `./final3.sh c`, about 10 minutes |
+| Timings: the slowed list, and the long story in the slow phone's form | `VS="story list" KS="new soft" ./perf3.sh 2 6`; it leaves out a run when the load is over 12 |
+| Looking at the frames of loading and failure (24 are made, `g/e-*.png`) and making those at 320, 768, 1024 and 1920 (`./shots3.sh widths`) | those at 320 to 1920 made before 18:05 were looked at and showed no fault; of loading and failure only the logo, the colours and the dock were looked at |
+| Four of the 27 final frames, a story "From the start" | `finalframes.sh` asks for `[data-order=old]` and `st.mjs` cuts it at the second `=`; it needs a selector without one |
+
+`END=2400 ./final3.sh b` and `END=2400 ./final3.sh c` run the first four rows in one go, into `out3/`; `./final3.sh sum` then says which runs are no result. Without `END` they start nothing after 19:35 UTC.
 
 ### Not checked at all
 
-- Safari since the front page was built, Firefox, a real phone, a screen reader, `prefers-contrast: more`.
-- T-085's scripts of phone gestures and quick reversals were not run again.
+- Safari since the front page was built, Firefox, a real phone, a screen reader.
+- T-085's scripts of phone gestures and quick reversals were not run again; the drag that closes a report changed this session.
 
-Frames are in `.context/tmp/t099/final/` (not committed), named by width, theme and screen; the first session's are in `final/first-session/`.
+Frames are in `.context/tmp/t099/final/` (not committed), named by width, theme and screen; earlier sessions' are in folders inside it.
 
-The scripts are in `.context/tmp/t099/` (`jour.mjs`, `logo.mjs`, `perf.mjs`, `st.mjs`, `front.mjs`, `con.mjs`, `hue.mjs`, `plan.test.mjs`, `data.mjs`, `move.mjs`, `shots.mjs`) and `.context/tmp/t085-a/` of the workspace, not committed: `contrast4.mjs` (contrast), `ink.mjs` (words washed over), `alive.mjs` (colour down the
-story), `light.mjs` (light against pane), `needle.mjs` (day marker), `pairs.mjs`, `states.mjs` (sheet of control states), `scroll.mjs`, `bugs.mjs`, `gest.mjs`,
-`cine.mjs` (films), `solid.mjs`, `rm.mjs` (reduced motion), `abort.mjs` (failures), `hosts.mjs` (picture hosts), `final.mjs`.
+The scripts are in `.context/tmp/t099/` of the workspace, not committed. `final3.sh a`, `b` and `c` run nearly everything above in turn and leave the answers in `out3/`: `front.mjs` and `jour.mjs` (behaviour), `switch.mjs` (the slow phone's form),
+`con.mjs` and `grave/con-grave.mjs` (contrast), `logo.mjs`, `hue.mjs`, and from `.context/tmp/t085-a/` `rm.mjs` (reduced motion), `ink.mjs` (words washed over), `lines.mjs` (lines printing over each other). Others: `perf3.sh` (timings, old and new in turn),
+`heroes-p.mjs` and `heroes-d.mjs` (every opening photograph on one sheet), `shots3.sh` and `tile.mjs` (frames and sheets), `grey.mjs` (what has a colour while the page loads), `plan.test.mjs`, `alive2.mjs` (does every page open).

@@ -21,7 +21,8 @@
 .tabs button:active{transform:scale(.94)}
 .tabs svg{width:24px;height:24px}
 .tabs button[aria-current=true]{color:var(--ink)}
-.tabs .drop{position:absolute;z-index:0;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/4);border-radius:27px;background:var(--body);box-shadow:inset 0 1px 0 oklch(1 0 0/.8),inset 0 0 0 1px oklch(1 0 0/.25),0 6px 18px -8px var(--mid);transition:transform .52s var(--flick)}
+.tabs .drop{position:absolute;z-index:0;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/4);border-radius:27px;background:var(--tx);box-shadow:0 6px 18px -8px var(--cast);transition:transform .52s var(--flick)}   /* a place in the app is of no subject, so it is not lit in the room's colour */
+[data-theme=light] .tabs .drop{background:oklch(1 0 0/.92)}
 .go a{position:absolute;inset:5px;border-radius:27px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;font-weight:680;color:var(--ink);background:var(--body);box-shadow:inset 0 1px 0 oklch(1 0 0/.8);transition:transform var(--quick) var(--snap)}
 .go a:active{transform:scale(.975)}
 .go a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2;text-align:left}
@@ -58,6 +59,7 @@
   .tools .pill.sq{min-width:44px;padding:0 10px;gap:5px}
   .ruler{display:block;position:fixed;z-index:15;right:16px;top:16px;height:min(100vh - 32px,var(--days)*30px + 40px);width:112px;border-radius:28px;cursor:ns-resize;touch-action:none;transition:transform var(--move) var(--smooth),opacity .2s ease}
   .ruler[hidden]{display:none}
+  [data-theme=light] .ruler{--chrome:color-mix(in oklch,color-mix(in oklch,var(--mid) 16%,white) 88%,transparent)}   /* it always lies over the opening photograph, and a dark one would make white glass grey */
   @starting-style{.ruler{transform:translateX(130px);opacity:0}}
   .has-report .ruler{opacity:0;pointer-events:none;transform:translateX(130px);visibility:hidden}
   .ruler .bars{position:absolute;inset:18px 14px 18px 46px;height:auto;flex-direction:column;align-items:stretch}
@@ -70,7 +72,9 @@
 }
 
 /* Menus grow from the control that opened them. */
-.menu{position:fixed;z-index:80;border-radius:26px;padding:8px;min-width:232px;max-height:min(70vh,560px);overflow-y:auto;transform-origin:var(--ox,100%) var(--oy,0);transition:transform .28s var(--smooth),opacity .16s ease;-webkit-backdrop-filter:blur(34px) saturate(1.9) brightness(.45);backdrop-filter:blur(34px) saturate(1.9) brightness(.45)}
+.menu{position:fixed;z-index:80;border-radius:26px;padding:8px;min-width:232px;overflow-y:auto;transform-origin:var(--ox,100%) var(--oy,0);transition:transform .28s var(--smooth),opacity .16s ease;-webkit-backdrop-filter:blur(34px) saturate(1.9) brightness(.45);backdrop-filter:blur(34px) saturate(1.9) brightness(.45)}
+/* More choices below: the last of those in view fades. */
+.menu[data-more]{-webkit-mask:linear-gradient(#000 calc(100% - 52px),transparent);mask:linear-gradient(#000 calc(100% - 52px),transparent)}
 [data-theme=light] .menu{-webkit-backdrop-filter:blur(34px) saturate(1.8) brightness(1.2);backdrop-filter:blur(34px) saturate(1.8) brightness(1.2);background:oklch(.985 .012 var(--h)/.8)}
 .menu.shut{transform:scale(.9);opacity:0;pointer-events:none}
 @starting-style{.menu{transform:scale(.9);opacity:0}}

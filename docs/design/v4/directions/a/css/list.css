@@ -32,13 +32,15 @@
 .pane::before,.pane .slab{z-index:1}   /* the pointer's light lies over the photograph and under the slab */
 .pane h2{font-size:1.4375rem;line-height:1.12;letter-spacing:-.022em}
 .pill [lang]:not([lang=en]){transform:translateY(.09em)}
+.late{font-size:.9375rem;line-height:1.3;font-weight:500;margin-top:2px;color:var(--tx);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.pane .subject{font-size:.875rem;font-weight:640;color:var(--tx-2)}.pane .subject+h2{margin-top:3px}.said.name{margin-top:2px;font-weight:640;color:var(--tx)}
 .facts{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:12px;row-gap:2px;margin-top:10px;font-size:.9063rem;font-weight:560;color:var(--tx-2)}
 .facts b{font-weight:760;color:var(--tx)}
 .facts time{margin-left:auto}
 .said{display:block;margin-top:8px;font-size:.8438rem;font-weight:520;color:var(--tx-2)}
 
-.pane.tall{min-height:clamp(400px,100vh - 366px,600px);min-height:clamp(400px,100dvh - 366px,600px);display:flex;align-items:flex-end;padding:8px}
-.pane.wide{min-height:312px;display:flex;align-items:flex-end;padding:8px}
+.pane.tall{min-height:clamp(270px,100vh - 366px,600px);min-height:clamp(270px,100dvh - 366px,600px);display:flex;align-items:flex-end;padding:8px}
+.pane.wide{min-height:344px;display:flex;align-items:flex-end;padding:8px}
 .pane:is(.tall,.wide) .slab{width:100%;padding:16px 18px 15px}
 .pane.tall h2{font-size:clamp(1.75rem,8.1vw,2.125rem);line-height:1.04;letter-spacing:-.034em}
 @media (max-width:999px){.pane.tall h2:not([lang=en]){font-size:1.6875rem}}
@@ -47,6 +49,16 @@
   -webkit-backdrop-filter:var(--lift);backdrop-filter:var(--lift)}
 :is(.pane,.tile,.hero) .slab.half{background:linear-gradient(176deg,color-mix(in oklch,var(--half) 54%,transparent),color-mix(in oklch,var(--half) 84%,transparent) 54%);-webkit-backdrop-filter:var(--half-lift);backdrop-filter:var(--half-lift)}
 :is(.pane,.tile,.hero) .slab.unlit{background:var(--unlit),var(--chrome);-webkit-backdrop-filter:var(--chrome-filter);backdrop-filter:var(--chrome-filter)}
+/* The photograph's own colours behind its glass, eight pixels across and lifted as light through coloured glass is: a change of tone and no blur, so it is painted once.
+   The front page always has it. The list and a story's opening have it in place of the live blur on a device that is slow (js/smooth.js). */
+.soft{background:var(--soft) 50% 100%/cover;filter:saturate(2.4) contrast(.5) brightness(1.5)}
+.soft[data-g=half]{filter:saturate(2.2) brightness(.62)}.soft[data-g=unlit]{filter:saturate(1.9) brightness(.62)}
+:is([data-s=business],[data-s=civic]) .soft[data-g=half]{filter:saturate(2.2) contrast(.5) brightness(1.2)}
+[data-theme=light] .soft:is([data-g=half],[data-g=unlit]){filter:saturate(2.2) contrast(.5) brightness(1.62)}
+.pane>.soft,.hero>.soft{display:none}.hero>.soft{position:absolute;inset:var(--rise) 8px 0;border-radius:28px}
+[data-soft] .hero:not(.bare)>.soft{display:block}
+@media (max-width:999px){[data-soft] .pane:is(.tall,.wide):not(.bare){display:grid;grid-template:1fr auto/minmax(0,1fr)}
+  [data-soft] .pane:is(.tall,.wide):not(.bare)>:is(.slab,.soft){display:block;grid-area:2/1}[data-soft] .pane>.soft{align-self:stretch;border-radius:var(--r-slab);position:relative}}
 /* No photograph, or it did not load: the glass stands alone. */
 @media (max-width:999px){.pane.bare:is(.tall,.wide){min-height:0;padding:0}.pane.bare:is(.tall,.wide) .slab{border-radius:inherit;padding:22px 20px 18px;-webkit-backdrop-filter:none;backdrop-filter:none}
   .pane.bare .slab.lit{background:var(--body)}.pane.bare .slab.half{background:var(--half-body)}}
@@ -88,6 +100,7 @@
   .masthead{padding:4px 22px 12px;flex-wrap:nowrap}
   .masthead :is(h1,.sort){display:none}
   .masthead .up{display:inline-flex;padding:0 16px 0 10px;gap:4px;margin-left:-8px}
+  [data-theme=light] :is(.masthead .up,.up-story .pill){background:var(--well)}   /* the way back stands on white glass, so it has to be darker than it */
   .masthead p{margin:0;font-size:.875rem;text-align:right}.masthead .desk{display:inline}.top .tools{display:flex}
   .chips{margin:0;padding:2px 14px 12px;flex:none;-webkit-mask:linear-gradient(90deg,transparent,#000 16px calc(100% - 40px),transparent);mask:linear-gradient(90deg,transparent,#000 16px calc(100% - 40px),transparent)}
   .find{margin:0 14px 12px;height:48px;flex:none}

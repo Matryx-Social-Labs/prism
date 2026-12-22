@@ -1,4 +1,4 @@
-import { $, esc, web, icon, time, dayShort, after, count, LANGS, node, litFrom, lightUp, kind, named } from './util.js';
+import { $, esc, tongue, web, icon, time, dayShort, after, count, LANGS, node, litFrom, lightUp, kind, named } from './util.js';
 import { watchPhotos } from './list.js';
 
 const nameOf = (view, x) => named(view.data.outlets[x[0]]);
@@ -16,7 +16,7 @@ function around(view, d) {
   const all = view.data.devs, k = all.indexOf(d), near = [['Just before this', all[k + 1]], ['Just after this', all[k - 1]]].filter(([, x]) => x);
   return near.map(([t, v]) => {
     const x = v.r[0], name = nameOf(view, x), pic = x[5];
-    return `<h3 class="said-h">${t}</h3><a class="near touch glass unlit" style="${litFrom(x[2] || v.at)}" href="#/s/${view.s.slug}/${v.id.slice(0, 8)}/0"><span><span class="who">${esc(name)} <time>${x[2] ? `${dayShort(x[2])}, ${time(x[2])}` : 'time not given'}</time></span><span class="own" lang="${x[4]}">${esc(x[1])}</span></span>${pic ? `<img src="${web(pic)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</a>`;
+    return `<h3 class="said-h">${t}</h3><a class="near touch glass unlit" style="${litFrom(x[2] || v.at)}" href="#/s/${view.s.slug}/${v.id.slice(0, 8)}/0"><span><span class="who">${esc(name)} <time>${x[2] ? `${dayShort(x[2])}, ${time(x[2])}` : 'time not given'}</time></span><span class="own" ${tongue(x[4], x[1])}>${esc(x[1])}</span></span>${pic ? `<img src="${web(pic)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</a>`;
   }).join('');
 }
 
@@ -31,10 +31,10 @@ function filled(view, d, i) {
       : x[2] && t0 ? `Report ${i + 1} of ${d.r.length}, ${after(new Date(x[2]) - new Date(t0))} after the first.` : `Report ${i + 1} of ${d.r.length}.`;
   const direct = q.filter((c) => !c[5]), told = q.filter((c) => c[5]);
   const by = (c) => speaker(c[1], c[2]).map((t, k) => (k ? `, ${esc(t)}` : `<b>${esc(t)}</b>`)).join('');
-  const quote = (c) => `<figure class="quote glass"><blockquote lang="${c[4]}">“${esc(c[3].replace(/^["“”']+|["“”']+$/g, ''))}”</blockquote><p>${by(c)}</p></figure>`;
-  const reported = (c) => `<div class="quote told glass"><p>${by(c)}, as ${esc(name)} reports it</p><blockquote lang="${c[4]}">${esc(c[3])}</blockquote></div>`;
+  const quote = (c) => `<figure class="quote glass"><blockquote ${tongue(c[4], c[3])}>“${esc(c[3].replace(/^["“”']+|["“”']+$/g, ''))}”</blockquote><p>${by(c)}</p></figure>`;
+  const reported = (c) => `<div class="quote told glass"><p>${by(c)}, as ${esc(name)} reports it</p><blockquote ${tongue(c[4], c[3])}>${esc(c[3])}</blockquote></div>`;
   return frame(esc(name), `${x[2] ? `${dayShort(x[2])}, ${time(x[2])}` : 'Time not given'} · ${LANGS[x[4]]?.[1] || x[4]}`, `${x[5] ? `<div class="shot"><img src="${web(x[5])}" alt="" referrerpolicy="no-referrer"></div>` : ''}
-    <h2 class="own" lang="${x[4]}">${esc(x[1])}</h2><p class="place">${kind(d.k)}<span>${place}</span></p>
+    <h2 class="own" ${tongue(x[4], x[1])}>${esc(x[1])}</h2><p class="place">${kind(d.k)}<span>${place}</span></p>
     ${direct.length ? `<h3 class="said-h">In quotation marks in this report</h3>${direct.map(quote).join('')}` : ''}
     ${told.length ? `<h3 class="said-h">What people are reported to have said</h3>${told.map(reported).join('')}` : ''}
     ${q.length ? '' : '<p class="nothing">Prism found no statement by a named person in this report.</p>'}${around(view, d)}`,

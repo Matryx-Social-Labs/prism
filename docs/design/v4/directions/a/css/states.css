@@ -1,5 +1,10 @@
 /* Loading and failure, said in the place where the thing will stand. */
 
+/* Until a story is on the page there is no subject, and so no colour: the page that loads, or says that it could not, is grey. Only the logo is not, so no box that holds it is filtered. */
+body:not([data-s]){--ground:oklch(.155 0 0);--chrome:oklch(.22 0 0/.5);--chrome-solid:oklch(.255 0 0);--behind:color-mix(in oklch,var(--chrome-solid) 72%,transparent);--cast:oklch(.05 0 0/.55)}
+[data-theme=light] body:not([data-s]){--ground:oklch(.95 0 0);--chrome:oklch(.985 0 0/.66);--chrome-solid:oklch(.975 0 0);--cast:oklch(.55 0 0/.34)}
+body:not([data-s]) :is(#room,#dock,h1,.ghost,.empty){filter:grayscale(1)}
+
 /* A place that is waiting: the glass it will be, breathing, with one light running along the foot of the first. */
 .ghost{animation:wait 1.6s ease-in-out infinite alternate;animation-delay:calc(var(--i)*90ms)}
 @keyframes wait{from{opacity:.5}to{opacity:1}}
@@ -16,7 +21,7 @@
 .time:focus{outline:none}
 
 /* The pill under the thumb, while the days load and if they do not. */
-#dock[inert] .face{opacity:.5!important}
+#dock[inert] .face{opacity:.66!important}#dock[inert] .drop{opacity:0}   /* no place is chosen before the stories are there */
 .waits,.again{position:absolute;inset:5px;border-radius:27px;overflow:clip;display:grid;place-content:center;text-align:center;font-weight:600;font-size:.9375rem}
 .again{inset:5px;color:var(--ink);background:var(--body);box-shadow:inset 0 1px 0 oklch(1 0 0/.8);font-weight:680;transition:transform var(--quick) var(--snap)}
 .again span{line-height:1.2}.again small{display:block;font-size:.8125rem;font-weight:560}

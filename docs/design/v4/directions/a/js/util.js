@@ -26,6 +26,9 @@ export const $ = (q, r = document) => r.querySelector(q);
 export const $$ = (q, r = document) => [...r.querySelectorAll(q)];
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
+/** The language of a text, and a mark on the few whose letters reach into the next line: a Devanagari letter with a dot below and an u, uu or r under that. */
+const DEEP = /(?:[\u095C\u095D]|[\u0921\u0922]\u093C)[\u0941-\u0943]/;
+export const tongue = (lang, text) => `lang="${lang}"${DEEP.test(text) ? ' data-deep' : ''}`;
 export const web = (u) => (/^https?:\/\//.test(u || '') ? esc(u) : '#');
 export const node = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 export const n = (k, one, many = one + 's') => `<span><b>${k.toLocaleString('en-IN')}</b> ${k === 1 ? one : many}</span>`;

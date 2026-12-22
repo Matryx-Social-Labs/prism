@@ -1,6 +1,6 @@
-import { $, $$, esc, web, n, count, at, dayShort, daysBefore, lux, GLASS, SUBJECTS, wide, LOGO } from './util.js';
+import { $, $$, esc, tongue, web, n, count, at, dayShort, daysBefore, lux, GLASS, SUBJECTS, wide, LOGO } from './util.js';
 import { DAYS, db, state, visible, headline, loadStory } from './data.js';
-import { chips, chipCounts, finder, sorter, lens, title, today, last, empty, groups, TOOLS } from './list.js';
+import { said, chips, chipCounts, finder, sorter, lens, title, today, last, empty, groups, soft, TOOLS } from './list.js';
 import { flip } from './motion.js';
 import { REST } from './ambience.js';
 
@@ -21,7 +21,7 @@ export function slims(n, per = 4) {
 }
 export function plan(n, lit, per = 4) {
   const least = lit < 3 ? Math.min(n, 3) : lit, big = n - least === 1 ? n : least;   // one slim row alone would be the widest thing on the page
-  const two = [[7, LEAD], [5, LEAD]], halves = times(2, 6, WIDE), three = [[7, LEAD], ...times(2, 5, WIDE)], m = big - 3, thirds = (3 * m) % 4;
+  const two = [[7, LEAD], [5, LEAD]], halves = times(2, 6, WIDE), three = per === 4 ? [[7, LEAD], ...times(2, 5, WIDE)] : [[6, LEAD], ...times(2, 6, WIDE)], m = big - 3, thirds = (3 * m) % 4;
   const few = { 0: [], 1: [[12, LEAD]], 2: two, ...(per === 4 && { 4: [...two, ...halves], 5: [...two, ...times(3, 4, THIRD)], 8: [...two, ...halves, ...times(4, 3, QUARTER)] }) }[big];
   const many = per === 4 ? () => [...three, ...times(thirds * 3, 4, THIRD), ...times(m - thirds * 3, 3, QUARTER)]
     : () => [() => [...three, ...times(m, 4, THIRD)], () => [...two, ...halves, ...times(m - 1, 4, THIRD)], () => [...two, ...times(m + 1, 4, THIRD)]][m % 3]();
@@ -58,8 +58,8 @@ function tile(s, i, [w, h]) {
   const pic = s.photo && !lost.has(s.slug), over = pic && !slim, top = over && shape !== 'wide', subject = SUBJECTS[s.subject];
   const img = pic ? `<img src="${web(s.photo[0])}" style="object-position:${esc(s.photo[3])}" alt="" referrerpolicy="no-referrer" decoding="async"${i > 6 ? ' loading="lazy"' : ''}>` : '';
   return `<a class="tile touch glass ${shape}${over ? ' over' : ` ${g}`}${pic ? '' : ' bare'}${shape === 'lead' && w < 7 ? ' tall' : ''}${hd.text.length > 46 ? ' long' : ''}" data-k="${s.slug}" data-s="${s.subject}" href="#/s/${s.slug}" style="--i:${i};--w:${w};--rows:${h}${over ? `;--soft:url(${esc(s.photo[5])});--at:${esc(s.photo[3])}` : ''}">
-    ${over ? `<span class="pic"><i></i>${img}</span>` : ''}${top ? `<span class="subject pill ${g}">${subject}</span>` : ''}${over ? `<span class="by glass">${credit(s)}</span><i class="soft" data-g="${g}"></i>` : ''}
-    <div class="slab${over ? ` glass ${g}` : ''}">${top || slim ? '' : `<p class="subject">${subject}</p>`}<h2 lang="${hd.lang}">${esc(hd.text)}</h2>${hd.by ? `<p class="said">${esc(hd.by)}</p>` : ''}
+    ${over ? `<span class="pic"><i></i>${img}</span>` : ''}${top ? `<span class="subject pill ${g}">${subject}</span>` : ''}${over ? `<span class="by glass">${credit(s)}</span>${soft(s)}` : ''}
+    <div class="slab${over ? ` glass ${g}` : ''}">${top || slim ? '' : `<p class="subject">${subject}</p>`}<h2 ${tongue(hd.lang, hd.text)}>${esc(hd.text)}</h2>${said(hd)}
       <div class="news">${last(s)}${s.new[1] === hd.text ? '' : `<p class="late">${esc(s.new[1])}</p>`}</div>
       <div class="foot"><p class="fig">${slim ? `<span class="subject">${subject}</span>${n(s.outlets, 'outlet')}` : `<b>${s.outlets.toLocaleString('en-IN')}</b><span>${s.outlets === 1 ? 'outlet' : 'outlets'}</span>`}<span>${count(s.languages, 'language')}</span></p>${slim ? '' : columns(s, shape === 'lead')}</div></div>${over ? '' : img}</a>`;
 }

@@ -26,8 +26,8 @@
 /* The specimen's own page: a neutral wall, so only the subjects have a colour. The parts on it keep the product's rules. */
 html,body{height:auto;overflow:visible}
 body:not([data-s]){filter:none;background:var(--wall)}
-:root{--wall:oklch(.115 0 0);--tx:oklch(.97 0 0);--tx-2:oklch(.80 0 0);--chrome:oklch(.2 0 0/.6);--chrome-solid:oklch(.2 0 0);--ring:oklch(.99 0 0);--well:oklch(1 0 0/.09)}
-[data-theme=light]{--wall:oklch(.93 0 0);--tx:oklch(.2 0 0);--tx-2:oklch(.4 0 0);--chrome:oklch(.99 0 0/.7);--chrome-solid:oklch(.99 0 0);--ring:oklch(.2 0 0);--well:oklch(0 0 0/.07)}
+:root{--cast:oklch(0 0 0/.5);--wall:oklch(.115 0 0);--tx:oklch(.97 0 0);--tx-2:oklch(.80 0 0);--chrome:oklch(.2 0 0/.6);--chrome-solid:oklch(.2 0 0);--ring:oklch(.99 0 0);--well:oklch(1 0 0/.09)}
+[data-theme=light]{--cast:oklch(.4 0 0/.22);--wall:oklch(.93 0 0);--tx:oklch(.2 0 0);--tx-2:oklch(.4 0 0);--chrome:oklch(.99 0 0/.7);--chrome-solid:oklch(.99 0 0);--ring:oklch(.2 0 0);--well:oklch(0 0 0/.07)}
 main{padding:0 8px 80px;max-width:1500px;margin:auto}
 .intro{padding:34px 10px 22px}
 .intro h1{font-size:clamp(2.75rem,5.4vw,5rem);line-height:.94;font-weight:330;font-stretch:112%;letter-spacing:-.05em}
@@ -54,8 +54,8 @@ main{padding:0 8px 80px;max-width:1500px;margin:auto}
 .hours{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .hour.story{border-radius:22px;padding:22px 6px 6px}.hour .sun{transform:scale(3.4)}.room .hour .dev{border-radius:17px;padding:10px 10px 11px;min-height:78px;font-weight:640;font-size:.9375rem;color:var(--tx)}
 .room .report{position:relative;inset:auto;height:auto;width:auto;border-radius:26px;margin-top:64px;z-index:0}
-.room .report .scroll{height:auto;padding-bottom:8px;-webkit-mask:none;mask:none}.room .report .own{font-size:1.625rem;line-height:1.1}.room .report .place{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;padding-bottom:16px}
-.room .leave{display:flex;position:static;padding:0 8px 8px;gap:8px}.room .leave::before{content:none}.room .leave .pill{min-height:52px;border-radius:26px}.room .leave .go{flex:1}
+.room .report .scroll{height:auto;padding-bottom:96px}.room .report .own{font-size:1.625rem;line-height:1.1}.room .report .place{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;padding-bottom:16px}
+.room .leave{display:flex;position:absolute;left:8px;right:8px;bottom:8px;gap:4px;padding:6px;border-radius:34px;z-index:6}.room .leave .pill{min-height:52px;border-radius:28px}.room .leave .step{width:52px;padding:0;background:transparent}.room .leave .go{flex:1}
 @media (min-width:1000px){
   main{padding:0 24px 120px}.intro{padding:56px 8px 28px}.set{top:14px}
   .subj{padding-top:150px}.pair{grid-template-columns:1fr 1fr;gap:16px;margin-top:22px}

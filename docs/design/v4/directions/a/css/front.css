@@ -3,7 +3,7 @@
 .kind{display:inline-flex;align-items:center;gap:6px;font-weight:620;color:var(--tx);white-space:nowrap}
 .kind svg{width:1.2em;height:1.2em}
 .last{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;margin-top:8px;font-size:.875rem;font-weight:540;color:var(--tx-2)}
-.sort{background:var(--well)}.sort i{--seg:var(--thumb)}[data-theme=dark] .sort i{--seg:var(--body)}[data-theme=dark] .sort [aria-pressed=true]{color:var(--ink)}
+.sort{background:var(--well)}.sort i{--seg:var(--thumb)}[data-theme=dark] .sort i{--seg:var(--tx)}[data-theme=dark] .sort [aria-pressed=true]{color:var(--ink)}   /* white and not the room's colour: an order is of no subject */
 
 @media (min-width:1000px){
   #front{display:block;position:fixed;inset:0;z-index:1;overflow-y:auto;overscroll-behavior:contain;padding:14px max(24px,(100vw - 1720px)/2) 96px;scroll-padding:96px 0 40px;scrollbar-width:thin;scrollbar-color:var(--tx-2) transparent;outline:0}
@@ -21,7 +21,7 @@
   .all{position:relative}
   /* The room is lit by the panes: each throws its subject's light on the ground round it. A box shadow is drawn once and then scrolls with the page. */
   body[data-s]:not(.in-story) #room i{opacity:.22}
-  .lights{position:absolute;inset:-240px calc(-1*max(24px,(100vw - 1720px)/2)) -96px;overflow:clip;pointer-events:none;z-index:-1}
+  .lights{position:absolute;inset:-240px calc(-1*max(24px,(100vw - 1720px)/2)) -96px;overflow:clip;pointer-events:none;z-index:-1;-webkit-mask:linear-gradient(#000 calc(100% - 200px),transparent);mask:linear-gradient(#000 calc(100% - 200px),transparent)}
   .lights i{--pour:color-mix(in oklch,var(--dim) 74%,transparent);position:absolute;border-radius:28px;box-shadow:0 0 150px 34px var(--pour)}
   [data-theme=light] .lights i{--pour:color-mix(in oklch,var(--half) 90%,transparent)}
   .mosaic{display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:minmax(clamp(58px,4.2vw,76px),auto);gap:12px}
@@ -35,13 +35,9 @@
   .tile .pic{position:absolute;inset:0;border-radius:inherit;overflow:clip;z-index:-2;transition:transform .7s var(--snap);background:var(--soft) var(--at)/cover}
   .tile .pic>*{position:absolute;inset:0 0 auto;width:100%;height:var(--cut)}
   .tile .pic img{object-fit:cover;-webkit-mask:linear-gradient(#000 calc(100% - var(--melt)),transparent);mask:linear-gradient(#000 calc(100% - var(--melt)),transparent)}
-  .tile .pic i,.soft{background:var(--soft) 50% 100%/cover;transform:scaleY(-1)}
+  .tile .pic i,.tile .soft{background:var(--soft) 50% 100%/cover;transform:scaleY(-1)}
   .tile .pic i{top:calc(var(--cut) - var(--melt))}
-  /* The same colours behind the glass, lifted as light through coloured glass is: a change of tone and no blur, so it is painted once. */
-  .soft{grid-area:2/1;z-index:-2;border-radius:20px;filter:saturate(2.4) contrast(.5) brightness(1.5)}
-  .soft[data-g=half]{filter:saturate(2.2) brightness(.62)}.soft[data-g=unlit]{filter:saturate(1.9) brightness(.62)}
-  .tile:is([data-s=business],[data-s=civic]) .soft[data-g=half]{filter:saturate(2.2) contrast(.5) brightness(1.2)}
-  [data-theme=light] .tile .soft:is([data-g=half],[data-g=unlit]){filter:saturate(2.2) contrast(.5) brightness(1.62)}
+  .tile .soft{grid-area:2/1;z-index:-2;border-radius:20px}
   #front .slab{-webkit-backdrop-filter:none;backdrop-filter:none}
   .tile .subject{font-size:.875rem;font-weight:640;color:var(--tx-2)}.tile.half .subject{color:var(--tx)}
   .tile>.subject{grid-area:1/1;place-self:start;margin:2px;min-height:30px;padding:0 12px;border-radius:15px;font-size:.8125rem;color:var(--tx)}
@@ -53,7 +49,6 @@
   .tile h2{font-size:1.3125rem;line-height:1.12;letter-spacing:-.024em;text-wrap:pretty;margin-top:4px}
   .tile>.subject~.slab h2{margin-top:0}.tile.std.long h2{font-size:1.1875rem;letter-spacing:-.02em}
   .tile .said{margin-top:6px}
-  .late{font-size:.9375rem;line-height:1.3;font-weight:500;margin-top:2px;color:var(--tx);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
   .foot{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 16px;margin-top:auto;padding-top:10px}
   .fig{display:grid;grid-template:1fr auto/auto auto;align-items:end;column-gap:9px;font-size:.8125rem;line-height:1.24;font-weight:560;color:var(--tx-2);white-space:nowrap}
   .fig b{grid-row:1/3;font-size:2.25rem;line-height:.78;font-weight:380;font-stretch:108%;letter-spacing:-.055em;color:var(--tx)}
@@ -84,7 +79,7 @@
   .tile.wide .pic img{-webkit-mask:linear-gradient(90deg,transparent,#000 var(--melt));mask:linear-gradient(90deg,transparent,#000 var(--melt))}
   .tile.wide .pic i,.tile.wide .soft{background-position:var(--at);transform:scaleX(-1)}
   .tile.wide .pic i{right:calc(var(--cut) - var(--melt));width:calc(100% - var(--cut) + var(--melt))}
-  @media (max-width:1239px){.tile.wide.over{--cut:38%;--melt:24px;grid-template-columns:69% minmax(0,1fr)}.tile.wide .by{margin-left:4px}
+  @media (max-width:1239px){.tile.wide.over{--cut:46%;--melt:24px;grid-template-columns:60% minmax(0,1fr)}.tile.wide .by{margin-left:4px}
     .tile.std.over{--cut:58%;--melt:24px}}   /* a low pane shows less of its picture, so the picture is drawn smaller and faces stay clear of the glass */
   @media (max-width:1279px){.tile.lead .cols time{display:none}}
   .tile.slim{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:14px 12px 12px 20px;grid-template-rows:auto 1fr}
@@ -103,7 +98,6 @@
   .tile:active{transform:scale(.988)}
   .tile:focus-visible{outline-offset:3px}
 
-  .ghost{animation:wait 1.6s ease-in-out infinite alternate;animation-delay:calc(var(--i)*90ms)}
   .rise .tile::before{z-index:2;opacity:1;background:var(--ground);animation:lights .9s var(--snap) forwards;animation-delay:calc(var(--i)*55ms)}
   #front .all>.empty{margin:0;max-width:620px}#front .pill.ghost{height:44px;flex:none;padding:0}
 
@@ -111,6 +105,5 @@
   body:not(.in-story) #list{transform:translateX(-440px);visibility:hidden;transition:transform var(--move) var(--smooth),visibility 0s var(--move)}
 }
 @media (min-width:1000px) and (prefers-reduced-motion:reduce){
-  .tile:hover,.tile:active,.tile:hover .pic{transform:none}.ghost{animation:none}
+  .tile:hover,.tile:active,.tile:hover .pic{transform:none}
 }
-@keyframes wait{from{opacity:.5}to{opacity:1}}

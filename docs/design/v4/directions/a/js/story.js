@@ -1,7 +1,7 @@
-import { $, $$, esc, web, icon, n, count, at, dayKey, day, lux, GLASS, SUBJECTS, LANGS, KINDS, node, wide, say, LOGO, MARK, lightAt, litFrom, lightUp, kind, named } from './util.js';
+import { $, $$, esc, tongue, web, icon, n, count, at, dayKey, day, lux, GLASS, SUBJECTS, LANGS, KINDS, node, wide, say, LOGO, MARK, lightAt, litFrom, lightUp, kind, named } from './util.js';
 import { state, headline, loadStory } from './data.js';
 import { arrive, fan, makeRoom } from './motion.js';
-import { watchPhotos } from './list.js';
+import { watchPhotos, soft } from './list.js';
 import { credit } from './front.js';
 import { ambience, sun } from './ambience.js';
 
@@ -21,8 +21,8 @@ export const forgetLang = () => kept.forEach((k, slug) => kept.set(slug, { ...k,
 export function buildStory(s, { onDays, onDay }) {
   const g = GLASS[lux(s.outlets)], h = headline(s), was = kept.get(s.slug) || {};
   const el = node(`<section class="story" data-s="${s.subject}" data-slug="${s.slug}" tabindex="-1" aria-label="${esc(h.text)}"><div class="wash"><canvas></canvas><canvas></canvas><i class="sun"><b></b><b></b></i></div><div class="edge"></div><div class="up-story glass chrome">${LOGO}<button class="pill" data-act="back">${icon.back}All stories</button></div><div class="body">
-    <div class="hero">${wide.matches ? '' : MARK}${s.photo ? `<figure><img src="${web(s.photo[0])}" style="object-position:${esc(s.photo[3])}" alt="" referrerpolicy="no-referrer"><figcaption class="glass chrome"><a href="${web(s.photo[2])}" target="_blank" rel="noopener">${credit(s)}</a></figcaption></figure>` : ''}
-      <div class="slab glass ${g}"><p class="subject">${SUBJECTS[s.subject]}<span>Headline by ${esc(h.by || 'Prism')}</span></p><h1 lang="${h.lang}">${esc(h.text)}</h1>
+    <div class="hero">${wide.matches ? '' : MARK}${s.photo ? `<figure><img src="${web(s.photo[0])}" style="object-position:${esc(s.photo[3])}" alt="" referrerpolicy="no-referrer"><figcaption class="glass chrome"><a href="${web(s.photo[2])}" target="_blank" rel="noopener">${credit(s)}</a></figcaption></figure>${soft(s)}` : ''}
+      <div class="slab glass ${g}"><p class="subject">${SUBJECTS[s.subject]}<span>Headline by ${esc(h.by || 'Prism')}</span></p><h1 ${tongue(h.lang, h.text)}>${esc(h.text)}</h1>${h.by ? `<p class="said name" lang="en">${esc(h.story)}</p>` : ''}
         <div class="line"><p class="facts">${n(s.reports, 'report')}${n(s.outlets, 'outlet')}${n(s.languages, 'language')}${n(s.days, 'day')}</p>
         <div class="acts"><div class="seg" role="group" aria-label="Order"><i></i><button data-order="new" aria-pressed="${was.order !== 'old'}">Latest first</button><button data-order="old" aria-pressed="${was.order === 'old'}">From the start</button></div>
           <button class="pill follow desk" data-act="follow" aria-pressed="${state.followed.has(s.slug)}"></button></div></div></div></div>
@@ -57,7 +57,7 @@ export function buildStory(s, { onDays, onDay }) {
       const [a, z] = [view.days[i - 1].k, view.days[i].k].sort(), between = []; for (let k = day.next(a); k < z; k = day.next(k)) between.push(k);
       if (!between.length) return '';
       const late = between.reduce((t, k) => t + (view.tally.get(k)?.n || 0), 0);
-      return `<p class="quiet" style="--gap:${Math.min(12, between.length)}"><span>${count(between.length, 'day')} ${late ? `with nothing new${which}, and ${count(late, 'more report')} on what had begun` : `without a report${which}`}</span></p>`;
+      return `<p class="quiet" style="--gap:${Math.min(12, between.length)}"><span>${count(between.length, 'day')} ${late ? `with nothing new${which}, only ${count(late, 'more report')} on earlier news` : `without a report${which}`}</span></p>`;
     };
     time.innerHTML = view.days.map((x, i) => `${quiet(i)}<section class="day" data-d="${x.k}" style="min-height:${x.devs.length * (wide.matches ? 170 : 230) + 80}px" aria-label="${day.long(x.k)}"></section>`).join('')
       + `<p class="end">${view.order === 'new' ? `The first report here is from ${day.long(view.days[view.days.length - 1].k)}.` : `The latest report here is from ${day.long(view.days[view.days.length - 1].k)}.`} Prism writes the headline of each development; every report keeps its outlet’s own words.</p>`;
@@ -88,23 +88,27 @@ export function buildStory(s, { onDays, onDay }) {
   /* How many cells a development's reports take, so the first can be made wide when a row would end with a gap. */
   const cells = (n) => `${n % 2 ? 'odd' : 'even'} t${n % 3}`;
   const alone = (r) => r.length === 1 && ['en', state.lang].includes(r[0][0][4]);
+  /* A development is counted whole, on the day it began. Where that is more than the whole day's count, the pane says how many of its reports are of that day. */
+  const ofDay = (r, k) => { const c = r.filter(([x]) => !x[2] || dayKey(x[2]) === k).length; return r.length > (view.tally.get(k)?.n || 0) ? `<span><b>${c}</b> on this day</span>` : ''; };
   /* One development is one pane, lit by the same rule as the list: how many outlets reported it. */
   function dev({ d, r }, k, pair, second) {
     const outs = outlets(r, view.data.outlets), g = GLASS[lux(outs)], big = outs >= 3, show = wide.matches && big ? 3 : 2;
     const all = r.length <= show + 1 || view.openDevs.has(d.id), first = all ? r : r.slice(0, show), rest = r.length - first.length;
-    const own = alone(r), pic = big && r.find(([x]) => x[5]);
+    const own = alone(r), pic = big && r.find(([x]) => shown(x, k));
     const light = litFrom(firstAt({ d, r })), sheets = rest > 0 ? `;--sheets:${Math.min(3, rest)}` : '';
     return `<article class="dev glass ${g}${big ? ' big' : ''}${pair || ''}${own ? ' own-only' : ''}" data-dev="${d.id}" style="${light}${sheets}">${second ? '' : `<span class="hr" aria-hidden="true">${at(r[0][0][2], k)}</span>`}${pic ? shot(d, pic) : ''}
-      ${own ? '' : `<header>${kind(d.k)}<h3>${esc(d.t)}</h3>${r.length > 1 ? `<p class="facts">${n(r.length, 'report')}${n(outs, 'outlet')}</p>` : ''}</header>`}
+      ${own ? '' : `<header>${kind(d.k)}<h3>${esc(d.t)}</h3>${r.length > 1 ? `<p class="facts">${n(r.length, 'report')}${n(outs, 'outlet')}${ofDay(r, k)}</p>` : ''}</header>`}
       <ol class="reps" data-n="${cells(first.length + (rest > 0 ? 1 : 0))}">${first.map((x) => rep(d, x, k, r.length, !big, own)).join('')}${rest > 0 ? more(d, rest) : ''}</ol></article>`;
   }
+  /* The first day stands right under the opening photograph, so that one is not shown there again. */
+  const shown = (x, k) => x[5] && (x[5] !== s.photo?.[0] || k !== view.days[0].k);
   const shot = (d, [x, i]) => `<a class="shot" href="#/s/${s.slug}/${d.id.slice(0, 8)}/${i}" tabindex="-1"><img src="${web(x[5])}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async"><span class="by glass chrome">Photo: ${esc(outlet(x))}</span></a>`;
   /* Reports not shown yet are sheets under the pane; their edges show. */
   const more = (d, rest) => `<li class="hid"><button class="more touch" data-more="${d.id}"><span>${count(rest, 'more report', 'more reports')}</span>${icon.down}</button>${[1, 2, 3].slice(0, Math.min(3, rest)).map((q) => `<i style="--k:${q}"></i>`).join('')}</li>`;
   const outlet = (x) => named(view.data.outlets[x[0]]);
   function rep(d, [x, i], k, total, small, own) {
-    const name = outlet(x), pic = small && x[5];   // in a small pane each outlet's photograph stands in its own row, which is its credit
-    return `<li class="rep touch${pic ? ' pic' : ''}" data-rep="${d.id}:${i}"><a href="#/s/${s.slug}/${d.id.slice(0, 8)}/${i}"><span class="words">${own ? kind(d.k) : ''}<span class="who">${esc(name)} <time>${at(x[2], k)}</time>${i === 0 && total > 1 ? '<span class="n">first</span>' : ''}</span><span class="own" lang="${x[4]}">${esc(x[1])}</span></span>${pic ? `<img class="th" src="${web(x[5])}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">` : ''}</a>
+    const name = outlet(x), pic = small && shown(x, k);   // in a small pane each outlet's photograph stands in its own row, which is its credit
+    return `<li class="rep touch${pic ? ' pic' : ''}" data-rep="${d.id}:${i}"><a href="#/s/${s.slug}/${d.id.slice(0, 8)}/${i}"><span class="words">${own ? kind(d.k) : ''}<span class="who">${esc(name)} <time>${at(x[2], k)}</time>${i === 0 && total > 1 ? '<span class="n">first</span>' : ''}</span><span class="own" ${tongue(x[4], x[1])}>${esc(x[1])}</span></span>${pic ? `<img class="th" src="${web(x[5])}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">` : ''}</a>
       <a class="out" href="${web(x[3])}" target="_blank" rel="noopener" aria-label="Read at ${esc(name)}, opens the publisher’s site">${icon.out}</a></li>`;
   }
   /* On a desktop two small panes share a row when they will be about as tall as each other, so neither is mostly empty glass; three do in a very wide window.
@@ -140,6 +144,7 @@ export function buildStory(s, { onDays, onDay }) {
     $$('[data-kind]', box).forEach((b) => { const x = b.dataset.kind, c = x ? k[x] || 0 : kinds; $('small', b).textContent = c.toLocaleString('en-IN'); b.setAttribute('aria-pressed', String((view.kind || '') === x)); b.disabled = !c; });
     const b = $('[data-act]', box);
     if (b) { b.innerHTML = `${view.lang ? `<span lang="${view.lang}">${LANGS[view.lang][0]}</span>` : 'All languages'} <small>${inLang[view.lang || ''].toLocaleString('en-IN')}</small>${icon.down}`; b.classList.toggle('on', !!view.lang); b.setAttribute('aria-label', `Language of the reports: ${view.lang ? LANGS[view.lang][1] : 'all'}, ${count(inLang[view.lang || ''], 'report')}`); }
+    $('.hero .facts > span', el).innerHTML = view.lang ? `<b>${s.langs[view.lang].toLocaleString('en-IN')}</b> of ${count(s.reports, 'report')} in ${LANGS[view.lang][1]}` : `<b>${s.reports.toLocaleString('en-IN')}</b> ${s.reports === 1 ? 'report' : 'reports'}`;
     if (view.touched) say(`${count(shown, 'report')} shown`);
   }
   function seek(k) {

@@ -7,6 +7,7 @@ import { buildReport, noteReport, turn } from './report.js';
 import { grow, fade, dragDown, followLight, flip } from './motion.js';
 import { face, paintTabs, paintLang, mountDays, markDay, followFace } from './dock.js';
 import { refract } from './refract.js';
+import { watch } from './smooth.js';
 
 const roomy = matchMedia('(min-width:1360px)'), root = document.documentElement, body = document.body, stage = $('#stage'), layerRoot = $('#panes'), list = $('#list'), front = $('#front'), room = $('#room');
 let view = null, leaving = null, report = null, storyMove = null, origin = null, quick = false, settled = false, settleBy = 0;
@@ -111,7 +112,7 @@ async function showReport(devId, i) {
   }
   const d = v.data.devs.find((x) => x.id.startsWith(devId));
   if (!d?.r[i]) { if (report) report = noteReport(v, 'gone', report); else open(noteReport(v, 'gone')); mark(); return face0(); }
-  if (report?.d === d) { if (report.i !== i) { report = turn(report, v, i, still()); mark(); face0(); } return; }
+  if (report?.d === d) { if (report.i !== i) { report = turn(report, v, i, still() || quick); mark(); face0(); } return; }
   if (report) {   // the way on, from inside the sheet: the same sheet, another report, and the story follows beside it
     report = turn(report, v, i, still(), d); v.show(d, i); mark(); face0();
     return;
@@ -123,7 +124,7 @@ function open(rep) {
   const tile = origin?.closest?.('.rep,.dev') || tileOf(rep.id), box = rect(tile), me = report = rep; origin = null;
   if (!wide.matches) {
     me.scrim = node(`<div class="scrim" data-act="close" data-s="${view.s.subject}"></div>`); me.mark = node(MARK); layerRoot.append(me.scrim, me.mark); fade(me.scrim, 1);
-    dragDown(me.el, { scroller: () => $('.scroll', me.el), handle: 'header', onDismiss: () => { if (report) { report.dropped = true; back(`#/s/${view.s.slug}`); } } });
+    dragDown(me.el, { scroller: () => $('.scroll', me.el), handle: 'header', onDismiss: (v) => { if (report) { report.dropped = Math.max(v, .1); back(`#/s/${view.s.slug}`); } } });
   }
   layerRoot.append(me.el); beside(true, tile); shut(true);
   me.move = grow(me.el, box, { round: 18, end: wide.matches ? 36 : '36px 36px 0px 0px' });
@@ -152,7 +153,7 @@ function closeReport(now) {
   if (now) done();
   else if (r.dropped || (!box && !wide.matches)) {
     const y = r.el.getBoundingClientRect().top - (innerHeight - r.el.offsetHeight);
-    r.el.animate([{ transform: `translateY(${y}px)` }, { transform: 'translateY(104%)' }], { duration: still() ? 0 : 320, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' }).finished.then(done);
+    r.el.animate([{ transform: `translateY(${y}px)` }, { transform: 'translateY(104%)' }], { duration: still() ? 0 : Math.min(320, Math.max(160, (r.el.offsetHeight - y) / (r.dropped || .1))), easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' }).finished.then(done);
   } else if (r.move?.live) r.move.reverse().done.then(done);
   else grow(r.el, box, { round: 18, end: 36, out: true }).done.then(done);
   if (view && !now) { if (!wide.matches) face('story', { story: view.s.slug }); ((tile && $('a', tile)) || view.el).focus({ preventScroll: true }); }
@@ -166,23 +167,29 @@ function openMenu(by, html, label) {
   if (menu) { const same = menu.by === by; closeMenu(); if (same) return; }
   const el = node(`<div class="menu glass chrome" role="menu" aria-label="${label}">${html}</div>`), b = by.getBoundingClientRect();
   body.append(el);
-  const up = b.top > innerHeight / 2, right = b.left + b.width / 2 > innerWidth / 2;
+  const up = b.top > innerHeight - b.bottom, right = b.left + b.width / 2 > innerWidth / 2;
   el.style[up ? 'bottom' : 'top'] = (up ? innerHeight - b.top : b.bottom) + 10 + 'px';
+  el.style.maxHeight = `${Math.min(560, (up ? b.top : innerHeight - b.bottom) - 22)}px`;
   el.style[right ? 'right' : 'left'] = Math.max(12, right ? innerWidth - b.right : b.left) + 'px';
   el.style.setProperty('--ox', right ? 'calc(100% - 32px)' : '32px'); el.style.setProperty('--oy', up ? '100%' : '0');
   by.setAttribute('aria-expanded', 'true'); menu = { el, by };
-  ($('[aria-checked=true]', el) || $('button', el)).focus({ preventScroll: true });
+  const more = () => el.toggleAttribute('data-more', el.scrollTop + el.clientHeight < el.scrollHeight - 4); el.addEventListener('scroll', more, { passive: true });
+  const on = $('[aria-checked=true]', el) || $('button', el); on.focus({ preventScroll: true }); on.scrollIntoView({ block: 'nearest' }); more();
 }
 const item = (act, v, label, on, note = '') => `<button role="menuitemradio" aria-checked="${on}" data-act="${act}" data-v="${v}">${label}<small>${note}</small></button>`;
 const langItems = () => Object.keys(LANGS).map((k) => [k, db.stories.filter((s) => s.heads[k]).length]).filter(([, c]) => c)
   .map(([k, c]) => item('set-lang', k, `<span lang="${k}">${LANGS[k][0]}</span>`, k === state.lang, k === 'en' ? '' : `${c} of ${db.stories.length}`)).join('');
 const lookItems = () => `<h2>Theme</h2>${item('theme', '', 'As the device', !state.look)}${item('theme', 'dark', 'Dark', state.look === 'dark')}${item('theme', 'light', 'Light', state.look === 'light')}
-  <h2>Glass</h2>${item('glass', 'clear', 'Clear', state.glass === 'clear')}${item('glass', 'solid', 'Solid', state.glass === 'solid')}`;
+  <h2>Glass</h2>${item('glass', 'clear', 'Clear', state.glass === 'clear', slow ? 'simpler on this device' : '')}${item('glass', 'solid', 'Solid', state.glass === 'solid')}`;
 const langLabel = () => paintLang(`<span lang="${state.lang}">${LANGS[state.lang][0]}</span>`);
 
-/* One fallback for every reason not to see through things. */
-const less = matchMedia('(prefers-reduced-transparency:reduce)'), blurs = CSS.supports('backdrop-filter:blur(1px)') || CSS.supports('-webkit-backdrop-filter:blur(1px)');
-function setGlass() { root.dataset.glass = less.matches || !blurs ? 'solid' : state.glass; }
+/* One fallback for every reason not to see through things. A device that cannot scroll live blur smoothly gets a lighter form of the same look: the glass over a photograph
+   keeps the photograph's own colours behind it (`.soft`), and only what has the page moving under it, the dock and the bars, is closed. The reader's own choice comes first;
+   choosing Clear again asks the device again. */
+const less = matchMedia('(prefers-reduced-transparency:reduce)'), sharp = matchMedia('(prefers-contrast:more)'), blurs = CSS.supports('backdrop-filter:blur(1px)') || CSS.supports('-webkit-backdrop-filter:blur(1px)');
+let slow = saved.get('slow', false);
+function setGlass() { const solid = less.matches || sharp.matches || !blurs || state.glass === 'solid'; root.dataset.glass = solid || slow ? 'solid' : 'clear'; root.toggleAttribute('data-soft', slow && !solid); }
+const judge = () => slow || watch('#list,#front,.story', () => { if (root.dataset.glass === 'clear') { slow = true; saved.set('slow', true); setGlass(); } });
 /* The theme is the device's until the reader chooses one; it then changes with the device again only if they ask for that. */
 const day = matchMedia('(prefers-color-scheme:light)');
 function setTheme() {
@@ -216,7 +223,7 @@ const ACTS = {
   all: () => { state.subject = null; state.query = ''; state.tab = 'stories'; changed(); redraw(); page().scrollTo({ top: 0, behavior: smooth() }); $('.pane,.tile', page())?.focus({ preventScroll: true }); },
   lang: (b) => openMenu(b, langItems(), 'Reading language'), look: (b) => openMenu(b, lookItems(), 'Settings'),
   'set-lang': (b) => { state.lang = b.dataset.v; saved.set('lang', state.lang); closeMenu(); redraw(); if (view) { const s = view.s; view.destroy(); view = null; forgetLang(); if (wide.matches) { quick = true; openStory(s); } } $$('[data-act=lang]').find((b) => b.offsetWidth)?.focus({ preventScroll: true }); },
-  theme: (b) => { closeMenu(); state.look = b.dataset.v || null; saved.set('look', state.look); setTheme(); }, glass: (b) => { state.glass = b.dataset.v; saved.set('glass', state.glass); setGlass(); closeMenu(); },
+  theme: (b) => { closeMenu(); state.look = b.dataset.v || null; saved.set('look', state.look); setTheme(); }, glass: (b) => { state.glass = b.dataset.v; saved.set('glass', state.glass); if (slow && state.glass === 'clear') { slow = false; saved.set('slow', false); judge(); } setGlass(); closeMenu(); },
   retry: () => { load(view, true); sync(); }, restart: () => start(true),
   'reports-lang': (b) => openMenu(b, view.langItems(item), 'Language of the reports'), 'pick-lang': (b) => { closeMenu(); view.pick('lang', b.dataset.v); },
 };
@@ -251,7 +258,7 @@ document.addEventListener('keydown', (e) => {
     return b[{ Home: 0, End: b.length - 1 }[e.key] ?? (i + (e.key === 'ArrowDown' ? 1 : -1) + b.length) % b.length].focus();
   }
   if (e.target.matches('input')) return;
-  if (report && /Arrow(Left|Right)/.test(e.key)) step(e.key === 'ArrowRight' ? 1 : -1);
+  if (report && /Arrow(Left|Right)/.test(e.key)) { quick = true; step(e.key === 'ArrowRight' ? 1 : -1); quick = false; }   // a key held down is not to wait for a slide
   if (wide.matches && !view && /^[jk]$/.test(e.key)) { const t = $$('.tile', front), i = t.indexOf(document.activeElement), q = t[i < 0 ? 0 : i + (e.key === 'j' ? 1 : -1)]; q?.focus({ preventScroll: true }); q?.scrollIntoView({ block: 'nearest' }); }
   if (view && wide.matches && !report && /^[jk]$/.test(e.key)) {
     const p = $$('.pane', list), i = p.findIndex((x) => x.dataset.k === view?.s.slug), q = p[i + (e.key === 'j' ? 1 : -1)]; if (q) { q.scrollIntoView({ block: 'nearest' }); quick = true; go(q.getAttribute('href'), true); }
@@ -267,7 +274,7 @@ document.addEventListener('input', (e) => { if (e.target.closest('.find')) { sta
   g.putImageData(im, 0, 0); $('#grain').style.backgroundImage = `url(${c.toDataURL()})`; }
 
 /* ---- start ---- */
-setGlass(); less.addEventListener('change', setGlass);
+setGlass(); [less, sharp].forEach((q) => q.addEventListener('change', setGlass)); judge();
 /* While the stories load, and if they do not, the page says so where they will stand. "Try again" asks again without leaving the page. */
 async function start(again) {
   const room = saved.get('room', null); if (SUBJECTS[room]) light(room);   // a reader who has been here waits in the light they left; before that there is no subject and no colour

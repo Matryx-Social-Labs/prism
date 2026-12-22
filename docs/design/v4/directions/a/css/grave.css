@@ -28,6 +28,7 @@
 [data-grave]:not([data-s=business]) .pill:is([aria-pressed=true],[aria-current=true]){--over:oklch(0 0 0/.16)}
 :root [data-grave]:not([data-s=business]) .slab.lit{--lift:blur(20px) saturate(1) brightness(.44)}
 :root [data-grave][data-s=business] .slab.lit{--lift:blur(20px) saturate(.5) contrast(.5) brightness(1.5)}   /* or a lawn behind old gold turns it olive */
+:root [data-grave]:not([data-s=business]) .soft[data-g=lit]{filter:saturate(1) brightness(.44)}:root [data-grave][data-s=business] .soft[data-g=lit]{filter:saturate(.5) contrast(.5) brightness(1.5)}   /* the same, for a slow device's blurred picture */
 [data-grave]:not([data-s=business]) .lit .pill:not(.lit,[aria-pressed=true]){background:var(--well)!important}
 [data-grave]:not([data-s=business]) .lit .pill:not(.lit,[aria-pressed=true]):hover{background:oklch(0 0 0/.34)!important}
 [data-grave]:not([data-s=business]) .lit .pill:not(.lit)[aria-pressed=true]{color:var(--deep)}

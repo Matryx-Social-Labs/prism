@@ -9,9 +9,7 @@
 [data-theme=light] .sun{--sun-in:oklch(from var(--sun-c) max(l,.80) min(c,var(--bc)) h)}
 #room i{background:radial-gradient(closest-side,var(--room-lit),color-mix(in oklch,var(--far) 40%,transparent) 48%,transparent);opacity:.6}
 #room{--room-lit:var(--mid);--room-ground:var(--ground)}
-[data-theme=light] #room i{opacity:.6}
-/* Until a story is on the page there is no subject, and so no colour: the page that loads, or says that it could not, is grey. */
-body:not([data-s]){filter:grayscale(1)}#room:not([data-s]) i{opacity:0}
+#room:not([data-s]) i{opacity:0}
 #grain{position:fixed;inset:0;z-index:90;pointer-events:none;opacity:.028;background-size:96px}
 [data-theme=light] #grain{opacity:.03}
 
@@ -42,10 +40,11 @@ body:not([data-s]){filter:grayscale(1)}#room:not([data-s]) i{opacity:0}
 [data-glass=solid] #dock::before{-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(transparent,var(--rim) 66%)}
 [data-glass=solid] .by{background:oklch(.17 .03 var(--h))}
 [data-glass=solid] .report{background:radial-gradient(100% 56% at var(--hx,20%) 0%,color-mix(in oklch,var(--beam) 60%,transparent),transparent),var(--chrome-solid)}
-[data-glass=solid] :is(.pane,.tile,.hero) .slab.lit{background:var(--body)}
-[data-glass=solid] :is(.pane,.tile,.hero) .slab.half{background:var(--half-body)}
-[data-glass=solid] :is(.pane,.tile,.hero) .slab.unlit,[data-glass=solid] :is(.unlit:not(.dev,.near,.loupe),.empty,.langs .pill:not([aria-pressed=true])){background:var(--sheet)!important}
-[data-glass=solid] :is(.dev.unlit,.quote,.near){background-color:var(--sheet)!important}
+/* A slow device ([data-soft]) keeps the glass over photographs, and the clear panes of a story, as they are: neither has live blur then. The rest is for solid glass alone. */
+[data-glass=solid]:not([data-soft]) :is(.pane,.tile,.hero) .slab.lit{background:var(--body)}
+[data-glass=solid]:not([data-soft]) :is(.pane,.tile,.hero) .slab.half{background:var(--half-body)}
+[data-glass=solid]:not([data-soft]) :is(.pane,.tile,.hero) .slab.unlit,[data-glass=solid]:not([data-soft]) :is(.unlit:not(.dev,.near,.loupe),.empty,.langs .pill:not([aria-pressed=true])){background:var(--sheet)!important}
+[data-glass=solid]:not([data-soft]) :is(.dev.unlit,.quote,.near){background-color:var(--sheet)!important}
 @media (min-width:1000px){[data-glass=solid] #list{background:var(--chrome-solid);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-contrast:more){:root,[data-s]{--edge-2:currentColor;--tx-2:var(--tx)}}
 
