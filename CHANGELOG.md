@@ -3,6 +3,19 @@
 All notable changes to Prism are documented here.
 Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 
+## [0.0.141.251] - 2026-12-22
+
+### Removed — the design documents of the superseded look (D-42)
+- The look is being redesigned completely. CLAUDE.md's Design System section now says so: new design work follows
+  `docs/design/v4/`, fixes to the live site follow `docs/archive/DESIGN-v2.md`, and a short list says what still holds.
+  DESIGN.md says at its top that it no longer binds new design work, and the documents that pointed to it for new work
+  (README.md, PRODUCT.md, `docs/README.md`, `docs/FRONTEND.md`, the v3 component specs' README) say the same.
+- Deleted: `docs/design/claude-design/`, the story page's three comps with their index and audit, and
+  `docs/design/v3/directions/` except six files that the CI token checks, the interaction prototype and PRODUCT.md
+  still read (`d/tokens.css`, `d/layout.css`, `d/ui.js`, `shared/data.js`, `shared/lib.js`, `shared/icons.js`).
+- Kept: the story page's real data, `docs/design/v3/screens/story/data/`, with its README cut to describe it.
+- Docs only: nothing on the live site changes.
+
 ## [0.0.141.250] - 2026-12-21
 
 ### Added — the 32 component specs' States tables say what the reference prototype draws (T-082-i unit 2c)

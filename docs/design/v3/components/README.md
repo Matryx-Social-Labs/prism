@@ -1,6 +1,9 @@
 # Component specifications, Design System v3
 
-Direction D, "Night edition with glass lenses" (D-24). Task T-082. [`DESIGN.md`](../../../../DESIGN.md) is the law:
+This folder is the superseded v3: the look is being redesigned completely (D-42), v3 never went live and no longer
+guides new work, and the live site keeps v2 ([`DESIGN-v2.md`](../../../archive/DESIGN-v2.md)) until the new system ships.
+
+Direction D, "Night edition with glass lenses" (D-24). Task T-082. Within v3, [`DESIGN.md`](../../../../DESIGN.md) is the law:
 a spec here may add detail and may not contradict it. Where D's pages (`../directions/d/`) and DESIGN.md disagree,
 DESIGN.md wins and the spec lists the difference under **Open**. Values are named by their path in
 [`design/tokens.v3.json`](../../../../design/tokens.v3.json); `{theme}` in a path means `dark` or `light`, and a rule
