@@ -10,6 +10,10 @@
   // Theme before first paint. ?theme=dark forces one, for screenshots.
   const q = new URLSearchParams(location.search).get("theme");
   let t = q; try { t ??= localStorage.getItem("b.theme"); } catch {}
+  // Daylight: the light stands where the sun is at the reader's own hour. ?hour=17 forces one.
+  const hour = Math.min(18, Math.max(6, +(new URLSearchParams(location.search).get("hour") ?? new Date().getHours())));
+  document.documentElement.style.setProperty("--sun", `${(12 - hour) * 3}px`);
+  document.documentElement.style.setProperty("--sunlight", hour < 11 ? 100 : hour < 16 ? 90 : 62);
   document.documentElement.dataset.theme = t ?? (matchMedia("(prefers-color-scheme:dark)").matches ? "dark" : "light");
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">

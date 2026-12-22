@@ -20,27 +20,33 @@ function tile(s, i, n, prev) {
   const size = sizeOf(i, n), k = s.latest.facet, L = lead(s), big = size === "lead" || size === "tall";
   const wantsPhoto = s.photo && (size === "lead" || size === "tall" || size === "wide"), pm = s.photo && PHOTO_ON_PHONE(i);
   const pic = wantsPhoto || pm, missing = state.lang && state.lang !== "en" && !s.langs[state.lang];
-  const lc = { lead: 6, tall: 5, wide: 3, third: 4 }[size] ?? (L.by ? 3 : 4);
-  const late = s.latest.title !== s.label && (big || (size === "wide" ? L.text.length < 42 : L.text.length < 64 && s.latest.title.length < 90));
-  return `<a class="tile slab lift${wantsPhoto ? " ph" : pm ? " ph only-phone" : ""}${pm ? " pm" : ""}" data-s="${size}" data-k="${k}" data-d="${missing ? 0 : depth(s.counts.outlets)}" data-slug="${s.slug}" href="#/s/${s.slug}" style="--i:${i};${prev ? `--prev:oklch(var(--kL-${prev}) var(--kC-${prev}) ${{ event: 29, impact: 63, reactions: 99, response: 148, diplomacy: 197, investigation: 248, politics: 300, people: 354, explainer: 95 }[prev]})` : ""}">
+  const lc = { lead: 3, tall: 4, wide: 3, third: 3 }[size] ?? 3;
+  const late = s.latest.title !== s.label && (big || !L.by && (size === "wide" ? L.text.length < 42 : L.text.length < 64 && s.latest.title.length < 90));
+  return `<a class="tile slab lift${wantsPhoto ? " ph" : pm ? " ph only-phone" : ""}${pm ? " pm" : ""}" data-s="${size}" data-k="${k}" data-d="${missing ? 0 : depth(s.counts.outlets)}" data-slug="${s.slug}" href="#/s/${s.slug}" style="--i:${i};${prev ? `--prev:oklch(var(--kL-${prev}) var(--kC-${prev}) ${{ event: 33, impact: 63, reactions: 99, response: 148, diplomacy: 197, investigation: 248, politics: 300, people: 344, explainer: 95 }[prev]})` : ""}">
     ${pic ? `<span class="photo"><img src="${esc(s.photo.url)}" alt="" loading="${i < 3 ? "eager" : "lazy"}" decoding="async" referrerpolicy="no-referrer"></span><span class="lens"><img src="${esc(s.photo.url)}" alt="" loading="${i < 3 ? "eager" : "lazy"}" decoding="async" referrerpolicy="no-referrer"></span><span class="credit">Photo: ${esc(s.photo.outlet)}</span>` : ""}
     <span class="rim"></span>
     <div class="in">
       <div class="top">${kindTag(k)}<span class="meta n">${big || size === "wide" ? stamp(s.latest.at) : date(s.latest.at)}</span></div>
       ${L.by ? `<p class="by">${esc(L.by)}${missing ? "" : ` in ${LANGS[L.lang][1]}`}</p>` : ""}
       <h2 class="t clamp" lang="${L.lang}" style="--lc:${lc}">${esc(L.text)}</h2>
-      ${missing ? `<p class="late">No report in ${LANGS[state.lang][1]} yet</p>` : L.sub && size !== "" && size !== "wide" ? `<p class="late clamp" style="--lc:2">${esc(L.sub)}</p>` : late ? `<p class="late clamp" style="--lc:3"><b>Latest</b> ${esc(s.latest.title)}</p>` : ""}
-      ${size === "lead" || size === "tall" ? shape(s) : ""}
-      <div class="foot"><span class="fig">${num(s.counts.outlets)}</span><span class="meta"><b>${s.counts.outlets === 1 ? "outlet" : "outlets"}</b>${plural(s.counts.languages, "language")}${size === "wide" ? `, ${plural(s.counts.developments, "development")} in ${plural(s.counts.days, "day")}` : ""}</span></div>
+      ${missing ? `<p class="late">No report in ${LANGS[state.lang][1]} yet</p>` : L.sub && size !== "" && size !== "wide" ? `<p class="late clamp" style="--lc:2">${esc(L.sub)}</p>` : late ? `<p class="late clamp" style="--lc:2"><b>Latest</b> ${esc(s.latest.title)}</p>` : ""}
+      <div class="foot"><span class="fig">${num(s.counts.outlets)}</span><span class="meta"><b>${s.counts.outlets === 1 ? "outlet" : "outlets"}</b>${plural(s.counts.languages, "language")}</span>${pieces(s, size)}</div>
     </div></a>`;
 }
 
-// The story's own shape in time: a column per day, a brick per development, in the colour of its kind.
-function shape(s) {
-  const ds = Object.keys(s.days).sort(), n = daysBetween(ds[0], ds.at(-1)) + 1; if (ds.length < 6) return "";
-  const tot = ds.map((d) => Object.values(s.days[d]).reduce((a, b) => a + b, 0)), max = Math.max(...tot), w = 100 / n, gap = Math.min(0.28, w * 0.2);
-  const bars = ds.map((d) => { let y = 40; const x = daysBetween(ds[0], d) * w; return Object.keys(KINDS).filter((k) => s.days[d][k]).map((k) => { const h = (s.days[d][k] / max) * 40; y -= h; return `<rect data-k="${k}" x="${(x + gap / 2).toFixed(2)}" y="${(y + 0.25).toFixed(2)}" width="${(w - gap).toFixed(2)}" height="${Math.max(h - 0.5, 0.4).toFixed(2)}"/>`; }).join(""); }).join("");
-  return `<div class="shape"><svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">${bars}</svg><p class="meta"><span>${dayParts(ds[0]).short}</span><span>${num(s.counts.reports)} reports</span><span>${dayParts(ds.at(-1)).short}</span></p></div>`;
+// What a story is made of: one pane of glass per kind of development, as wide as its share, each with its icon.
+// The lead story has room for its whole life instead: a column per day, a brick per development, quiet days left empty.
+const ORDER = Object.keys(KINDS);
+function pieces(s, size) {
+  const ds = Object.keys(s.days).sort();
+  if (size === "lead" && ds.length > 12) {
+    const kindsOn = (d) => ORDER.flatMap((k) => Array(s.days[d][k] ?? 0).fill(k)), H = Math.max(...ds.map((d) => kindsOn(d).length)), W = daysBetween(ds[0], ds.at(-1)) + 1;
+    const bricks = ds.flatMap((d) => kindsOn(d).map((k, y) => `<rect data-k="${k}" x="${daysBetween(ds[0], d) + 0.03}" y="${H - 1 - y + 0.03}" width=".94" height=".94" rx=".22"/>`)).join("");
+    return `<span class="axis"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${bricks}</svg><span class="meta n"><span>${dayParts(ds[0]).short}</span><span>${num(s.counts.developments)} developments</span><span>${dayParts(ds.at(-1)).short}</span></span></span>`;
+  }
+  const most = ORDER.filter((k) => s.facets[k]).sort((a, b) => s.facets[b] - s.facets[a]).slice(0, size === "wide" || size === "third" ? 5 : 4);
+  const shown = ORDER.filter((k) => most.includes(k));
+  return `<span class="pieces" aria-hidden="true">${shown.map((k, j) => `<i data-k="${k}"${most.indexOf(k) > 2 ? ' class="least"' : ""} style="flex-grow:${s.facets[k]};--j:${j - (shown.length - 1) / 2}">${KINDS[k].icon}</i>`).join("")}</span>`;
 }
 
 const kindCounts = (following) => { const c = {}; for (const s of LIST) if (!following || state.follows.has(s.slug)) c[s.latest.facet] = (c[s.latest.facet] || 0) + 1; return c; };
@@ -60,8 +66,18 @@ export function renderList(following, enter) {
     ${total > 1 ? `<div class="key${state.kind ? " some" : ""}" role="group" aria-label="Show one kind of news">${Object.keys(KINDS).filter((k) => c[k]).map((k, i) => `<button class="slab lift" data-k="${k}" data-kind="${k}" aria-pressed="${state.kind === k}" style="--n:${2 + c[k] / 6};--i:${i}"><span class="bead">${KINDS[k].icon}</span>${KINDS[k].label}<span class="n">${c[k]}</span></button>`).join("")}</div>` : ""}
     <div class="mosaic">${grid(following)}</div>
     <p class="end">Read from Prism on 22 December 2026. The newest report here was published on ${stamp(newest)}. Times are Indian Standard Time.</p></div>`;
-  photos();
+  photos(); fit();
 }
+
+// A tile has a fixed height and a headline can be in any script: what does not fit gives way, the least important first.
+export function fit() {
+  if (phone()) return;
+  const tight = () => $$(".mosaic .in").filter((t) => t.scrollHeight > t.clientHeight + 1);
+  for (const t of tight()) $(".late", t)?.remove();
+  for (let i = 0; i < 2; i++) for (const t of tight()) { const h = $("h2", t); h.style.setProperty("--lc", h.style.getPropertyValue("--lc") - 1); }
+}
+document.fonts.addEventListener("loadingdone", fit);
+let sized; addEventListener("resize", () => { clearTimeout(sized); sized = setTimeout(fit, 120); });
 
 // A publisher's photograph can fail: the tile then stands as plain coloured glass.
 export function photos(root = $("#main")) {
@@ -77,7 +93,7 @@ export function refilter(following, { drain = true } = {}) {
   $$(".tile", mosaic).forEach((t) => t.classList.toggle("off", !keep.has(t.dataset.slug)));
   const swap = () => {
     if (run !== busy) return;
-    const paint = () => { mosaic.innerHTML = grid(following); photos(mosaic); };
+    const paint = () => { mosaic.innerHTML = grid(following); photos(mosaic); fit(); };
     const seen = (set) => $$(".tile", mosaic).filter((t) => { const r = t.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }).slice(0, 16).forEach((t) => { t.style.viewTransitionName = set ? `t-${t.dataset.slug.replace(/[^a-z0-9-]/gi, "")}` : ""; });
     if (calm() || !document.startViewTransition || !drain) paint();
     else { seen(true); const vt = document.startViewTransition(() => { paint(); seen(true); }); vt.finished.finally(() => seen(false)); }

@@ -43,13 +43,15 @@ export class Strip {
     const n = days.length, step = (W - R) / n, cx = this.x(this.p), base = H - (compact ? 5 : 9), top = compact ? 5 : 12;
     // the lens: positions inside radius R spread from its centre, those outside stay put
     const m = Math.min(3, Math.max(0, 20 / step)), warp = (x) => { const u = (x - cx) / R, a = Math.abs(u); return a >= 1 ? x : cx + R * Math.sign(u) * (((m + 1) * a) / (m * a + 1)); };
-    const unit = Math.min(compact ? 9 : 22, ((base - top) / Math.max(this.max, 3)) * (compact ? 0.86 : 0.8));
+    const room = base - top, unit = Math.min(compact ? 9 : 22, (room / Math.max(this.max, 3)) * 0.92);
     for (let i = 0; i < n; i++) {
       const mid = this.x(i), x0 = warp(mid - step / 2), x1 = warp(mid + step / 2), near = Math.max(0, 1 - Math.abs(mid - cx) / R);
       const w = Math.min(x1 - x0 - Math.min(2, step * 0.18), compact ? 14 : 30), x = (x0 + x1) / 2 - w / 2;
       const late = (n - 1 - i) / Math.max(n, 1), g = this.grow >= 1 ? 1 : Math.max(0, Math.min(1, (this.grow - late * 0.55) / 0.45)), ease = 1 - (1 - g) ** 3;
       if (!days[i].devs.length) { c.fillStyle = this.colors.text; c.globalAlpha = 0.26; c.beginPath(); c.arc((x0 + x1) / 2, base - 1.5, Math.min(1.6, step * 0.3), 0, 7); c.fill(); c.globalAlpha = 1; continue; }
-      const h = unit * (1 + (compact ? 0.25 : 0.55) * near ** 0.7) * ease; let y = base;
+      // under the loupe a day grows until its bricks fill the glass, so a quiet day can be read as well as a busy one
+      const full = Math.max(unit, Math.min((room * 0.86) / days[i].devs.length, compact ? 9 : 26));
+      const h = (unit + (full - unit) * near ** 0.7) * ease; let y = base;
       const order = Object.keys(KINDS), devs = days[i].devs.slice().sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
       for (let j = 0; j < devs.length;) {
         const k = devs[j].kind; let q = 0; while (j < devs.length && devs[j].kind === k) { q++; j++; }
@@ -67,12 +69,15 @@ export class Strip {
   }
   down(e) {
     if (e.button) return;
-    this.host.setPointerCapture(e.pointerId); this.dragging = true;
-    const left = this.host.getBoundingClientRect().left;
-    const go = (ev) => { const p = this.at(ev.clientX - left); this.set(p); this.onTravel(p, true); };
-    go(e);
-    const up = () => { this.dragging = false; this.host.removeEventListener("pointermove", go); this.host.removeEventListener("pointerup", up); this.host.removeEventListener("pointercancel", up); this.onTravel(this.nearest(Math.round(this.p)), false); };
-    this.host.addEventListener("pointermove", go); this.host.addEventListener("pointerup", up); this.host.addEventListener("pointercancel", up);
+    this.host.setPointerCapture(e.pointerId);
+    // A finger may only be passing through on its way down the page: the loupe waits for a sideways move or a tap.
+    const left = this.host.getBoundingClientRect().left, from = this.p, held = new AbortController(), on = (t, f) => this.host.addEventListener(t, f, { signal: held.signal });
+    let moved = e.pointerType === "mouse";
+    const go = (ev) => { if (!moved && Math.abs(ev.clientX - e.clientX) < 6) return; moved = true; const p = this.at(ev.clientX - left); this.set(p); this.onTravel(p, true, this); };
+    if (moved) go(e);
+    on("pointermove", go);
+    on("pointerup", (ev) => { held.abort(); if (!moved) this.set(this.at(ev.clientX - left)); this.onTravel(this.nearest(Math.round(this.p)), false, this); });
+    on("pointercancel", () => { held.abort(); if (!moved) return; this.set(from); this.onTravel(from, false, this); });
   }
   nearest(i, dir = 0) { const has = (j) => this.days[j]?.devs.length; if (!dir) { for (let k = 0; k < this.days.length; k++) { if (has(i - k)) return i - k; if (has(i + k)) return i + k; } } for (let j = i + dir; j >= 0 && j < this.days.length; j += dir) if (has(j)) return j; return i; }
   key(e) {

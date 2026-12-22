@@ -63,10 +63,10 @@ export function renderStory(story) {
           <div class="acts"><button class="btn btn-glass follow" data-act="follow" aria-pressed="${state.follows.has(story.slug)}">${ICON.follow}<span>${state.follows.has(story.slug) ? "Following" : "Follow"}</span></button><button class="btn btn-glass icon-btn" style="width:48px;height:48px" data-act="copy" aria-label="Copy the link to this story">${ICON.link}</button></div></div>
         </div>
       </header>
-      ${long ? `<div class="stripbox"><p class="bubble"></p><div class="strip" data-k="${k}"></div><p class="ends"><span>Began ${date(story.first + "T06:00:00Z")}</span><span>Latest ${date(story.last + "T06:00:00Z")}</span></p></div>` : ""}
+      ${long ? `<div class="stripbox"><p class="bubble"></p><div class="strip" data-k="${k}"></div><div class="ends"><button class="btn icon-btn float" data-act="older" aria-label="Earlier days">${ICON.back}</button><span>Began ${date(story.first + "T06:00:00Z")}</span><span>Latest ${date(story.last + "T06:00:00Z")}</span><button class="btn icon-btn float" data-act="newer" aria-label="Later days">${ICON.next}</button></div></div>` : ""}
       ${facets.length > 1 ? `<div class="kinds" role="group" aria-label="Show one kind of development">${facets.map((x) => `<button class="chip slab lift" data-k="${x}" data-kind="${x}" aria-pressed="false">${KINDS[x].icon}${KINDS[x].label}<span class="n">${num(story.facets[x])}</span></button>`).join("")}</div>` : ""}
     </div>
-    <div class="boardwrap">${long ? `<div class="arrows"><button class="btn icon-btn float" data-act="older" aria-label="Earlier days">${ICON.back}</button><button class="btn icon-btn float" data-act="newer" aria-label="Later days">${ICON.next}</button></div>` : ""}<div class="hold${calm() ? "" : " enter"}">${boardHTML(v)}</div></div>
+    <div class="boardwrap"><div class="hold${calm() ? "" : " enter"}">${boardHTML(v)}</div></div>
   </div>`;
   $(".photo img")?.addEventListener("error", () => { const h = $(".hero"); $$(".photo,.credit,.lens img", h).forEach((x) => x.remove()); });
   if (long) addStrip($(".stripbox .strip"), { bubble: $(".stripbox .bubble") });
@@ -76,7 +76,7 @@ export function renderStory(story) {
 
 export function addStrip(host, { compact = false, bubble, whenEl } = {}) {
   if (!view || !host) return;
-  const v = view, s = new Strip(host, v.story, { compact, kind: v.kind, onTravel: (p, live) => travel(p, live) });
+  const v = view, s = new Strip(host, v.story, { compact, kind: v.kind, onTravel: (p, live) => travel(p, live, compact) });
   s.onDraw = (cx, W) => {
     const day = v.story.days[Math.round(s.p)], w = dayParts(day.d), n = day.devs.filter((d) => !v.kind || d.kind === v.kind);
     if (bubble) { bubble.innerHTML = `${w.short}<small>${n.length ? `${plural(n.length, "development")}, ${plural(n.reduce((a, d) => a + d.reports.length, 0), "report")}` : "no report"}</small>`; const bw = bubble.offsetWidth; bubble.style.transform = `translateX(${Math.max(4, Math.min(W - bw - 4, cx - bw / 2))}px)`; }
@@ -91,13 +91,26 @@ const setStrips = (p) => view.strips.forEach((s) => s.set(p));
 const board = () => $(".board");
 const cols = () => $$(".board .day");
 function near(d) { const s = view.shown; let best = s[0]; for (const x of s) if (Math.abs(daysBetween(x, d)) < Math.abs(daysBetween(best, d))) best = x; return best; }
-let steering = 0;
-function travel(p, live) {
+let steering = 0, letGo = null;
+const steer = (el) => { letGo?.abort(); const c = (letGo = new AbortController()); steering = Infinity; const done = () => { if (c.signal.aborted) return; c.abort(); steering = performance.now() + 120; }; el.addEventListener("scrollend", done, { signal: c.signal }); setTimeout(done, 1600); };
+// Days off screen are only estimated in height, so a long jump is checked against the real one until it holds.
+function land(day, tries = 6) { const c = $(`.day[data-day="${day}"]`); if (!c || !tries) return; const off = c.getBoundingClientRect().top - 12; if (Math.abs(off) > 1) scrollBy({ top: off, behavior: "instant" }); requestAnimationFrame(() => land(day, tries - 1)); }
+function travel(p, live, fromBar) {
   const d = near(view.story.days[Math.round(p)].d), col = $(`.day[data-day="${d}"]`); if (!col) return;
-  steering = performance.now() + (live ? 220 : 700);
+  live ? (steering = performance.now() + 220) : steer(phone() ? window : board());
   setStrips(live ? p : idx(d)); view.day = d;
-  if (phone()) { const y = col.getBoundingClientRect().top + scrollY - 12; scrollTo({ top: y, behavior: live || calm() ? "instant" : "smooth" }); }
-  else { const b = board(); b.classList.toggle("drag", live); b.scrollTo({ left: col.offsetLeft - (b.clientWidth - col.offsetWidth) / 2, behavior: live || calm() ? "instant" : "smooth" }); }
+  if (phone()) {
+    if (live && !fromBar) return; // the large strip is on the page itself: moving the page would pull it from under the finger
+    const dy = col.getBoundingClientRect().top - 12, far = Math.abs(dy) > innerHeight * 3;
+    scrollBy({ top: dy, behavior: live || far || calm() ? "instant" : "smooth" });
+    if (far && !live) land(d);
+    if (far && !live && !calm()) $(`.day[data-day="${d}"]`).animate([{ opacity: 0, transform: `translateY(${dy > 0 ? 40 : -40}px)` }, { opacity: 1, transform: "none" }], { duration: 360, easing: "cubic-bezier(.23,1,.32,1)" });
+  }
+  else {
+    const b = board(), left = col.offsetLeft - (b.clientWidth - col.offsetWidth) / 2, dx = left - b.scrollLeft, far = Math.abs(dx) > b.clientWidth * 2;
+    b.classList.toggle("drag", live); b.scrollTo({ left, behavior: live || far || calm() ? "instant" : "smooth" });
+    if (far && !live && !calm()) $(".hold").animate([{ opacity: 0, transform: `translateX(${dx > 0 ? 60 : -60}px)` }, { opacity: 1, transform: "none" }], { duration: 360, easing: "cubic-bezier(.23,1,.32,1)" });
+  }
   if (!live) say(`${dayParts(d).w} ${dayParts(d).short}`);
 }
 function follow() { // the board moved: the loupe goes with it
@@ -109,7 +122,7 @@ function follow() { // the board moved: the loupe goes with it
   const d = c[i].dataset.day; if (d !== view.day) { view.day = d; setStrips(idx(d)); }
   arrows();
 }
-function arrows() { const b = board(), a = $(".arrows"); if (!a || phone()) return; const [l, r] = $$("button", a); l.disabled = b.scrollLeft < 4; r.disabled = b.scrollLeft > b.scrollWidth - b.clientWidth - 4; }
+function arrows() { const b = board(), a = $(".ends"); if (!a || phone()) return; const [l, r] = $$("button", a); l.disabled = b.scrollLeft < 4; r.disabled = b.scrollLeft > b.scrollWidth - b.clientWidth - 4; }
 export function settle(first) {
   const b = board(); if (!b) return;
   b.addEventListener("scroll", () => requestAnimationFrame(follow), { passive: true });
@@ -155,7 +168,7 @@ export function openReport(short, i, focus = true) {
     if (!slotIn && old) old.remove();
     const slot = slotIn ? old : Object.assign(document.createElement("div"), { className: "slot" });
     slot.innerHTML = readerHTML(dev, i, v.story.slug); $(".foot", slot).remove();
-    if (!same || !slotIn) { const top = b.getBoundingClientRect().top + 8, tile = $(`#d-${short}`).getBoundingClientRect(), want = Math.max(0, Math.min(tile.top - top, Math.max(0, 104 - top) + 24)); slot.style.marginTop = `${want}px`; const at = tile.top - top - want + Math.min(60, tile.height / 2); slot.firstElementChild.style.setProperty("--from", `${Math.max(40, at)}px`); slot.dataset.k = dev.kind; slot.style.setProperty("--bridge-fill", "var(--full)"); slot.style.setProperty("--bridge", `${Math.max(24, at - 22)}px`); }
+    if (!same || !slotIn) { const top = b.getBoundingClientRect().top + 8, tile = $(`#d-${short}`).getBoundingClientRect(), want = Math.max(0, Math.min(tile.top - top, Math.max(0, 104 - top) + 24)); slot.style.marginTop = `${want}px`; const at = tile.top - top - want + Math.min(60, tile.height / 2); slot.firstElementChild.style.setProperty("--from", `${Math.max(40, at)}px`); }
     if (!slotIn) {
       const after = cols().slice(cols().indexOf(col) + 1), x0 = after.map((c) => c.getBoundingClientRect().left), c0 = col.getBoundingClientRect().left;
       col.after(slot); b.classList.add("drag");
@@ -163,7 +176,7 @@ export function openReport(short, i, focus = true) {
       if (!calm()) { const shift = c0 - col.getBoundingClientRect().left; [col, ...cols().slice(0, cols().indexOf(col)).slice(-3)].forEach((c) => c.animate([{ transform: `translateX(${shift}px)` }, { transform: "none" }], { duration: 440, easing: "cubic-bezier(.22,1.1,.36,1)" })); after.slice(0, 4).forEach((c, j) => c.animate([{ transform: `translateX(${x0[j] - c.getBoundingClientRect().left}px)` }, { transform: "none" }], { duration: 440, easing: "cubic-bezier(.22,1.1,.36,1)" })); }
       v.day = dev.day; setStrips(idx(dev.day)); arrows();
     } else slot.firstElementChild.style.animation = "none";
-    const seat = slot.getBoundingClientRect().top; if (!same && seat > innerHeight * 0.42) scrollTo({ top: scrollY + seat - 112, behavior: calm() || !focus ? "instant" : "smooth" });
+    const seat = slot.getBoundingClientRect().top; if (!slotIn && !old) v.y0 = scrollY; if (!same && seat > innerHeight * 0.42) scrollTo({ top: scrollY + seat - 112, behavior: calm() || !focus ? "instant" : "smooth" });
     if (focus) $(".one.open h3", slot).focus({ preventScroll: true });
     if (same && slotIn) $(".one.open", slot).scrollIntoView({ block: "nearest", behavior: calm() ? "instant" : "smooth" });
   }
@@ -173,11 +186,12 @@ export function openReport(short, i, focus = true) {
 export function closeReport() {
   const v = view; if (!v?.dev) return; const { dev, i } = v; v.dev = null;
   const el = $(`#d-${dev.short}`), back = $(`.rep[data-i="${i}"]`, el) ?? $(".rep", el);
-  const sh = $("#sheet"); if (sh.open) { sh.style.removeProperty("--dy"); sh.close(); }
+  const sh = $("#sheet"); if (sh.open) { sh.close(); setTimeout(() => { sh.style.removeProperty("--dy"); sh.style.removeProperty("--out"); }, 400); }
   const slot = $(".slot");
   if (slot) {
     const after = cols().slice(cols().findIndex((c) => c === slot.previousElementSibling) + 1), x0 = after.map((c) => c.getBoundingClientRect().left);
     slot.remove(); board().classList.remove("drag");
+    if (v.y0 != null) { scrollTo({ top: v.y0, behavior: calm() ? "instant" : "smooth" }); v.y0 = null; }
     if (!calm()) after.slice(0, 4).forEach((c, j) => c.animate([{ transform: `translateX(${x0[j] - c.getBoundingClientRect().left}px)` }, { transform: "none" }], { duration: 340, easing: "cubic-bezier(.23,1,.32,1)" }));
     arrows();
   }

@@ -1,6 +1,8 @@
 /* Direction B, Daylight spectrum.
    Hue  = the kind of thing that happened.  Depth = how many outlets reported it.
    Every fill below is built from three numbers per kind (L, C, h) and one depth (--d). */
+/* a number that can be eased: the light on a piece of glass comes up under the pointer and goes out under a press */
+@property --glint{syntax:"<number>";inherits:true;initial-value:.46}
 :root{
   --sans:"Schibsted Grotesk","Anek Devanagari","Anek Bangla","Anek Gujarati","Anek Gurmukhi","Anek Kannada","Anek Malayalam","Anek Odia","Anek Tamil","Anek Telugu","Noto Nastaliq Urdu",system-ui,sans-serif;
   /* z=.8 spring, z=.65 spring, no-overshoot settle */
@@ -10,6 +12,7 @@
   --quick:cubic-bezier(.23,1,.32,1);
   --r-s:12px; --r-m:20px; --r-l:28px; --r-xl:36px;
   --gut:16px; --edge-x:32px;
+  --sun:10px; --sunlight:95; /* where the light falls from, set by the reader's own hour in index.html */
   --depth0:20%; --depth1:46%; --depth2:76%; --depth3:100%;
 }
 @media (max-width:899px){:root{--edge-x:14px;--gut:12px}}
@@ -17,7 +20,7 @@
 /* light: bright ground, coloured glass with dark ink of its own hue */
 :root,[data-theme=light]{
   color-scheme:light;
-  --ground:oklch(.975 .007 95);
+  --ground:oklch(.975 .011 var(--sunlight));
   --ground-2:oklch(.945 .010 95);
   --clear:oklch(.992 .004 95);
   --text:oklch(.235 .025 285);
@@ -27,69 +30,81 @@
   --sheen-2:oklch(1 0 0/.42);
   --bar-tint:oklch(.99 .004 95/.62);
   --bar-solid:oklch(.985 .006 95);
+  --lit:oklch(1 0 0/.82); --well:oklch(1 0 0/.42);
   --shade:oklch(.235 .04 285/.10);
-  --cast:.52; --glint:.46;
-  --kL-event:.755; --kC-event:.158;
+  --cast:.62; --glint:.46;
+  --kL-event:.735; --kC-event:.172;
   --kL-impact:.825; --kC-impact:.150;
   --kL-reactions:.905; --kC-reactions:.165;
   --kL-response:.815; --kC-response:.158;
   --kL-diplomacy:.845; --kC-diplomacy:.112;
   --kL-investigation:.765; --kC-investigation:.118;
   --kL-politics:.755; --kC-politics:.125;
-  --kL-people:.800; --kC-people:.132;
+  --kL-people:.785; --kC-people:.122;
   --kL-explainer:.900; --kC-explainer:.018;
 }
-/* dark: the same glass lit from inside, light ink of its own hue */
+/* dark: the table is in the dark and the glass is lit from behind. A widely reported story shines and takes dark ink;
+   a story one or two outlets have stays dim and takes light ink. */
 [data-theme=dark]{
   color-scheme:dark;
-  --ground:oklch(.185 .018 285);
+  --ground:oklch(.170 .020 285);
   --ground-2:oklch(.225 .020 285);
   --clear:oklch(.265 .016 285);
   --text:oklch(.955 .010 95);
   --text-2:oklch(.79 .014 285);
   --hair:oklch(1 0 0/.16);
-  --sheen:oklch(1 0 0/.34);
+  --sheen:oklch(1 0 0/.62);
   --sheen-2:oklch(1 0 0/.10);
-  --bar-tint:oklch(.27 .018 285/.60);
+  --bar-tint:oklch(.25 .018 285/.78);
   --bar-solid:oklch(.27 .018 285);
+  --lit:oklch(1 0 0/.12); --well:oklch(0 0 0/.24);
   --shade:oklch(0 0 0/.42);
-  --cast:.30; --glint:.13;
-  --kL-event:.470; --kC-event:.150;
-  --kL-impact:.525; --kC-impact:.122;
-  --kL-reactions:.530; --kC-reactions:.110;
-  --kL-response:.455; --kC-response:.108;
-  --kL-diplomacy:.470; --kC-diplomacy:.080;
-  --kL-investigation:.460; --kC-investigation:.115;
-  --kL-politics:.460; --kC-politics:.135;
-  --kL-people:.470; --kC-people:.135;
-  --kL-explainer:.400; --kC-explainer:.016;
+  --cast:.42; --glint:.26;
+  --kL-event:.700; --kC-event:.178;
+  --kL-impact:.785; --kC-impact:.152;
+  --kL-reactions:.865; --kC-reactions:.160;
+  --kL-response:.770; --kC-response:.160;
+  --kL-diplomacy:.800; --kC-diplomacy:.112;
+  --kL-investigation:.720; --kC-investigation:.125;
+  --kL-politics:.725; --kC-politics:.135;
+  --kL-people:.745; --kC-people:.130;
+  --kL-explainer:.800; --kC-explainer:.020;
 }
-[data-k=event]{--h:29;--L:var(--kL-event);--C:var(--kC-event)}
+[data-k=event]{--h:33;--L:var(--kL-event);--C:var(--kC-event)}
 [data-k=impact]{--h:63;--L:var(--kL-impact);--C:var(--kC-impact)}
 [data-k=reactions]{--h:99;--L:var(--kL-reactions);--C:var(--kC-reactions)}
 [data-k=response]{--h:148;--L:var(--kL-response);--C:var(--kC-response)}
 [data-k=diplomacy]{--h:197;--L:var(--kL-diplomacy);--C:var(--kC-diplomacy)}
 [data-k=investigation]{--h:248;--L:var(--kL-investigation);--C:var(--kC-investigation)}
 [data-k=politics]{--h:300;--L:var(--kL-politics);--C:var(--kC-politics)}
-[data-k=people]{--h:354;--L:var(--kL-people);--C:var(--kC-people)}
+[data-k=people]{--h:344;--L:var(--kL-people);--C:var(--kC-people)}
 [data-k=explainer]{--h:95;--L:var(--kL-explainer);--C:var(--kC-explainer)}
 [data-k]{
   --d:100%;
   --full:oklch(var(--L) var(--C) var(--h));
+  --fill:color-mix(in oklab,var(--full) var(--d),var(--clear));
   --ink:oklch(.225 .060 var(--h));
-  --ink-2:oklch(.315 .075 var(--h));
+  --ink-2:oklch(.300 .072 var(--h));
   --deep:oklch(calc(var(--L) - .16) calc(var(--C) + .035) var(--h));
   --solid:oklch(.285 .080 var(--h));
-  --on-solid:oklch(.965 .030 var(--h));
+  --on-solid:oklch(.965 .030 var(--h));--solid-hi:oklch(.40 .100 var(--h));
+  --pane:oklch(1 0 0/.36); --pane-hi:oklch(1 0 0/.66); --pane-edge:oklch(1 0 0/.55);
 }
 [data-k][data-d="0"]{--d:var(--depth0)}[data-k][data-d="1"]{--d:var(--depth1)}[data-k][data-d="2"]{--d:var(--depth2)}
-[data-theme=dark] [data-k]{
-  --ink:oklch(.970 .018 var(--h));
-  --ink-2:oklch(.890 .042 var(--h));
-  --deep:oklch(calc(var(--L) + .20) calc(var(--C) + .02) var(--h));
-  --solid:oklch(.915 .070 var(--h));
-  --on-solid:oklch(.220 .060 var(--h));
+[data-k].on{--d:100%}
+/* lit glass in the dark: the same dark ink as in daylight */
+[data-theme=dark] [data-k]{--ink:oklch(.160 .046 var(--h));--ink-2:oklch(.200 .054 var(--h));--solid:oklch(.230 .070 var(--h));--solid-hi:oklch(.35 .090 var(--h));--pane:oklch(1 0 0/.26);--pane-hi:oklch(1 0 0/.5);--pane-edge:oklch(1 0 0/.4)}
+[data-theme=dark] [data-k][data-d="2"]{--fill:oklch(calc(var(--L) - .055) calc(var(--C) - .01) var(--h))}
+/* dim glass in the dark: light ink. Also the panes a reader reads long text on. */
+[data-theme=dark] :is([data-k]:is([data-d="0"],[data-d="1"]):not(.on),.night,.some>[aria-pressed=false],.tile.off){
+  --fill:oklch(.375 calc(var(--C)*.56) var(--h));
+  --ink:oklch(.970 .018 var(--h));--ink-2:oklch(.880 .045 var(--h));
+  --solid:oklch(.865 .095 var(--h));--solid-hi:oklch(.965 .045 var(--h));--on-solid:oklch(.200 .060 var(--h));
+  --pane:oklch(0 0 0/.24);--pane-hi:oklch(1 0 0/.14);--pane-edge:oklch(1 0 0/.09);--sheen:oklch(1 0 0/.30);--glint:.07;
 }
+[data-theme=dark] [data-k][data-d="0"]:not(.on){--fill:oklch(.305 calc(var(--C)*.34) var(--h))}
+/* yellow turns olive when it is dimmed: dim yellow glass is amber instead */
+[data-theme=dark] [data-k=reactions]:is([data-d="0"],[data-d="1"]):not(.on){--h:82}
 
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scrollbar-gutter:stable}
@@ -106,13 +121,13 @@ h1,h2,h3{font-weight:750;line-height:1.08;letter-spacing:-.018em;text-wrap:balan
 .n{font-variant-numeric:lining-nums}
 /* every other script: no tracking, room for marks above and below */
 :lang(hi),:lang(mr),:lang(kn),:lang(te),:lang(gu),:lang(pa),:lang(ta),:lang(ml),:lang(bn),:lang(as),:lang(or),:lang(ur){letter-spacing:0}
-.t:is(:lang(hi),:lang(mr),:lang(kn),:lang(gu)){line-height:1.34}
-.t:is(:lang(te),:lang(ta),:lang(ml),:lang(pa)){line-height:1.36}
+.t:is(:lang(hi),:lang(mr),:lang(kn),:lang(gu)){line-height:1.36}
+.t:is(:lang(te),:lang(ta),:lang(ml),:lang(pa)){line-height:1.4}
 .t:is(:lang(bn),:lang(as),:lang(or)){line-height:1.42}
 .t:lang(ur){line-height:2.05;direction:rtl;text-align:right;font-weight:600;font-family:"Noto Nastaliq Urdu",serif}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .skip{position:fixed;left:16px;top:-60px;z-index:99;background:var(--text);color:var(--ground);padding:12px 18px;border-radius:12px}
 .skip:focus{top:16px}
 :focus-visible{outline:3px solid var(--text);outline-offset:3px}
-[data-k] :focus-visible,[data-k]:focus-visible{outline-color:var(--ink)}
+.slab :focus-visible{outline-color:var(--ink)}
 main:focus{outline:none}

@@ -8,14 +8,14 @@
 .reader .what p{font-size:14px;color:var(--ink-2);margin-top:7px;line-height:1.35}
 .reader ol.all{display:grid;gap:8px;padding:0 10px 10px}
 .one{border-radius:22px;background:color-mix(in oklab,var(--clear) 86%,transparent);color:var(--ink);box-shadow:inset 0 1.5px 0 var(--sheen),0 2px 10px -4px oklch(from var(--deep) l c h/.5)}
-[data-theme=dark] .one{background:oklch(.20 .028 var(--h)/.82)}
+[data-theme=dark] .one{background:oklch(.215 .030 var(--h))}
 .one>button{display:grid;grid-template-columns:1fr auto;gap:2px 12px;width:100%;text-align:left;padding:12px 16px 13px;min-height:52px;border-radius:22px;transition:background-color .15s}
 .one>button .o{font-weight:700;font-size:15px}
 .one>button .w{font-size:14px;color:var(--ink-2);white-space:nowrap}
 .one>button .t{grid-column:1/-1;font-size:16.5px;line-height:1.32;font-weight:480}
 .one>button .t:lang(ur){font-size:15.5px;line-height:2.05}
-@media (hover:hover) and (pointer:fine){.one>button:hover{background:oklch(from var(--full) l c h/.28)}}
-.one>button:active{background:oklch(from var(--full) l c h/.44)}
+@media (hover:hover) and (pointer:fine){.one>button:hover{background:oklch(from var(--full) l c h/.42)}.btn.toq:hover{background:oklch(from var(--full) l c h/.62)}}
+.one>button:active,.btn.toq:active{background:oklch(from var(--full) l c h/.72)}
 .one.open{padding:18px 18px 18px}
 .one .who{display:flex;justify-content:space-between;gap:12px;font-size:15px;line-height:1.3}
 .one .who b{font-weight:750;display:block;font-size:17px}
@@ -30,7 +30,7 @@
 .stmts{display:grid;gap:10px;margin-bottom:16px}
 .stmts h3{font-size:15px;font-weight:700;letter-spacing:0}
 .st{border-radius:18px;padding:14px 16px 13px;background:oklch(from var(--full) l c h/.34)}
-[data-theme=dark] .st{background:oklch(from var(--full) l c h/.5)}
+[data-theme=dark] .one .st,[data-theme=dark] .toq{background:oklch(from var(--full) l c h/.20)}
 .st blockquote,.st .rp{font-size:19px;line-height:1.36;font-weight:560;letter-spacing:-.006em}
 .st .t:not(:lang(en)){font-size:18.5px;line-height:1.6;letter-spacing:0}
 .st .t:lang(ur){line-height:2.1;font-size:18px}
@@ -55,9 +55,9 @@
 
 /* phone sheet */
 #sheet{border:0;padding:0;margin:auto auto 0;width:100%;max-width:640px;max-height:none;height:93dvh;background:transparent;color:inherit;overflow:visible;
-  transform:translateY(102%);transition:transform .44s var(--spring),display .44s allow-discrete,overlay .44s allow-discrete}
-#sheet[open]{transform:translateY(var(--dy,0))}
-#sheet.dragging{transition:none}
+  transform:translateY(102%);transition:transform var(--out,.3s) cubic-bezier(.3,.2,.4,1),display var(--out,.3s) allow-discrete,overlay var(--out,.3s) allow-discrete}
+#sheet[open]{transform:translateY(var(--dy,0));transition:transform .44s var(--spring),display .44s allow-discrete,overlay .44s allow-discrete}
+#sheet[open].dragging{transition:none}
 @starting-style{#sheet[open]{transform:translateY(102%)}}
 #sheet::backdrop{background:oklch(.16 .03 285/0);transition:background-color .3s,display .3s allow-discrete,overlay .3s allow-discrete}
 #sheet[open]::backdrop{background:oklch(.16 .03 285/.46)}
@@ -73,7 +73,7 @@
 #sheet .one.open>.t:lang(ur){font-size:24px}
 #sheet .one .go{display:none}
 #sheet .foot{position:absolute;left:14px;right:14px;bottom:max(14px,env(safe-area-inset-bottom));border-radius:25px;padding:7px;display:flex;gap:7px}
-#sheet .foot .go{flex:1;width:auto;min-height:52px}
+#sheet .foot .go{flex:1;width:auto;min-width:0;min-height:52px;padding:0 12px;font-size:16px;letter-spacing:-.01em;gap:6px}
 #sheet .foot .icon-btn{width:52px;height:52px;border-radius:18px}
 @media (min-width:900px){#sheet .foot{display:none}}
 

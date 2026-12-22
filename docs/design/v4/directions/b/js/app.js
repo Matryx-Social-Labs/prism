@@ -93,7 +93,7 @@ document.addEventListener("click", (e) => {
   if (el.dataset.act === "back") { if (state.from && !here.dev) { e.preventDefault(); location.hash = state.from === "following" ? "#/following" : "#/"; } return; }
   if (el.dataset.act) return ACT[el.dataset.act]?.(el);
   if (el.dataset.kind) { if (S.view) return S.setKind(el.dataset.kind); state.kind = state.kind === el.dataset.kind ? null : el.dataset.kind; return refilter(following()); }
-  if (el.dataset.lang) { setLang(el.dataset.lang === "en" ? "" : el.dataset.lang); menu.hidePopover(); if (here.page === "story") { const y = scrollY, s = S.view.story, d = here; S.renderStory(s); drawBar(); scrollTo(0, y); if (d.dev) S.openReport(d.dev, d.i, false); } else { drawBar(); refilter(following()); } say(`Headlines in ${LANGS[el.dataset.lang][1]}`); return; }
+  if (el.dataset.lang) { setLang(el.dataset.lang === "en" ? "" : el.dataset.lang); menu.hidePopover(); if (here.page === "story") { const y = scrollY, s = S.view.story, d = here; S.renderStory(s); drawBar(); scrollTo(0, y); if (d.dev) S.openReport(d.dev, d.i, false); } else { drawBar(); refilter(following()); } $$("[data-act=lang]").find((b) => b.checkVisibility())?.focus({ preventScroll: true }); say(`Headlines in ${LANGS[el.dataset.lang][1]}`); return; }
   // moving between the reports of one development replaces the address, so Back still returns to the timeline
   const swap = (i) => { e.preventDefault(); const p = here.dev ?? S.view.dev.short; history.replaceState(null, "", `#/s/${here.slug}/${p}/${i}`); here = parse(); S.openReport(p, i); };
   if (el.dataset.goto) return swap(+el.dataset.goto);
@@ -115,13 +115,29 @@ if (matchMedia("(hover:hover) and (pointer:fine)").matches) document.addEventLis
 const sheet = $("#sheet");
 sheet.addEventListener("cancel", (e) => { e.preventDefault(); back(); });
 sheet.addEventListener("click", (e) => { if (e.target === sheet) back(); });
+// From the handle at once; from the text only when it is already at its top and the finger goes down.
+const pull = { y0: 0, y: 0, v: 0, t: 0, last: 0, on: false };
+const pullStart = (y, t) => Object.assign(pull, { y0: y, y: 0, v: 0, t, last: y, on: true });
+function pullTo(y, t) { pull.y = y - pull.y0; if (pull.y < 0) pull.y = -((-pull.y) ** 0.72); pull.v = 0.6 * ((y - pull.last) / Math.max(1, t - pull.t)) + 0.4 * pull.v; pull.t = t; pull.last = y; sheet.classList.add("dragging"); sheet.style.setProperty("--dy", `${pull.y}px`); }
+function pullEnd(t) {
+  if (!pull.on) return; pull.on = false; sheet.classList.remove("dragging");
+  const v = t - pull.t > 80 ? 0 : pull.v; // a finger that stopped before it lifted throws nothing
+  if (v > -0.1 && (pull.y > sheet.offsetHeight * 0.28 || (v > 0.45 && pull.y > 20))) { sheet.style.setProperty("--out", `${Math.round(Math.max(160, Math.min(380, (sheet.offsetHeight - pull.y) / Math.max(v, 1.6))))}ms`); back(); } else sheet.style.setProperty("--dy", "0px");
+}
 sheet.addEventListener("pointerdown", (e) => {
-  if (!e.target.closest(".grab") || e.target.closest("button")) return;
-  const y0 = e.clientY; let y = 0, last = [e.timeStamp, y0], v = 0; sheet.setPointerCapture(e.pointerId); sheet.classList.add("dragging");
-  const move = (ev) => { y = ev.clientY - y0; if (y < 0) y = -((-y) ** 0.72); v = (ev.clientY - last[1]) / Math.max(1, ev.timeStamp - last[0]); last = [ev.timeStamp, ev.clientY]; sheet.style.setProperty("--dy", `${y}px`); };
-  const up = () => { sheet.removeEventListener("pointermove", move); sheet.removeEventListener("pointerup", up); sheet.removeEventListener("pointercancel", up); sheet.classList.remove("dragging"); if (y > sheet.offsetHeight * 0.28 || (v > 0.5 && y > 24)) back(); else sheet.style.setProperty("--dy", "0px"); };
-  sheet.addEventListener("pointermove", move); sheet.addEventListener("pointerup", up); sheet.addEventListener("pointercancel", up);
+  if (e.button || !e.target.closest(".grab") || e.target.closest("button")) return;
+  const held = new AbortController(), o = { signal: held.signal }, end = (ev) => { held.abort(); pullEnd(ev.timeStamp); };
+  sheet.setPointerCapture(e.pointerId); pullStart(e.clientY, e.timeStamp);
+  sheet.addEventListener("pointermove", (ev) => pullTo(ev.clientY, ev.timeStamp), o); sheet.addEventListener("pointerup", end, o); sheet.addEventListener("pointercancel", end, o);
 });
+let touch0 = null;
+sheet.addEventListener("touchstart", (e) => { const s = e.target.closest(".scroll"); touch0 = s && e.touches.length === 1 && s.scrollTop <= 0 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+sheet.addEventListener("touchmove", (e) => {
+  if (!touch0) return; const { clientX: x, clientY: y } = e.touches[0];
+  if (!pull.on) { const dy = y - touch0[1]; if (dy < -4 || Math.abs(x - touch0[0]) > Math.abs(dy) + 4) { touch0 = null; return; } if (dy < 6) return; pullStart(y, e.timeStamp); }
+  if (e.cancelable) e.preventDefault(); pullTo(y, e.timeStamp);
+}, { passive: false });
+for (const t of ["touchend", "touchcancel"]) sheet.addEventListener(t, (e) => { if (touch0) { touch0 = null; pullEnd(e.timeStamp); } });
 
 let wasPhone = phone(); addEventListener("resize", () => { if (phone() === wasPhone) return; wasPhone = phone(); if (S.view) { const d = here; if ($("#sheet").open) $("#sheet").close(); S.renderStory(S.view.story); drawBar(); if (d.dev) S.openReport(d.dev, d.i, false); } else drawBar(); });
 history.scrollRestoration = "manual";
