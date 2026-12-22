@@ -1,0 +1,64 @@
+/* One newspaper on Thursday, the same one on Tuesday, and the days that open between them. */
+.hero{max-width:1536px;margin:0 auto;padding:10px var(--gut) 0;display:grid;gap:18px}
+.say{display:grid;gap:14px}
+h1{font-size:clamp(2.5rem,11.4vw,3.5rem);line-height:.98}
+.lead{display:grid;gap:14px}
+.lead>p{color:var(--tx)}
+.gap{display:grid;gap:8px}
+.end{display:block;border-radius:var(--r-slab);overflow:clip;min-height:112px}
+.end img{position:absolute;right:0;top:0;width:104px;height:100%;object-fit:cover;object-position:50% 20%;-webkit-mask:linear-gradient(90deg,transparent,#000 40px);mask:linear-gradient(90deg,transparent,#000 40px)}
+.end .slab{position:relative;z-index:1;display:block;height:100%;padding:11px 104px 12px 16px;border-radius:inherit}
+@media (max-width:999.9px){.end:has(.lit){background:var(--mid)}.end:has(.half){background:var(--half)}.end .slab.slab{background:none;box-shadow:none}.end .slab::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;box-shadow:var(--bevel)}}
+.end .own{font-size:1.0625rem;letter-spacing:-.024em;line-height:1.12;margin:2px 0 4px;text-wrap:pretty}
+.when{color:var(--tx);font-weight:660}.when i{color:var(--tx-2);font-weight:540}
+
+.between{display:grid;gap:10px;padding:2px 0 4px}
+.loupe{display:block;border-radius:var(--r-slab);padding:11px 16px 12px;min-height:88px}
+.loupe .own{font-size:1rem;margin:2px 0 0;line-height:1.16;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.loupe .own[lang]:not([lang=en]){-webkit-line-clamp:2;line-height:var(--lh);letter-spacing:0}
+/* Every sheet is one size, whatever the space, so a taller column is always more reports. */
+.cols{--air:1.5px;container-type:size;display:grid;grid-template-columns:repeat(6,1fr);gap:6px;height:96px;cursor:ew-resize;touch-action:pan-y;border-radius:12px;-webkit-user-select:none;user-select:none}
+.col{display:grid;grid-template-rows:1fr auto;gap:6px;text-align:center;font-size:.875rem;font-weight:560;color:var(--tx)}.col b{color:var(--tx);font-weight:700}
+.col>div{display:flex;flex-direction:column-reverse;justify-content:flex-start;gap:var(--air)}
+/* A sheet of glass for each report. As everywhere, how lit it is, is how many outlets carried what it reports. */
+.col i{flex:none;height:min(13px,(100cqh - 30px)/var(--most) - var(--air));border-radius:3px;background:linear-gradient(100deg,var(--lit),var(--mid) 40%,var(--far));box-shadow:inset 0 .5px 0 oklch(1 0 0/.6);transition:transform var(--quick) var(--snap),background-color var(--quick) ease}
+.col i.half{background:linear-gradient(100deg,color-mix(in oklch,var(--mid) 74%,var(--deep)),color-mix(in oklch,var(--mid) 52%,var(--deep)))}
+.col i.unlit{background:color-mix(in oklch,var(--mid) 34%,var(--deep))}
+[data-theme=light] .col i{background:linear-gradient(100deg,var(--mid),oklch(from var(--far) .62 c h));--rim-of:oklch(from var(--far) .55 .1 h)}[data-theme=light] .col i.half{background:var(--half);box-shadow:inset 0 0 0 1px var(--rim-of)}[data-theme=light] .col i.unlit{background:oklch(1 0 0/.7);box-shadow:inset 0 0 0 1px var(--rim-of)}
+.cols{--hand:var(--tx)}.col i.on{transform:scaleX(1.12);background:var(--hand);box-shadow:0 0 0 2px var(--ground)}
+.between .facts{justify-content:center;font-size:.9375rem}
+@media (max-width:999.9px){
+  .hero{gap:12px}.say,.lead{display:contents}.lead>p:first-child,.say>h1{order:0}.gap{order:1}.hero .acts{order:2}.hero .note{order:3}
+  .end .when{font-size:.875rem}.loupe .who,.between .facts{display:none}.between{gap:8px}.cols{order:0}.loupe{order:1}.col,.col>div{min-height:0}.col{gap:3px}
+  .cols{--air:1px}.col i{border-radius:1.5px}
+}
+
+@media (min-width:1000px){
+  .hero{height:calc(100svh - 66px);min-height:640px;max-height:1000px;grid-template-rows:auto minmax(0,1fr);gap:clamp(24px,3.4vh,40px);padding-bottom:28px;padding-top:clamp(10px,2.4vh,30px)}
+  .say{grid-template-columns:minmax(0,1fr) minmax(320px,25.5vw);gap:var(--gut);align-items:end}
+  h1{font-size:clamp(4rem,7.05vw,7rem);line-height:.93;margin-left:-.035em}
+  .gap{grid-template-columns:minmax(0,4fr) minmax(0,5fr) minmax(0,4fr);gap:var(--gut);container-type:inline-size;min-height:0}
+  .end{border-radius:var(--r-pane);display:flex;align-items:flex-end;padding:10px}
+  .end img{-webkit-mask:none;mask:none;width:100%;height:100%;object-position:50% 0}.end.to img{object-position:62% 0}
+  .end .slab{height:auto;width:100%;padding:16px 20px 18px;border-radius:var(--r-slab)}
+  .end .slab.lit{background:linear-gradient(176deg,color-mix(in oklch,var(--lit) 46%,transparent),color-mix(in oklch,var(--mid) 80%,transparent) 46%,color-mix(in oklch,var(--mid) 90%,transparent));-webkit-backdrop-filter:blur(20px) saturate(2.4) contrast(.5) brightness(1.5);backdrop-filter:blur(20px) saturate(2.4) contrast(.5) brightness(1.5)}
+  .end .slab.half{background:linear-gradient(176deg,color-mix(in oklch,var(--half) 46%,transparent),color-mix(in oklch,var(--half) 82%,transparent) 62%);-webkit-backdrop-filter:var(--half-lift);backdrop-filter:var(--half-lift)}
+  .end .own{font-size:clamp(1.375rem,1.85vw,1.75rem);line-height:1.07;letter-spacing:-.032em;margin:8px 0 10px}
+  .between{grid-template-rows:auto minmax(0,1fr) auto;gap:16px;padding:0}
+  .loupe{padding:16px 20px 18px;min-height:148px}.loupe .own{-webkit-line-clamp:3;font-size:clamp(1.25rem,1.6vw,1.5rem);margin:6px 0 8px}
+  .cols{height:auto;gap:10px;min-height:0}.col,.col>div{min-height:0}.col{font-size:.9375rem;gap:10px}.cols{--air:2.5px}.col i{border-radius:4px}
+}
+/* The two headlines arrive together; then they part, and the reports fall into the gap in the order, and at the pace, they came out. */
+@keyframes from-pane{from{transform:translate3d(0,100px,0)}}
+@keyframes to-pane{from{transform:translate3d(0,-100px,0)}}
+@keyframes sheet{from{opacity:0;transform:translateY(-14px)}}
+@keyframes come{from{opacity:0}}
+.end.from{animation:from-pane 1s var(--smooth) .55s backwards}.end.to{animation:to-pane 1s var(--smooth) .55s backwards}
+.end{z-index:1}
+.col i{animation:sheet .42s var(--snap) backwards;animation-delay:calc(1s + var(--t)*1.7s)}
+.col span,.between .facts{animation:come .5s ease 1s backwards}.loupe{animation:come .5s ease 1.9s backwards}
+@media (min-width:1000px){
+  @keyframes from-pane{from{transform:translate3d(calc((100cqw - 2*var(--gut))*5/26 + var(--gut) - 5px),0,0)}}
+  @keyframes to-pane{from{transform:translate3d(calc((100cqw - 2*var(--gut))*-5/26 - var(--gut) + 5px),0,0)}}
+}
+@media (prefers-reduced-motion:reduce){.col i{transition:none}.col i.on{transform:none}}

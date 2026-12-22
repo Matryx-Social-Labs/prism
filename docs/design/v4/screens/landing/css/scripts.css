@@ -1,0 +1,11 @@
+/* Written by fonts.py. */
+@font-face{font-family:"Anek Devanagari";src:url(../fonts/devanagari.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+900-DFF,U+600-6FF,U+FB50-FEFF,U+200C-200D}
+@font-face{font-family:"Anek Malayalam";src:url(../fonts/malayalam.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+900-DFF,U+600-6FF,U+FB50-FEFF,U+200C-200D}
+@font-face{font-family:"Anek Kannada";src:url(../fonts/kannada.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+900-DFF,U+600-6FF,U+FB50-FEFF,U+200C-200D}
+@font-face{font-family:"Anek Tamil";src:url(../fonts/tamil.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+900-DFF,U+600-6FF,U+FB50-FEFF,U+200C-200D}
+@font-face{font-family:"Anek Telugu";src:url(../fonts/telugu.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+900-DFF,U+600-6FF,U+FB50-FEFF,U+200C-200D}
+@font-face{font-family:"Anek Bangla";src:url(../fonts/bangla.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+900-DFF,U+600-6FF,U+FB50-FEFF,U+200C-200D}
+@font-face{font-family:"Anek Gujarati";src:url(../fonts/gujarati.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+900-DFF,U+600-6FF,U+FB50-FEFF,U+200C-200D}
+@font-face{font-family:"Anek Gurmukhi";src:url(../fonts/gurmukhi.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+900-DFF,U+600-6FF,U+FB50-FEFF,U+200C-200D}
+@font-face{font-family:"Anek Odia";src:url(../fonts/odia.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+900-DFF,U+600-6FF,U+FB50-FEFF,U+200C-200D}
+@font-face{font-family:"Noto Nastaliq Urdu";src:url(../fonts/nastaliq.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+900-DFF,U+600-6FF,U+FB50-FEFF,U+200C-200D}

@@ -1,0 +1,21 @@
+{
+ "from": "https://api.readprism.news/api/v1/sources",
+ "read_at": "2026-12-22T14:36:19Z",
+ "outlets": 40,
+ "checked_at": "2026-12-15T16:22:07.190976+00:00",
+ "languages": {
+  "hi": 5,
+  "as": 1,
+  "bn": 1,
+  "gu": 1,
+  "mr": 2,
+  "pa": 1,
+  "ta": 2,
+  "te": 2,
+  "ur": 2,
+  "en": 24,
+  "or": 2,
+  "ml": 2,
+  "kn": 2
+ }
+}
