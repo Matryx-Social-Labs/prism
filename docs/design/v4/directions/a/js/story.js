@@ -1,8 +1,14 @@
-import { $, $$, esc, web, icon, n, count, at, dayKey, day, lux, GLASS, SUBJECTS, LANGS, node, wide, say, lightAt, litFrom, daylight } from './util.js';
+import { $, $$, esc, web, icon, n, count, at, dayKey, day, lux, GLASS, SUBJECTS, LANGS, node, wide, say, lightAt, litFrom, lightUp } from './util.js';
 import { state, headline, loadStory } from './data.js';
 import { arrive, fan, makeRoom } from './motion.js';
 import { images } from './list.js';
 import { ambience } from './ambience.js';
+
+/* The hour a development stands at is the hour of its first report. */
+const firstAt = ({ d, r }) => r[0][0][2] || d.at;
+/* A day is lit like its brightest pane: by its most widely reported development. */
+const outlets = (r) => new Set(r.map(([x]) => x[0])).size;
+const widest = (devs) => Math.max(...devs.map(({ r }) => outlets(r)));
 
 /* Builds one story's layer. The hero needs only the index, so it is on screen at once; the reports follow. */
 export function buildStory(s, { onDays, onDay }) {
@@ -49,21 +55,22 @@ export function buildStory(s, { onDays, onDay }) {
   function fill(sec) {
     if (sec.firstChild) return;
     const x = view.days[view.sections.indexOf(sec)];
-    const l = x.n >= 10 ? 3 : x.n >= 3 ? 2 : 1;
+    const l = lux(widest(x.devs));
     sec.innerHTML = `<header class="date glass chrome"><b data-lux="${l}">${day.num(x.k)}</b><span>${day.long(x.k).replace(/^\d+ /, '')}</span><em>${count(x.n, 'report')}</em></header>
       <div class="devs">${devs(x)}</div>`;
     images(sec);
     sec.style.minHeight = '';
     io.unobserve(sec);
+    soon();
   }
   const alone = (r) => r.length === 1 && ['en', state.lang].includes(r[0][0][4]);
   /* One development is one pane, lit by the same rule as the list: how many outlets reported it. */
   function dev({ d, r }, k, pair, second) {
-    const outs = new Set(r.map(([x]) => x[0])).size, g = GLASS[lux(outs)], big = outs >= 3, show = wide.matches && big ? 3 : 2;
+    const outs = outlets(r), g = GLASS[lux(outs)], big = outs >= 3, show = wide.matches && big ? 3 : 2;
     const all = r.length <= show + 1 || view.openDevs?.has(d.id), first = all ? r : r.slice(0, show), rest = r.length - first.length;
     const own = alone(r), pic = big && r.find(([x]) => x[5]);
-    const lit = litFrom(r[0][0][2] || d.at), sheets = rest > 0 ? `;--sheets:${Math.min(3, rest)}` : '';
-    return `<article class="dev glass ${g}${big ? ' big' : ''}${pair ? ' pair' : ''}${own ? ' own-only' : ''}" data-dev="${d.id}" style="${lit}${sheets}">${second ? '' : `<span class="hr" aria-hidden="true">${at(r[0][0][2], k)}</span>`}${pic ? shot(d, pic) : ''}
+    const light = litFrom(firstAt({ d, r })), sheets = rest > 0 ? `;--sheets:${Math.min(3, rest)}` : '';
+    return `<article class="dev glass ${g}${big ? ' big' : ''}${pair ? ' pair' : ''}${own ? ' own-only' : ''}" data-dev="${d.id}" style="${light}${sheets}">${second ? '' : `<span class="hr" aria-hidden="true">${at(r[0][0][2], k)}</span>`}${pic ? shot(d, pic) : ''}
       ${own ? '' : `<header><h3>${esc(d.t)}</h3>${r.length > 1 ? `<p class="facts">${n(r.length, 'report')}${n(outs, 'outlet')}</p>` : ''}</header>`}
       <ol class="reps${(first.length + (rest > 0 ? 1 : 0)) % 2 ? ' odd' : ''}">${first.map((x) => rep(d, x, k, r.length, !big)).join('')}${rest > 0 ? more(d, rest) : ''}</ol></article>`;
   }
@@ -78,9 +85,9 @@ export function buildStory(s, { onDays, onDay }) {
   }
   /* On a desktop two small panes share a row when they will be about as tall as each other, so neither is mostly empty glass.
      Time still reads left to right, top to bottom. */
-  const small = ({ r }) => new Set(r.map(([q]) => q[0])).size < 3;
-  const tall = ({ d, r }) => (alone(r) ? 45 + r[0][0][1].length + (r[0][0][5] ? 155 : 0) : 60 + d.t.length + r.slice(0, 3).reduce((a, [q]) => a + Math.max(q[5] ? 120 : 0, 45 + q[1].length), 0));
-  const alike = (a, b) => { const [p, q] = [tall(a), tall(b)]; return Math.max(p, q) < Math.min(p, q) * 1.55; };
+  const small = ({ r }) => outlets(r) < 3;
+  const tall = ({ d, r }) => (alone(r) ? 45 + r[0][0][1].length + (r[0][0][5] ? 155 : 0) : 60 + d.t.length + r.slice(0, 3).reduce((a, [q]) => a + (q[5] ? Math.max(120, 45 + q[1].length * 1.4) : 45 + q[1].length * 0.75), 0));
+  const alike = (a, b) => { const [p, q] = [tall(a), tall(b)]; return Math.max(p, q) < Math.min(p, q) * 1.35; };
   function devs(x) {
     let html = '';
     for (let i = 0; i < x.devs.length; i++) {
@@ -134,24 +141,29 @@ export function buildStory(s, { onDays, onDay }) {
     if (l) { view.setLang(l.dataset.lang); $(`[data-lang="${l.dataset.lang}"]`, el)?.focus({ preventScroll: true }); }
     if (m) unfold(m);
   });
-  /* The busier the day being read, the brighter the room; the later the hour being read, the further the light has crossed it. */
+  /* The light stands at the hour printed on the pane being read, and that pane takes it on its rim. */
   const sunEl = $('.sun', el), cast = ambience($$('.wash canvas', el));
-  const sun = (day, hour) => { el.style.setProperty('--sun', el.scrollTop < innerHeight * 0.5 || day.n >= 10 ? 1 : day.n >= 3 ? 0.88 : 0.76); shine(hour); };
-  const shine = (t) => { sunEl.style.transform = lightAt(t); sunEl.style.setProperty('--d', daylight(t)); };
+  const shine = (t) => { sunEl.style.transform = lightAt(t); lightUp(sunEl, t); };
   shine(s.at); cast($('.hero figure img', el));
   const under = (els, line) => { let lo = 0, hi = els.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (els[m].getBoundingClientRect().top <= line) lo = m; else hi = m - 1; } return lo; };
-  let raf = 0;
-  el.addEventListener('scroll', () => {
+  let raf = 0, lit = null;
+  function soon() {
     raf ||= requestAnimationFrame(() => {
       raf = 0; if (!view.sections) return;
       el.classList.toggle('past', el.scrollTop > time.offsetTop - 40);
-      const line = innerHeight * 0.36, i = under(view.sections, line), day = view.days[i], panes = $$('.dev', view.sections[i]), v = panes.length && day.devs[under(panes, line)];
+      const line = innerHeight * 0.36, i = under(view.sections, line), day = view.days[i], panes = $$('.dev', view.sections[i]), top = el.scrollTop < innerHeight * 0.4;
+      let k = panes.length ? under(panes, line) : -1;
+      if (k > 0 && !$('.hr', panes[k])) { const b = panes[k].getBoundingClientRect(); if (line < b.top + b.height / 2) k--; }   // of two side by side, the left is read first
+      const now = top ? undefined : panes[k];
+      if (now !== lit) { lit?.classList.remove('now'); now?.classList.add('now'); lit = now; }
       /* The room takes its colours from the photograph being read: the pane's own, or the last one passed. */
-      let p = panes.length ? under(panes, line) : -1; while (p > 0 && !$('img:not(.gone)', panes[p])) p--;
-      cast(el.scrollTop < innerHeight * 0.4 ? $('.hero figure img', el) : p >= 0 && $('img:not(.gone)', panes[p]));
-      onDay?.(day.k); sun(day, v ? v.r[v.r.length - 1][0][2] || v.d.at : `${day.k}T12:00:00+05:30`);
+      let p = k; while (p > 0 && !$('img:not(.gone)', panes[p])) p--;
+      cast(top ? $('.hero figure img', el) : p >= 0 && $('img:not(.gone)', panes[p]));
+      onDay?.(day.k);
+      if (top) shine(s.at); else if (k >= 0) shine(firstAt(day.devs[k]));
     });
-  }, { passive: true });
+  }
+  el.addEventListener('scroll', soon, { passive: true });
 
   view.ready = loadStory(s.slug).then((d) => { view.data = d; render(); return view; }).catch(() => {
     time.removeAttribute('aria-busy');
@@ -166,7 +178,7 @@ export function calendar(view) {
   const has = new Map(view.days.map((x) => [x.k, x])), ks = [...has.keys()].sort(), out = [];
   for (let k = ks[0]; k <= ks[ks.length - 1]; k = day.next(k)) {
     const x = has.get(k);
-    out.push({ k, n: x?.n || 0, head: x && x.devs.reduce((a, b) => (b.r.length > a.r.length ? b : a)).d.t });
+    out.push({ k, n: x?.n || 0, wide: x ? widest(x.devs) : 0, head: x && x.devs.reduce((a, b) => (b.r.length > a.r.length ? b : a)).d.t });
   }
   return out;
 }

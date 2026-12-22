@@ -23,11 +23,13 @@
 .chips .pill small{font-size:.8125rem;font-weight:520;color:var(--tx-2)}.chips .pill[aria-pressed=true] small{color:var(--ink-2)}
 
 /* Panes. A photograph with a slab of coloured glass on it, or the glass alone. */
+.pane:not(.half,.unlit){--gather:oklch(1 0 0/.34)}
 #panes-list{display:grid;gap:10px}
 .pane{display:block;position:relative;border-radius:var(--r-pane);overflow:clip;box-shadow:0 24px 44px -26px var(--cast)}
 .pane.lux3{box-shadow:var(--bevel),0 26px 60px -30px color-mix(in oklch,var(--mid) 80%,transparent),0 12px 30px -20px var(--cast)}
 .pane img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .slab{position:relative;border-radius:var(--r-slab)}
+.pane::before,.pane .slab{z-index:1}   /* the pointer's light lies over the photograph and under the slab */
 .pane h2{font-size:1.4375rem;line-height:1.12;letter-spacing:-.022em}
 .pill [lang]:not([lang=en]){transform:translateY(.09em)}
 .facts{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:12px;row-gap:2px;margin-top:10px;font-size:.9063rem;font-weight:560;color:var(--tx-2)}
@@ -72,7 +74,7 @@
 .find button[hidden]{display:none}
 
 /* First load: the lights come up behind the panes, most-seen first. Once. */
-.rise .pane::before{opacity:1;background:var(--ground);animation:lights .9s var(--snap) forwards;animation-delay:calc(var(--i)*70ms)}
+.rise .pane::before{z-index:2;opacity:1;background:var(--ground);animation:lights .9s var(--snap) forwards;animation-delay:calc(var(--i)*70ms)}
 @keyframes lights{to{opacity:0}}
 .touch:focus-visible{outline-offset:2px}
 

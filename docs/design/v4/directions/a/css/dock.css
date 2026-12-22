@@ -1,6 +1,6 @@
 /* One piece of glass under the thumb. It parts into three when a story opens and closes again on the way back. */
 #dock{position:fixed;z-index:60;left:16px;right:16px;bottom:max(18px,env(safe-area-inset-bottom));height:64px}
-#dock::before{content:"";position:fixed;left:0;right:0;bottom:0;height:128px;pointer-events:none;background:linear-gradient(transparent,var(--rim) 66%);z-index:-1}
+#dock::before{content:"";position:fixed;left:0;right:0;bottom:0;height:128px;background:linear-gradient(transparent,color-mix(in oklab,var(--rim) 78%,transparent) 70%);-webkit-mask:linear-gradient(transparent,#000 52%);mask:linear-gradient(transparent,#000 52%);z-index:-1}
 #dock[hidden]{display:none}
 #dock .part{position:absolute;top:0;height:64px;border-radius:32px;transition:left .52s var(--smooth),right .52s var(--smooth),opacity .2s ease,transform .52s var(--flick)}
 #dock .mid{left:0;right:0}
@@ -32,7 +32,7 @@
 .scrub{touch-action:none;cursor:ew-resize;padding:0 20px;display:flex;align-items:center}
 .bars{position:relative;flex:1;height:34px;display:flex;align-items:flex-end;pointer-events:none}
 .bars i{flex:1;min-width:0;height:max(3px,calc(var(--v)*100%));background:linear-gradient(var(--bar,var(--tx)),var(--bar,var(--tx))) center/min(5px,calc(100% - 1px)) 100% no-repeat;opacity:.92;border-radius:2px;transition:opacity .2s ease}
-/* A day's bar is lit by the same rule as its panes and its date: ten reports or more, three to nine, fewer. */
+/* A bar is as long as the day's reports are many, and lit as its most widely reported development is: ten outlets or more, three to nine, fewer. */
 .bars .l1{--bar:color-mix(in oklch,var(--mid) 62%,var(--deep))}.bars .l2{--bar:var(--mid)}.bars .l3{--bar:color-mix(in oklch,var(--lit) 62%,var(--mid))}
 [data-theme=light] .bars .l1{--bar:color-mix(in oklch,var(--mid) 60%,var(--tx))}[data-theme=light] .bars .l2{--bar:color-mix(in oklch,var(--far) 70%,var(--deep))}[data-theme=light] .bars .l3{--bar:var(--deep)}
 .bars i.none{opacity:.24}
@@ -45,8 +45,9 @@
 .scrubbing .loupe{opacity:1}
 #dock.scrubbing .loupe{transform:translate(calc(var(--lx,0px) - 50%),0) scale(1)}
 .needle{position:absolute;pointer-events:none;border-radius:4px;background:var(--glow)}
-#dock .needle{width:3px;height:46px;top:9px;left:20px;transform:translateX(calc(var(--nx,0px) - 1.5px))}
+#dock .needle{width:3px;height:46px;top:9px;left:calc(20px + (100% - 40px)*var(--f,1));transform:translateX(-1.5px)}
 
+.scrub,.ruler{-webkit-user-select:none;user-select:none}   /* a drag moves through the days; it does not select their names */
 .ruler,.tools{display:none}
 @media (min-width:1000px){
   #dock{display:none}
@@ -60,7 +61,7 @@
   .has-report .ruler{opacity:0;pointer-events:none;transform:translateX(130px);visibility:hidden}
   .ruler .bars{position:absolute;inset:18px 14px 18px 46px;height:auto;flex-direction:column;align-items:stretch}
   .ruler .bars i{height:auto;width:max(4px,calc(var(--v)*100%));min-height:0;background:linear-gradient(var(--bar,var(--tx)),var(--bar,var(--tx))) 0 center/100% min(5px,calc(100% - 1px)) no-repeat}
-  .ruler .needle{height:3px;left:40px;right:8px;top:18px;transform:translateY(calc(var(--ny,0px) - 1.5px))}
+  .ruler .needle{height:3px;left:40px;right:8px;top:calc(18px + (100% - 36px)*var(--f,0));transform:translateY(-1.5px)}
   .ruler .mon{position:absolute;left:12px;font-size:.75rem;font-weight:620;color:var(--tx-2);transform:translateY(-50%)}
   .ruler .loupe{right:122px;top:0;transform:translate(10px,calc(var(--ly,0px) - 50%)) scale(.94);transform-origin:100% 50%;width:max-content;max-width:300px;text-align:left}
   .ruler.scrubbing .loupe{transform:translate(0,calc(var(--ly,0px) - 50%))}
@@ -76,7 +77,7 @@
 .menu button small{color:var(--tx-2);font-size:.875rem;font-weight:500}
 .menu button[aria-checked=true]{background:var(--tile-hi);font-weight:680}
 .menu button:active{transform:scale(.98)}
-@media (hover:hover) and (pointer:fine){.menu button:hover{background:var(--tile)}.menu button[aria-checked=true]:hover{background:color-mix(in oklch,var(--mid) 46%,transparent)}.pill:not([disabled]):hover{filter:brightness(1.1)}[data-theme=light] .pill:not(.lit,[aria-pressed=true],[disabled]):hover{filter:none;background:color-mix(in oklch,var(--mid) 38%,white)!important}}
+@media (hover:hover) and (pointer:fine){.menu button:hover{background:var(--tile)}.menu button[aria-checked=true]:hover{background:color-mix(in oklch,var(--mid) 38%,transparent)}.pill:not(.touch,[disabled]):hover{filter:brightness(1.1)}[data-theme=dark] .lit .pill:not(.touch,[aria-pressed=true],[disabled]):hover{filter:none;background:oklch(1 0 0/.5)}[data-theme=light] .pill:not(.lit,[aria-pressed=true],[disabled]):hover{filter:none;background:color-mix(in oklch,var(--mid) 38%,white)!important}}
 .menu h2{font-size:.875rem;font-weight:600;color:var(--tx-2);padding:12px 14px 6px}
 .toast{position:fixed;z-index:85;left:50%;bottom:104px;transform:translate(-50%,0);border-radius:22px;padding:12px 18px;font-weight:600;transition:transform .4s var(--smooth),opacity .2s ease;white-space:nowrap}
 .toast.shut{opacity:0;transform:translate(-50%,16px)}

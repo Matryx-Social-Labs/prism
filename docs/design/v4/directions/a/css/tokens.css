@@ -22,15 +22,16 @@
 [data-s=education]{--lit:oklch(.93 .07 205);--mid:oklch(.78 .13 234);--far:oklch(.69 .155 256);--deep:oklch(.33 .11 262);--dim:oklch(.47 .115 242);--h:234}
 [data-s=tech]{--lit:oklch(.86 .085 240);--mid:oklch(.70 .165 266);--far:oklch(.66 .19 290);--deep:oklch(.31 .145 288);--dim:oklch(.45 .19 270);--h:266}
 [data-s=entertainment]{--lit:oklch(.89 .09 335);--mid:oklch(.73 .175 314);--far:oklch(.66 .19 292);--deep:oklch(.31 .145 288);--dim:oklch(.46 .18 312);--h:312}
-/* The light itself. Within the subject's own family of hues it is warmest at noon and coolest at midnight, so a day has a colour as well as an hour. */
-[data-s]{--noon:oklch(.90 .18 126);--night:oklch(.56 .115 204);--cc:.05}
-[data-s=politics]{--noon:oklch(.80 .155 44);--night:oklch(.52 .225 316)}
-[data-s=civic]{--noon:oklch(.87 .15 86);--night:oklch(.56 .20 18);--cc:.04}
-[data-s=business]{--noon:oklch(.93 .155 98);--night:oklch(.64 .175 42);--cc:.034}
-[data-s=health]{--noon:oklch(.90 .125 158);--night:oklch(.53 .15 252)}
-[data-s=education]{--noon:oklch(.86 .115 202);--night:oklch(.50 .20 284)}
-[data-s=tech]{--noon:oklch(.80 .125 230);--night:oklch(.48 .225 308)}
-[data-s=entertainment]{--noon:oklch(.80 .165 348);--night:oklch(.48 .225 276)}
+/* The light itself, at four stations of the day. Dawn and dusk are different colours, so morning does not look like evening; each subject keeps
+   to its own side of the wheel, with its own hue between the stations. */
+[data-s]{--dawn:oklch(.86 .17 134);--noon:oklch(.92 .18 114);--dusk:oklch(.68 .13 188);--night:oklch(.50 .14 240);--cc:.05}
+[data-s=politics]{--dawn:oklch(.72 .18 18);--noon:oklch(.82 .155 55);--dusk:oklch(.64 .24 342);--night:oklch(.50 .24 296)}
+[data-s=civic]{--dawn:oklch(.80 .15 66);--noon:oklch(.90 .155 92);--dusk:oklch(.67 .21 30);--night:oklch(.50 .20 354);--cc:.04}
+[data-s=business]{--dawn:oklch(.85 .16 78);--noon:oklch(.93 .155 100);--dusk:oklch(.73 .18 52);--night:oklch(.56 .20 22);--cc:.034}
+[data-s=health]{--dawn:oklch(.84 .12 174);--noon:oklch(.91 .13 152);--dusk:oklch(.63 .14 230);--night:oklch(.48 .19 274)}
+[data-s=education]{--dawn:oklch(.80 .125 218);--noon:oklch(.88 .115 192);--dusk:oklch(.60 .19 264);--night:oklch(.47 .23 296)}
+[data-s=tech]{--dawn:oklch(.74 .14 246);--noon:oklch(.84 .12 218);--dusk:oklch(.58 .23 292);--night:oklch(.46 .23 316)}
+[data-s=entertainment]{--dawn:oklch(.74 .18 334);--noon:oklch(.80 .155 6);--dusk:oklch(.58 .24 300);--night:oklch(.46 .24 274)}
 
 :root,[data-s]{
   /* Lit glass: light enters top left, the body is the hue, the far corner is where the glass is thick. */
@@ -54,15 +55,15 @@
   --chrome-filter:blur(22px) saturate(1.9) brightness(.62);
   /* Half-lit glass. By night it is the hue turned down; by day it is the hue let through white. */
   --half:var(--dim);--half-body:radial-gradient(120% 120% at 0% -12%,color-mix(in oklab,var(--lit) 19%,transparent),transparent 60%),radial-gradient(120% 130% at 104% 112%,var(--deep),transparent 72%),var(--dim);
-  --half-ink:oklch(.985 .008 var(--h,140));--half-ink-2:oklch(.945 .025 var(--h,140));--half-glow:oklch(.94 .06 var(--h,140));--half-line:oklch(1 0 0/.2);--half-over:oklch(1 0 0/.13);
+  --half-ink:oklch(.985 .008 var(--h,140));--half-ink-2:oklch(.945 .025 var(--h,140));--half-glow:oklch(.94 .06 var(--h,140));--half-line:oklch(1 0 0/.2);--half-over:oklch(0 0 0/.15);--half-gather:oklch(from var(--mid,#6a6) .45 c h/.8);
   --half-lift:blur(20px) saturate(2.2) brightness(.62);--half-well:oklch(0 0 0/.24);--half-thumb:oklch(1 0 0/.2);
   --smoke:oklch(.19 .022 var(--h,140)/.7);
   --unlit:linear-gradient(160deg,color-mix(in oklab,var(--mid,#6a6) 20%,oklch(1 0 0/.07)),oklch(1 0 0/.05) 56%,color-mix(in oklab,var(--mid,#6a6) 13%,oklch(1 0 0/.05))),linear-gradient(var(--smoke),var(--smoke));   /* smoked: it holds the room's light back so words stay readable */
-  --line:oklch(1 0 0/.14);--over:oklch(1 0 0/.1);        /* hairline between rows; a row under the hand */
+  --line:oklch(1 0 0/.14);--over:oklch(from var(--mid,#6a6) .47 c h/.34);--gather:oklch(from var(--mid,#6a6) .47 c h/.7);        /* hairline between rows; a row under the hand; the light that gathers there. Behind pale words it is deep colour, never white */
   --cast:oklch(.05 .02 var(--h,140)/.55);
 }
 /* Yellow and orange turned down are brown, so half-lit they stay bright enough to be gold and amber, and carry dark ink. */
-[data-theme=dark] :is([data-s=business],[data-s=civic]){--half-ink:var(--ink);--half-ink-2:var(--ink);--half-glow:var(--ink);--half-line:oklch(.17 .035 var(--h)/.24);--half-over:oklch(1 0 0/.2);--half-well:oklch(0 0 0/.12);--half-thumb:oklch(1 0 0/.6);--half-lift:blur(20px) saturate(2.2) contrast(.5) brightness(1.2);
+[data-theme=dark] :is([data-s=business],[data-s=civic]){--half-ink:var(--ink);--half-ink-2:var(--ink);--half-glow:var(--ink);--half-line:oklch(.17 .035 var(--h)/.24);--half-over:oklch(1 0 0/.2);--half-gather:oklch(1 0 0/.34);--half-well:oklch(0 0 0/.12);--half-thumb:oklch(1 0 0/.6);--half-lift:blur(20px) saturate(2.2) contrast(.5) brightness(1.2);
   --half-body:radial-gradient(120% 120% at 0% -12%,color-mix(in oklab,var(--lit) 34%,transparent),transparent 58%),radial-gradient(120% 130% at 104% 112%,oklch(from var(--half) calc(l - .06) c calc(h - 16)),transparent 70%),var(--half)}
 [data-theme=dark] [data-s=business]{--half:oklch(.70 .138 82)}
 [data-theme=dark] [data-s=civic]{--half:oklch(.65 .155 48)}
@@ -80,10 +81,10 @@
   --chrome-solid:oklch(.975 .016 var(--h,140));--rim:var(--ground);--sheet:color-mix(in oklch,var(--mid,#6a6) 12%,white);
   --chrome-filter:blur(22px) saturate(2.2) contrast(.5) brightness(1.62);
   --half:color-mix(in oklch,var(--mid) 50%,white);--half-body:radial-gradient(120% 120% at 0% -12%,color-mix(in oklch,var(--lit) 62%,white),transparent 62%),radial-gradient(120% 130% at 104% 112%,color-mix(in oklch,var(--far) 58%,white),transparent 72%),var(--half);
-  --half-ink:var(--ink);--half-ink-2:var(--ink-2);--half-glow:oklch(.32 .11 var(--h,140));--half-line:oklch(.17 .035 var(--h,140)/.2);--half-over:oklch(1 0 0/.42);
+  --half-ink:var(--ink);--half-ink-2:var(--ink-2);--half-glow:oklch(.32 .11 var(--h,140));--half-line:oklch(.17 .035 var(--h,140)/.2);--half-over:oklch(1 0 0/.42);--half-gather:oklch(1 0 0/.34);
   --half-lift:blur(20px) saturate(2.2) contrast(.5) brightness(1.62);--half-well:oklch(.3 .08 var(--h,140)/.12);--half-thumb:oklch(1 0 0/.86);
   --unlit:linear-gradient(160deg,oklch(1 0 0/.86),oklch(1 0 0/.56));
-  --line:oklch(.3 .08 var(--h,140)/.16);--over:oklch(1 0 0/.75);
+  --line:oklch(.3 .08 var(--h,140)/.16);--over:oklch(1 0 0/.75);--gather:oklch(1 0 0/.5);
   --cast:oklch(.55 .15 var(--h,140)/.34);
 }
 [data-theme=light]{color-scheme:light}

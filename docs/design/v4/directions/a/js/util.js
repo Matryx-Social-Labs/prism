@@ -35,12 +35,15 @@ export function after(ms) {
 }
 /* Where the light stands at an hour of the day in India: left at midnight, high at noon, right at the end of the evening. */
 const hourOf = (t) => { const m = new Date(new Date(t).getTime() + 198e5); return m.getUTCHours() + m.getUTCMinutes() / 60; };
-/* The same light, falling on one pane: --hx is where it enters along the top, --d is 0 at midnight and 1 at noon. */
-export const daylight = (t) => ((1 - Math.cos((hourOf(t) / 12) * Math.PI)) / 2).toFixed(2);
-export const litFrom = (t) => `--hx:${(6 + (hourOf(t) / 24) * 88).toFixed(0)}%;--d:${daylight(t)}`;
+/* The light has a colour for each hour as well as a place. A day has four stations and every subject names its own colour for each (tokens.css):
+   --a and --b are the stations either side of the hour, --m how far it is from the first to the second. --hx is where it enters along the top of a pane. */
+const STATIONS = ['night', 'dawn', 'noon', 'dusk', 'night'];
+const hourLight = (t) => { const h = hourOf(t), q = h / 6, i = Math.floor(q); return { '--hx': `${(6 + (h / 24) * 88).toFixed(0)}%`, '--a': `var(--${STATIONS[i]})`, '--b': `var(--${STATIONS[i + 1]})`, '--m': `${((q - i) * 100).toFixed(0)}%` }; };
+export const litFrom = (t) => Object.entries(hourLight(t)).map((e) => e.join(':')).join(';');
+export const lightUp = (el, t) => Object.entries(hourLight(t)).forEach(([k, v]) => el.style.setProperty(k, v));
 export function lightAt(t) {
   const h = hourOf(t);
-  return `translate3d(${(4 + (h / 24) * 92).toFixed(1)}vw,${(82 - Math.sin((h / 24) * Math.PI) * 66).toFixed(1)}vh,0) scale(15)`;
+  return `translate3d(${(4 + (h / 24) * 92).toFixed(1)}vw,${(82 - Math.sin((h / 24) * Math.PI) * 66).toFixed(1)}vh,0) scale(${wide.matches ? 22 : 15})`;
 }
 export const lux = (outlets) => (outlets >= 10 ? 3 : outlets >= 3 ? 2 : 1);
 export const GLASS = { 3: 'lit', 2: 'half', 1: 'unlit' };

@@ -2,9 +2,11 @@
 #room{position:fixed;inset:0;overflow:hidden;background:var(--room-ground);transition:--room-ground .9s ease,background-color .9s ease}
 /* The light in the room stands where the hour being read is: left before dawn, high at noon, right at night. It moves as the reader does. */
 .sun,#room i{position:absolute;left:0;top:0;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;transform-origin:50% 50%;will-change:transform;transition:transform 1.4s var(--snap),--room-lit .9s ease,--sun-c 1.4s ease}
-.sun{--sun-c:color-mix(in oklch,var(--noon) calc(var(--d,.5)*100%),var(--night));
-  background:radial-gradient(closest-side,color-mix(in oklch,var(--sun-c) 72%,var(--lit)),var(--sun-c) 20%,color-mix(in oklch,var(--sun-c) 44%,transparent) 50%,transparent);opacity:.86}
-[data-theme=light] .sun{background:radial-gradient(closest-side,oklch(1 0 0/.95),color-mix(in oklch,var(--lit) 60%,transparent) 40%,transparent);opacity:.9}
+.sun{--sun-c:color-mix(in oklch,var(--b,var(--noon)) var(--m,50%),var(--a,var(--dawn)));
+  --sun-in:oklch(from var(--sun-c) min(l,.63) max(c,.17) h);   /* deep enough that words on clear glass in front of it stay readable */
+  background:radial-gradient(closest-side,var(--sun-in) 12%,color-mix(in oklab,var(--sun-in) 62%,transparent) 46%,color-mix(in oklab,var(--sun-in) 20%,transparent) 74%,transparent)}
+[data-theme=dark] [data-s=business] .sun{--sun-in:oklch(from var(--sun-c) min(l,.70) max(c,.16) calc(h - 28))}   /* yellow this deep is olive, so by night gold light is amber */
+[data-theme=light] .sun{--sun-in:oklch(from var(--sun-c) max(l,.80) min(c,.16) h)}
 #room i{background:radial-gradient(closest-side,var(--room-lit),color-mix(in oklch,var(--far) 40%,transparent) 48%,transparent);opacity:.6}
 #room{--room-lit:var(--mid);--room-ground:var(--ground)}
 [data-theme=light] #room i{opacity:.6}
@@ -19,10 +21,10 @@
 
 /* Lit glass: ten outlets or more. :root lifts these over the light theme's [data-s] block, which would otherwise win. */
 :root .lit{color:var(--ink);--tx:var(--ink);--tx-2:var(--ink-2);--glow:var(--ink);
-  --edge-1:oklch(1 0 0/.95);--edge-2:oklch(1 0 0/.2);--edge-3:oklch(1 0 0/.55);--line:oklch(.17 .035 var(--h)/.2);--over:oklch(1 0 0/.3);
+  --edge-1:oklch(1 0 0/.95);--edge-2:oklch(1 0 0/.2);--edge-3:oklch(1 0 0/.55);--line:oklch(.17 .035 var(--h)/.2);--over:oklch(1 0 0/.3);--gather:oklch(1 0 0/.34);
   background:var(--body);box-shadow:var(--bevel)}
 /* Half lit: three to nine. */
-:root .half{color:var(--half-ink);--tx:var(--half-ink);--tx-2:var(--half-ink-2);--glow:var(--half-glow);--line:var(--half-line);--over:var(--half-over);--well:var(--half-well);--thumb:var(--half-thumb);
+:root .half{color:var(--half-ink);--tx:var(--half-ink);--tx-2:var(--half-ink-2);--glow:var(--half-glow);--line:var(--half-line);--over:var(--half-over);--gather:var(--half-gather);--well:var(--half-well);--thumb:var(--half-thumb);
   --edge-1:oklch(1 0 0/.7);--edge-2:oklch(1 0 0/.12);--edge-3:oklch(1 0 0/.34);
   background:var(--half-body);box-shadow:inset 0 1px 0 oklch(1 0 0/.45),inset 0 0 0 5px oklch(1 0 0/.06),inset 0 0 40px oklch(1 0 0/.05)}
 /* Unlit: one or two. */
@@ -34,6 +36,8 @@
    surfaces keep their colour and their light and lose what is behind them. */
 [data-glass=solid] :is(.chrome,.report,.menu,.toast,.slab){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 [data-glass=solid] :is(.chrome,.menu,.toast,#dock .chrome,.scrubbing .loupe):not([aria-pressed=true],.by){background:var(--chrome-solid)!important}
+[data-glass=solid] .edge{-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(var(--rim) 60%,transparent)}
+[data-glass=solid] #dock::before{-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(transparent,var(--rim) 66%)}
 [data-glass=solid] .by{background:oklch(.17 .03 var(--h))}
 [data-glass=solid] .report{background:radial-gradient(100% 56% at var(--hx,20%) 0%,color-mix(in oklch,var(--beam) 60%,transparent),transparent),var(--chrome-solid)}
 [data-glass=solid] :is(.pane,.hero) .slab.lit{background:var(--body)}
@@ -47,16 +51,18 @@
 .pill,.seg button,.brand,.x{transition:transform var(--quick) var(--snap),background-color var(--quick) ease,opacity var(--quick) ease}
 :is(.pill,.seg button,.brand):not([disabled]):active{transform:scale(.96);transition-duration:var(--press)}
 /* Light answers the hand: it gathers under the pointer, and the pane gives a little when pressed. */
-.touch{transition:transform var(--quick) var(--snap)}
-.touch::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:2;pointer-events:none;opacity:0;transition:opacity var(--quick) ease;
-  background:radial-gradient(180px circle at var(--x,50%) var(--y,50%),oklch(1 0 0/.34),transparent)}
+/* The light is in the glass, so it is under the words and never washes over them. */
+.touch{isolation:isolate;transition:transform var(--quick) var(--snap)}
+.touch::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;opacity:0;transition:opacity var(--quick) ease;
+  background:radial-gradient(180px circle at var(--x,50%) var(--y,50%),var(--gather),transparent);box-shadow:inset 0 0 0 1.5px color-mix(in oklch,var(--edge-1) 62%,transparent)}   /* the rim takes it too, which is what shows on dark glass */
+[data-theme=dark] :is(.rep,.near,.pill,.more):is(:hover,:active){--tx-2:var(--tx)}   /* and the quieter words come up to meet it */
 @media (hover:hover) and (pointer:fine){.touch:hover::before{opacity:1}}
 .touch:active{transform:scale(.982);transition-duration:var(--press)}
 .touch:active::before{opacity:1;transition-duration:60ms}
 
 .pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:22px;font-weight:600;font-size:.9375rem;white-space:nowrap;background:var(--tile)}
 .pill.lit{background:var(--body)}
-.pill[aria-pressed=true],.pill[aria-current=true]{background:var(--body);box-shadow:inset 0 1px 0 oklch(1 0 0/.7);color:var(--ink)}
+.pill[aria-pressed=true],.pill[aria-current=true]{--gather:oklch(1 0 0/.34);background:var(--body);box-shadow:inset 0 1px 0 oklch(1 0 0/.7);color:var(--ink)}
 .pill[disabled]{opacity:.45;cursor:default}
 .lit .pill:not(.lit){background:oklch(1 0 0/.26);color:var(--ink)}
 .lit .pill:not(.lit)[aria-pressed=true]{background:var(--ink);color:var(--lit)}
