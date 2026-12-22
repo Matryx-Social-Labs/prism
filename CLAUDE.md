@@ -1,26 +1,22 @@
 # Prism — agent instructions
 
 ## Design System
-Two systems hold until T-084 switches the live site to v3:
-- New design work (the design lane, new screens) follows DESIGN.md, which is Design System v3 (direction D,
-  "Night edition with glass lenses", D-24), with `docs/design/v3/`.
-- Fixes to the live site follow `docs/archive/DESIGN-v2.md` and `design/tokens.json`, and add nothing decorative.
+The look is being redesigned completely (D-42): colour and glass surfaces on every page, for desktop and phone.
+Nothing drawn before it binds new design work.
+- New design work follows the redesign under `docs/design/v4/` (being written, not on `dev` yet) and the programme's
+  task for it, not `DESIGN.md` or `docs/design/v3/`.
+- Fixes to the live site follow `docs/archive/DESIGN-v2.md` and `design/tokens.json` until the new system ships, and
+  add nothing decorative. `DESIGN.md` describes v3, which never went live.
+- In QA mode, flag any live-site code that doesn't match `docs/archive/DESIGN-v2.md`.
 
-Always read the system that applies before making any visual or UI decisions.
-All font choices, colors, spacing, and aesthetic direction are defined there.
-Do not deviate without explicit user approval.
-In QA mode, flag any live-site code that doesn't match `docs/archive/DESIGN-v2.md`.
-
-Core rules worth restating — the v2 rules of the live site (Design System v2, 2026-09-24, from the Claude
-Design project "Prism Design System"; PRODUCT.md holds the product truth and the founder decisions D1–D6;
-the wordmark, routing and no-invented-numbers rules hold in v3 too):
-- The wordmark is the address: the mark + **readPrism.news** ("read" and ".news" quiet, Prism heavy; `Brand`, share cards, email). prism.news is not ours, so never render "Prism" alone or "Prism.news" as the lockup; in running text the name stays Prism (docs/archive/DESIGN-v2.md · The wordmark).
-- Product promise is "Follow the story, not the headlines." Never enumerate lens names in generic/marketing copy — the lens set grows (pickers render whatever /api/v1/lenses returns).
-- Chrome is neutral warm paper and carbon ink with ONE interactive accent (cobalt). Other colour appears only where the prism splits light: the coverage bar (navy · blue-green · orange · hatched grey, fixed slot order, always with its count) and a lens (one discrete hue and one shape each — Markets circle, Cyber square, Health diamond, Policy triangle; Reader has none). The mark's band is the only gradient.
-- Three type voices: Newsreader + per-script Noto Serif (the record: headlines, titles, quotes, hero figures), Anek (everything read or tapped, eyebrows included), Geist Mono (provenance only: counts, times, codes, [n], tickers, CVE ids — never prose, a heading or a label). 11px floor for mono; 4.5:1 on both grounds.
-- Records are cut square (2px), controls pressed (8px), sheets held (16px); sections sit under a 3px ink rule. State is line form — solid verified, dashed provisional/one source, faded stale, hatched not counted — never hue alone. Icons from `web/src/components/icons.tsx`, never text glyphs.
-- Counted structure is printed as counts ("k of n" below 30); quotes are verbatim or absent; no invented numbers or examples anywhere — the design mocks' ILLUSTRATION banners and sample data never ship.
-- The signature motion is the lens flip (scan line + re-ink, paced by block height, reduced-motion = instant swap). Never a crossfade. Rows print in; publisher photos fade in (320ms); the story's photo deck advances with a 5° tilt.
+What still holds, in new work and in fixes (PRODUCT.md holds the product truth):
+- No literal prism imagery: no beams, rays, fans, split lines or logo-like shapes.
+- The wordmark is the address, **readPrism.news**; never "Prism" alone or "Prism.news" as the lockup. In running text the name is Prism.
+- The product promise is "Follow the story, not the headlines." Never enumerate lens names in generic copy: the set grows.
+- A story is its reports laid out in time.
+- Counts are printed as counts; quotes are verbatim or absent; no invented numbers and no sample data.
+- Meaning is never carried by hue alone. Text meets AA contrast, and all motion has a reduced-motion form.
+- Icons come from the icon source (`web/src/components/icons.tsx` on the live site), never text glyphs.
 - Routing: `/` is the landing for a first visitor and redirects returning readers (cookie `prism.returning`) to `/feed`, which is always the chart; `/about` is the landing's permanent address.
 
 ## Programme

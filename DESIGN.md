@@ -21,7 +21,8 @@ spacing: { 1: "4px", 2: "8px", 3: "12px", 4: "16px", 5: "20px", 6: "28px", 7: "4
 # Design System: Prism, v3
 
 > **This is Design System v3**: direction D, "Night edition with glass lenses", chosen by the founder as
-> decision D-24 (2026-12-10). It binds all new design work. **The live site is v2 until T-084 switches it**;
+> decision D-24 (2026-12-10). It no longer binds new design work: the look is being redesigned under
+> `docs/design/v4/` (D-42). **The live site is v2 until the new system ships**;
 > its rules are [`docs/archive/DESIGN-v2.md`](docs/archive/DESIGN-v2.md) with `design/tokens.json`, and
 > fixes to the live site follow that file. A code comment citing "DESIGN.md §" written before 2026-12 means
 > the v2 file. Values live in [`design/tokens.v3.json`](design/tokens.v3.json), named here by their JSON
@@ -30,9 +31,9 @@ spacing: { 1: "4px", 2: "8px", 3: "12px", 4: "16px", 5: "20px", 6: "28px", 7: "4
 > property in that file is claimed by a token or exempted by name; and the contrast table below, in both themes.
 > Tokens with no custom property (it prints how many) are not checked against the CSS.
 
-This file writes D down as it stands; D's own account and measurements are
-[`docs/design/v3/directions/d/system.md`](docs/design/v3/directions/d/system.md), its pages sit beside it, and
-the behaviour notes per page are in [`docs/design/v3/pages/`](docs/design/v3/pages/).
+This file writes D down as it stood; the behaviour notes per page are in
+[`docs/design/v3/pages/`](docs/design/v3/pages/). D's pages and notes, and directions A to C, were deleted with
+D-42: a path under `docs/design/v3/directions/` that is not there is in git history, before v0.0.141.251.
 
 ## Principles
 

@@ -143,10 +143,10 @@ the tone label are not shown (D-a, D-07).
 
 - **Name and wordmark.** The name in running text is Prism. The wordmark is the address, readPrism.news. Never
   "Prism" alone or "Prism.news" as the lockup; prism.news is not ours (D-25).
-- **Look, type, colour and motion** are not restated here. New design work follows [`DESIGN.md`](DESIGN.md)
-  (v3, D-24) and [`docs/design/v3/`](docs/design/v3/); fixes to the live site follow
-  [`docs/archive/DESIGN-v2.md`](docs/archive/DESIGN-v2.md) and [`design/tokens.json`](design/tokens.json), until
-  T-084 moves the live site to v3.
+- **Look, type, colour and motion** are not restated here. The look is being redesigned completely (D-42):
+  [`DESIGN.md`](DESIGN.md) and [`docs/design/v3/`](docs/design/v3/) describe v3, which never went live and no longer
+  guides new work, and the live site keeps v2 ([`docs/archive/DESIGN-v2.md`](docs/archive/DESIGN-v2.md) and
+  [`design/tokens.json`](design/tokens.json)) until the new system ships.
 - **Positioning:** the exact words or nothing. A quote is shown only if its words are found in the report; a count
   is a count. Never "AI-powered" or "unbiased"; never a rating of an outlet or its tone. The evidence is never
   the paid feature: reports, quotes, counts and corrections stay free; Plus sells depth and allowance.
