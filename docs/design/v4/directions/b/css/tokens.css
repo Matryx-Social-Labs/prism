@@ -13,7 +13,7 @@
   --r-s:12px; --r-m:20px; --r-l:28px; --r-xl:36px;
   --gut:16px; --edge-x:32px;
   --sun:10px; --sunlight:95; /* where the light falls from, set by the reader's own hour in index.html */
-  --depth0:20%; --depth1:46%; --depth2:76%; --depth3:100%;
+  --depth0:15%; --depth1:40%; --depth2:70%; /* and 100 % from 25 outlets */
 }
 @media (max-width:899px){:root{--edge-x:14px;--gut:12px}}
 
@@ -33,6 +33,7 @@
   --lit:oklch(1 0 0/.82); --well:oklch(1 0 0/.42);
   --shade:oklch(.235 .04 285/.10);
   --cast:.62; --glint:.46;
+  --knob:oklch(1 0 0/.74); --knob-edge:oklch(.235 .04 285/.13);
   --kL-event:.735; --kC-event:.172;
   --kL-impact:.825; --kC-impact:.150;
   --kL-reactions:.905; --kC-reactions:.165;
@@ -60,6 +61,7 @@
   --lit:oklch(1 0 0/.12); --well:oklch(0 0 0/.24);
   --shade:oklch(0 0 0/.42);
   --cast:.42; --glint:.26;
+  --knob:oklch(1 0 0/.075); --knob-edge:oklch(1 0 0/.17);
   --kL-event:.700; --kC-event:.178;
   --kL-impact:.785; --kC-impact:.152;
   --kL-reactions:.865; --kC-reactions:.160;
@@ -94,17 +96,18 @@
 [data-k].on{--d:100%}
 /* lit glass in the dark: the same dark ink as in daylight */
 [data-theme=dark] [data-k]{--ink:oklch(.160 .046 var(--h));--ink-2:oklch(.200 .054 var(--h));--solid:oklch(.230 .070 var(--h));--solid-hi:oklch(.35 .090 var(--h));--pane:oklch(1 0 0/.26);--pane-hi:oklch(1 0 0/.5);--pane-edge:oklch(1 0 0/.4)}
-[data-theme=dark] [data-k][data-d="2"]{--fill:oklch(calc(var(--L) - .055) calc(var(--C) - .01) var(--h))}
-/* dim glass in the dark: light ink. Also the panes a reader reads long text on. */
-[data-theme=dark] :is([data-k]:is([data-d="0"],[data-d="1"]):not(.on),.night,.some>[aria-pressed=false],.tile.off){
-  --fill:oklch(.375 calc(var(--C)*.56) var(--h));
+/* under 25 outlets the glass is dim and takes light ink. So do the panes a reader reads long text on. */
+[data-theme=dark] :is([data-k]:is([data-d="0"],[data-d="1"],[data-d="2"]):not(.on),.night,.tile.off){
+  --fill:oklch(.360 calc(var(--C)*.54) var(--h));
   --ink:oklch(.970 .018 var(--h));--ink-2:oklch(.880 .045 var(--h));
   --solid:oklch(.865 .095 var(--h));--solid-hi:oklch(.965 .045 var(--h));--on-solid:oklch(.200 .060 var(--h));
+  --col:oklch(from var(--full) l c h/.85);--col-2:oklch(from var(--full) l c h/.4);
   --pane:oklch(0 0 0/.24);--pane-hi:oklch(1 0 0/.14);--pane-edge:oklch(1 0 0/.09);--sheen:oklch(1 0 0/.30);--glint:.07;
 }
-[data-theme=dark] [data-k][data-d="0"]:not(.on){--fill:oklch(.305 calc(var(--C)*.34) var(--h))}
+[data-theme=dark] [data-k][data-d="0"]:not(.on){--fill:oklch(.280 calc(var(--C)*.28) var(--h))}
+[data-theme=dark] [data-k][data-d="2"]:not(.on){--fill:oklch(.440 calc(var(--C)*.80) var(--h));--ink-2:oklch(.945 .030 var(--h));--pane:oklch(0 0 0/.20);--pane-hi:oklch(0 0 0/.36)}
 /* yellow turns olive when it is dimmed: dim yellow glass is amber instead */
-[data-theme=dark] [data-k=reactions]:is([data-d="0"],[data-d="1"]):not(.on){--h:82}
+[data-theme=dark] [data-k=reactions]:is([data-d="0"],[data-d="1"],[data-d="2"]):not(.on){--h:80}
 
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scrollbar-gutter:stable}

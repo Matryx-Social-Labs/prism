@@ -48,8 +48,12 @@ export const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864
 export const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 
 // One scale for the whole product: colour is stronger the more outlets reported it.
-export const depth = (outlets) => (outlets >= 15 ? 3 : outlets >= 5 ? 2 : outlets >= 2 ? 1 : 0);
+export const depth = (outlets) => (outlets >= 25 ? 3 : outlets >= 10 ? 2 : outlets >= 3 ? 1 : 0);
 export const kindTag = (k) => `<span class="kind"><span class="bead">${KINDS[k].icon}</span>${KINDS[k].label}</span>`;
+
+// Where the subject of a photograph stands, in per cent from the left, for the ones a narrow crop would cut out. Set by eye, keyed by the end of the slug.
+const FOCUS = { "e79c85": 85, "8791a7": 65, "5c03dc": 0, "017a6f": 10, "ba87e0": 58, "449f45": 85, "cf4194": 97, "494c30": 90, "2ca58e": 40, "68e33d": 85, "c2e841": 75, "be3b50": 40, "f14e77": 30, "e60078": 65, "5697a8": 4, "24bd67": 35 };
+export const crop = (s) => (s.slug.slice(-6) in FOCUS ? `--pos:${FOCUS[s.slug.slice(-6)]}% 30%;` : "");
 
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window: the choice lasts for this visit */ } };

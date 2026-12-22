@@ -3,23 +3,28 @@
    Slabs hold text, so they are near-opaque and carry no live blur; only things that float do (.float). */
 .slab{
   --hi:color-mix(in oklab,var(--fill) 80%,white);
-  --lo:oklch(from var(--fill) calc(l - .035) calc(c + .012) h);
+  --lo:oklch(from var(--fill) calc(l - .035) calc(c + .012) var(--h));
   position:relative;isolation:isolate;color:var(--ink);border-radius:var(--r-l);border:1.5px solid transparent;
   background:
-    radial-gradient(120% 90px at 22% 0,oklch(1 0 0/var(--glint)),transparent 100%) padding-box,
-    radial-gradient(70% 58% at 92% 106%,oklch(1 0 0/calc(var(--glint)*.8)),transparent 100%) padding-box,
-    linear-gradient(158deg,var(--hi) 0%,var(--fill) 42%,var(--lo) 100%) padding-box,
-    linear-gradient(140deg,var(--sheen),oklch(1 0 0/.22) 26%,oklch(from var(--deep) l c h/.55) 58%,oklch(from var(--deep) l c h/.5) 80%,var(--sheen)) border-box,
+    radial-gradient(90% 70% at 30% 0,oklch(1 0 0/calc(var(--glint)*.62)),transparent 100%) padding-box,
+    linear-gradient(158deg,var(--hi) 0%,var(--fill) 46%,var(--lo) 100%) padding-box,
+    linear-gradient(140deg,var(--sheen),oklch(1 0 0/.3) 24%,oklch(from var(--deep) l c h/.75) 58%,oklch(from var(--deep) l c h/.7) 80%,var(--sheen)) border-box,
     linear-gradient(var(--fill),var(--fill)) border-box;
+  /* the thick edge: a bright inner line where the face begins, denser colour outside it, light on the side towards the sun */
   box-shadow:
-    inset 0 0 0 4px oklch(1 0 0/calc(var(--glint)*.17)),
-    inset 0 -14px 18px -16px oklch(from var(--deep) l c h/.55),
+    inset 0 0 0 var(--edge) oklch(from var(--deep) l c h/var(--dense)),
+    inset 1px 2px 0 var(--edge) oklch(1 0 0/calc(var(--glint)*.95)),
+    inset -1px -1px 0 var(--edge) oklch(from var(--deep) calc(l - .06) c h/.4),
+    inset 0 -30px 34px -30px oklch(from var(--deep) l c h/.5),
     0 1px 2px var(--shade),
     calc(var(--sun)*.7) 12px 20px -10px oklch(from var(--full) l c h/calc(var(--cast)*1.15)),
     calc(var(--sun)*2) 38px 50px -20px oklch(from var(--full) l c h/var(--cast));
 }
+.slab{--edge:6px;--dense:.26}
+[data-theme=dark] .slab{--dense:.4}
 [data-d="0"].slab{--cast:.30}[data-d="1"].slab{--cast:.42}
-[data-theme=dark] .slab:is([data-d="0"],[data-d="1"]):not(.on){--cast:.10;--hi:oklch(from var(--fill) calc(l + .035) c h)}
+[data-theme=dark] .slab:is([data-d="0"],[data-d="1"],[data-d="2"]):not(.on){--cast:.10;--hi:oklch(from var(--fill) calc(l + .035) c h)}
+[data-theme=dark] .slab[data-d="2"]:not(.on){--cast:.26}
 /* the rim that catches the pointer's light (fine pointers only) */
 .slab>.rim{position:absolute;inset:-1.5px;border-radius:inherit;padding:2px;pointer-events:none;z-index:4;opacity:0;transition:opacity .25s;
   background:radial-gradient(220px circle at var(--mx,50%) var(--my,0%),oklch(1 0 0/.95),oklch(1 0 0/0) 70%);
@@ -34,6 +39,16 @@
 }
 .lift:active,.lift.down{scale:.982;--glint:0;transition-duration:.09s}
 
+/* a kind the reader can pick: clear glass with one bead of its colour. Picked, the colour floods the whole piece */
+.pick{position:relative;display:inline-flex;align-items:center;gap:9px;min-height:48px;padding:0 15px 0 8px;border-radius:17px;color:var(--text);font-weight:600;font-size:16px;letter-spacing:-.01em;white-space:nowrap;
+  background:var(--knob);box-shadow:inset 0 1.5px 0 var(--sheen),inset 0 0 0 1px var(--knob-edge),0 1px 2px var(--shade),0 8px 16px -12px oklch(.235 .04 285/.4);transition:background-color .2s,color .2s,transform .28s var(--spring),box-shadow .2s}
+.pick .bead{width:32px;height:32px;border-radius:11px;color:var(--ink);background:linear-gradient(158deg,color-mix(in oklab,var(--full) 78%,white),var(--full) 55%);box-shadow:inset 0 1.5px 0 oklch(1 0 0/.6),inset 0 0 0 1px oklch(from var(--deep) l c h/.5),0 3px 7px -3px oklch(from var(--deep) l c h/.7)}
+.pick .bead svg{width:19px;height:19px}
+.pick .n{font-weight:800;font-size:18px;letter-spacing:-.03em}
+.pick:active{transform:scale(.955);transition-duration:.08s}
+.pick[aria-pressed=true]{background:var(--full);color:var(--ink);box-shadow:inset 0 1.5px 0 var(--sheen),0 0 0 2.5px var(--ground),0 0 0 5.5px var(--text)}
+@media (hover:hover) and (pointer:fine){.pick:not([aria-pressed=true]):hover{background:color-mix(in oklab,var(--full) 30%,var(--clear))}}
+
 /* a photograph with a coloured slab lying on it: the photo goes on underneath, blurred by the glass */
 .photo{position:absolute;inset:0;border-radius:inherit;overflow:hidden;z-index:-1;background:var(--fill)}
 .photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--pos,50% 30%)}
@@ -41,7 +56,7 @@
 .lens{position:absolute;overflow:hidden;border-radius:var(--r-m);z-index:0;box-shadow:0 10px 26px -10px oklch(0 0 0/.42),0 1px 2px oklch(0 0 0/.3)}
 .lens>img{position:absolute;max-width:none;object-fit:cover;object-position:var(--pos,50% 30%);filter:contrast(.42) brightness(1.36) saturate(1.9) blur(14px)}
 [data-theme=dark] .lens>img{filter:contrast(.42) brightness(1.24) saturate(1.9) blur(14px)}
-[data-theme=dark] :is([data-d="0"],[data-d="1"])>.lens>img{filter:contrast(.7) brightness(.6) saturate(1.6) blur(14px)}
+[data-theme=dark] :is([data-d="0"],[data-d="1"],[data-d="2"])>.lens>img{filter:contrast(.7) brightness(.6) saturate(1.6) blur(14px)}
 .lens::after{content:"";position:absolute;inset:0;border-radius:inherit;
   background:linear-gradient(168deg,oklch(from var(--fill) calc(l + .05) c h/.70),oklch(from var(--fill) l c h/.80) 55%,oklch(from var(--fill) l c h/.90));
   box-shadow:inset 0 1.5px 0 var(--sheen),inset 1.5px 0 0 var(--sheen-2),inset -1.5px 0 0 var(--sheen-2),inset 0 -1.5px 0 oklch(from var(--deep) l c h/.7),inset 0 -20px 26px -18px oklch(from var(--deep) l c h/.6)}
@@ -56,8 +71,8 @@
 /* floating glass: the only live blur on the page */
 .float{
   background:var(--bar-tint);
-  -webkit-backdrop-filter:blur(22px) saturate(185%) brightness(1.05);
-  backdrop-filter:blur(22px) saturate(185%) brightness(1.05);
+  -webkit-backdrop-filter:blur(26px) saturate(150%) brightness(1.05);
+  backdrop-filter:blur(26px) saturate(150%) brightness(1.05);
   box-shadow:inset 0 1.5px 0 var(--sheen),inset 0 0 0 1px var(--sheen-2),inset 0 -1px 0 var(--shade),0 1px 2px var(--shade),0 16px 36px -14px oklch(.235 .04 285/.32);
 }
 [data-theme=dark] .float{-webkit-backdrop-filter:blur(22px) saturate(170%) brightness(.9);backdrop-filter:blur(22px) saturate(170%) brightness(.9);box-shadow:inset 0 1px 0 var(--sheen),inset 0 0 0 1px var(--sheen-2),0 18px 40px -14px oklch(0 0 0/.7)}
@@ -90,7 +105,11 @@
 .icon-btn svg{width:21px;height:21px}
 /* follow: the glass fills with ink from the left, and the tick is drawn */
 .follow{overflow:hidden;isolation:isolate}
-.follow::before{content:"";position:absolute;inset:0;background:var(--solid,var(--text));transform:scaleX(0);transform-origin:0 50%;transition:transform .42s var(--settle);z-index:-1;border-radius:inherit}
+/* the button is as wide as its longer word from the start */
+.follow{min-width:150px}
+.follow::before{content:"";position:absolute;inset:0;background:var(--solid,var(--text));transform:scaleX(0);transform-origin:0 50%;transition:transform .2s var(--quick);z-index:-1;border-radius:inherit}
+
+.follow{transition:transform .28s var(--spring),background-color .16s,color .08s}
 .follow[aria-pressed=true]{color:var(--on-solid,var(--ground))}
 .follow[aria-pressed=true]::before{transform:none}
 .follow .tick{stroke-dasharray:20;stroke-dashoffset:20;transition:stroke-dashoffset .3s .16s var(--quick)}

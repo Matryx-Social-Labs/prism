@@ -16,7 +16,7 @@ const find = () => `<label class="find">${ICON.search}<span class="vh">Search st
 function drawBar(searching = false) {
   const p = here.page, story = p === "story" && S.view?.story, n = state.follows.size;
   const tab = (href, icon, label, on, count) => `<a class="tab" href="${href}" ${on ? 'aria-current="page"' : ""}>${icon}${label}${count ? ` <span class="n">${count}</span>` : ""}</a>`;
-  bar.innerHTML = `<div class="bar-d float">${story ? `<div class="crumb"><a class="tool back" href="#/" data-act="back">${ICON.back} Stories</a><strong>${esc(story.label)}</strong></div>${story.news.length > 3 ? `<div class="mini"><div class="strip" data-k="${story.latest.facet}"></div></div>` : "<span></span>"}` : `${mark}<nav class="tabs" aria-label="Main">${tab("#/", "", "Stories", p === "list")}${tab("#/following", "", "Following", p === "following", n)}</nav>`}
+  bar.innerHTML = `<div class="bar-d float">${story ? `<div class="crumb">${mark}<a class="tool back" href="#/" data-act="back">${ICON.back} Stories</a><strong>${esc(story.label)}</strong></div>${story.news.length > 3 ? `<div class="mini"><div class="strip" data-k="${story.latest.facet}"></div></div>` : "<span></span>"}` : `${mark}<nav class="tabs" aria-label="Main">${tab("#/", "", "Stories", p === "list")}${tab("#/following", "", "Following", p === "following", n)}</nav>`}
       <div class="tools">${story ? "" : find()}${langBtn()}${themeBtn()}</div></div>
     <div class="bar-t">${mark}${themeBtn()}</div>
     <div class="bar-b float">${story ? `<a class="tool back" href="#/" data-act="back" aria-label="Back to stories">${ICON.back}</a><div class="swap${story.news.length > 3 ? " two" : ""}"><div class="pre">${followBtn(story.slug)}<button class="btn icon-btn" data-act="copy" aria-label="Copy the link to this story">${ICON.link}</button></div>${story.news.length > 3 ? `<div class="mini"><span class="when"></span><div class="strip" data-k="${story.latest.facet}"></div></div>` : ""}</div><button class="tool up" data-act="top" aria-label="Go to the latest day">${ICON.latest}</button>`
@@ -117,12 +117,13 @@ sheet.addEventListener("cancel", (e) => { e.preventDefault(); back(); });
 sheet.addEventListener("click", (e) => { if (e.target === sheet) back(); });
 // From the handle at once; from the text only when it is already at its top and the finger goes down.
 const pull = { y0: 0, y: 0, v: 0, t: 0, last: 0, on: false };
-const pullStart = (y, t) => Object.assign(pull, { y0: y, y: 0, v: 0, t, last: y, on: true });
-function pullTo(y, t) { pull.y = y - pull.y0; if (pull.y < 0) pull.y = -((-pull.y) ** 0.72); pull.v = 0.6 * ((y - pull.last) / Math.max(1, t - pull.t)) + 0.4 * pull.v; pull.t = t; pull.last = y; sheet.classList.add("dragging"); sheet.style.setProperty("--dy", `${pull.y}px`); }
+// A sheet caught on its way up is held where it is.
+const pullStart = (y, t) => { const live = new DOMMatrix(getComputedStyle(sheet).transform).m42; Object.assign(pull, { y0: y - live, y: live, v: 0, t, last: y, on: true }); };
+function pullTo(y, t) { pull.y = y - pull.y0; if (pull.y < 0) pull.y = -((-pull.y) ** 0.72); pull.v = 0.6 * ((y - pull.last) / Math.max(1, t - pull.t)) + 0.4 * pull.v; pull.t = t; pull.last = y; sheet.classList.add("dragging"); sheet.style.setProperty("--dy", `${pull.y}px`); sheet.style.setProperty("--pull", Math.max(0, pull.y / sheet.offsetHeight).toFixed(3)); }
 function pullEnd(t) {
   if (!pull.on) return; pull.on = false; sheet.classList.remove("dragging");
   const v = t - pull.t > 80 ? 0 : pull.v; // a finger that stopped before it lifted throws nothing
-  if (v > -0.1 && (pull.y > sheet.offsetHeight * 0.28 || (v > 0.45 && pull.y > 20))) { sheet.style.setProperty("--out", `${Math.round(Math.max(160, Math.min(380, (sheet.offsetHeight - pull.y) / Math.max(v, 1.6))))}ms`); back(); } else sheet.style.setProperty("--dy", "0px");
+  if (v > -0.1 && (pull.y > sheet.offsetHeight * 0.28 || (v > 0.45 && pull.y > 20))) { sheet.style.setProperty("--out", `${Math.round(Math.max(160, Math.min(380, (sheet.offsetHeight - pull.y) / Math.max(v, 1.6))))}ms`); back(); } else { sheet.style.setProperty("--dy", "0px"); sheet.style.setProperty("--pull", 0); }
 }
 sheet.addEventListener("pointerdown", (e) => {
   if (e.button || !e.target.closest(".grab") || e.target.closest("button")) return;

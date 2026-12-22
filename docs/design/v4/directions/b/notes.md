@@ -1,8 +1,7 @@
 # Direction B · Daylight spectrum
 
-State on 2026-12-22, after the second designer session: clickable from the list to a story to a report and back, on phone and desktop, in both themes.
-The three known faults are fixed (outlet counts outside their glass, sideways scroll at 1280, dark small text on Impact and Reactions).
-Two independent critiques ran at the end, and **none of their 24 findings has been applied**. They are under "Unfinished", in the order to do them. Do the first four before the founder sees the page.
+State on 2026-12-22, after the third designer session: clickable from the list to a story to a report and back, on phone and desktop, in both themes.
+The critics' 24 findings are all worked through: 19 applied as proposed, 2 solved another way (3 and 13), 3 partly open (15, 16, 24). See "The 24 findings".
 
 ## Open it
 
@@ -21,33 +20,33 @@ Every story is a piece of coloured glass lying on a table. By day the table is b
 The hue says what kind of thing just happened, and the strength of the colour says how many outlets reported it, so the page can be read from across a room.
 Opening a piece of glass goes into it: the tile becomes the story, the story becomes days in order, and a report unfolds out of the day it belongs to.
 
-What the second session added:
-
-- **Lit glass in the dark.** A widely reported story shines and takes dark ink. A story with few outlets stays dim and takes light ink. Before this, dark was the light theme dimmed, and Impact and Reactions looked brown and olive.
-- **Pieces.** Each tile holds small overlapping panes, one per kind of news in the story, as wide as its share of the developments. The colours mix where they overlap. The lead story has a chart instead, with one brick per development on a day axis.
+- **Lit glass in the dark.** A story with 25 outlets or more shines and takes dark ink. Below that the glass is dim and takes light ink.
+- **The last 14 days, cast in the glass.** Every tile shows its own story as columns: one column per day, one block per development, the latest day in ink, and the count in words. A story with nothing in those days says how long it has been quiet. The lead story has the full chart instead, with its four largest kinds counted under it.
+- **Thick edges.** A tile has a 6 px denser edge with a bright line inside it, like cast glass, and little gloss.
 - **Daylight.** The reader's own hour sets which way the coloured shadows fall and how warm the ground is.
 - **Photos drift** a little under the glass as the page scrolls.
+- **Quiet keys.** The kind filter is clear glass with one bead of the kind's colour, its name and its count, sorted by count. Picked, the colour floods the key inside a ring of ink.
 - **One selected state everywhere:** brighter glass inside a ring of ink.
 
 ## Colour
 
 **Hue is the kind of development**, taken from the product's own `facet`. On the list it is the kind of the story's latest development.
 Warm hues are what happened and its effects, cool hues are what is being done about it, violet and pink are who.
-Each kind also has a word or an icon beside it. The bricks in the chart and the strip are the exception (finding 24).
+Each kind also has a word or an icon beside it. The smallest bricks in the chart and the strip are the exception (finding 24).
 
-Contrast worked out from the tokens. `ink` is for headlines, `ink-2` for small text. "Dim" is dark-theme glass for 2 to 4 outlets.
+Contrast worked out from the tokens. `ink` is for headlines, `ink-2` for small text. "Dim" is dark-theme glass for 10 to 24 outlets, the step with the least room; the two steps below it are 7.4 or better.
 
-| Kind | Light | ink | ink-2 | Dark, lit | ink | ink-2 | Dark, dim | ink-2 |
-|---|---|---|---|---|---|---|---|---|
-| What happened | `#ff7a5e` | 6.8 | 5.5 | `#f96c50` | 6.8 | 6.3 | `#6c281b` | 7.4 |
-| Impact | `#ffae52` | 9.4 | 7.6 | `#fca142` | 9.6 | 9.0 | `#603501` | 7.3 |
-| Reactions | `#fbe149` | 13.0 | 10.3 | `#edd340` | 12.9 | 12.0 | `#583b00` | 7.1 |
-| Response | `#73de86` | 10.0 | 7.9 | `#62cf77` | 9.8 | 9.1 | `#174d24` | 7.0 |
-| Talks | `#64e3e5` | 10.7 | 8.4 | `#53d4d6` | 10.7 | 9.8 | `#034b4c` | 7.0 |
-| Investigation | `#73b9fa` | 8.2 | 6.5 | `#60abef` | 7.9 | 7.4 | `#204464` | 7.1 |
-| Politics | `#bc9df3` | 7.7 | 6.2 | `#b391ee` | 7.6 | 7.2 | `#473763` | 7.2 |
-| People | `#f099cc` | 8.4 | 6.8 | `#e58ac1` | 8.1 | 7.6 | `#5c304a` | 7.3 |
-| Explainer | `#e1ded1` | 12.6 | 10.0 | `#c1beb0` | 10.4 | 9.7 | `#43413a` | 7.1 |
+| Kind | Light, full | ink | ink-2 | Dark, lit | ink | ink-2 | Dark, dim | ink | ink-2 |
+|---|---|---|---|---|---|---|---|---|---|
+| What happened | `#ff7a5e` | 6.8 | 5.5 | `#f96c50` | 6.8 | 6.3 | `#902915` | 7.6 | 7.0 |
+| Impact | `#ffae52` | 9.4 | 7.6 | `#fca142` | 9.6 | 9.0 | `#7f3f00` | 7.4 | 6.8 |
+| Reactions | `#fbe149` | 13.0 | 10.3 | `#edd340` | 12.9 | 12.0 | `#764700` | 7.2 | 6.7 |
+| Response | `#73de86` | 10.0 | 7.9 | `#62cf77` | 9.8 | 9.1 | `#006424` | 6.8 | 6.4 |
+| Talks | `#64e3e5` | 10.7 | 8.4 | `#53d4d6` | 10.7 | 9.8 | `#006163` | 6.7 | 6.3 |
+| Investigation | `#73b9fa` | 8.2 | 6.5 | `#60abef` | 7.9 | 7.4 | `#1b5687` | 7.1 | 6.6 |
+| Politics | `#bc9df3` | 7.7 | 6.2 | `#b391ee` | 7.6 | 7.2 | `#5c4285` | 7.5 | 6.9 |
+| People | `#f099cc` | 8.4 | 6.8 | `#e58ac1` | 8.1 | 7.6 | `#793861` | 7.5 | 6.9 |
+| Explainer | `#e1ded1` | 12.6 | 10.0 | `#c1beb0` | 10.4 | 9.7 | `#555349` | 7.1 | 6.6 |
 
 | Role | Light | ratio | Dark | ratio |
 |---|---|---|---|---|
@@ -56,20 +55,21 @@ Contrast worked out from the tokens. `ink` is for headlines, `ink-2` for small t
 | Second text on the ground | grey violet | 7.6 | grey violet | 9.9 |
 | Solid buttons, lowest | | 12.2 | | 14.6 |
 
-**Strength is the number of outlets**, one scale everywhere: 1 outlet, 2 to 4, 5 to 14, 15 or more. In light that is 20, 46, 76 and 100 % colour over clear glass. In dark the first two steps are dim glass and the last two are lit.
-Dim Reactions uses a more orange hue (82 instead of 99), because dimmed yellow turns olive.
+**Strength is the number of outlets**, one scale everywhere: 1 or 2 outlets, 3 to 9, 10 to 24, 25 or more. In light that is 15, 40, 70 and 100 % colour over clear glass. In dark the first three steps are dim glass, each lighter and stronger than the last, and only the fourth is lit.
+On desktop a key of four pieces of glass shows the scale. On a phone one line of text says it.
+Dim Reactions uses a more orange hue (80 instead of 99), because dimmed yellow turns olive.
 
 Politics is violet on purpose, because it is no large Indian party's colour.
 
-**Measured on the page, on the final code:** 1,074 pieces of text against the pixels behind them (6 views, 390 and 1440, both themes). **None is under AA.** The lowest is 4.8 in light and 4.7 in dark.
-This is text at rest. Hover states were not in the measurement, and one of them fails (finding 1 below).
+**Measured on the page, on the final code:** text against the pixels behind it, in 16 views at 390 and 1440, at rest, pressed and focused, and hovered at 1440, with selected states included. **None is under AA** in 5,616 readings in light and 5,786 in dark. The lowest small text is 4.77 in light and 4.65 in dark.
 
 ## Glass
 
-- **Content glass (`.slab`)** is nearly opaque and carries no live blur, so lists stay smooth and text stays readable: a 158° gradient, a bright rim drawn in the border, denser colour in the lower edge, and coloured shadows that move with `--sun`.
+- **Content glass (`.slab`)** is nearly opaque and carries no live blur, so lists stay smooth and text stays readable: a 158° gradient, a 6 px denser edge with a bright line inside it (`--edge`, `--dense`), and coloured shadows that move with `--sun`.
 - **Glass over a photo (`.photo` + `.lens`)** is a second copy of the photo, blurred 14 px and tinted 70 to 90 % with the story's hue. The photo seems to pass under the glass without a `backdrop-filter`.
 - **Panes (`--pane`)** are clearer glass inside a slab. In dark, the panes for long reading are dark (`.night`).
-- **Control glass (`.float`)** is the only live blur: `blur(22px) saturate(185%) brightness(1.05)`. The bars use it, so they pick up the colours scrolling beneath them.
+- **Keys (`.pick`)** are clear glass with a bead of colour, for the kind filter and the chips on a story.
+- **Control glass (`.float`)** is the only live blur: 26 px at 150 % saturation in light, 22 px at 170 % in dark. The bars use it, so they pick up the colours scrolling beneath them.
 - **Light on the glass (`--glint`)** comes up under the pointer and goes out under a press. **Edge light (`.rim`)** follows a mouse.
 - **Fallback:** control glass turns solid with reduced transparency, higher contrast, or no `backdrop-filter`. Forced colours keeps outlines and drops the blurred photo.
 
@@ -77,11 +77,11 @@ This is text at rest. Hover states were not in the measurement, and one of them 
 
 | | Phone | Desktop |
 |---|---|---|
-| Stories | overlapping stack of glass cards, floating bar under the thumb | mosaic where a tile's area is its rank by outlets; the key above it is both legend and filter |
+| Stories | overlapping stack of glass cards, floating bar under the thumb | mosaic where a tile's area is its rank by outlets; the keys above it are both legend and filter; 8 of 41 tiles show a photo |
 | Story | newest day first, going down; the bar becomes Back, date and a small strip | columns of days, left to right, latest at the right; a strip of the whole story with a glass loupe |
 | Report | draggable sheet, publisher button pinned at the bottom | a column that opens beside its own tile |
 
-A tile has a fixed height and a headline can be in any script. `fit()` in `js/list.js` first drops the "Latest" line, then shortens the headline, until the tile fits.
+A tile has a fixed height and a headline can be in any script. A headline gets up to 4 lines (3 on the lead tile). `fit()` in `js/list.js` first drops the "Latest" line, then allows a fifth line, then shortens the headline, until the tile fits.
 
 ## Motion
 
@@ -91,15 +91,16 @@ A tile has a fixed height and a headline can be in any script. `fit()` in `js/li
 | Press | scale to .982, the light goes out, spring back | 90 ms down, 280 ms back |
 | Hover | 4 px lift, light comes up, edge light follows | 180 to 350 ms |
 | Scroll | photos drift under their glass | follows the scroll |
-| List to story and back | the tile becomes the hero (View Transition), and returns to the same tile and scroll place | 460 ms spring |
-| Kind filter | the others drain to clear glass, then the mosaic closes up | 190 ms, then the move |
+| List to story and back | the tile becomes the hero (View Transition), and returns to the same tile and scroll place; the old glass stays solid under the new | 320 ms |
+| Kind filter, list | the others drain to clear glass, then the mosaic closes up | 190 ms, then the move |
+| Kind chips, story | the board fades down and back | 160 ms |
 | Strip | bricks grow, from the latest day backwards | 720 ms |
 | Board | day columns slide in; on a phone days rise 26 px | 560 ms, 46 ms apart |
-| Loupe | follows the finger, magnifies the day until its bricks fill the glass, settles on the nearest day with news | spring |
+| Loupe | follows the finger from where it was grabbed, magnifies the day, settles on the nearest day with news; the board moves with it all the way | spring; 220 ms after a click |
 | Long jump along the strip | the page is there at once and the day slides in | 360 ms |
-| Report on desktop | unfolds from its tile while later columns move aside | 460 / 440 ms, closes in 340 ms |
-| Report on phone | sheet; drag it down, or pull down from the top of the text | 440 ms spring, faster out after a flick |
-| Follow | ink fills left to right, the tick is drawn | 420 ms |
+| Report on desktop | unfolds from its tile while every visible column glides; closing fades the reader and puts the board back where it was | 460 / 440 ms, closes in 340 ms, fade 160 ms |
+| Report on phone | sheet; drag it down, or pull down from the top of the text; can be grabbed while it opens, and the dark behind it follows the finger | 440 ms spring, faster out after a flick |
+| Follow | ink fills left to right, the tick is drawn; the button keeps its width | fill 200 ms |
 
 Reduced motion: everything is instant, no photo drift, and page changes are a 120 ms fade.
 
@@ -156,71 +157,49 @@ Not found anywhere: a grid of bright translucent tiles, a floating glass bar on 
 
 ## Checked
 
-Chromium with GPU on this Mac, unless another browser is named. "Final" means run on the code as it stands. The rest ran earlier the same session, before the last edits to the list and the dark tokens.
+Chromium with GPU on this Mac, unless another browser is named. "Final" means run on the code as it stands.
 
 | Check | Result |
 |---|---|
-| Sideways scroll at 360, 390, 768, 1024, 1280, 1366, 1440, 1920, list and long story (final) | 0 px everywhere, no page errors |
-| Tile contents inside their glass, English, 390, 1280, 1440 (final; a forced huge headline makes the check fail, so it works) | 41 of 41 |
-| The same in Hindi, Malayalam and Urdu | passed at 1024 and wider |
-| Contrast at rest, both themes (final) | 1,074 texts, 0 under AA |
-| Scrolling, list and long story at 390 and 1440, 195 frames each, light only | median 16.7 ms and p95 16.8 ms or better, at normal speed and with the CPU slowed 4 times; the worst was the long story at 390, slowed, with 2 late frames of 195 (33 ms) |
-| Touch, synthetic: loupe, strip, sheet (small drag, long drag, flick, pull from the text), swipes | all pass; no target under 44 px on list and story |
-| List → story → report → back → back, both sizes, with and without reduced motion | right address each time, same scroll place, 0 px drift |
-| Keyboard: Tab, Enter, `j`, Esc, arrows, PageDown, Home, End, menu keys | all pass; focus stays inside the sheet and returns after closing |
-| Reduced motion | nothing runs on the list |
-| Solid fallback | right with reduced transparency and higher contrast; the last fix to it was not photographed again |
-| Safari on iOS 27 (simulator), light | list, long story and an open report draw correctly; nothing was tapped or dragged there |
+| Contrast, both themes, at rest, hovered, pressed, focused, selected (final) | 0 under AA. One desktop view in light timed out for pressed and focused, and passed when run again on the same code. With the old white-on-white fault put back, the check fails at 1.00, so it does see hover on a selected row |
+| Scrolling, list and long story, 390 and 1440, both themes, normal speed and CPU slowed 4 times, 195 frames each (final) | median 16.7 ms and p95 16.8 ms or better in all 16 runs; 2 slowed runs had 1 late frame each (33.4 ms) |
+| Sideways scroll and tile fit at 360, 768, 1024, 1181, 1280, 1366, 1440, 1920, in English, Hindi, Malayalam and Urdu, plus the long story and an open report (final) | 0 px, 0 tiles over their glass |
+| List → story → report → back → back, both sizes, with and without reduced motion (final) | right address each time, same scroll place, 0 px drift |
+| Keyboard, sheet focus, reduced motion (final) | all pass; nothing runs on the list with reduced motion |
+| Touch, synthetic: loupe, strip, sheet, swipes (final) | all pass; no target under 44 px on list and story |
+| Desktop report, largest move in one frame at 60 fps, both themes | open 61 px, switch 59 px, close 105 px (it was 262), never backwards |
+| Grabbing the loupe 30 px off-centre, or the sheet while it opens | 0 px jump |
+| Longest publisher name on the pinned button, 390 and 360 | wraps to two lines and fits |
+| Theme switch, "Show all" | work |
+| Safari on iOS 27 (simulator), light (second session, before these changes) | list, long story and an open report drew correctly; nothing was tapped or dragged there |
 
-21st.dev `check`: 7 notes, all about hard-coded colours, all rejected (6 are mask stops, 1 is the white photo credit on its dark label). Only `css/list.css` went in whole; the other files went as excerpts.
+Rows without "final" ran this session, before the last edits to the dark colours, the menu and the phone.
 
-Scripts for all of this are in `.context/tmp/t085-b/` (not committed): `contrast.mjs`, `final.mjs`, `foot.mjs`, `fps.mjs`, `touch.mjs`, `states.mjs`, `flow2.mjs`, `shoot.mjs`.
+Scripts are in `.context/tmp/t085-b/` (not committed): `contrast2.mjs`, `fps.mjs`, `wide2.mjs`, `foot.mjs`, `flow2.mjs`, `touch.mjs`, `jank.mjs`, `slow.mjs`, `tok2.mjs`, `shoot.mjs`. Final screenshots, both sizes and themes: `.context/tmp/t085-b/final/`.
 
-## Unfinished
+## The 24 findings
 
-From two independent critiques, plus what this session left. Nothing here is applied. "Tried" means the critic tested it in their own browser only.
+Applied as the critics proposed, or close to it: 1, 2, 4 to 12, 14, 17 to 23.
 
-**First, before anyone is shown the page**
+Solved another way:
 
-1. **Desktop, selected report row under the mouse: near-white text on white.** `css/story.css`, line 84: use `.rep:not([aria-current=true]):hover`. The contrast and state checks missed it because neither combined selected with hover.
-2. **The filter row reads as a spectrum band**, which the founder forbids: nine full-colour keys in rainbow order. Rest `.key button` at `--d:30%` (tried) and sort by count (not tried).
-3. **Most tiles still look like plastic, not glass.** Only 5 of 41 show a photo on desktop, though all 41 stories have one. In `tile()`, put the blurred photo under every tile: 8 px blur, tint .62 / .74 / .92, keep the credit (tried, and it read as glass; 2 of 46 texts in light then fell under 4.5, the worst 4.29).
-4. **Dark list: the first 19 tiles all have the same strength.** Set `depth()` in `core.js` to 25 / 10 / 3, and give dark `data-d="2"` light ink on `oklch(.455 calc(var(--C)*.78) var(--h))` (tried; 5.2 or better from tokens, not measured over photos).
+- **3, tiles looked like plastic.** Not a blurred photo under every tile, which would be filler and cost contrast. Each tile now carries its story's last 14 days, a thick cast edge and less gloss, and 8 tiles show a photo, up from 5.
+- **13, the pieces had no counts.** The pieces are gone. Kinds are counted on the lead tile and on the story's own chips.
 
-**Motion**
+Partly open:
 
-5. Closing or switching a report on desktop: the reader vanishes in one frame and the clicked column jumps 90 to 510 px. In `openReport`, measure the columns before `old.remove()`; in `closeReport`, move every visible column and fade the reader out in 160 ms.
-6. Phone sheet grabbed while it is still opening jumps 358 px, and the dark behind it ignores the finger. Start `pullStart` (`app.js`) from the live transform and tie the dark to the pull.
-7. Desktop loupe: jumps 30 px when grabbed off-centre and 665 px on a click, and the board moves a whole day (352 px) at a time. Keep the grab offset, ease clicks over 220 ms, and move the board smoothly between days. Its black hover outline also hides the glass rim.
-8. List ↔ story: headlines show double and the glass turns see-through on the way. Give the old and new page equal times in `reader.css`, and keep the old slab opaque under the new one. Pressing Back mid-way snaps, so shorten the move to .32 s.
-9. Kind chips on a desktop story blank the board, then take 942 ms to bring it back. Drop `.enter` in `setKind` and fade in 160 ms.
-10. The phone sheet overshoots and shows a 12 px gap under itself. Make the reader 80 px taller than the sheet.
-11. Follow: its label cannot be read for about 40 ms and the button grows 24 px. Fill in .2 s and reserve the width of "Following".
-12. `.dev.seen` removes the glass shadows for 1.1 s. Animate `outline` instead.
+- **15.** On the long story at 1440 × 900 the first headline starts at about 768 px. It was about 880.
+- **16.** A few long headlines in Indian scripts, and the lead headline on a phone when a filter is on, still end in "…".
+- **24.** The smallest bricks, outside the loupe, still tell kinds apart by colour alone. The loupe draws the icons, the bubble names the kinds in words, and the lead tile has a counted legend.
 
-**Layout and content**
+## Not checked
 
-13. The pieces carry no counts, and a tile's own kind can be missing: the G20 tile is coloured Impact and has no Impact pane. From 900 to 1420 px a fourth pane is hidden. In `pieces()`, print the counts, sort by share, always include the latest kind, and say "+n" for the rest.
-14. The wordmark is missing from the desktop story bar.
-15. Long story at 1440 × 900: the first headline starts at about 880 px. Make the strip 96 px and the hero 240 px.
-16. Headlines are cut on 7 tiles at 1440 and 14 at 1280, often with room to spare. Allow 4 lines when there is no "Latest" line.
-17. Phone story: headlines and labels show through the sticky day label. Remove the `sticky` (the bar already shows the date) or make it solid.
-18. Desktop, empty Following and no search results: the button falls outside its card (`.none{grid-row:span 2}`).
-19. Language menu: 3 of 13 languages are hidden with nothing to show that it scrolls.
-20. With a filter or search on, the heading still says "41 stories".
-21. A card with one report prints the same time twice.
-22. Some photo crops lose their subject (a table lamp, when Impact is filtered).
-23. The pinned publisher button was made smaller for long names, but not looked at with one.
-24. Bricks in the lead tile's chart and in the strip tell kinds apart by colour alone. On a story, the kind filter picks one kind out; the lead tile has no such help.
-
-Good as they are, say the critics: the lead tile, dim dark glass, the report column and sheet, the Indian scripts, the loupe's magnification, the bar's tint, the sheet's spring-back, the focus ring.
-
-**Not checked by anyone**
-
-- A real phone, Firefox, a screen reader, and tapping or dragging in Safari.
-- Transitions in dark, at widths other than 390 and 1440, story back to list on a phone, the theme switch, and "Show all".
-- Scrolling in dark, or over photos under every tile (finding 3 would add 36 blurred photos, so measure again).
+- A real phone, Firefox, a screen reader, and Safari since these changes.
+- Pressing Back in the middle of a transition.
+- The transition from list to story in dark at 390, since the fix to a white flash in it. Dark at 1440 and light at 390 were looked at after that fix.
+- How long the board takes to come back after a kind chip (160 ms in the code, not measured).
+- The pixel change of each control (`states.mjs`) and 21st.dev `check`, since these changes.
 
 ## Next
 
-Apply 1 to 4, measure contrast again with hover included, and measure scrolling again. Then 5 to 12, watched at quarter speed, then 13 to 24. After that, a real phone.
+Show it to the founder. Then a real phone, and the list above.
