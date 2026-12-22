@@ -1,0 +1,88 @@
+/* Direction A · Light through glass. The hue of a story is its subject; how lit its glass is, is how many outlets report it. */
+@property --room-lit{syntax:"<color>";inherits:true;initial-value:#2c6b34}
+@property --room-ground{syntax:"<color>";inherits:true;initial-value:#0d110d}
+
+:root{
+  --smooth:linear(0,0.0523,0.1661,0.2988,0.4282,0.544,0.6425,0.7233,0.7881,0.8392,0.8788,0.9092,0.9324,0.9499,0.963,0.9727,0.98,0.9854,0.9893,0.9922,0.9944,0.9959,0.997,0.9979,1);
+  --flick:linear(0,0.0364,0.1243,0.2385,0.3615,0.4818,0.5922,0.689,0.7706,0.8373,0.8901,0.9307,0.9608,0.9823,0.997,1.0064,1.0119,1.0145,1.0152,1.0146,1.0132,1.0115,1.0096,1.0078,1.0061,1.0046,1.0034,1.0024,1);
+  --snap:cubic-bezier(.23,1,.32,1);
+  --press:120ms; --quick:180ms; --move:585ms;
+  --r-room:36px; --r-pane:30px; --r-slab:22px; --r-tile:18px;
+  --latin:"Mona Sans",system-ui,sans-serif;
+  color-scheme:dark;
+}
+/* Eight subjects, eight hues. lit = brightest glass, mid = the glass itself, far = where its light falls off, deep = the same glass unlit. */
+[data-s]{--lit:oklch(.94 .11 138);--mid:oklch(.82 .18 146);--far:oklch(.70 .17 152);--deep:oklch(.33 .08 152);--dim:oklch(.47 .125 150);--h:150}
+[data-s=politics]{--lit:oklch(.87 .095 4);--mid:oklch(.73 .195 4);--far:oklch(.63 .225 10);--deep:oklch(.33 .115 2);--dim:oklch(.47 .175 5);--h:4}
+[data-s=civic]{--lit:oklch(.92 .085 66);--mid:oklch(.79 .155 54);--far:oklch(.70 .175 46);--deep:oklch(.36 .085 46);--dim:oklch(.51 .135 46);--h:50}
+[data-s=business]{--lit:oklch(.96 .09 98);--mid:oklch(.87 .16 92);--far:oklch(.77 .155 82);--deep:oklch(.37 .072 84);--dim:oklch(.52 .108 82);--h:90}
+[data-s=health]{--lit:oklch(.94 .06 184);--mid:oklch(.82 .12 188);--far:oklch(.71 .12 194);--deep:oklch(.34 .062 194);--dim:oklch(.47 .085 193);--h:190}
+[data-s=education]{--lit:oklch(.93 .055 228);--mid:oklch(.79 .125 232);--far:oklch(.69 .145 238);--deep:oklch(.34 .078 238);--dim:oklch(.47 .11 238);--h:234}
+[data-s=tech]{--lit:oklch(.85 .08 262);--mid:oklch(.70 .165 265);--far:oklch(.61 .205 267);--deep:oklch(.31 .13 266);--dim:oklch(.45 .185 266);--h:266}
+[data-s=entertainment]{--lit:oklch(.88 .085 312);--mid:oklch(.73 .175 312);--far:oklch(.64 .215 314);--deep:oklch(.32 .12 310);--dim:oklch(.46 .175 311);--h:312}
+
+:root,[data-s]{
+  /* Lit glass: light enters top left, the body is the hue, the far corner is where the glass is thick. */
+  --body:radial-gradient(130% 120% at 12% -12%,var(--lit),transparent 58%),radial-gradient(110% 130% at 104% 112%,var(--far),transparent 62%),var(--mid);
+  --bevel:inset 0 1.5px 0 oklch(1 0 0/.72),inset 0 0 0 1px oklch(1 0 0/.2),inset 0 0 0 5px oklch(1 0 0/.09),inset 0 -14px 26px -16px color-mix(in oklch,var(--far) 70%,black),inset 0 0 34px oklch(1 0 0/.16);
+  --ink:oklch(.17 .035 var(--h,140));          /* text on lit glass, both themes */
+  --ink-2:oklch(.27 .05 var(--h,140));
+  --ground:oklch(.155 .034 var(--h,140));
+  --tx:oklch(.975 .008 var(--h,140));
+  --tx-2:oklch(.83 .03 var(--h,140));
+  --glow:oklch(.84 .13 var(--h,140));           /* hue as text on the ground */
+  --tile:linear-gradient(155deg,color-mix(in oklch,var(--mid,#6a6) 26%,transparent),color-mix(in oklch,var(--mid,#6a6) 12%,transparent));
+  --tile-hi:color-mix(in oklch,var(--mid,#6a6) 34%,transparent);
+  --edge-1:oklch(1 0 0/.62);--edge-2:oklch(1 0 0/.09);--edge-3:oklch(1 0 0/.26);
+  --chrome:oklch(.20 .03 var(--h,140)/.50);
+  --chrome-solid:oklch(.24 .035 var(--h,140));
+  --chrome-filter:blur(22px) saturate(1.9) brightness(.62);
+  --unlit:oklch(.27 .055 var(--h,140)/.62);
+  --cast:oklch(.05 .02 var(--h,140)/.55);
+}
+[data-theme=light],[data-theme=light] [data-s]{
+  --ground:oklch(.95 .045 var(--h,140));
+  --tx:oklch(.20 .045 var(--h,140));
+  --tx-2:oklch(.40 .055 var(--h,140));
+  --glow:oklch(.42 .13 var(--h,140));
+  --tile:linear-gradient(155deg,oklch(1 0 0/.8),oklch(1 0 0/.5));
+  --tile-hi:oklch(1 0 0/.94);
+  --edge-1:oklch(1 0 0/1);--edge-2:oklch(1 0 0/.55);--edge-3:oklch(1 0 0/.8);
+  --chrome:oklch(.985 .012 var(--h,140)/.66);
+  --chrome-solid:oklch(.975 .016 var(--h,140));
+  --chrome-filter:blur(22px) saturate(2.2) contrast(.5) brightness(1.62);
+  --unlit:oklch(.99 .012 var(--h,140)/.62);
+  --cast:oklch(.55 .15 var(--h,140)/.34);
+}
+[data-theme=light]{color-scheme:light}
+
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{font:450 1rem/1.45 var(--latin);color:var(--tx);background:var(--ground);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+a{color:inherit;text-decoration:none}
+ol,ul{list-style:none;padding:0}
+img{display:block}
+h1,h2,h3{font-weight:620;text-wrap:balance}
+svg{display:block;flex:none}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:fixed;z-index:99;left:16px;top:-80px;padding:12px 18px;border-radius:14px;background:var(--tx);color:var(--ground)}
+.skip:focus{top:16px}
+:focus-visible{outline:3px solid var(--tx);outline-offset:3px}
+.lit :focus-visible,.lit:focus-visible{outline-color:var(--tx)}
+#list:focus,.story:focus{outline:none}
+
+/* One type voice in two cuts: Mona Sans for Latin, Anek for nine Indian scripts (both carry width and weight), Nastaliq for Urdu. */
+[lang=hi],[lang=mr]{font-family:"Anek Devanagari",var(--latin)}
+[lang=ml]{font-family:"Anek Malayalam",var(--latin)}
+[lang=kn]{font-family:"Anek Kannada",var(--latin)}
+[lang=ta]{font-family:"Anek Tamil",var(--latin)}
+[lang=te]{font-family:"Anek Telugu",var(--latin)}
+[lang=bn],[lang=as]{font-family:"Anek Bangla",var(--latin)}
+[lang=gu]{font-family:"Anek Gujarati",var(--latin)}
+[lang=pa]{font-family:"Anek Gurmukhi",var(--latin)}
+[lang=or]{font-family:"Anek Odia",var(--latin)}
+[lang=ur]{font-family:"Noto Nastaliq Urdu",serif;direction:rtl;text-align:right}
+:is(h1,h2,h3,.own)[lang]:not([lang=en]){letter-spacing:0;line-height:1.24}
+:is(h1,h2,h3,.own)[lang=ur]{line-height:1.95;font-weight:500}

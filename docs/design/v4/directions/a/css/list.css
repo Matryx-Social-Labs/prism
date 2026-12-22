@@ -1,0 +1,104 @@
+#list{position:fixed;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:max(14px,env(safe-area-inset-top)) 8px 132px;scrollbar-width:none}
+#list::-webkit-scrollbar{display:none}
+#list.behind{visibility:hidden}
+
+.brand{font-size:1.0625rem;font-weight:400;letter-spacing:-.01em;display:inline-flex;align-items:center;min-height:44px}
+.brand b{font-weight:800;font-stretch:108%;letter-spacing:-.025em}
+.brand span{color:var(--tx-2)}
+.top{display:flex;justify-content:space-between;align-items:center;padding:0 10px}
+.masthead{padding:18px 10px 14px}
+.masthead h1{font-size:clamp(2.75rem,13.4vw,3.5rem);line-height:.96;font-weight:330;font-stretch:112%;letter-spacing:-.05em}
+.masthead p{color:var(--tx-2);margin-top:10px}
+
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px 10px 16px;margin:0 -8px;scroll-padding:10px}
+.chips::-webkit-scrollbar{display:none}
+.chips .pill{padding:0 14px 0 12px;font-size:.875rem;background:color-mix(in oklch,var(--deep) 88%,var(--mid));flex:none}
+[data-theme=light] .chips .pill{background:color-mix(in oklch,var(--mid) 30%,white)}
+.chips .pill[aria-pressed=true]{background:var(--body)!important;color:var(--ink)}
+.chips .pill i{width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 32% 28%,var(--lit),var(--mid) 55%,var(--far));box-shadow:0 0 0 1px oklch(1 0 0/.3)}
+.chips .pill[aria-pressed=true] i{display:none}
+.chips .pill[aria-pressed=true]{padding-left:14px}
+.chips .pill small{font-size:.8125rem;font-weight:500;opacity:.8}
+
+/* Panes. A photograph with a slab of coloured glass on it, or the glass alone. */
+#panes-list{display:grid;gap:10px}
+.pane{display:block;position:relative;border-radius:var(--r-pane);overflow:hidden;box-shadow:0 24px 44px -26px var(--cast)}
+.pane.lux3{box-shadow:var(--bevel),0 26px 60px -30px color-mix(in oklch,var(--mid) 80%,transparent),0 12px 30px -20px var(--cast)}
+.pane img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pane img.gone{display:none}
+.slab{position:relative;border-radius:var(--r-slab)}
+.pane h2{font-size:1.4375rem;line-height:1.12;letter-spacing:-.022em}
+.pill [lang]:not([lang=en]){transform:translateY(.09em)}
+.facts{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:12px;row-gap:2px;margin-top:10px;font-size:.9063rem;font-weight:560;color:var(--tx-2)}
+.facts b{font-weight:760;color:var(--tx)}
+.facts time{margin-left:auto}
+.said{display:block;margin-top:8px;font-size:.8438rem;font-weight:520;color:var(--tx-2)}
+
+.pane.tall{min-height:min(66vh,560px);display:flex;align-items:flex-end;padding:8px}
+.pane.wide{min-height:312px;display:flex;align-items:flex-end;padding:8px}
+.pane:is(.tall,.wide) .slab{width:100%;padding:16px 18px 15px}
+.pane.tall h2:not([lang=en]){font-size:1.6875rem!important;line-height:1.22!important}
+.pane.tall h2{font-size:clamp(1.75rem,8.1vw,2.125rem);line-height:1.04;letter-spacing:-.034em}
+/* Slab over a photograph: the top is clear enough to see the picture through, the words sit where the tint is nearly full. */
+.pane .slab.lit,.hero .slab.lit{background:linear-gradient(176deg,color-mix(in oklch,var(--lit) 40%,transparent),color-mix(in oklch,var(--mid) 74%,transparent) 46%,color-mix(in oklch,var(--far) 86%,transparent));--lift:blur(20px) saturate(2.4) contrast(.5) brightness(1.5);
+  -webkit-backdrop-filter:var(--lift);backdrop-filter:var(--lift)}
+.pane .slab.half,.hero .slab.half{background:linear-gradient(176deg,color-mix(in oklch,var(--dim) 36%,transparent),color-mix(in oklch,var(--dim) 74%,transparent) 64%);-webkit-backdrop-filter:blur(20px) saturate(2.2) brightness(.62);backdrop-filter:blur(20px) saturate(2.2) brightness(.62)}
+.pane .slab.unlit,.hero .slab.unlit{background:var(--unlit);-webkit-backdrop-filter:var(--chrome-filter);backdrop-filter:var(--chrome-filter)}
+[data-glass=solid] :is(.pane,.hero) .slab{-webkit-backdrop-filter:none;backdrop-filter:none}
+[data-glass=solid] :is(.pane,.hero) .slab.lit{background:var(--body)}
+[data-glass=solid] :is(.pane,.hero) .slab.half{background:var(--deep)}
+[data-glass=solid] :is(.pane,.hero) .slab.unlit{background:var(--chrome-solid)}
+@media (prefers-reduced-transparency:reduce){:is(.pane,.hero) .slab{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  :is(.pane,.hero) .slab.lit{background:var(--mid)!important}:is(.pane,.hero) .slab.half{background:var(--deep)!important}:is(.pane,.hero) .slab.unlit{background:var(--chrome-solid)!important}}
+
+.pane.field{padding:22px 20px 18px}
+.pane.field h2{font-size:1.75rem;line-height:1.06;letter-spacing:-.032em}
+.pane.row{display:grid;grid-template-columns:1fr 104px;gap:16px;padding:18px 8px 8px 20px;min-height:138px}
+.pane.row .slab{padding-bottom:10px;display:flex;flex-direction:column}
+.pane.row .facts{margin-top:auto;padding-top:12px}
+.pane.row h2{font-size:1.1875rem;line-height:1.18;letter-spacing:-.014em}
+.pane.row img{position:relative;inset:auto;width:104px;height:100%;min-height:120px;border-radius:var(--r-slab)}
+.pane.row.bare{grid-template-columns:1fr;padding-right:20px}
+.rest{padding:26px 12px 6px;color:var(--tx-2);font-size:.9375rem}
+.empty{padding:34px 24px;border-radius:var(--r-pane);background:var(--tile);margin:0 2px}
+.empty h2{font-size:1.5rem;letter-spacing:-.02em}
+.empty p{color:var(--tx-2);margin-top:8px;max-width:34ch}
+.empty .pill{margin-top:18px}
+
+.find{display:flex;align-items:center;gap:10px;height:52px;border-radius:26px;padding:0 8px 0 18px;margin:0 2px 14px;background:var(--tile)}
+.find input{flex:1;min-width:0;height:100%;background:none;border:0;outline:0;font-size:1.0625rem}
+.find input::placeholder{color:var(--tx-2);opacity:1}
+.find:focus-within{box-shadow:0 0 0 3px var(--tx)}
+.find button{width:44px;height:44px;border-radius:22px;display:grid;place-items:center}
+.find button[hidden]{display:none}
+
+/* First load: the lights come up behind the panes, most-seen first. Once. */
+.rise .pane::before{opacity:1;background:var(--ground);animation:lights .9s var(--snap) forwards;animation-delay:calc(var(--i)*70ms)}
+@keyframes lights{to{opacity:0}}
+.touch:focus-visible{outline-offset:2px}
+
+/* ---- Desktop: the list is a shelf of glass that floats over the story's room ---- */
+@media (min-width:1000px){
+  #list{inset:16px auto 16px 16px;width:408px;padding:0;border-radius:var(--r-room);overflow:hidden;display:flex;flex-direction:column;z-index:20;
+    background:var(--chrome);-webkit-backdrop-filter:var(--chrome-filter);backdrop-filter:var(--chrome-filter);box-shadow:0 30px 70px -30px var(--cast);transition:transform var(--move) var(--smooth)}
+  #list.behind{visibility:visible}
+  .has-report #list{transform:translateX(-440px)}
+  .top{padding:12px 12px 0 22px}.lang-btn{display:none}
+  .masthead{padding:4px 22px 12px;display:flex;align-items:baseline;justify-content:space-between}
+  .masthead h1{font-size:1.75rem;font-weight:560;font-stretch:100%;letter-spacing:-.035em}
+  .masthead p{margin:0;font-size:.875rem}
+  .chips{margin:0;padding:2px 14px 12px;flex:none;-webkit-mask:linear-gradient(90deg,transparent,#000 16px calc(100% - 40px),transparent);mask:linear-gradient(90deg,transparent,#000 16px calc(100% - 40px),transparent)}
+  .find{margin:0 14px 12px;height:48px;flex:none}
+  #panes-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 14px 20px;gap:8px;align-content:start;grid-auto-rows:max-content;scrollbar-width:thin;scrollbar-color:var(--tx-2) transparent}
+  .pane:is(.tall,.wide,.field,.row){min-height:104px;display:grid;grid-template-columns:1fr 88px;gap:14px;padding:14px 8px 8px 16px;border-radius:24px;box-shadow:none;align-items:stretch}
+  .pane .slab{display:flex;flex-direction:column;background:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding:0 0 6px!important}
+  .pane .slab::after{display:none}
+  .pane:is(.tall,.wide,.field,.row) h2{font-size:1.0625rem;line-height:1.2;letter-spacing:-.014em}
+  .pane .facts{margin-top:auto;padding-top:8px;font-size:.8125rem;column-gap:10px}
+  .pane .said{font-size:.8125rem;margin-top:4px}
+  .pane img,.pane.row img{position:relative;inset:auto;width:88px;height:100%;min-height:82px;max-height:112px;border-radius:17px;align-self:stretch}
+  .pane.bare{grid-template-columns:1fr;padding-right:16px}
+  .pane[aria-current=true]{outline:3px solid var(--tx);outline-offset:-3px}
+  .pane.lit[aria-current=true]{outline-color:oklch(1 0 0)}
+  .rest{padding:16px 8px 2px}
+}

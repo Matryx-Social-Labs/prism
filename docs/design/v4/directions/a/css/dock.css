@@ -1,0 +1,88 @@
+/* One piece of glass under the thumb. It parts into three when a story opens and closes again on the way back. */
+#dock{position:fixed;z-index:60;left:16px;right:16px;bottom:max(18px,env(safe-area-inset-bottom));height:64px}
+#dock::before{content:"";position:fixed;left:0;right:0;bottom:0;height:128px;pointer-events:none;background:linear-gradient(transparent,var(--ground) 82%);opacity:.86;z-index:-1}
+#dock .part{position:absolute;top:0;height:64px;border-radius:32px;transition:left .52s var(--smooth),right .52s var(--smooth),opacity .2s ease,transform .52s var(--flick)}
+#dock .mid{left:0;right:0}
+#dock .side{width:64px;display:grid;place-items:center;opacity:0;pointer-events:none;visibility:hidden;transition:left .52s var(--smooth),right .52s var(--smooth),opacity .2s ease,transform .52s var(--flick),visibility 0s .3s}
+#dock .side.l{left:0;transform:translateX(30px) scale(.8)}
+#dock .side.r{right:0;transform:translateX(-30px) scale(.8)}
+#dock[data-face=story] .side,#dock[data-face=report] .side{opacity:1;pointer-events:auto;visibility:visible;transform:none;transition-delay:0s}
+#dock[data-face=story] .mid,#dock[data-face=report] .mid{left:72px;right:72px}
+#dock .side:active{transform:scale(.94)}
+#dock .side svg{width:26px;height:26px}
+#dock .side[aria-pressed=true]{background:var(--body);color:var(--ink)}
+#dock .chrome{background:color-mix(in oklch,var(--chrome-solid) 58%,transparent)}
+#dock .mid.solo{right:0!important}
+.face{position:absolute;inset:0;opacity:0;visibility:hidden;filter:blur(6px);transition:opacity .22s ease,filter .22s ease,visibility 0s .22s;border-radius:inherit}
+#dock[data-face=tabs] .face.tabs,#dock[data-face=story] .face.scrub,#dock[data-face=report] .face.go{opacity:1;visibility:visible;filter:none;transition-delay:.08s,.08s,0s}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);padding:5px}
+.tabs button{border-radius:27px;display:grid;place-content:center;justify-items:center;gap:2px;font-size:.6875rem;font-weight:620;position:relative;z-index:1;transition:transform var(--quick) var(--snap)}
+.tabs button:active{transform:scale(.94)}
+.tabs svg{width:24px;height:24px}
+.tabs button[aria-current=true]{color:var(--ink)}
+.tabs .drop{position:absolute;z-index:0;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/4);border-radius:27px;background:var(--body);box-shadow:inset 0 1px 0 oklch(1 0 0/.8),inset 0 0 0 1px oklch(1 0 0/.25),0 6px 18px -8px var(--mid);transition:transform .52s var(--flick)}
+.go a{position:absolute;inset:5px;border-radius:27px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;font-weight:680;color:var(--ink);background:var(--body);box-shadow:inset 0 1px 0 oklch(1 0 0/.8);transition:transform var(--quick) var(--snap)}
+.go a:active{transform:scale(.975)}
+.go a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2;text-align:left}
+.go a small{display:block;font-size:.8125rem;font-weight:560}
+
+/* Time under the thumb: one bar a day, as tall as that day's reports. */
+.scrub{touch-action:none;cursor:ew-resize;padding:0 20px;display:flex;align-items:center}
+.bars{position:relative;flex:1;height:34px;display:flex;align-items:flex-end;pointer-events:none}
+.bars i{flex:1;min-width:0;height:max(3px,calc(var(--v)*100%));background:linear-gradient(var(--bar,var(--tx)),var(--bar,var(--tx))) center/min(5px,calc(100% - 1px)) 100% no-repeat;opacity:.5;border-radius:2px;transition:opacity .2s ease}
+.bars i.none{opacity:.2}
+.bars i.now{opacity:1;--bar:var(--glow)}
+.loupe{position:absolute;z-index:8;pointer-events:none;border-radius:22px;padding:10px 16px;min-width:132px;text-align:center;opacity:0;transition:opacity .16s ease,transform .3s var(--flick)}
+.loupe b{display:block;font-size:1.375rem;font-weight:640;letter-spacing:-.03em;line-height:1.1}
+.loupe span{font-size:.8125rem;font-weight:540;color:var(--tx-2)}
+#dock .loupe{bottom:76px;left:0;transform:translate(calc(var(--lx,0px) - 50%),10px) scale(.92);transform-origin:50% 100%;width:max-content}
+.scrubbing .loupe{opacity:1}
+#dock.scrubbing .loupe{transform:translate(calc(var(--lx,0px) - 50%),0) scale(1)}
+.scrubbing .bars i{opacity:.75}.scrubbing .bars i.none{opacity:.28}.scrubbing .bars i.now{opacity:1}
+.needle{position:absolute;pointer-events:none;border-radius:4px;background:var(--glow)}
+#dock .needle{width:3px;height:46px;top:9px;left:20px;transform:translateX(calc(var(--nx,0px) - 1.5px))}
+
+.ruler,.tools{display:none}
+@media (min-width:1000px){
+  #dock{display:none}
+  .tools{display:flex;gap:4px;position:fixed;z-index:25;top:16px;right:16px;border-radius:28px;padding:6px;transition:transform var(--move) var(--smooth),opacity .2s ease}
+  .tools .pill{background:transparent;padding:0 16px}
+  .tools .pill:hover{background:var(--tile-hi)}
+  .tools .pill.sq{width:44px;padding:0}
+  .has-report .tools{opacity:0;pointer-events:none;transform:translateX(40px);visibility:hidden}
+  .ruler{display:block;position:fixed;z-index:15;right:16px;top:104px;height:min(100vh - 136px,var(--days)*30px + 40px);width:112px;border-radius:28px;cursor:ns-resize;touch-action:none;transition:transform var(--move) var(--smooth),opacity .2s ease}
+  .has-report .ruler{opacity:0;pointer-events:none;transform:translateX(130px);visibility:hidden}
+  .ruler .bars{position:absolute;inset:18px 14px 18px 46px;height:auto;flex-direction:column;align-items:stretch}
+  .ruler .bars i{height:auto;width:max(4px,calc(var(--v)*100%));min-height:0;background:linear-gradient(var(--bar,var(--tx)),var(--bar,var(--tx))) 0 center/100% min(5px,calc(100% - 1px)) no-repeat}
+  .ruler .needle{height:3px;left:40px;right:8px;top:18px;transform:translateY(calc(var(--ny,0px) - 1.5px))}
+  .ruler .mon{position:absolute;left:12px;font-size:.75rem;font-weight:620;color:var(--tx-2);transform:translateY(-50%)}
+  .ruler .loupe{right:122px;top:0;transform:translate(10px,calc(var(--ly,0px) - 50%)) scale(.94);transform-origin:100% 50%;width:max-content;max-width:300px;text-align:left}
+  .ruler.scrubbing .loupe{transform:translate(0,calc(var(--ly,0px) - 50%))}
+  .ruler .loupe em{display:block;font-style:normal;font-size:.875rem;font-weight:520;margin-top:4px;text-wrap:pretty}
+}
+
+/* Menus grow from the control that opened them. */
+.menu{position:fixed;z-index:80;border-radius:26px;padding:8px;min-width:232px;max-height:min(70vh,560px);overflow-y:auto;transform-origin:var(--ox,100%) var(--oy,0);transition:transform .28s var(--smooth),opacity .16s ease;-webkit-backdrop-filter:blur(34px) saturate(1.9) brightness(.45);backdrop-filter:blur(34px) saturate(1.9) brightness(.45)}
+[data-theme=light] .menu{-webkit-backdrop-filter:blur(34px) saturate(1.8) brightness(1.2);backdrop-filter:blur(34px) saturate(1.8) brightness(1.2);background:oklch(.985 .012 var(--h)/.8)}
+.menu.shut{transform:scale(.9);opacity:0;pointer-events:none}
+@starting-style{.menu{transform:scale(.9);opacity:0}}
+.menu button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:20px;min-height:48px;padding:0 14px;border-radius:18px;font-weight:560;text-align:left;transition:background-color var(--press) ease,transform var(--quick) var(--snap)}
+.menu button small{color:var(--tx-2);font-size:.875rem;font-weight:500}
+.menu button[aria-checked=true]{background:var(--tile-hi);font-weight:680}
+.menu button:active{transform:scale(.98)}
+@media (hover:hover) and (pointer:fine){.menu button:hover{background:var(--tile)}.menu button[aria-checked=true]:hover{background:var(--tile-hi)}.pill:hover{filter:brightness(1.08)}}
+.menu h2{font-size:.875rem;font-weight:600;color:var(--tx-2);padding:12px 14px 6px}
+.toast{position:fixed;z-index:85;left:50%;bottom:104px;transform:translate(-50%,0);border-radius:22px;padding:12px 18px;font-weight:600;transition:transform .4s var(--smooth),opacity .2s ease;white-space:nowrap}
+.toast.shut{opacity:0;transform:translate(-50%,16px)}
+@media (min-width:1000px){.toast{bottom:32px}}
+
+@media (prefers-reduced-motion:reduce){
+  #dock .part,#dock .side,.face,.tabs .drop,.seg i,.loupe,.menu,.toast,.story .body,#list,.tools,.ruler,.more i,.rep .out svg{transition-property:opacity!important;transition-duration:.16s!important;transition-delay:0s!important}
+  .face{filter:none!important}
+  .rise .pane::before{animation-duration:.16s;animation-delay:0s}
+}
+::view-transition-group(root){animation-duration:.62s}
+::view-transition-old(root){animation:none;z-index:0}
+::view-transition-new(root){animation:blind .62s cubic-bezier(.65,0,.2,1);mix-blend-mode:normal;z-index:1}
+@keyframes blind{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}
+@media (prefers-reduced-motion:reduce){::view-transition-new(root){animation:none}}
