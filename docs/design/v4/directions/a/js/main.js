@@ -10,22 +10,41 @@ import { refract } from './refract.js';
 const root = document.documentElement, body = document.body, stage = $('#stage'), layerRoot = $('#panes'), list = $('#list'), room = $('#room');
 let view = null, leaving = null, report = null, storyMove = null, origin = null, quick = false, settleBy = 0;
 
-const parse = () => { const [, , slug, dev, i] = location.hash.split('/'); return { slug: db.bySlug.has(slug) ? slug : null, dev, i: +i || 0 }; };
+const parse = (h = location.hash) => { const [, , slug, dev, i] = h.split('/'); return { slug: db.bySlug.has(slug) ? slug : null, dev, i: +i || 0 }; };
 const light = (s, at) => { room.dataset.s = s; if (at) $('i', room).style.transform = lightAt(at); body.dataset.s = s; $('meta[name=theme-color]').content = getComputedStyle(room).getPropertyValue('--ground'); };
 const rect = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && r.width ? r : null; };
 
 /* ---- routes: #/ · #/s/<story> · #/s/<story>/<development>/<report> ---- */
 async function sync() {
-  const r = parse(), slug = r.slug || (wide.matches ? view?.s.slug || db.stories[0].slug : null);
+  const r = parse(), slug = r.slug || (wide.matches ? db.stories[0].slug : null);   // a desktop always has a story open beside the list: at #/ it is the first
   if (slug && slug !== view?.s.slug) openStory(db.bySlug.get(slug)); else if (!slug && view) closeStory();
   const v = view;
   if (r.slug && r.dev) { try { await v?.ready; } catch { return; } if (v === view && parse().dev === r.dev) showReport(r.dev, r.i); } else closeReport();
   document.title = view && r.slug ? `${view.s.label} · readPrism.news` : 'Stories · readPrism.news';
 }
-/* How deep the reader is lives in the history entry itself, so the browser's own back and forward keep it true. */
-const depth = () => history.state?.n || 0;
-const go = (h, instead) => { history[instead ? 'replaceState' : 'pushState']({ n: depth() + (instead ? 0 : 1) }, '', h); sync(); };
-const back = (up) => { if (depth() > 0) history.back(); else go(up, true); };
+/* Each history entry knows how deep it is (n) and how deep the list behind it is (null when the reader came by a link), so the browser's own back and
+   forward keep both true. Where the reader was in each entry, in the list and in the story, is kept beside it. */
+let entry = history.state;
+const places = new Map();
+const shelf = () => (wide.matches ? $('#panes-list') : list);
+const keep = () => places.set(entry.n, { list: shelf().scrollTop, s: view?.s, at: view?.place() });
+const enter = (n, h, how = 'replaceState') => { entry = { n, list: parse(h).slug ? entry?.list ?? null : n }; history[how](entry, '', h); };
+const go = (h, instead) => {
+  if (instead) enter(entry.n, h); else { keep(); enter(entry.n + 1, h, 'pushState'); places.delete(entry.n); }
+  sync();
+};
+/* One level up: from a report to its story, which is the entry before it; from a story to the list, however many stories were opened since. */
+const back = (up) => { const to = up === '#/' ? entry.list : entry.n > 0 ? entry.n - 1 : null; if (to == null) go(up, true); else history.go(to - entry.n); };
+function travel() {
+  keep();
+  if (history.state) entry = history.state; else { enter(entry.n + 1); places.delete(entry.n); }   // an address typed by hand
+  const was = places.get(entry.n), from = view?.s.slug, closing = !!report, r = parse();
+  sync();
+  if (wide.matches && !r.slug) paneFor(from)?.focus({ preventScroll: true });
+  if (!was) return;
+  shelf().scrollTop = was.list;
+  const v = view; if (v?.s === was.s && !closing && !r.dev) v?.ready.then(() => { if (v === view) v.put(was.at); }, () => { /* the story says itself that its reports did not load */ });
+}
 
 /* ---- list to story ---- */
 function openStory(s) {
@@ -180,7 +199,7 @@ document.addEventListener('click', (e) => {
   }
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (menu) return closeMenu(); if (report) return back(`#/s/${view.s.slug}`); if (view && !wide.matches) return back('#/'); }
+  if (e.key === 'Escape') { if (menu) return closeMenu(); if (report) return back(`#/s/${view.s.slug}`); if (parse().slug && !e.target.matches('input')) return back('#/'); }
   if (menu && e.key === 'Tab') { e.preventDefault(); return closeMenu(); }
   if (menu && /Arrow(Up|Down)|Home|End/.test(e.key)) {
     e.preventDefault(); const b = $$('button', menu.el), i = b.indexOf(document.activeElement);
@@ -192,7 +211,6 @@ document.addEventListener('keydown', (e) => {
     const p = $$('.pane', list), i = p.findIndex((x) => x.dataset.k === view?.s.slug), q = p[i + (e.key === 'j' ? 1 : -1)]; if (q) { q.scrollIntoView({ block: 'nearest' }); quick = true; go(q.getAttribute('href')); }
   }
 });
-addEventListener('popstate', sync);
 wide.addEventListener('change', () => { const s = view?.s; closeReport(true); view?.destroy(); view = null; list.classList.remove('behind'); storyMove = null; renderList(); face('tabs'); if (s && parse().slug) openStory(s); sync(); });
 
 /* ---- grain, so wide soft light does not band ---- */
@@ -210,6 +228,8 @@ try {
   light(db.stories[0].subject, db.stories[0].at); followLight(document);
   setTimeout(() => list.classList.remove('rise'), 1700);
   $$('#dock .part').forEach((p) => refract(p));
+  if (!entry) enter(0);
+  addEventListener('popstate', travel);
   await sync();
 } catch (err) {
   console.error(err); $('#dock').hidden = true; light('', Date.now());

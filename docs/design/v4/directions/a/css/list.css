@@ -41,7 +41,7 @@
 .pane.wide{min-height:312px;display:flex;align-items:flex-end;padding:8px}
 .pane:is(.tall,.wide) .slab{width:100%;padding:16px 18px 15px}
 .pane.tall h2{font-size:clamp(1.75rem,8.1vw,2.125rem);line-height:1.04;letter-spacing:-.034em}
-@media (max-width:999px){.pane.tall h2:not([lang=en]){font-size:1.6875rem;line-height:1.22}}
+@media (max-width:999px){.pane.tall h2:not([lang=en]){font-size:1.6875rem}}
 /* Slab over a photograph: the top is clear enough to see the picture through, the words sit where the tint is nearly full. */
 .pane .slab.lit,.hero .slab.lit{background:linear-gradient(176deg,color-mix(in oklch,var(--lit) 40%,transparent),color-mix(in oklch,var(--mid) 74%,transparent) 46%,color-mix(in oklch,var(--far) 86%,transparent));--lift:blur(20px) saturate(2.4) contrast(.5) brightness(1.5);
   -webkit-backdrop-filter:var(--lift);backdrop-filter:var(--lift)}

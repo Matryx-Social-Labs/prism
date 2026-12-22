@@ -119,13 +119,16 @@ export function buildStory(s, { onDays, onDay }) {
     if (!quietly) { makeRoom(after, was); fan(added); $('a', added[0]).focus({ preventScroll: true }); }
   }
   /* Bring one report of one development into view, unfolding it if it was under the pane. */
-  view.show = (d, i) => {
+  view.show = (d, i, y = 104) => {
     const k = view.days.find((x) => x.devs.some((q) => q.d === d))?.k; if (!k) return;
     seek(k);
     const p = $(`.dev[data-dev="${d.id}"]`, time), m = p && $('.more', p);
     if (m && !$(`[data-rep="${CSS.escape(`${d.id}:${i}`)}"]`, p)) unfold(m, true);
-    if (p) el.scrollTop += p.getBoundingClientRect().top - 104;
+    if (p) el.scrollTop += p.getBoundingClientRect().top - Math.max(y, 120 - p.offsetHeight);   // a pane that was unfolded may be shorter now
   };
+  /* Where the reader is: the pane being read and how high it stands, or how far down the opening of the story. */
+  view.place = () => (lit?.isConnected ? { d: view.data.devs.find((x) => x.id === lit.dataset.dev), y: lit.getBoundingClientRect().top } : { top: el.scrollTop });
+  view.put = ({ d, y, top }) => { if (d) view.show(d, 0, y); else el.scrollTop = top; };
   view.seek = seek;
   view.setOrder = (o) => { view.order = o; $$('[data-order]', el).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.order === o))); segment(); const y = el.scrollTop; render(); el.scrollTop = Math.min(y, time.offsetTop); arrive(time); };
   view.setLang = (l) => { view.lang = l || null; view.touched = true; const y = el.scrollTop; render(); el.scrollTop = Math.min(y, time.offsetTop); arrive(time); };

@@ -1,6 +1,6 @@
 # Direction A · Light through glass
 
-T-085, D-42. This file is also the Handoff. Last updated 2026-12-22, at the end of the fourth session.
+T-085, D-42. This file is also the Handoff. Last updated 2026-12-22, after the fifth session (the fixes made before showing it; see that section).
 
 **State:** a clickable prototype on real data, phone and desktop, dark (lead) and light, ready to be shown. All six of the taste critic's points
 have been acted on. The long story now keeps its colour to the end: at every one of 40 depths, in all four of phone and desktop, dark and light,
@@ -8,6 +8,8 @@ the dullest screen has more colour than the typical screen had before.
 
 **Order of the last edits.** *Edit 1* was the last change to anything seen at rest. *Edit 2* came after it and changed one tint: the chosen
 item of a menu while the pointer is on it. "After" below means after edit 1, and after edit 2 wherever edit 2 could matter.
+The fifth session came after both. It changed line heights in Indian scripts and how Back, Forward and Escape work, and no colour. The contrast table, the
+24 behaviours and the frames named below were redone after it; the scroll, colour and light figures are still the fourth session's.
 
 ## Open it
 
@@ -111,19 +113,19 @@ pixels fall under 4.5, or under 3 for large text. All figures were taken after t
 
 | Size and theme | At rest: lines, failing, lowest | Hover, press, focus, menus, scrubbing: lines, failing, lowest | Solid glass: failing, lowest at rest / in states |
 |---|---|---|---|
-| Phone 390, dark | 1,575, **0**, 4.56 | 530, **0**, 4.92 | **0**, 4.70 / 4.93 |
-| Phone 390, light | 1,575, **0**, 5.07 | 530, **0**, 5.45 | **0**, 5.17 / 5.29 |
-| Desktop 1440, dark | 6,369, **0**, 4.53 | 559, **0**, 4.75 | **0**, 4.70 / 4.87 |
-| Desktop 1440, light | 6,369, **0**, 4.75 | 559, **0**, 4.76 | **0**, 5.25 / 5.50 |
+| Phone 390, dark | 1,566, **0**, 4.56 | 533, **0**, 4.93 | **0**, 4.70 / 4.93 |
+| Phone 390, light | 1,566, **0**, 5.07 | 533, **0**, 5.44 | **0**, 5.20 / 5.27 |
+| Desktop 1440, dark | 6,347, **0**, 4.54 | 559, **0**, 4.78 | **0**, 4.70 / 4.88 |
+| Desktop 1440, light | 6,355, **0**, 4.75 | 559, **0**, 4.73 | **0**, 5.28 / 5.50 |
 
-- Lowest is for body text. Large text on desktop in dark goes down to 3.49 (3.48 with solid glass), where 3 is needed.
+- Lowest is for body text. Large text on desktop in dark goes down to 3.47 (3.49 with solid glass), where 3 is needed.
 - **A fault in how earlier sessions measured.** The light under the pointer was painted *over* the words and washed them out on hover and press.
   Reading the declared colour of the words cannot see that, so earlier passes in those states were wrong. The light now lies under the words, and
   `ink.mjs` checks that words are painted in the colour they declare: 148 lines at each size and theme. On the old version it finds 34 washed lines on
   desktop in dark and 28 on the phone in light. Now it finds none, apart from 6 readings of small times on desktop in dark, whose thin strokes do not
   reach the pure white they turn on hover.
-- Lines passing under an edge fade on purpose and were not judged: up to 226 on the phone, 78 on desktop.
-- Not on screen where it looked, so not read: "n more reports" on a clear pane, and a fully lit row in Sports, in their hover and press states.
+- Lines passing under an edge fade on purpose and were not judged: up to 223 on the phone, 80 on desktop.
+- Not on screen where it looked, so not read: "n more reports" on a clear pane (and, on desktop in light, on a half-lit one), and a fully lit row in Sports, in their hover and press states.
 
 ## The glass recipe
 
@@ -226,11 +228,13 @@ thrown. `--snap` is `cubic-bezier(.23,1,.32,1)`.
   row beside the wordmark. The hour of each development is a tag on its pane's left edge (and not repeated inside the pane), the date is a glass tile, small panes sit in
   pairs when their heights are close and each ends where its words end, and the day ruler runs down the right edge (hidden on stories of three days or fewer). In light, the opening photograph is a framed
   window instead of a full bleed. A report opens as a pane on the right while the shelf slides away.
-- **Keyboard:** Esc closes, arrows change report, j and k move through the list, Home and End work in menus, focus returns to the
-  pane or tile that was opened. The browser's back button and the dock's back button do the same thing.
+- **Keyboard:** Esc goes up one level (report, story, list), arrows change report, j and k move through the list, Home and End work in menus, focus returns to the
+  pane or tile that was opened. The browser's Back and Forward return to the place the reader left, in the list and in the
+  story. On a desktop `#/` always shows the first story beside the list.
 - **Beside a report:** "Just before this" and "Just after this" show the neighbouring developments' first report, in that outlet's
   own words with its name, time and photograph. Prism's headline is never put above an outlet's name.
-- **Scripts:** Mona Sans for Latin, the Anek family for nine Indian scripts, Noto Nastaliq for Urdu. Choosing a reading language
+- **Scripts:** Mona Sans for Latin, the Anek family for nine Indian scripts, Noto Nastaliq for Urdu. Each script carries its own line height (`--lh` in
+  `css/tokens.css`: Urdu 2.4, Odia and Telugu 1.44, the others 1.34). Choosing a reading language
   replaces a story's headline with an outlet's own headline in that language, with credit; stories without one come after a divider.
 
 ## The data
@@ -301,6 +305,37 @@ The critic's points, in its order, then what measuring turned up.
 7. **Found by measuring:** the pointer's light washed out words (above); dragging the day ruler selected its text; the light report went grey over a black photograph;
    the day marker stood off its bar until the first scroll; words ran up under the report's handle; the new soft edges still blurred with solid glass.
 
+## Fifth session, 2026-12-22: the fixes before showing it
+
+Three items from the advisor's list, and nothing else.
+
+**1. Lines of Urdu printing over each other.** The general rule for "not English" outranked every Urdu rule, so Urdu took a Latin-like line height in the report
+headline, the quotes, the list, the opened story's headline and the timeline. Now the script carries its own line height and the general rule only reads it.
+Checked by drawing each line of a headline alone and counting the pixels two lines share, for up to 60 headlines or quotes of each of 12 languages in each place:
+
+| Texts with lines that share ink | Phone: before, now | Desktop: before, now |
+|---|---|---|
+| Urdu | 622 of 699, **2** of 758 | 379 of 444, **3** of 542 |
+| The other eleven languages | 218 of 5,284, **13** of 5,723 | 89 of 3,495, **7** of 4,242 |
+
+"Now" covers one more place on the phone and two more on desktop, hence the larger totals. The other scripts had the same fault more faintly, mostly Odia and Telugu in
+list headlines, so they were given room by the same rule. What is left is marks that graze each other, except the one Hindi headline listed under Open.
+
+**2. Back on a desktop.** With no story in the address, the page kept whichever story was open. Now `#/` shows the first story, as it does on arrival. The list,
+and the story beside it, return to where they were left; focus returns to the pane that was opened; Forward returns to the place in the story. Escape goes from a
+report to its story and from a story to the list, also after several stories or after arriving by a link. In the search field it leaves the story alone.
+Not kept: reports unfolded, a language chosen or the order changed inside a story that was closed. `back.mjs` has 48 checks over both sizes; 11 of them failed before.
+
+**3. Real Safari.** Safari 27.2 on this Mac, 1324 px wide, and three 390 px frames in one page. `safaridriver` was refused because remote automation is off, and no setting was
+changed; pages were opened with `open` and photographed with `screencapture`. Safari paints the glass: photographs blur and tint under the slabs, the shelf, the dock and
+the soft top edge blur what is behind them, and no words show through an open report, in dark and light. Beside Chromium at the same size the layout and the glass match;
+exact colours were not compared. The dock's bent rim is Chromium only, as before. The Back journey was also run inside Safari and passed. Photographs only: how
+smoothly it scrolls and moves there was not judged.
+
+**After the last edit** (`css/tokens.css`, a comment; before it `js/main.js`): 24 behaviours and 48 Back checks, no failures; contrast as in the table above, no line failing.
+One run of the 24 stopped on a time limit while the Mac was overloaded; run alone it passed. Scripts added: `lines.mjs`, `need.mjs`, `back.mjs`, `ur.mjs`, `final5.mjs`,
+and `safari/`.
+
 ## What is unfinished
 
 ### Open
@@ -310,16 +345,18 @@ The critic's points, in its order, then what measuring turned up.
 - In light on desktop the short day ruler is a dull grey where it lies over a black photograph.
 - Some outlets' pictures have words baked in, which the thumbnail crops.
 - One frame of about 50 ms in each long-story scroll, cause unknown.
+- On a first visit the marker under "Latest first" can be too short, because it is measured before the typeface has arrived. Seen once, in Safari.
+- One of the 60 Hindi headlines tried still touches itself: a deep vowel sign under one line meets a tall one on the next. A few of the other 639 may too.
 
 ### Final frames
 
-24 frames in `.context/tmp/t085-a/final/` of the workspace (not committed), named `<390 or 1440>-<dark or light>-<screen>.png`. Shot after edit 1; no frame
-shows a menu, so edit 2 does not affect them. All 24 were looked at, as reduced sheets. `timeline` is the deeper frame (4,650 px on the phone, 5,600 on
+28 frames in `.context/tmp/t085-a/final/` of the workspace (not committed), named `<390 or 1440>-<dark or light>-<screen>.png`. The fifth session re-shot the 12 it
+changed and added four of an Urdu report; the other 12 hold no text it touched, or came out identical. All were looked at, as reduced sheets. `timeline` is the deeper frame (4,650 px on the phone, 5,600 on
 desktop) and `timeline-deep` the shallower one (1,000 and 3,300): the names are the wrong way round and were kept so that they match earlier sets.
 
 ### Checked, and how
 
-In Chromium by script, at 390 × 844 and 1440 × 900, all after the last edit:
+In Chromium by script, at 390 × 844 and 1440 × 900, after the fourth session's last edit; the 24 behaviours again after the fifth's:
 - 24 behaviours, no failures and no page errors; a second script of phone gestures and quick reversals, no page errors.
 - Reduced motion at both sizes: nothing moves. Fades remain.
 - Failures: photographs blocked, the list blocked, a story's reports blocked. "Try again" inside a story brings its reports
@@ -330,7 +367,7 @@ In Chromium by script, at 390 × 844 and 1440 × 900, all after the last edit:
 
 ### Not checked
 
-- Safari, Firefox, a real phone, a slowed processor, a screen reader.
+- Safari on an iPhone, scrolling and animation in Safari, Firefox, a real phone, a slowed processor, a screen reader.
 - `prefers-contrast: more`, and any width other than 390 and 1440.
 - Films of the motion (`cine.mjs`) were not repeated. The transitions themselves were not edited; the light they carry was.
 - Keyboard use was scripted in dark only.
@@ -338,7 +375,7 @@ In Chromium by script, at 390 × 844 and 1440 × 900, all after the last edit:
 ### What comes next
 
 1. The founder looks at it.
-2. If it is chosen: a mid-range Android phone and Safari with the long story open, before any of it is built.
+2. If it is chosen: a mid-range Android phone and Safari on an iPhone with the long story open, before any of it is built.
 
 The scripts are in `.context/tmp/t085-a/` of the workspace (not committed): `contrast4.mjs` (contrast), `ink.mjs` (words washed over), `alive.mjs` (colour down the
 story), `light.mjs` (light against pane), `needle.mjs` (day marker), `pairs.mjs`, `states.mjs` (sheet of control states), `scroll.mjs`, `bugs.mjs`, `gest.mjs`,
