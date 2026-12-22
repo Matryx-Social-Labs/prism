@@ -1,8 +1,8 @@
 // A report opens out of its own row, into the reader's hand. Pull it down, or press Close, and it goes back into the row.
-import { hue, ms, dayMonth, dayMonthLong, clock } from './time.js';
+import { wear, dayMonth, dayMonthLong, clock } from './time.js';
 import { esc, dir, lang, plural, photo, icon, safeUrl } from './data.js';
 import { Spring, Velocity, project, rubber, clamp, lerp, calm } from './motion.js';
-import { row, pushed } from './story.js';
+import { row, pushed, saidIn } from './story.js';
 import { back, place } from './main.js';
 
 const el = document.getElementById('report'), scrim = document.getElementById('scrim');
@@ -19,24 +19,23 @@ function statement(s) {
 }
 function body({ S, d, k }) {
   const n = d.reports.length;
-  if (k === 'all') return `<header><p class="src"><b>All ${n} reports</b><span>${dayMonthLong(d.at)}, in the order they were published</span></p>
-      <button class="ic" data-x aria-label="Close">${icon('close')}</button></header><div class="scroll list">${d.reports.map((r, i) => row(r, i, d.at)).join('')}</div>`;
-  const r = d.reports[k], o = S.outlets[r[0]]?.name || r[0], same = d.reports.filter(x => x[0] === r[0]).length;
-  const said = d.quotes.filter(s => s.outlet === o && (same === 1 || s.at === r[2]));
-  return `<header><p class="src"><b>${esc(o)}</b><span>${lang(r[4])}, ${dayMonthLong(r[2])}, ${clock(r[2])}</span></p>
-      <button class="ic" data-x aria-label="Close">${icon('close')}</button></header>
+  if (k === 'all') return `<header><p class="src plate"><b>All ${n} reports</b><span>${dayMonthLong(d.at)}, oldest first</span></p>
+      <button class="ic plate" data-x aria-label="Close">${icon('close')}</button></header><div class="scroll list">${d.reports.map((r, i) => row(r, i, d.at)).join('')}</div>`;
+  const r = d.reports[k], o = S.outlets[r[0]]?.name || r[0], said = saidIn(d, r);
+  return `<header><p class="src plate"><b>${esc(o)}</b><span>${lang(r[4])}, ${dayMonthLong(r[2])}, ${clock(r[2])}</span></p>
+      <button class="ic plate" data-x aria-label="Close">${icon('close')}</button></header>
     <div class="scroll" tabindex="-1">
       ${r[5] ? `<figure>${photo(r[5], o)}<figcaption>Photo: ${esc(o)}</figcaption></figure>` : ''}
       <h2 lang="${r[4]}" dir="${dir(r[4])}" class="${r[1].length > 90 ? 'long' : ''}">${esc(r[1])}</h2>
       <p class="of">${n === 1 ? 'The only report on this development' : `Report ${k + 1} of ${n} on this development`}: ${esc(d.title)}</p>
       ${said.length ? `<section><h3>${plural(said.length, 'statement')} in this report</h3>${said.map(statement).join('')}</section>` : '<p class="nil">No statement found in this report</p>'}
     </div>
-    <footer class="foot">${n > 1 ? `<span class="step"><button class="ic" data-go="${k - 1}" ${k ? '' : 'disabled'} aria-label="Previous report">${icon('back')}</button><span>${k + 1} of ${n}</span><button class="ic" data-go="${k + 1}" ${k < n - 1 ? '' : 'disabled'} aria-label="Next report">${icon('next')}</button></span>` : ''}
+    <footer class="foot plate">${n > 1 ? `<span class="step"><button class="ic" data-go="${k - 1}" ${k ? '' : 'disabled'} aria-label="Previous report">${icon('back')}</button><span>${k + 1} of ${n}</span><button class="ic" data-go="${k + 1}" ${k < n - 1 ? '' : 'disabled'} aria-label="Next report">${icon('next')}</button></span>` : ''}
       <a class="btn read" href="${safeUrl(r[3])}" target="_blank" rel="noopener noreferrer"><span>Read at ${esc(o)}</span>${icon('out')}</a></footer>`;
 }
 function fill() {
   el.innerHTML = `<i class="grab" aria-hidden="true"></i>${body(ctx)}`;
-  el.style.setProperty('--h', hue(ms(ctx.d.at)));
+  wear(el, ctx.d.at);
   el.setAttribute('aria-label', ctx.k === 'all' ? 'All reports' : `Report by ${ctx.S.outlets[ctx.d.reports[ctx.k][0]]?.name}`);
   el.querySelectorAll('img').forEach(i => i.addEventListener('error', () => (i.closest('figure') || i).remove(), { once: true }));
 }

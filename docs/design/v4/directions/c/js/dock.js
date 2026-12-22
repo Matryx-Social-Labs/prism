@@ -1,55 +1,66 @@
-// The time dock: one bar of glass for each day, as tall as that day's reports, and a lens the reader slides along it.
-import { hue, addDays, dayMonth, monthShort, dayNum, amount, jewel } from './time.js';
+// The time dock: one bar of clear glass for each day, as tall as that day's reports, and a lens the reader slides along it.
+// The bars have no colour of their own. A day shows its colour only under the lens or under the pointer.
+import { hues, addDays, dayMonth, monthShort, dayNum, tint, wear } from './time.js';
 import { plural } from './data.js';
 import { clamp } from './motion.js';
-const BARS = 34, MAG = 2.3;
+const BARS = 34, WIDE = 24; // the tallest and the widest a bar gets
 
 export function dock(el, { onDrag, onKey }) {
-  const strip = el.querySelector('.strip'), lens = el.querySelector('.lens'), big = lens.querySelector('canvas'), track = el.querySelector('.track'), say = el.querySelector('.say'), marks = el.querySelector('.marks');
-  let d, pitch = 4, dragging = false, last = '';
+  const strip = el.querySelector('.strip'), lens = el.querySelector('.lens'), big = lens.querySelector('canvas'), track = el.querySelector('.track'), say = el.querySelector('.say'), marks = el.querySelector('.marks'), peek = el.querySelector('.peek'), date = lens.querySelector('.date');
+  let d, pitch = 4, mag = 2.3, dragging = false, last = '';
+  const dark = () => document.documentElement.dataset.theme === 'dark';
+  const tall = r => r ? Math.max(4, r / Math.max(...d.days.map(x => x[1])) * BARS) : 2.5; // a bar is as long as its count
+  const words = i => { const t = addDays(d.from, i), [n, r] = d.days[i]; return n ? `${dayMonth(t)}: ${plural(r, 'report')}` : `${dayMonth(t)}: no reports`; };
 
-  function bars(cv, w, h, scale) {
-    const dpr = Math.min(2, devicePixelRatio || 1), c = cv.getContext('2d');
+  function bars(cv, w, h, scale, lit) {
+    const dpr = Math.min(2, devicePixelRatio || 1), c = cv.getContext('2d'), step = pitch * scale, gap = Math.max(Math.min(3, step * .28), step - WIDE * (lit ? 1.4 : 1));
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px'; c.scale(dpr, dpr);
-    const most = Math.max(...d.days.map(x => x[1])), step = pitch * scale, gap = Math.min(3, step * .28);
     d.days.forEach(([, r], i) => {
-      const hu = hue(addDays(d.from, i)), H = r ? (7 + Math.sqrt(r / most) * (BARS - 7)) * (scale > 1 ? 1.28 : 1) : 2.5;
-      c.fillStyle = jewel(hu, amount(r));
-      c.globalAlpha = r ? 1 : .45;
-      c.beginPath(); c.roundRect(i * step + gap / 2, h - H, Math.max(1.2, step - gap), H, Math.min(4, (step - gap) / 2)); c.fill();
+      const [hu] = hues(addDays(d.from, i)), H = tall(r) * (lit ? 1.15 : 1);
+      c.fillStyle = lit ? (dark() ? `oklch(.84 .14 ${hu})` : `oklch(.56 .17 ${hu})`) : dark() ? '#fff' : 'oklch(.25 .03 250)';
+      c.globalAlpha = lit ? (r ? 1 : .4) : (r ? .5 : .28);
+      c.beginPath(); c.roundRect(i * step + gap / 2, h - H, Math.max(1.2, step - gap), H, Math.min(5, (step - gap) / 2)); c.fill();
     });
   }
   function draw() {
     if (!d) return;
     const room = el.parentElement.clientWidth - parseFloat(getComputedStyle(el).getPropertyValue('--around'));
-    pitch = clamp(room / d.days.length, 1, 34);
+    pitch = clamp(room / d.days.length, 1, 62); mag = clamp(30 / pitch, 1, 2.3);
     const w = pitch * d.days.length;
     track.style.width = w + 'px';
-    bars(strip, w, BARS + 2, 1); bars(big, w * MAG, BARS * 1.3 + 6, MAG);
+    bars(strip, w, BARS + 2, 1); bars(big, w * mag, BARS * 1.15 + 2, mag, true);
     let prev = -99; const out = [];
     d.days.forEach((_, i) => {
       const t = addDays(d.from, i), x = i * pitch, first = i === 0 || dayNum(t) === '1', short = d.days.length <= 45;
-      const want = short ? (i === 0 || i === d.days.length - 1 || (pitch * 7 > 60 && (d.days.length - 1 - i) % 7 === 0)) : first;
-      const left = short && i === d.days.length - 1 && i ? w : x, need = short ? 46 : 34;
+      const want = short ? (i === 0 || i === d.days.length - 1 || pitch >= 48 || (pitch * 7 > 60 && (d.days.length - 1 - i) % 7 === 0)) : first;
+      const left = short && i === d.days.length - 1 && i && pitch < 48 ? w : x, need = short ? 58 : 44;
       if (!want || left - prev < need) return;
-      prev = left; out.push(`<span class="${left === w ? 'end' : ''}" style="left:${left}px">${short ? dayMonth(t) : monthShort(t)}</span>`);
+      prev = left; out.push(`<span class="${left === w ? 'end' : ''}" style="left:${left}px">${i === 0 || dayNum(t) === '1' || short ? `<i class="dot" style="${tint(t)}"></i>` : ''}${short ? dayMonth(t) : monthShort(t)}</span>`);
     });
     marks.innerHTML = out.join('');
   }
   function at(x) { // x in days from the first; a whole number is that day's middle
     const px = (x + .5) * pitch;
     lens.style.transform = `translate3d(${px}px,0,0)`;
-    big.style.transform = `translate3d(${-px * MAG}px,0,0)`;
+    big.style.transform = `translate3d(${-px * mag}px,0,0)`;
     const i = clamp(Math.round(x), 0, d.days.length - 1), key = d.from + i;
     if (key === last) return;
     last = key;
-    const t = addDays(d.from, i), [n, r] = d.days[i];
-    say.textContent = n ? `${dayMonth(t)}: ${plural(r, 'report')}` : dayMonth(t);
-    track.setAttribute('aria-valuenow', i); track.setAttribute('aria-valuetext', `${dayMonth(t)}, ${n ? plural(n, 'development') + ', ' + plural(r, 'report') : 'no reports'}`);
+    const [n, r] = d.days[i]; date.textContent = dayMonth(addDays(d.from, i));
+    if (!el.classList.contains('peeking')) say.textContent = words(i);
+    track.setAttribute('aria-valuenow', i); track.setAttribute('aria-valuetext', `${dayMonth(addDays(d.from, i))}, ${n ? plural(n, 'development') + ', ' + plural(r, 'report') : 'no reports'}`);
   }
-  const from = e => (e.clientX - strip.getBoundingClientRect().left) / pitch - .5;
-  track.addEventListener('pointerdown', e => { if (e.button) return; dragging = true; track.setPointerCapture(e.pointerId); el.classList.add('held'); onDrag(clamp(from(e), 0, d.days.length - 1), true); });
-  track.addEventListener('pointermove', e => dragging && onDrag(clamp(from(e), 0, d.days.length - 1), true));
+  const from = e => clamp((e.clientX - strip.getBoundingClientRect().left) / pitch - .5, 0, d.days.length - 1);
+  function hover(e) { // the day under the pointer answers before it is pressed
+    const i = Math.round(from(e)), gap = Math.max(Math.min(3, pitch * .28), pitch - WIDE);
+    wear(peek, addDays(d.from, i)); el.classList.add('peeking');
+    peek.style.width = Math.max(3, pitch - gap) + 'px'; peek.style.height = tall(d.days[i][1]) + 'px'; peek.style.transform = `translate3d(${(i * pitch + gap / 2).toFixed(1)}px,0,0)`;
+    peek.firstChild.textContent = words(i);
+  }
+  const unhover = () => el.classList.remove('peeking');
+  track.addEventListener('pointerdown', e => { if (e.button) return; dragging = true; unhover(); track.setPointerCapture(e.pointerId); el.classList.add('held'); onDrag(from(e), true); });
+  track.addEventListener('pointermove', e => { if (dragging) onDrag(from(e), true); else if (e.pointerType === 'mouse') hover(e); });
+  track.addEventListener('pointerleave', unhover);
   const end = () => { if (dragging) { dragging = false; el.classList.remove('held'); onDrag(null, false); } };
   track.addEventListener('pointerup', end); track.addEventListener('pointercancel', end); track.addEventListener('lostpointercapture', end);
   track.addEventListener('keydown', onKey);

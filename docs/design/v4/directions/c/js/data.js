@@ -30,4 +30,5 @@ const I = {
   older: '<path d="M10 15.5v-11M5.5 9 10 4.5 14.5 9"/>', newer: '<path d="M10 4.5v11M5.5 11l4.5 4.5 4.5-4.5"/>',
 };
 export const icon = n => `<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
-export const photo = (url, outlet, cls = '') => url ? `<img class="ph ${cls}" src="${safeUrl(url)}" alt="" title="Photo: ${esc(outlet)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : '';
+// A photograph shows itself only once it is decoded, so it never stops the frame it arrives in.
+export const photo = (url, outlet, cls = '', soon = 'eager') => url ? `<img class="ph ${cls}" src="${safeUrl(url)}" alt="" title="Photo: ${esc(outlet)}" loading="${soon}" decoding="async" onload="this.decode().catch(()=>{}).then(()=>{this.dataset.in=1})" referrerpolicy="no-referrer">` : '';

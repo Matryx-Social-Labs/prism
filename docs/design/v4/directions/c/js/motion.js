@@ -5,6 +5,7 @@ export class Spring {
   set(response, damping = 1) { this.k = (2 * Math.PI / response) ** 2; this.c = 4 * Math.PI * damping / response; return this; }
   jump(x) { this.x = this.to = x; this.v = 0; }
   step(dt) {
+    if (!(dt > 0)) return this.x; // a frame can be stamped before the spring was started; counting down from a negative step never ends
     for (let n = Math.ceil(dt / .004), h = dt / n; n--;) { this.v += (this.k * (this.to - this.x) - this.c * this.v) * h; this.x += this.v * h; }
     if (Math.abs(this.v) < .002 && Math.abs(this.to - this.x) < .0008) { this.x = this.to; this.v = 0; }
     return this.x;

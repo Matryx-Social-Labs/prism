@@ -6,7 +6,7 @@ import { calm } from './motion.js';
 
 const $ = s => document.querySelector(s), html = document.documentElement;
 const listEl = $('#list'), storyEl = $('#story'), nav = $('#nav'), field = $('#q');
-let vt = null, ready = false;
+let vt = null, ready = false, drawn = false;
 
 // ---- theme: the direction leads light; a choice is kept
 const asked = new URLSearchParams(location.search).get('theme');
@@ -35,15 +35,17 @@ export function go(hash, { from, clear } = {}) {
   if (hash !== location.hash) history.pushState({ ours: true }, '', hash);
   return route(from);
 }
-const morph = (change, before, after) => {
-  if (!document.startViewTransition || calm.matches) { change(); after?.(); return Promise.resolve(); }
+const morph = (change, before, after, still) => {
+  if (!document.startViewTransition || calm.matches || still) { change(); after?.(); return Promise.resolve(); }
   before?.(); vt = document.startViewTransition(change);
   vt.ready.then(after, () => after?.());
   return vt.finished.catch(() => {}).finally(() => { vt = null; });
 };
-addEventListener('pointerdown', () => vt?.skipTransition(), true);
+addEventListener('pointerdown', () => { vt?.skipTransition(); html.classList.remove('keys'); }, true);
+addEventListener('keydown', () => html.classList.add('keys'), true); // the stage takes focus by itself, so its ring waits for a key
 
 async function route(from) {
+  const direct = !drawn; drawn = true;
   const [, kind, slug, at, rep] = location.hash.split('/');
   if (kind === 's') {
     const entry = list.bySlug(slug); if (!entry) return go('#/');
@@ -58,11 +60,11 @@ async function route(from) {
     const seen = card && inView(card);
     await morph(async () => {
       if (card) card.style.viewTransitionName = '';
-      storyEl.hidden = false; html.classList.add('in-story'); listEl.inert = true; nav.inert = true;
+      storyEl.hidden = false; html.classList.add('in-story'); listEl.inert = nav.inert = $('#top').inert = true;
       await story.show(entry, at);
       if (seen) story.front().style.viewTransitionName = 'face';
       document.title = `${entry.label} · readPrism.news`;
-    }, () => { if (seen) card.style.viewTransitionName = 'face'; }, story.unfold);
+    }, () => { if (seen) card.style.viewTransitionName = 'face'; }, story.unfold, direct); // opened from its address: nothing to move from, so nothing to wait for
     const f = story.front(); if (f) f.style.viewTransitionName = '';
     if (!document.activeElement || document.activeElement === document.body || listEl.contains(document.activeElement)) $('#stage').focus({ preventScroll: true });
     if (rep !== undefined) story.openReport(rep);
@@ -74,7 +76,7 @@ async function route(from) {
     const was = story.current(); if (report.isOpen()) report.close();
     const f = story.front(); list.filter({ only }); let card = list.face(was);
     if (card && !inView(card)) card.scrollIntoView({ block: 'center', behavior: 'instant' });
-    await morph(() => { if (f) f.style.viewTransitionName = ''; storyEl.hidden = true; html.classList.remove('in-story'); listEl.inert = false; nav.inert = false; if (card) card.style.viewTransitionName = 'face'; list.paint(); document.title = 'Stories · readPrism.news'; },
+    await morph(() => { if (f) f.style.viewTransitionName = ''; storyEl.hidden = true; html.classList.remove('in-story'); listEl.inert = nav.inert = $('#top').inert = false; if (card) card.style.viewTransitionName = 'face'; list.paint(); document.title = 'Stories · readPrism.news'; },
       () => { if (f && card) f.style.viewTransitionName = 'face'; story.fold(); });
     if (card) { card.style.viewTransitionName = ''; card.focus({ preventScroll: true }); }
   } else { list.filter({ only }); }
@@ -105,5 +107,7 @@ addEventListener('resize', slide);
 document.querySelectorAll('[data-i]').forEach(el => { el.insertAdjacentHTML('afterbegin', icon(el.dataset.i)); });
 index().then(async d => {
   list.setData(d); ready = true; list.render(); tab('stories');
-  await document.fonts.ready; list.paint(); slide(); route();
+  route(); requestAnimationFrame(slide);
+  const settle = () => { list.paint(); slide(); if (story.shifted()) story.measure(); }; // only the measures wait for the fonts
+  document.fonts.addEventListener('loadingdone', settle);
 }).catch(e => { console.error(e); listEl.innerHTML = '<div class="none"><p>The stories did not load</p><button class="btn" onclick="location.reload()">Try again</button></div>'; });

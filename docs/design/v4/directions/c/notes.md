@@ -1,16 +1,17 @@
 # Direction C · The story as a space
 
-T-085. This file is also the Handoff. State on 2026-12-22, about 13:15 IST.
+T-085. This file is also the Handoff. State after the second session, 2026-12-22.
 
 ## The idea
 
-A story is a place you move through, and the direction you move in is time. Every date has its own colour, so
-the page changes colour as you travel and you can feel how far back you have gone before you read a date.
-Everything is a sheet of coloured glass: a day in the list, a development in the story, a report in your hand.
+A story is a place you move through, and the direction you move in is time. Each month has its own colour, so
+crossing from November into December changes the whole room, and you feel how far back you are before you read a
+date. Everything you touch is glass over something real: a photograph, the light of that photograph, or the days
+already behind you.
 
 ## Open it
 
-Serve the repository root, then open the links (`python3 -m http.server 8921 --bind 127.0.0.1`).
+Serve the repository root (`python3 -m http.server 8921 --bind 127.0.0.1`).
 Base: `http://127.0.0.1:8921/docs/design/v4/directions/c/`
 
 | Screen | Address after the base |
@@ -19,141 +20,149 @@ Base: `http://127.0.0.1:8921/docs/design/v4/directions/c/`
 | Long story, newest day | `#/s/russia-ukraine-war-39b035` |
 | Long story, October rose, 20 reports | `#/s/russia-ukraine-war-39b035/070003a6` |
 | Long story, November amber, 27 reports | `#/s/russia-ukraine-war-39b035/f251d074` |
-| Short story | `#/s/uae-sheikh-theyab-arrives-in-india-to-boost-bila-24bd67` |
-| Open report, led by Hindi | `#/s/uae-sheikh-theyab-arrives-in-india-to-boost-bila-24bd67/4b10d600/0` |
-| One source, Kannada (not yet looked at) | `#/s/gokak-taluk-kannada-literature-conference-on-dec-382132` |
+| All 27 reports of one development | `#/s/russia-ukraine-war-39b035/f251d074/all` |
+| Short story, and its report led by Hindi | `#/s/uae-sheikh-theyab-arrives-in-india-to-boost-bila-24bd67`, then `/4b10d600/0` |
+| Report led by Urdu, right to left | `#/s/microsoft-cloud-service-outage-affects-indigo-ai-f3710f/4ddd952f/0` |
+| Report led by Malayalam | `#/s/russia-ukraine-war-39b035/070003a6/6` |
+| One source, Kannada | `#/s/gokak-taluk-kannada-literature-conference-on-dec-382132` |
 
 It leads light. The theme button switches it and the choice is kept.
 
 ## What each screen is
 
-- **List.** A story's card is the front of a slab. Behind it is one glass sheet for each day the story has run,
-  newest nearest, fuller in colour on days with more reports. On desktop the slab runs across the page, each
-  sheet can be hovered for its date and count, and a click opens the story at that day.
-- **Story, phone.** Developments are panes receding upwards, newest nearest. Drag down to go back in time. The
-  dock at the thumb is the whole story, one bar a day, with a lens to slide along it.
-- **Story, desktop.** Three places at once: the title and the date on the left, the corridor in the middle, the
-  reports of the front development on the right. Wheel, arrow keys, dock and two buttons all travel.
-- **Report.** The row opens out into a sheet: headline in its own language, statements, link to the publisher.
-  Pull it down, press Escape or use the close button to put it back.
+- **List.** The title is the date you are at ("15 December"). A story is a block of coloured glass. Its face is the
+  card, led by its counts; behind it stands one sheet for each day it has run, fuller on days with more reports. A dot
+  in the month's colour sits beside "since 17 Sep" and beside each month on the dock, so the colour is taught where it
+  is used. The days unfold behind the card as it scrolls into view, and the card shrinks a little as it leaves. The first story is a photograph under a plate of glass, the same object as a pane inside
+  a story. On desktop every sheet answers the pointer: it lifts in its own month's colour, names its day, and opens
+  the story there. An empty Following page says how to follow and shows the three stories most outlets cover.
+- **Story, phone.** Developments are panes going back into the distance. The front one is a photograph with its
+  headline and first reports on glass over it; each one behind shows its time, its first line and a small picture,
+  never a headline cut in half. Drag down to go back in time, or slide the dock at the thumb.
+- **Story, desktop.** Title and date on the left, the panes in the middle, the reports of the front development on
+  the right. Wheel, arrow keys, dock and two buttons all travel. With one or two reports, the tile also carries what
+  was said and by whom, because most developments have few reports.
+- **Report.** The row opens into a solid sheet, because it is read. The outlet, the close button and the link to
+  the publisher are glass, and the photograph and text run under them. On desktop the panes step back to make room.
 - **Back.** The list returns to where it was, and the pane shrinks into its card.
 
 ## Colour, and what it means
 
-One rule: **colour is the date.** Each month has a hue, the 15th sits on it, and the days between turn from one
-to the next, always the same way round. A date looks the same in the list, the story, the dock and the report.
+**A month has a colour; a day wears its month's colour.** Inside a month the hue turns by 18 degrees from the 1st to
+the 31st. The change comes at the turn of the month, all at once, and nothing ever passes through the hues between.
 
-| Month | Hue | Month | Hue | Month | Hue |
+| Month | Light | Second light | Month | Light | Second light |
 |---|---|---|---|---|---|
-| Jan | 300 | May | 320 | Sep | 262 sapphire |
-| Feb | 20 | Jun | 50 | Oct | 355 rose |
-| Mar | 110 | Jul | 130 | Nov | 70 amber |
-| Apr | 215 | Aug | 196 | Dec | 192 turquoise |
+| Jan | 300 | 262 | Jul | 140 | 180 |
+| Feb | 20 | 350 | Aug | 196 | 160 |
+| Mar | 108 | 150 | Sep sapphire | 262 | 300 |
+| Apr | 215 | 180 | Oct rose | 355 | 318 |
+| May | 325 | 290 | Nov amber | 72 | 36 |
+| Jun | 50 | 15 | Dec turquoise | 190 | 236 |
 
-Colour never carries the meaning alone: the date is always written, and so is the number of reports. A pane's
-edge thickness (up to seven sheets) also shows how many reports it holds.
+- **The ground** is the date you are at: its light on the left, its second light on the right.
+- **A card in the list** wears the month its story *began* ("90 days, since 17 Sep"), so one screen holds four
+  colours, and going back through a story ends in the colour of its card.
+- **The second light** is the button, the selected tab and the edges, so every screen has two colours at least.
+- **The dock's bars are clear** and as long as their count. Colour shows only under the lens, which carries its date,
+  under the pointer, and in the month dots.
+- **In the dark** each month has its own ground hue, because a dark yellow is only brown: November is ember (34). An amber
+  ground (46) was tried in this session and read as rust, so it went back.
 
-Roles, as OKLCH with `H` the date's hue (`css/base.css`):
+Colour never carries the meaning alone. The date and the number of reports are always written. A pane's edge
+thickness (up to seven sheets) also shows how many reports it holds.
+
+**Why the first session's version went.** It turned one hue wheel across the year. The dock and the long story's
+block then showed every hue in order and read as a rainbow, and the block, tapering into its card, read as a beam.
+
+Tokens are in `css/base.css`, the months in `js/time.js`. Roles, as OKLCH with `h` the light, `s` the second light,
+`d` the dark ground:
 
 | Role | Light | Dark |
 |---|---|---|
-| Ground | .79 .112 H | .32 .088 H |
-| Text | .215 .05 H | .97 .018 H |
-| Secondary text | .36 .065 H | .85 .05 H |
-| Main button, its label | .4 .115 H, white | .87 .115 H, .2 .06 H |
-| Reading sheet | .985 .012 H | .31 .068 H |
-| Pane behind, top to foot | .935 .062 H to .885 .092 H | .43 .1 H to .36 .09 H |
-| Cut edge | .71 .155 H | .8 .135 H |
+| Ground, left and right | .79 .122 h (lighter for yellow), .755 .125 s | .31 .1 d, .24 .1 s |
+| Text, secondary text | .215 .06 h, .35 .08 h | .975 .015 h, .885 .05 h |
+| Main button and its label | .43 .15 s, white | .87 .13 h, .2 .07 d |
+| Card | .945 .055 h to .865 .115 h to .815 .125 s | .43 .125 d to .36 .12 d to .35 .125 s |
+| Reading sheet | .985 .014 h | .255 .07 (d - 16) |
 
-In dark, the ground, panes and reading sheet get up to .055 lighter towards yellow, so amber is not mud.
+**Contrast, measured last, on the final colours.** Rendered pixels behind each piece of text, worst 5 percent, seven
+screens at two widths in two themes: **28 of 28 screens have nothing below AA; the lowest text is 5.44.** The first
+session's dark theme went down to 2.7. Lowest per screen:
 
-### Contrast, measured
+| Width, theme | List | List, scrolled | Dec | Urdu report | Oct | Nov | Report |
+|---|---|---|---|---|---|---|---|
+| 390 light | 7.36 | 6.56 | 7.05 | 7.42 | 7.48 | 6.22 | 8.80 |
+| 390 dark | 7.17 | 5.48 | 7.04 | 7.98 | 8.47 | 8.46 | 10.83 |
+| 1440 light | 7.41 | 7.51 | 5.96 | 7.42 | 7.30 | 6.99 | 7.04 |
+| 1440 dark | 5.44 | 5.47 | 5.92 | 6.96 | 6.61 | 6.70 | 8.91 |
 
-**Every hue.** Solid pairs, all hues in steps of 2 degrees; the figure is the worst hue.
-
-| Pair | Light | Dark |
-|---|---|---|
-| Text on reading sheet | 16.4 | 10.7 |
-| Secondary text on reading sheet | 10.0 | 7.4 |
-| Label on main button | 8.1 | 11.0 |
-| Text on a pane behind | 11.5 | 5.8 |
-| Secondary text on a pane behind, foot | 7.2 | 5.5 |
-| Text on the plain ground token | 8.7 | 9.4 |
-| Cut edge on the ground (not text) | **1.2** | 5.6 |
-
-**Rendered pixels.** Text colour against what is really behind it, glass and photos included, only where text is
-painted, worst 5% of pixels. AA is 4.5, or 3 for large text.
-
-| Screen | 390 light | 1440 light | 390 dark | 1440 dark |
-|---|---|---|---|---|
-| List | 6.5 pass | 7.5 pass | **3.0, 4 below** | **4.0, 4 below** |
-| Story, October | not measured | 7.5 pass | **2.7, 2 below** | 3.0 pass |
-| Story, November | 8.6 pass | 6.3 pass | **3.8, 7 below** | not measured |
-| Report | 9.8 pass | 8.5 pass | 8.3 pass | 4.9 pass |
-
-**Light passes wherever it was measured. Dark does not pass yet.** The lines below AA in dark:
-
-- Navigation on the phone list: "Stories" 3.0, "Search" 3.9.
-- Card on the list: time 4.0 to 4.1, outlet name 4.2, summary line 4.5 (just under).
-- Front pane: language and time of a report 3.8 to 4.4, time of the development 4.1.
-- One headline on a pane behind, 2.7. It is partly covered by the pane in front, so the reading may include the
-  bright edge that covers it. Check by eye.
+Not in this run: the statement tiles, the empty Following page, the seven months the data has no days in, and text
+over a photograph while it is moving.
 
 ## Glass
 
-Two kinds, so that reading never happens on something you can see through.
+| Surface | Recipe |
+|---|---|
+| Controls (dock, navigation, round buttons) | light: white 66% to 36%, `blur(16px) saturate(1.9)`. Dark: the month's ground 62% to 66%, `blur(18px) saturate(1.7) brightness(.62)` |
+| Plate over a photograph | light: tint 80% to 86%, `blur(22px) saturate(2)`. Dark: 70% to 80%, `blur(24px) saturate(1.8) brightness(.55)` |
+| All glass | a 1.5 px bright top edge, a 1 px inner line, the second light pooled at the foot, a tinted shadow |
+| Cards, panes behind, reading sheet | solid tints with the same edges, no live blur |
 
-- **Control glass** (dock, navigation, round buttons): white from 62% to 38%, or in dark the date's own tint from
-  30% to 26%; `blur(16px) saturate(1.75)` on what is behind; a bright 1.5 px line on the top edge; a 1 px inner
-  line; the date's colour pooled at the foot; a shadow tinted with the date.
-- **Front pane:** the date's tint at 92% to 80%, `blur(18px) saturate(1.5)`, the same edges.
-- **Panes behind and the reading sheet** are solid tints with glass edges, with no live blur.
-- **The dock's lens** holds a real 2.3 times copy of the strip, so it needs no filter that only Chromium has.
+- `brightness` in the dark is what holds contrast when a white photograph passes under white text.
+- **The light in the room.** The front development's photograph is drawn at 9 by 6 pixels, stretched over the ground
+  without its colour, and blended with soft-light: the date keeps its hue and only the lightness moves. No filter runs.
+- **The dock's lens** holds a real enlarged copy of the bars, so it needs nothing only Chromium has.
+- Without backdrop blur, or when the reader asks for less transparency, glass becomes the solid reading sheet.
+  More contrast adds a 2 px outline. One fault is open here: the pressed "Following" button (finding 6 below).
 
-Live blurs on screen in a story: five on a phone, seven on desktop. Without backdrop blur, or when the reader
-asks for less transparency, glass turns into the solid reading sheet. More contrast adds a 2 px outline.
+**Smoothness, measured last.** Chromium's own frame trace, real touch and wheel gestures, 60 Hz, M1 Pro with GPU:
 
-**Smoothness, measured.** Time between frames in headless Chromium on an M1 Pro with its GPU, at 390 and 1440:
-
-| Movement | Median | 95th percentile | Worst |
+| | Median, p95, worst ms | Drawn, dropped (light) | Drawn, dropped (dark) |
 |---|---|---|---|
-| Eight steps through the corridor | 16.7 ms | 16.7 ms | 16.8 ms |
-| A long jump, and the trip home | 16.7 ms | 16.8 ms | 16.8 ms |
-| Scrolling the list | 16.7 ms | 16.8 ms | 16.8 ms |
+| 390 list, 6,000 px fling | 16.7, 16.8, 33.4 | 166, 4 | 195, 4 |
+| 390 story, four drags and a flick | 16.7, 16.8, 16.8 | 284, 1 | 285, 1 |
+| 390 dock, scrub across 60 days | 16.7, 16.8, 33.4 | 173, 2 | 173, 2 |
+| 1440 list, 6,000 px scroll | 16.7, 16.8, 33.4 | 153, 10 | 153, 10 |
+| 1440 story, wheel | 16.7, 16.7, 33.2 | 203, 3 | 205, 1 |
+| 1440 story, jump and return | 16.7, 16.8, 16.8 | 133, 1 | 132, 0 |
 
-That is a steady 60 frames a second with no long tasks. It times the page's own thread, moved by keyboard and
-script. It does not prove smoothness under a finger, on a real phone, or in Safari.
+These come from a quieter moment. Earlier the same day, with the machine far busier, a first pass down the list
+dropped 5 to 16 frames at 390 and 17 to 55 at 1440, against 2 with photographs off: decoding full-size publisher
+photographs is the cost, so production needs an image-resizing service. No real phone and no Safari was measured.
 
 ## Motion
 
 | What moves | How |
 |---|---|
-| Travel between developments | Spring, response .4 to .85 s by distance, no overshoot; a slight one after a flick |
-| Drag | 1:1 after 8 px, one pane per about 156 px on a phone, rubber band at both ends, release carries the speed |
-| Dock lens | Spring .26 s behind the finger; the corridor follows |
-| Wheel | Spring .22 s, settles on a pane 130 ms after the wheel stops |
+| Travel between developments | Spring, .4 to .85 s by distance, no overshoot; a slight one after a flick |
+| The near and far face of a pane | Fade against each other over the first third of a step |
+| The photograph inside a pane | Slides up to 26 px a step behind its glass; on desktop up to 6 px with the pointer |
+| Drag | Starts after 8 px, rubber band at both ends, release carries the speed. Meant to be 1:1; the pane moves 1.22 times the finger (finding 4 below) |
+| Dock lens | Spring .26 s behind the finger; the panes follow |
+| Room light | Fades to the new photograph in .7 s |
 | Story opens | The card becomes the front pane, .52 s; the panes behind unfold, .55 s |
-| Report opens, closes | Grows out of its row .44 s, returns .36 s; the corridor steps back .42 s |
+| Navigation and dock | Phone: one becomes the other, .5 s. Desktop: the dock rises, .5 s |
+| Report opens, closes | Grows out of its row .44 s, returns .36 s; the panes step back .42 s |
 | Date numeral | Rolls, .42 s |
-| Desktop report tiles | .46 s, 45 ms apart |
-| Navigation becomes the dock | .5 s |
+| List card | Rises as it enters, its days unfold, shrinks to 88% as it leaves, without fading: tied to the scroll, not to time |
 | Press | Shrinks to between .94 and .98 in 80 to 100 ms |
 
-**Reduced motion:** springs jump to the end, shared-element transitions are skipped, the report fades in 140 ms.
-Contrast was measured with reduced motion on, so those screens open that way; its behaviour was not reviewed.
+**Reduced motion:** springs jump to the end, the shared-element moves and the scroll-tied motion are off, the report
+fades in 140 ms, the photographs do not slide. Not finished: finding 11 below.
 
 ## Type and Indian scripts
 
-Anek, which is one family drawn for Latin and nine Indian scripts, so a Hindi or Kannada headline has the same
-weight and colour as an English one. Noto Nastaliq Urdu for Urdu, with more line height. The Hindi report is the
-screen led by an Indian script. No line of Urdu has been looked at.
+Anek, one family drawn for Latin and nine Indian scripts, so a Hindi or Kannada headline has the same weight and
+colour as an English one. Noto Nastaliq Urdu for Urdu. Two-line headlines in Indian scripts get a line height of
+1.52, which is what keeps the marks of a hidden third line out of sight. The page draws before its fonts arrive.
 
 ## Data
 
 29 stories read from the public API on 2026-12-22 and frozen in `data/` (about 3 MB, half of it the long story).
 Headlines, statements, counts, times and links are as published; tracking parameters were removed and times are
-in IST. Each list photo was picked by hand from that story's own published photos. Photos load from the
-publisher with a credit and disappear if they fail. The newest report in the set is from 15 December.
+in IST. Photographs load from the publisher with a credit and disappear if they fail. A development shows its first
+photograph; Amar Ujala's come last, because that outlet sets words into its pictures.
 Nothing here depends on `docs/design/v3`.
 
 ## References and what was taken
@@ -184,40 +193,66 @@ one. That part is untested with readers.
 - **Shaders:** Skia for the sheets' edges and the lens, with real bending of what is behind; system glass where iOS has it.
 - **Tilt:** the corridor shifts slightly with the phone, off when reduced motion is on.
 
-## Unfinished, in the order to take it
+## What was broken, and is not
 
-1. **Dark contrast.** The lines listed above are below AA.
-2. **Direct story links sometimes do not open.** In measuring, 3 of 32 loads, a different frame each time, still
-   showed no story after about 9 s. The machine was heavily loaded (load average 285). A likely cause, not
-   proven: `js/main.js:108` waits for every web font before it opens the address. A repeat test was stopped
-   because of the load.
-3. **The flick may not work.** In the only automated flick the front development did not change, and that check
-   was written so that it could not fail. Slow drags do work.
-4. **No result yet** for scrubbing the dock by touch, the "All reports" sheet, going from it to one report, and
-   next report. The run stopped at a screenshot that timed out.
-5. **Seen in the last frames:**
-   - Dark November reads as brown.
-   - A sliver of a third line shows under a two-line Hindi headline on the phone.
-   - Headlines on the panes behind are cut through the middle of a line.
-   - The front pane's blur picks up grey from the photos behind it.
-6. **Doubts for the critic:**
-   - A 90-day slab, and the dock, pass through nearly every hue. Does that read as a spectrum, which the
-     founder ruled out?
-   - The first screen of the list is mostly turquoise, because 13 of the 29 stories last moved on 15 December.
-   - In light, the cut edges are only 1.2 against a ground of the same date.
-7. **Never looked at:** the list card's tint from the story's first day, dark desktop list after its last
-   changes, the one-source and the Supreme Court stories, Urdu, very long headlines, widths other than 390 and 1440.
-8. **Never run:** the Opus critic; the skills design-taste-frontend, emil-design-eng, impeccable and
-   liquid-glass-design on the result; the 21st `check`; Safari; a real phone; a full keyboard pass; forced
-   colours. Only apple-design and part of unslop were read.
+- **Stories that sometimes did not open** were not waiting for fonts. A frame can be stamped before the moment an
+  animation started; the spring then got a negative step and counted down for ever, which locked the tab. It could
+  strike on any travel. Fixed in `js/motion.js`, checked by `node js/motion.check.mjs`. Before: 7 stalls in 19 loads
+  in the last run. After: 69 of 69 opened, and 28 of 28 again on the final files, median about 0.2 s.
+- **The flick works.** A slow drag of 160 px moves one development, a flick of the same 160 px moves three.
+- **A day sheet opened the wrong day** while the block was still unfolding (labelled 6 November, opened the 9th).
+  A click now opens the day the label shows.
 
-**Passed in a real run,** headless Chromium. Phone: open a story from the list, open a report, pull it down to
-close, drag to an older development, tap a pane behind, return to the same place in the list, browser back to the
-same development. Desktop: open, wheel, open a report, Escape, arrow keys, click a day sheet to open the story at
-that day, search. No page errors. These ran before the last tint change to the list cards.
+**Interaction checks, on the final files: 40 of 40 pass** (tap, pull down, back keeps the place, drag, flick, tapping a pane
+behind, dock scrub, All reports, next and previous, publisher link, click, wheel, hover, day sheet, search, Escape,
+Tab order and ring, Enter, arrows, Page Up, focus return). They did not cover what the motion critic found below.
+Widths 360, 768, 1024 and 1920, and reports in Urdu, Hindi, Kannada and Malayalam, were looked at before the last
+round of changes and not again.
+
+## What the critics said
+
+**Look** (impeccable, design-taste-frontend, unslop): "Alive, colourful and more than tinted, but the colour code is
+unexplained and the desktop day-block reads as an accordion fan." Taken: a straighter block, the month dots, the
+lens with its date, true bar lengths, the date as title, counts first, rows without boxes inside boxes, statements
+beside near-single developments, no fading of cards, a fuller Following page. Rejected: removing the band of the
+previous month at the top of the ground, because it is what you travel towards.
+
+**Motion, touch and glass** (emil-design-eng, apple-design, ecc:liquid-glass-design, 21st.dev `check`): "Strong idea
+and smooth, but closing, grabbing and keyboard use break. Fix 1 to 7 before showing it." From 21st.dev `check` nothing
+held. The report arrived at the end of this session: **none of its findings is applied**, and I have not reproduced them.
+
+## Unfinished, in order
+
+The motion critic's findings, with the place and the suggested fix:
+
+1. `story.js openReport`: after a direct link or browser Forward, the first Close does nothing and a pull down sticks
+   at 322 px. Use `place(hash, !!from)`.
+2. `report.js open`: Page Down, Space and End do not scroll the report. Focus `.scroll`; add `tabindex=-1` to `.scroll.list`.
+3. `story.js` pointerdown and `lift`: a second finger leaves the stage between two panes. `if (drag) return`; round `d.was`.
+4. `story.js` drag and `frame`: the pane moves 1.22 times the finger and is gone by 102 px. Divide by `g.fall`;
+   opacity `clamp((1+z)*4,0,1)`.
+5. `dock.js from`: pressing the lens off its centre jumps six days. Keep the grab offset within 28 px; move after 3 px.
+6. `base.css` preferences: with less transparency or more contrast, "Following" is white on near-white. Give
+   `[aria-pressed=true].pill` the `--strong` ground. In forced colours use `Canvas` behind text and no blur.
+7. `story.js row`: the `aria-label` hides every headline from screen readers. Delete it.
+8. `main.js route`: slow data can open a story after the reader has gone Back. Check a turn number after the `await`.
+   Catch a throwing `replaceState` in `place`, or the stage freezes.
+9. `report.js close`: the closing sheet blocks the stage for 453 ms. Set `inert`, and `pointer-events: none` on the scrim.
+10. `arrive`, `swap`: arrow keys drop focus to the body. Refocus `#stage` or `.scroll`.
+11. Reduced motion: the loading bar flickers, pull down is ignored, stories cut hard. Use a still bar, a 1:1 drag and a
+    160 ms fade.
+12. States: disable Newer and Older at the ends; give the panes hover and press; step the dock slider by day, Up for
+    newer; on the phone make the report `aria-modal` with the rest inert; let a small wheel step (over 20 px) travel
+    and let a sideways wheel through.
+
+Mine:
+
+13. The lens covers part of the month label beside it ("Oc", "De").
+14. Never tested: Safari, a real phone, VoiceOver, catching a move in the middle and reversing it.
+15. Never tested with readers: whether they learn that a month is a colour. The dots and dates are there to teach it.
 
 ## Where the scratch is
 
-`.context/tmp/t085-c/`, not in the repository: `build_data.py` rebuilds `data/`, `act.mjs` is the interaction
-run, `contrast.mjs`, `sweep.mjs` and `fps.mjs` are the measurements above, `deep.mjs` is the direct-link test,
-`s/` has the screenshots, `research/` the three research files.
+`.context/tmp/t085-c/`, not in the repository. `act2.mjs <phone|flick|scrub|all|desk|keys>` are the interaction
+checks, `contrast.mjs`, `smooth.mjs` and `ab.mjs` the measurements, `stall.mjs` the direct-link test, `wide.mjs`
+other widths, `s/` the frames, `critic-look/` and `critic-motion/` the two critics.

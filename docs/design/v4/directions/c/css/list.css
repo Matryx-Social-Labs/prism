@@ -1,41 +1,52 @@
-[data-theme=dark] .slab { --born: oklch(.47 .115 var(--h0) / .8) }
 #list { position: relative; min-height: 100dvh; padding: 76px 12px 116px } .in-story #list { visibility: hidden }
-.sky { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100% }
-.head { padding: 12px 8px 4px } .head h1 { font-size: 3rem; line-height: 1; font-weight: 600; font-stretch: 112%; letter-spacing: -.03em } .head p { margin-top: 6px; color: var(--ink); font-size: 1rem }
-.day { padding-top: 28px } .day h2 { padding: 0 8px; font-size: 1.125rem; font-weight: 400; line-height: 1.3 } .day h2 b { font-weight: 650 }
-.slabs { display: grid; gap: 14px; margin-top: 4px }
+.sky { position: absolute; z-index: -1; top: 0; left: 50%; translate: -50%; width: 100vw; height: 100% }
+.head { padding: 12px 8px 4px } .head h1 { font-size: 3.5rem; line-height: .95; font-weight: 650; font-stretch: 112%; letter-spacing: -.035em } .head p { margin-top: 8px; font-size: 1rem }
+.day { padding-top: 30px } .day h2 { padding: 0 8px 4px; font-size: 1.5rem; font-weight: 400; line-height: 1.3 } .day h2 b { font-weight: 650 }
+.slabs { display: grid; gap: 16px; margin-top: 4px }
 
-.slab { --born: oklch(.9 .085 var(--h0) / .85); position: relative; padding-top: calc(var(--reach, 60px) + 6px) }
+/* A story: a block of glass in the colour of the month it began, its face towards the reader. */
+.slab { position: relative; padding-top: calc(var(--reach, 60px) + 6px) }
 .days { position: absolute; left: 0; width: 100%; height: 118px; top: calc(var(--reach, 60px) - 82px); pointer-events: none }
-.face { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 0 14px; padding: 14px 16px 16px; border-radius: 26px; background: linear-gradient(105deg, var(--born), transparent 62%), var(--face);
-  box-shadow: inset 0 1.5px 0 -.25px var(--rim), inset 0 0 0 1px var(--line), inset 0 -16px 24px -20px var(--pool), 0 2px 3px var(--cast2), 0 22px 36px -20px var(--cast); transition: transform .32s var(--out), box-shadow .32s var(--out) }
+.face { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 0 14px; padding: 14px 14px 16px 16px; border-radius: 26px; background: var(--face); color: var(--ink);
+  box-shadow: inset 0 1.5px 0 -.25px var(--rim), inset 0 0 0 1px var(--line), inset 0 -22px 26px -22px var(--pool), 0 2px 3px var(--cast2), 0 20px 30px -18px var(--bloom); transition: transform .32s var(--out), box-shadow .32s var(--out) }
 .face:active { transform: scale(.982); transition-duration: .1s } .copy { display: contents }
-.when { grid-column: 1 / -1; display: flex; gap: 12px; font-size: .875rem; color: var(--ink2); font-variant-numeric: tabular-nums } .when .fol { display: inline-flex; gap: 4px; align-items: center; margin-left: auto; color: var(--ink) } .when svg { width: 16px; height: 16px }
-.when .run::before { content: "" }
-.hl { display: block; font-size: 1.375rem; line-height: 1.14; font-weight: 600; letter-spacing: -.012em; text-wrap: pretty; margin-top: 2px }
-.face .pic { grid-column: 2; grid-row: 2; width: 100px; height: 100px; border-radius: 14px } .slab:not(.lead) .cr { display: none }
-.said { grid-column: 1 / -1; margin-top: 12px; display: grid; gap: 6px } .said li { display: flex; gap: 8px; align-items: baseline; min-width: 0 } .said .o { flex: none; font-size: .875rem; color: var(--ink2) } .said .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; font-weight: 450; line-height: 1.45 }
+.when { grid-column: 1 / -1; display: flex; gap: 12px; font-size: .9375rem; line-height: 1.3; color: var(--ink2); font-variant-numeric: tabular-nums } .when b { font-weight: 650; color: var(--ink) } .date0 { margin-inline-start: 3px; white-space: nowrap } .dot, .marks .dot { display: inline-block; width: 9px; height: 9px; margin-inline-end: 5px; border-radius: 5px; background: var(--e2); box-shadow: 0 0 0 1.5px var(--rim) } .when .fol { display: inline-flex; gap: 4px; align-items: center; margin-left: auto; color: var(--ink) } .when svg { width: 16px; height: 16px }
+.hl { display: block; font-size: 1.4375rem; line-height: 1.12; font-weight: 620; letter-spacing: -.016em; text-wrap: pretty; margin-top: 4px }
+.face .pic { grid-column: 2; grid-row: 2; width: 116px; height: 116px; margin-top: 6px; border-radius: 16px; box-shadow: 0 8px 18px -10px var(--cast) } .slab:not(.lead) .cr { display: none }
+.said { grid-column: 1 / -1; margin-top: 12px; display: grid; gap: 4px } .said li { display: flex; gap: 8px; align-items: baseline; min-width: 0 } .said .o { flex: none; font-size: .9375rem; color: var(--ink2) } .said .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; font-weight: 480; line-height: 1.5 }
 .slab:not(.lead) .said li:nth-child(3) { display: none } .said li[dir=rtl] .o { order: 2 } .said li[dir=rtl] .t { flex: 1; line-height: 2 !important }
-.sum { grid-column: 1 / -1; margin-top: 10px; font-size: .9375rem; color: var(--ink2); font-variant-numeric: tabular-nums }
-.lead .hl { grid-column: 1 / -1; font-size: 1.875rem; line-height: 1.06; letter-spacing: -.022em } .lead .pic { grid-column: 1 / -1; grid-row: 1; width: auto; height: 196px; margin: -8px -10px 12px; border-radius: 19px }
-.dek { grid-column: 1 / -1; display: block; margin-top: 6px; font-size: 1.125rem; line-height: 1.25 }
+.sum { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 8px; font-size: .9375rem; color: var(--ink2); font-variant-numeric: tabular-nums }
+/* The lead is the same object as a pane of the story: a photograph with a plate of glass over it. */
+.lead .face { display: flex; flex-direction: column; min-height: 462px; padding: 8px } .lead .shot { position: absolute; inset: 0; border-radius: inherit } .lead .shot .ph { position: absolute; inset: 0 0 auto; height: 68% } .shot::before { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: inherit; background: linear-gradient(transparent 34%, var(--body) 56%) } .lead .shot::before { background: linear-gradient(transparent 44%, var(--body) 67%) } .lead .shot .cr { z-index: 1; inset: 14px 14px auto auto }
+.lead .copy { position: relative; display: block; margin-top: auto; padding: 12px 14px 14px } .lead .hl { font-size: 2.125rem; line-height: 1; letter-spacing: -.028em }
+.dek { display: block; margin-top: 6px; font-size: 1.125rem; line-height: 1.25 }
 .since, .tip { display: none }
 .face.busy { opacity: .72 } .face.busy::after { content: ""; position: absolute; left: 26px; right: 26px; bottom: 0; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--strong), transparent) 0 / 40% 100% no-repeat; animation: run 1s linear infinite } @keyframes run { from { background-position: -60% 0 } to { background-position: 160% 0 } }
 .face.failed .sum { color: var(--ink); font-weight: 600 }
 .none { display: grid; justify-items: start; gap: 16px; padding: 48px 8px } .none p { font-size: 1.5rem; line-height: 1.2; font-weight: 550 }
-@media (hover: hover) { .face:hover { transform: translateY(-3px); box-shadow: inset 0 1.5px 0 -.25px var(--rim), inset 0 0 0 1px var(--rim), inset 0 -16px 24px -20px var(--pool), 0 3px 4px var(--cast2), 0 32px 46px -22px var(--cast) } .face:hover:active { transform: scale(.99) } }
+@media (hover: hover) { .face:hover { transform: translateY(-4px); box-shadow: inset 0 1.5px 0 -.25px var(--rim), inset 0 0 0 1.5px var(--rim), inset 0 -22px 26px -22px var(--pool), 0 3px 4px var(--cast2), 0 30px 40px -18px var(--bloom) } .face:hover:active { transform: scale(.99) } }
 
-@media (min-width: 640px) and (max-width: 1023px) { #list { max-width: 720px; margin: 0 auto } .lead .pic { height: 300px } }
+/* The list is part of the same space: a block rises as it arrives and sinks away as it leaves. */
+@supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) {
+  .slab { transform-origin: 50% 100%; animation: rise linear both, sink linear both; animation-timeline: view(), view(); animation-range: entry 0% entry 90%, exit 10% exit 100% }
+  @keyframes rise { from { transform: translateY(64px) scale(.92) } } @keyframes sink { to { transform: translateY(70px) scale(.88) } }
+  .days { transform-origin: 50% 100%; animation: unfold linear both; animation-timeline: view(); animation-range: entry 60% cover 42% } @keyframes unfold { from { transform: scale(.94, .16) } }
+  .lead .days { animation: unfold 1s var(--glide) .1s backwards; animation-timeline: auto }
+  .lead .ph { animation: drift linear both; animation-timeline: view() } @keyframes drift { from { transform: translateY(-4%) scale(1.08) } to { transform: translateY(5%) scale(1.08) } }
+} }
+
+@media (min-width: 640px) and (max-width: 1023px) { #list { max-width: 720px; margin: 0 auto } .lead .face { min-height: 620px } }
 @media (min-width: 1024px) {
-  #list { padding: 104px 40px 80px } .head { display: flex; align-items: baseline; gap: 24px; padding: 0; height: 84px; width: 36% } .head h1 { font-size: 5rem; font-stretch: 116% } .head p { position: absolute; right: 40px; top: 152px; margin: 0; font-size: 1rem }
-  .head + .day { margin-top: -40px } .day { padding-top: 0 } .day + .day { padding-top: 44px } .day h2 { padding: 0 0 8px; margin-left: calc(36% + 24px); font-size: 1.25rem }
-  .slabs { gap: 16px; margin: 0 }
-  .slab { display: grid; grid-template-columns: minmax(300px, 36%) 1fr; padding: 0; min-height: 164px }
-  .days { position: absolute; left: 0; top: 0; width: calc(36% + 30px); height: 100%; pointer-events: auto; cursor: pointer }
-  .face { grid-column: 2; grid-template-columns: 1fr 232px; gap: 0 24px; padding: 16px 16px 18px 24px; align-items: stretch } .copy { display: flex; flex-direction: column; min-width: 0 } .hl { font-size: 1.625rem; line-height: 1.12 }
-  .when .run { display: none } .said { margin-top: 10px; gap: 2px } .sum { margin-top: auto; padding-top: 10px }
-  .face .pic { grid-column: 2; grid-row: 1; width: auto; height: auto; min-height: 130px; border-radius: 14px } .face .pic .ph { position: absolute; inset: 0 } .slab:not(.lead) .cr { display: block }
-  .lead { min-height: 320px } .dek { font-size: 1.25rem; line-height: 1.2; margin-top: 10px; max-width: 26em } .lead .face { grid-template-columns: 1fr 44%; padding: 24px 16px 24px 28px } .lead .hl { font-size: 3.25rem; line-height: .98; letter-spacing: -.03em; margin-top: 8px } .lead .pic { margin: -8px 0; height: auto } .lead .said { margin-top: 16px; gap: 4px } .lead .said .t { font-size: 1.125rem }
-  .since { display: block; position: absolute; z-index: 1; right: calc(64% + var(--reach) - 0px); top: 50%; translate: 0 -50%; padding-right: 10px; font-size: .9375rem; line-height: 1.2; color: var(--ink); text-align: right; pointer-events: none; width: 92px }
-  .tip { display: block; position: absolute; z-index: 3; left: var(--x); top: -14px; translate: -50% -100%; padding: 6px 12px; border-radius: 14px; background: var(--read); color: var(--ink); font-size: .9375rem; font-weight: 550; white-space: nowrap; box-shadow: 0 10px 22px -10px var(--cast), inset 0 1.5px 0 -.25px var(--rim); pointer-events: none }
+  #list { padding: 104px 40px 80px } .head { display: flex; align-items: baseline; gap: 28px; padding: 0; padding-bottom: 22px } .head h1 { font-size: 5.75rem; font-stretch: 112% } .head p { margin: 0; font-size: 1.125rem }
+  .day { padding-top: 0 } .day + .day, .none + .day { padding-top: 52px } .day h2 { padding: 0 0 8px; margin-left: calc(34% + 24px); font-size: 1.75rem }
+  .slabs { gap: 20px; margin: 0 }
+  .slab { display: grid; grid-template-columns: minmax(300px, 34%) 1fr; padding: 0; min-height: 176px }
+  .days { position: absolute; left: 100px; top: 0; width: calc(34% - 70px); height: 100%; pointer-events: auto; cursor: pointer }
+  .face { grid-column: 2; grid-template-columns: 1fr 260px; gap: 0 24px; padding: 14px 14px 14px 26px; align-items: stretch } .copy { display: flex; flex-direction: column; min-width: 0; padding: 4px 0 } .hl { font-size: 1.75rem; line-height: 1.08; letter-spacing: -.022em }
+  .said { margin-top: 10px; gap: 2px } .sum { margin-top: auto; padding-top: 10px }
+  .face .pic { grid-column: 2; grid-row: 1; width: auto; height: auto; min-height: 148px; margin: 0; border-radius: 16px } .face .pic .ph { position: absolute; inset: 0 } .slab:not(.lead) .cr { display: block }
+  .lead { min-height: 500px } .lead .face { min-height: 500px; padding: 12px } .shot::before { content: none } .lead .shot .ph { height: 100%; object-position: 50% 22% } .lead .copy { width: min(600px, 72%); padding: 18px 24px 20px } .lead .hl { font-size: 3.5rem; line-height: .94; letter-spacing: -.038em; margin-top: 6px } .dek { font-size: 1.25rem; line-height: 1.2; margin-top: 10px } .lead .said { margin-top: 12px }
+  .since { display: block; position: absolute; z-index: 1; right: calc(66% + var(--reach)); top: 50%; translate: 0 -50%; padding-right: 12px; font-size: .9375rem; line-height: 1.2; text-align: right; pointer-events: none; width: 96px } .run { display: none }
+  @supports (animation-timeline: view()) { .days { transform-origin: calc(100% - 30px) 50% } @keyframes unfold { from { transform: scale(.16, .94) } } }
+  .tip { display: block; position: absolute; z-index: 3; left: var(--x); bottom: 4px; translate: -50% 50%; padding: 7px 14px; border-radius: 16px; background: var(--read); color: var(--ink); font-size: .9375rem; font-weight: 600; white-space: nowrap; box-shadow: 0 10px 22px -10px var(--cast), inset 0 1.5px 0 -.25px var(--rim); pointer-events: none }
 }

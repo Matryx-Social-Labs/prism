@@ -1,77 +1,87 @@
-/* Direction C. --h is the hue of a date (js/time.js); every surface takes its colour from the date it carries. */
+/* Direction C. A date brings three hues (js/time.js): --h its colour, --s the second light in it, --d its ground in the dark.
+   Every surface takes its colour from the date it carries. */
 @layer reset { *,*::before,*::after { box-sizing: border-box } body,h1,h2,h3,p,ul,figure,blockquote { margin: 0; padding: 0 } ul { list-style: none } button,input { font: inherit; color: inherit; border: 0; background: none } a { color: inherit; text-decoration: none } [hidden] { display: none !important } }
 :root {
-  --h: 192; --k: 1;
+  --h: 190; --s: 236; --d: 206;
   --font: "Anek Latin", "Anek Devanagari", "Anek Bangla", "Anek Gujarati", "Anek Gurmukhi", "Anek Kannada", "Anek Malayalam", "Anek Odia", "Anek Tamil", "Anek Telugu", "Noto Nastaliq Urdu", system-ui, sans-serif;
-  --out: cubic-bezier(.2, .8, .2, 1); --press: cubic-bezier(.3, .7, .4, 1);
+  --out: cubic-bezier(.2, .8, .2, 1);
   --glide: linear(0, .012 2.2%, .05 4.7%, .29 13%, .48 19.6%, .64 26.2%, .76 33%, .85 40.4%, .915 48.6%, .957 58.2%, .982 70.6%, 1);
   font-family: var(--font); font-synthesis: none; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
 }
 /* A colour that reads --h is worked out where --h is set, so every element that carries a date gets its own set. */
 [data-theme=light], [data-theme=light] [style*="--h:"] {
-  color: var(--ink); --lean: cos(calc((var(--h) - 98) * 1deg));
-  color-scheme: light;
-  --ink: oklch(.215 .05 var(--h)); --ink2: oklch(.36 .065 var(--h)); --strong: oklch(.4 .115 var(--h)); --on: #fff; --strong2: oklch(.33 .1 var(--h));
-  --glass: linear-gradient(180deg, rgb(255 255 255 / .62), rgb(255 255 255 / .38)); --rim: rgb(255 255 255 / .95); --line: rgb(255 255 255 / .55); --pool: oklch(.55 .14 var(--h) / .4);
-  --cast: oklch(.33 .09 var(--h) / .34); --cast2: oklch(.33 .09 var(--h) / .2);
-  --face: linear-gradient(180deg, oklch(.99 .012 var(--h) / .92), oklch(.965 .036 var(--h) / .8)); --face-far: linear-gradient(180deg, oklch(.935 .062 var(--h)), oklch(.885 .092 var(--h)));
-  --well: oklch(1 0 0 / .62); --well2: oklch(1 0 0 / .95); --read: oklch(.985 .012 var(--h)); --hair: oklch(.4 .08 var(--h) / .16);
-  --e1: oklch(.71 .155 var(--h)); --e0: oklch(.85 .1 var(--h)); --ground: oklch(.79 .112 var(--h));
+  color: var(--ink); --lean: cos(calc((var(--h) - 98) * 1deg)); color-scheme: light;
+  --ink: oklch(.215 .06 var(--h)); --ink2: oklch(.35 .08 var(--h)); --strong: oklch(.43 .15 var(--s)); --strong2: oklch(.36 .14 var(--s)); --on: #fff;
+  --glass: linear-gradient(180deg, rgb(255 255 255 / .66), rgb(255 255 255 / .36)); --bd: blur(16px) saturate(1.9);
+  --plate: linear-gradient(180deg, oklch(.98 .02 var(--h) / .8), oklch(.94 .055 var(--h) / .86)); --plate-bd: blur(22px) saturate(2);
+  --rim: #fff; --line: rgb(255 255 255 / .6); --pool: oklch(.6 .17 var(--s) / .42);
+  --cast: oklch(.33 .1 var(--s) / .4); --cast2: oklch(.33 .1 var(--s) / .22); --bloom: oklch(.5 .17 var(--s) / .55);
+  --face: linear-gradient(158deg, oklch(calc(.945 + .012 * var(--lean)) .055 var(--h)), oklch(calc(.865 + .045 * var(--lean)) .115 var(--h)) 68%, oklch(.815 .125 var(--s)));
+  --body: oklch(calc(.865 + .045 * var(--lean)) .115 var(--h)); --far: linear-gradient(100deg, oklch(calc(.9 + .03 * var(--lean)) .09 var(--h)), oklch(calc(.85 + .045 * var(--lean)) .125 var(--h)) 70%, oklch(.82 .125 var(--s)));
+  --well: oklch(1 0 0 / .6); --well2: #fff; --read: oklch(.985 .014 var(--h)); --hair: oklch(.36 .1 var(--s) / .3);
+  --e2: oklch(.6 .19 var(--h)); --e1: oklch(.62 .2 var(--s)); --e0: oklch(.9 .1 var(--h)); --ground: oklch(.79 .122 var(--h));
 }
 [data-theme=dark], [data-theme=dark] [style*="--h:"] {
-  color: var(--ink); --lean: cos(calc((var(--h) - 98) * 1deg));
-  color-scheme: dark;
-  --ink: oklch(.97 .018 var(--h)); --ink2: oklch(.85 .05 var(--h)); --strong: oklch(.87 .115 var(--h)); --on: oklch(.2 .06 var(--h)); --strong2: oklch(.93 .09 var(--h));
-  --glass: linear-gradient(180deg, oklch(.72 .08 var(--h) / .3), oklch(.5 .08 var(--h) / .26)); --rim: oklch(.96 .05 var(--h) / .6); --line: oklch(.92 .06 var(--h) / .2); --pool: oklch(.86 .13 var(--h) / .28);
-  --cast: oklch(.1 .04 var(--h) / .6); --cast2: oklch(.1 .04 var(--h) / .45);
-  --face: linear-gradient(180deg, oklch(calc(.46 + .05 * var(--lean)) .1 var(--h) / .9), oklch(calc(.385 + .05 * var(--lean)) .095 var(--h) / .86)); --face-far: linear-gradient(180deg, oklch(calc(.43 + .055 * var(--lean)) .1 var(--h)), oklch(calc(.36 + .05 * var(--lean)) .09 var(--h)));
-  --well: oklch(.9 .06 var(--h) / .1); --well2: oklch(.9 .06 var(--h) / .2); --read: oklch(calc(.31 + .03 * var(--lean)) .068 var(--h)); --hair: oklch(.92 .05 var(--h) / .18);
-  --e1: oklch(.8 .135 var(--h)); --e0: oklch(.6 .12 var(--h)); --ground: oklch(calc(.32 + .05 * var(--lean)) .088 var(--h));
+  color: var(--ink); color-scheme: dark;
+  --ink: oklch(.975 .015 var(--h)); --ink2: oklch(.885 .05 var(--h)); --strong: oklch(.87 .13 var(--h)); --strong2: oklch(.94 .08 var(--h)); --on: oklch(.2 .07 var(--d));
+  --glass: linear-gradient(180deg, oklch(.42 .1 var(--d) / .62), oklch(.28 .09 var(--d) / .66)); --bd: blur(18px) saturate(1.7) brightness(.62);
+  --plate: linear-gradient(180deg, oklch(.36 .1 var(--d) / .7), oklch(.24 .085 var(--d) / .8)); --plate-bd: blur(24px) saturate(1.8) brightness(.55);
+  --rim: oklch(.95 .07 var(--h) / .75); --line: oklch(.9 .09 var(--h) / .26); --pool: oklch(.8 .16 var(--h) / .4);
+  --cast: oklch(.09 .05 var(--d) / .7); --cast2: oklch(.09 .05 var(--d) / .5); --bloom: oklch(.6 .2 var(--h) / .3);
+  --face: linear-gradient(158deg, oklch(.43 .125 var(--d)), oklch(.36 .12 var(--d)) 62%, oklch(.35 .125 var(--s)));
+  --body: oklch(.36 .12 var(--d)); --far: linear-gradient(100deg, oklch(.42 .125 var(--d)), oklch(.38 .13 var(--d)) 60%, oklch(.37 .13 var(--s)));
+  --well: oklch(.95 .06 var(--h) / .12); --well2: oklch(.95 .06 var(--h) / .24); --read: oklch(.255 .07 calc(var(--d) - 16)); --hair: oklch(.92 .07 var(--h) / .3);
+  --e2: oklch(.8 .16 var(--h)); --e1: oklch(.8 .15 var(--h)); --e0: oklch(.52 .16 var(--d)); --ground: oklch(.31 .1 var(--d));
 }
 body { background: var(--ground); color: var(--ink); min-height: 100dvh; font-size: 1rem; line-height: 1.4; overflow-x: hidden }
 .in-story body, .in-story { overflow: hidden }
 button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent } a { -webkit-tap-highlight-color: transparent }
-:focus { outline: none } :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px }
+:focus { outline: none } :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 3px var(--read) }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 
-/* Glass: what is under it, blurred and richer; light on the top edge; its own colour pooled at the foot; a tinted shadow. */
-.glass { background: var(--glass); -webkit-backdrop-filter: blur(16px) saturate(1.75); backdrop-filter: blur(16px) saturate(1.75);
-  box-shadow: inset 0 1.5px 0 -.25px var(--rim), inset 0 0 0 1px var(--line), inset 0 -9px 14px -10px var(--pool), 0 1px 2px var(--cast2), 0 12px 26px -12px var(--cast) }
+/* Glass: what is under it, blurred and richer; light on the top edge; its second colour pooled at the foot; the colour it lets through on the ground below. */
+.glass { background: var(--glass); -webkit-backdrop-filter: var(--bd); backdrop-filter: var(--bd);
+  box-shadow: inset 0 1.5px 0 -.25px var(--rim), inset 0 0 0 1px var(--line), inset 0 -10px 14px -9px var(--pool), 0 1px 2px var(--cast2), 0 12px 26px -12px var(--cast) }
+.plate { background: var(--plate); -webkit-backdrop-filter: var(--plate-bd); backdrop-filter: var(--plate-bd); border-radius: 20px;
+  box-shadow: inset 0 1.5px 0 -.25px var(--rim), inset 0 0 0 1px var(--line), inset 0 -14px 18px -14px var(--pool), 0 8px 22px -12px rgb(0 0 0 / .5) }
+.chip { display: inline-flex; align-items: center; min-height: 28px; padding: 3px 12px; border-radius: 14px; font-size: .9375rem; line-height: 1.2; color: var(--ink); background: var(--plate); -webkit-backdrop-filter: var(--plate-bd); backdrop-filter: var(--plate-bd); font-variant-numeric: tabular-nums; box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--line) } .chip b { font-weight: 650; margin-inline-end: .35em }
 .ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 22px; color: var(--ink); flex: none }
 .pill { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px; border-radius: 22px; font-weight: 550; color: var(--ink) }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 6px 20px; border-radius: 24px; background: var(--strong); color: var(--on); font-weight: 600; line-height: 1.15;
-  box-shadow: inset 0 1.5px 0 -.25px rgb(255 255 255 / .45), 0 10px 20px -12px var(--cast) }
+  box-shadow: inset 0 1.5px 0 -.25px rgb(255 255 255 / .5), 0 10px 20px -12px var(--cast) }
 .ic, .pill, .btn, .rep, .all, #nav button { transition: transform .22s var(--out), background-color .18s, box-shadow .22s, color .18s, opacity .18s }
 .ic:active, .pill:active, .btn:active { transform: scale(.94); transition-duration: .08s }
 .ic:disabled { opacity: .38; cursor: default } .ic:disabled:active { transform: none }
 [aria-pressed=true].pill { background: var(--strong); color: var(--on); -webkit-backdrop-filter: none; backdrop-filter: none }
-@media (hover: hover) { .ic:not(:disabled):hover, .pill:hover { transform: translateY(-1px); box-shadow: inset 0 1.5px 0 -.25px var(--rim), inset 0 0 0 1px var(--rim), inset 0 -9px 14px -10px var(--pool), 0 16px 30px -12px var(--cast) } .ic:not(:disabled):hover:active, .pill:hover:active { transform: scale(.94) } .btn:hover { background: var(--strong2) } }
-.ph { display: block; object-fit: cover; background: var(--well) }
-.pic { position: relative; display: block; overflow: hidden } .pic .ph { width: 100%; height: 100% }
-.cr { position: absolute; inset: auto 6px 6px auto; max-width: calc(100% - 12px); padding: 2px 8px; border-radius: 10px; font-size: .75rem; line-height: 1.35; color: #fff; background: rgb(0 0 0 / .62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-[lang=ur] { font-family: "Noto Nastaliq Urdu", serif; line-height: 2.1 !important; letter-spacing: 0 !important }
+@media (hover: hover) { .ic:not(:disabled):hover, .pill:hover { transform: translateY(-1px); box-shadow: inset 0 1.5px 0 -.25px var(--rim), inset 0 0 0 1.5px var(--rim), inset 0 -10px 14px -9px var(--pool), 0 16px 30px -12px var(--cast) } .ic:not(:disabled):hover:active, .pill:hover:active { transform: scale(.94) } .btn:hover, [aria-pressed=true].pill:hover { background: var(--strong2) } }
+.ph { display: block; object-fit: cover; opacity: 0; transition: opacity .32s ease } .ph[data-in] { opacity: 1 }
+.pic, .shot { position: relative; display: block; overflow: hidden } .shot { isolation: isolate } .pic .ph, .shot .ph { width: 100%; height: 100% }
+.cr { position: absolute; inset: auto 6px 6px auto; max-width: calc(100% - 12px); padding: 2px 8px; border-radius: 10px; font-size: .75rem; line-height: 1.35; color: #fff; background: rgb(0 0 0 / .68); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+/* Indian scripts stack marks above and below the line, so they get the room; Nastaliq more again. */
+[lang]:not([lang=en]) { letter-spacing: 0 !important } [lang=ur] { font-family: "Noto Nastaliq Urdu", serif; line-height: 2.1 !important }
 
 #top { position: absolute; z-index: 5; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 12px 0 20px }
 .mark { font-size: 1.3125rem; font-weight: 400; font-stretch: 108%; letter-spacing: -.01em; padding: 10px 0; border-radius: 8px } .mark b { font-weight: 700 }
 
-#nav { position: fixed; z-index: 20; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); translate: -50% 0; display: flex; height: 60px; padding: 5px; border-radius: 30px; view-transition-name: dock; transition: width .3s var(--out) }
-#nav > button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; width: 100px; height: 50px; border-radius: 25px; font-size: .8125rem; font-weight: 550; line-height: 1.2; color: var(--ink) }
-#nav > button:active { transform: scale(.95) } #nav [aria-current=page] { font-weight: 650 }
-.drop { position: absolute; left: 0; top: 5px; height: 50px; border-radius: 25px; background: var(--well2); box-shadow: inset 0 1.5px 0 -.25px var(--rim), inset 0 -8px 12px -10px var(--pool), 0 4px 12px -5px var(--cast); transition: transform .42s var(--glide), width .3s var(--glide) }
-#nav form { display: none; align-items: center; width: min(360px, calc(100vw - 34px)) } #nav form input { flex: 1; min-width: 0; height: 50px; padding: 0 8px 0 20px; font-size: 1.0625rem; outline: none } #nav form input::placeholder { color: var(--ink2); opacity: 1 } #nav form input::-webkit-search-cancel-button { display: none }
+#nav { position: fixed; z-index: 20; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); translate: -50% 0; display: flex; height: 60px; padding: 5px; border-radius: 30px; view-transition-name: dock }
+#nav > button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; width: 100px; height: 50px; border-radius: 25px; font-size: .8125rem; font-weight: 600; line-height: 1.2; color: var(--ink) }
+#nav > button:active { transform: scale(.95) } #nav [aria-current=page] { font-weight: 700; color: var(--on) } @media (hover: hover) { #nav > button:not([aria-current=page]):hover { background: var(--well) } }
+.drop { position: absolute; left: 0; top: 5px; height: 50px; border-radius: 25px; background: var(--strong); box-shadow: inset 0 1.5px 0 -.25px rgb(255 255 255 / .6), inset 0 -9px 12px -8px var(--bloom), 0 4px 12px -5px var(--cast); transition: transform .42s var(--glide) }
+#nav form { display: none; align-items: center; width: min(360px, calc(100vw - 34px)) } #nav form input { flex: 1; min-width: 0; height: 50px; padding: 0 8px 0 20px; font-size: 1.0625rem; outline: none; box-shadow: none } #nav form input::placeholder { color: var(--ink2); opacity: 1 } #nav form input::-webkit-search-cancel-button { display: none }
 #nav.seeking > button, #nav.seeking .drop { display: none } #nav.seeking form { display: flex } #nav:focus-within.seeking { outline: 2px solid var(--ink) }
 
 ::view-transition-group(face) { animation-duration: .52s; animation-timing-function: var(--glide); border-radius: 26px; overflow: clip }
 ::view-transition-old(face), ::view-transition-new(face) { height: 100%; width: 100%; object-fit: cover; object-position: top left; animation-duration: .24s }
+@media (min-width: 1024px) { ::view-transition-new(dock) { animation: up .5s var(--glide) } ::view-transition-old(dock) { animation: up .3s var(--glide) reverse } @keyframes up { from { transform: translateY(110px) } } }
 ::view-transition-group(dock) { animation-duration: .5s; animation-timing-function: var(--glide) } ::view-transition-old(dock), ::view-transition-new(dock) { height: 100%; animation-duration: .22s }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .3s; animation-timing-function: ease }
 
 @media (min-width: 1024px) {
   #top { height: 88px; padding: 0 40px } .mark { font-size: 1.5rem }
-  #nav { bottom: auto; top: 18px; height: 52px; padding: 4px; border-radius: 26px } #nav > button { flex-direction: row; gap: 8px; width: 132px; height: 44px; border-radius: 22px; font-size: .9375rem } .drop { top: 4px; height: 44px; border-radius: 22px } #nav form input { height: 44px }
+  #nav { view-transition-name: none; bottom: auto; top: 18px; height: 52px; padding: 4px; border-radius: 26px } #nav > button { flex-direction: row; gap: 8px; width: 132px; height: 44px; border-radius: 22px; font-size: .9375rem } .drop { top: 4px; height: 44px; border-radius: 22px } #nav form input { height: 44px }
 }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass { background: var(--read) } }
-@media (prefers-reduced-transparency: reduce) { .glass, .pane.front { background: var(--read) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important } }
-@media (prefers-contrast: more) { .glass, .face, .pane { background: var(--read) !important; box-shadow: 0 0 0 2px var(--ink) !important } :root { --ink2: var(--ink) } }
-@media (forced-colors: active) { .glass, .face, .pane, .rep, #report { border: 1px solid CanvasText } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass, .plate, .chip { background: var(--read) } }
+@media (prefers-reduced-transparency: reduce) { .glass, .plate, .chip { background: var(--read) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important } }
+@media (prefers-contrast: more) { .glass, .face, .pane, .plate, .chip { background: var(--read) !important; box-shadow: 0 0 0 2px var(--ink) !important } :root, [style*="--h:"] { --ink2: var(--ink) !important } }
+@media (forced-colors: active) { .glass, .face, .pane, .plate, .chip, .rep, #report { border: 1px solid CanvasText } .drop { background: Highlight } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important } }
