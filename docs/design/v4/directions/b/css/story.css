@@ -41,10 +41,9 @@
 
 /* ---------- the board (desktop): days side by side, the latest at the right ---------- */
 .boardwrap{position:relative;margin-top:14px}
-.board{display:flex;gap:20px;overflow-x:auto;overflow-y:hidden;padding:8px max(var(--edge-x),calc((100vw - 1760px)/2)) 90px;scroll-padding-inline:max(var(--edge-x),calc((100vw - 1760px)/2));scroll-snap-type:x proximity;scrollbar-width:none;align-items:flex-start;overscroll-behavior-x:contain}
+.board{display:flex;gap:20px;overflow-x:auto;overflow-y:hidden;padding:8px max(var(--edge-x),calc((100vw - 1760px)/2)) 90px;scrollbar-width:none;align-items:flex-start;overscroll-behavior-x:contain}
 .board::-webkit-scrollbar{display:none}
-.board.drag{scroll-snap-type:none}
-.day{flex:0 0 332px;scroll-snap-align:start;min-width:0}
+.day{flex:0 0 332px;min-width:0}
 .board.few .day{flex:1 1 0;max-width:680px}
 .board .day.last{flex-basis:400px}
 .board.few .day.last{flex-basis:0}
@@ -52,6 +51,23 @@
 .day>header h2{font-size:58px;font-weight:850;letter-spacing:-.055em;line-height:.8;font-variant-numeric:lining-nums}
 .day>header p{font-size:15px;line-height:1.22;color:var(--text-2)}
 .day>header p b{display:block;color:var(--text);font-weight:700}
+/* time runs sideways and the page runs down: the board stands still under the bar while the page scrolls, and ride.js moves it through the days.
+   A day taller than the window rises under its own date as it crosses. */
+.boardwrap.pin{overflow-anchor:none}
+.pin .hold{position:sticky;top:var(--pin);height:var(--tall)}
+.pin .board{height:100%;padding-bottom:0}
+.pin .day{height:100%;display:flex;flex-direction:column}
+.pin .day>header{position:relative;z-index:1;align-self:flex-start}
+.pin .stacks{flex:1;min-height:0;display:flex;gap:20px;margin-top:-8px}
+.pin .stack{flex:1 1 0;min-width:0;overflow-y:clip;padding-top:8px;position:relative}
+.pin .rise{will-change:transform}
+/* where a day has risen, its tiles go under the date softly */
+.pin .stack::before{content:"";position:absolute;inset:0 -20px auto;height:22px;z-index:1;background:linear-gradient(var(--ground),transparent);opacity:0;transition:opacity .15s;pointer-events:none}
+.pin .stack.up::before{opacity:1}
+/* all of a busy day: as many columns as it needs, with the date staying in sight */
+.pin .day.wide{flex:0 0 auto;content-visibility:visible}
+.pin .day.wide .stack{flex:0 0 332px}
+.pin .day.wide>header{position:sticky;left:0}
 .gap{flex:0 0 64px;align-self:flex-start;margin-top:76px;text-align:center;color:var(--text-2);font-size:14px;line-height:1.2;padding:16px 4px;border-radius:18px;border:1.5px dashed var(--hair)}
 .gap b{display:block;font-size:24px;font-weight:800;letter-spacing:-.04em;color:var(--text)}
 .devs{display:grid;gap:14px}
@@ -86,8 +102,8 @@
 .more{min-height:44px;border-radius:14px;font-weight:650;font-size:15px;padding:0 12px;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;transition:background-color .15s,transform .28s var(--spring)}
 .more:active{transform:scale(.97);transition-duration:.08s}
 .dev .more{background:var(--pane)}
-@media (hover:hover) and (pointer:fine){.dev .more:hover{background:var(--pane-hi)}.day>.more:hover{background:var(--hair)}}
-.day>.more{margin-top:12px;border:1.5px solid var(--hair)}
+@media (hover:hover) and (pointer:fine){.dev .more:hover{background:var(--pane-hi)}.rise>.more:hover{background:var(--hair)}}
+.rise>.more{margin-top:12px;border:1.5px solid var(--hair)}
 .dev.on{outline:3px solid var(--text);outline-offset:3px}
 .dev.seen{animation:seen .9s var(--settle)}
 @keyframes seen{0%{outline:3px solid oklch(from var(--deep) l c h/.95);outline-offset:1px}100%{outline:3px solid oklch(from var(--deep) l c h/0);outline-offset:18px}}

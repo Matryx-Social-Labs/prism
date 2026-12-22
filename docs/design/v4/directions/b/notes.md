@@ -1,6 +1,6 @@
 # Direction B · Daylight spectrum
 
-State on 2026-12-22, after the third designer session: clickable from the list to a story to a report and back, on phone and desktop, in both themes.
+State on 2026-12-22, after the third designer session and the last fixes (see "Last fixes, 22 December 2026"): clickable from the list to a story to a report and back, on phone and desktop, in both themes.
 The critics' 24 findings are all worked through: 19 applied as proposed, 2 solved another way (3 and 13), 3 partly open (15, 16, 24). See "The 24 findings".
 
 ## Open it
@@ -32,7 +32,7 @@ Opening a piece of glass goes into it: the tile becomes the story, the story bec
 
 **Hue is the kind of development**, taken from the product's own `facet`. On the list it is the kind of the story's latest development.
 Warm hues are what happened and its effects, cool hues are what is being done about it, violet and pink are who.
-Each kind also has a word or an icon beside it. The smallest bricks in the chart and the strip are the exception (finding 24).
+Each kind also has a word or an icon beside it. The smallest bricks in the large chart are the exception (finding 24). The small strips use one ink.
 
 Contrast worked out from the tokens. `ink` is for headlines, `ink-2` for small text. "Dim" is dark-theme glass for 10 to 24 outlets, the step with the least room; the two steps below it are 7.4 or better.
 
@@ -61,7 +61,7 @@ Dim Reactions uses a more orange hue (80 instead of 99), because dimmed yellow t
 
 Politics is violet on purpose, because it is no large Indian party's colour.
 
-**Measured on the page, on the final code:** text against the pixels behind it, in 16 views at 390 and 1440, at rest, pressed and focused, and hovered at 1440, with selected states included. **None is under AA** in 5,616 readings in light and 5,786 in dark. The lowest small text is 4.77 in light and 4.65 in dark.
+**Measured on the page, before the last fixes (the newer figures are in "Last fixes"):** text against the pixels behind it, in 16 views at 390 and 1440, at rest, pressed and focused, and hovered at 1440, with selected states included. **None is under AA** in 5,616 readings in light and 5,786 in dark. The lowest small text is 4.77 in light and 4.65 in dark.
 
 ## Glass
 
@@ -78,8 +78,8 @@ Politics is violet on purpose, because it is no large Indian party's colour.
 | | Phone | Desktop |
 |---|---|---|
 | Stories | overlapping stack of glass cards, floating bar under the thumb | mosaic where a tile's area is its rank by outlets; the keys above it are both legend and filter; 8 of 41 tiles show a photo |
-| Story | newest day first, going down; the bar becomes Back, date and a small strip | columns of days, left to right, latest at the right; a strip of the whole story with a glass loupe |
-| Report | draggable sheet, publisher button pinned at the bottom | a column that opens beside its own tile |
+| Story | newest day first, going down; the bar becomes Back, date and a small strip in one ink | columns of days, latest at the right; scrolling down the page moves back through the days, and a day taller than the window rises under its own date as it passes; a strip of the whole story with a glass loupe |
+| Report | draggable sheet, publisher button pinned at the bottom | a column that opens beside its own tile, as tall as the window at most; its text scrolls inside it |
 
 A tile has a fixed height and a headline can be in any script. A headline gets up to 4 lines (3 on the lead tile). `fit()` in `js/list.js` first drops the "Latest" line, then allows a fifth line, then shortens the headline, until the tile fits.
 
@@ -159,6 +159,8 @@ Not found anywhere: a grid of bright translucent tiles, a floating glass bar on 
 
 Chromium with GPU on this Mac, unless another browser is named. "Final" means run on the code as it stands.
 
+These rows are from before the last fixes; the checks that were run again are in "Last fixes".
+
 | Check | Result |
 |---|---|
 | Contrast, both themes, at rest, hovered, pressed, focused, selected (final) | 0 under AA. One desktop view in light timed out for pressed and focused, and passed when run again on the same code. With the old white-on-white fault put back, the check fails at 1.00, so it does see hover on a selected row |
@@ -177,6 +179,41 @@ Rows without "final" ran this session, before the last edits to the dark colours
 
 Scripts are in `.context/tmp/t085-b/` (not committed): `contrast2.mjs`, `fps.mjs`, `wide2.mjs`, `foot.mjs`, `flow2.mjs`, `touch.mjs`, `jank.mjs`, `slow.mjs`, `tok2.mjs`, `shoot.mjs`. Final screenshots, both sizes and themes: `.context/tmp/t085-b/final/`.
 
+## Last fixes, 22 December 2026
+
+**What changed**
+
+- **The wheel moves through time** (`js/ride.js`, new). On a desktop story of more than four days, the page's own scroll is the place in the story: wheel, trackpad, Page Down, Space and arrows go from the latest day to the first. Before, the wheel stopped after 1,791 px with the board still on 15 December and about 63 % of the window blank. Sideways scroll, dragging and the strips still work, and the page follows them. Stories of up to four days scroll as a plain page.
+- **"Show all" on a busy day** opens side-by-side columns, not one very tall one. An open report scrolls inside its own glass.
+- **The small strips are one ink.** One column per day, its height is the number of developments, full ink under the loupe. With a kind picked, its share is full ink inside a faint whole. The large chart and its key are as they were.
+- **Tab follows the screen.** The cause was the page order: days were written oldest first and shown from the latest. They are now written latest first.
+- The large chart is not drawn while it is out of sight.
+
+**Measured after the last edit** (Chromium with GPU)
+
+| Check | Result |
+|---|---|
+| Wheel, long story, light and dark at 1440 | reaches 17 September at the last pixel of the page; 11 to 25 % of the window empty at any stop, tallest empty band 36 px |
+| The same, light, at 1024 and 1920 | reaches the end; tallest empty band 54 px |
+| Wheel, short story (2 days), light and dark | plain page, 282 px; tallest empty band 90 px |
+| Wheel, six quieter stories (5 to 49 days) | all reach the first day; tallest empty band 36 to 216 px. Their tiles are few, so up to 65 % of the window is ground |
+| Page Down, Space, arrows, End, Page Up, Shift+Space, Home; sideways wheel; dragging and clicking both strips; both themes | all move time, and the wheel goes on from the same place |
+| Tab from the kind chips, both themes | 15, 14, 13, 12 December in turn, every focused item on screen, board moves at most about 650 px at a step; Shift+Tab goes back |
+| Reports on desktop, both themes | open beside their tile inside the window, close back to the same place |
+| List to story to report and back, keyboard, filters, search, reduced motion, touch | all pass; no target under 44 px |
+| Overflow and tile fit, 360 to 1920 | 0 px, 0 tiles |
+| Contrast, 7,263 readings in each theme | 0 under AA; lowest small text 4.77 in light, 4.65 in dark. Text inside the 22 px fade under a date is left out |
+| Ink of the small strips | 5.3 in light, 6.8 to 7.2 in dark, typical column |
+| Long story, 390 and 1440, both themes, normal and CPU slowed 4 times | median 16.7 ms, 0 late frames of 195 in all 8 runs |
+
+**Safari 27.2 on this Mac**, still pictures of the list, the long story and an open report, light and dark, 1324 px wide. The driver needs a Safari setting that is off, so the windows were opened and photographed instead.
+
+- The glass draws as in Chromium: photo blurred under the lens, thick edges, coloured shadows, the loupe, the one-ink strip. Colours are a little softer. The bar looks almost solid there; little colour shows through it.
+- **One Safari fault, not fixed:** the ring around the open report's tile, and the shadows of the tiles, are cut off straight at the sides of the day. `content-visibility` clips there, and Safari does not follow the `overflow-clip-margin` that prevents it. The rule was there before these fixes (last line of `css/story.css`).
+- **In both browsers, not fixed:** on some list tiles at this width the "67 developments" caption runs over the glass's edge.
+
+Final screenshots taken again: the long story and the report at 1440. The other eight show nothing that changed.
+
 ## The 24 findings
 
 Applied as the critics proposed, or close to it: 1, 2, 4 to 12, 14, 17 to 23.
@@ -190,11 +227,12 @@ Partly open:
 
 - **15.** On the long story at 1440 × 900 the first headline starts at about 768 px. It was about 880.
 - **16.** A few long headlines in Indian scripts, and the lead headline on a phone when a filter is on, still end in "…".
-- **24.** The smallest bricks, outside the loupe, still tell kinds apart by colour alone. The loupe draws the icons, the bubble names the kinds in words, and the lead tile has a counted legend.
+- **24.** In the large chart the smallest bricks, outside the loupe, still tell kinds apart by colour alone. The small strips no longer use colour. The loupe draws the icons, the bubble names the kinds in words, and the lead tile has a counted legend.
 
 ## Not checked
 
-- A real phone, Firefox, a screen reader, and Safari since these changes.
+- A real phone, Firefox, a screen reader, a touch screen at desktop width, and the browser's find-in-page on the long story.
+- Safari in use: it was looked at in still pictures only, so its wheel, keys, Tab and frame rate are not checked.
 - Pressing Back in the middle of a transition.
 - The transition from list to story in dark at 390, since the fix to a white flash in it. Dark at 1440 and light at 390 were looked at after that fix.
 - How long the board takes to come back after a kind chip (160 ms in the code, not measured).

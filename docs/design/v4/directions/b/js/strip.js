@@ -22,11 +22,12 @@ export class Strip {
     this.cv = host.firstChild; this.lp = host.lastChild; this.colors = palette();
     this.max = Math.max(...this.days.map((d) => d.devs.length));
     this.ro = new ResizeObserver(() => this.size()); this.ro.observe(host);
+    this.seen = true; this.io = new IntersectionObserver((e) => { this.seen = e.at(-1).isIntersecting; if (this.seen) this.draw(); }); this.io.observe(host); // out of sight it is not drawn
     host.addEventListener("pointerdown", (e) => this.down(e));
     host.addEventListener("keydown", (e) => this.key(e));
     if (!calm()) this.enter();
   }
-  destroy() { this.ro.disconnect(); cancelAnimationFrame(this.raf); cancelAnimationFrame(this.gl); }
+  destroy() { this.ro.disconnect(); this.io.disconnect(); cancelAnimationFrame(this.raf); cancelAnimationFrame(this.gl); }
   size() {
     const r = this.host.getBoundingClientRect(); if (!r.width) return;
     const dpr = Math.min(devicePixelRatio, 2);
@@ -47,12 +48,13 @@ export class Strip {
   set(p) { cancelAnimationFrame(this.gl); this.p = p; this.draw(); const i = Math.round(p), d = this.days[i], w = dayParts(d.d); this.host.setAttribute("aria-valuenow", i + 1); this.host.setAttribute("aria-valuetext", `${w.short}, ${d.devs.length ? plural(d.devs.length, "development") : "no report"}`); }
   recolor() { this.colors = palette(); this.draw(); }
   draw() {
-    const { ctx: c, W, H, R, days, compact } = this; if (!c || !W) return;
+    const { ctx: c, W, H, R, days, compact } = this; if (!c || !W || !this.seen) return;
     c.clearRect(0, 0, W, H);
     const n = days.length, step = (W - R) / n, cx = this.x(this.p), base = H - (compact ? 5 : 9), top = compact ? 5 : 12;
     // the lens: positions inside radius R spread from its centre, those outside stay put
     const m = Math.min(3, Math.max(0, 20 / step)), warp = (x) => { const u = (x - cx) / R, a = Math.abs(u); return a >= 1 ? x : cx + R * Math.sign(u) * (((m + 1) * a) / (m * a + 1)); };
     const room = base - top, unit = Math.min(compact ? 9 : 22, (room / Math.max(this.max, 3)) * 0.92);
+    if (compact) return this.plain(cx, W, step, base, room, warp);
     for (let i = 0; i < n; i++) {
       const mid = this.x(i), x0 = warp(mid - step / 2), x1 = warp(mid + step / 2), near = Math.max(0, 1 - Math.abs(mid - cx) / R);
       const w = Math.min(x1 - x0 - Math.min(2, step * 0.18), compact ? 14 : 30), x = (x0 + x1) / 2 - w / 2;
@@ -76,6 +78,21 @@ export class Strip {
     }
     this.lp.style.translate = `${cx}px`;
     this.onDraw?.(cx, W);
+  }
+  // The small strip in the bars has no room for a key, so it says how many and not which kind: one ink, one column a day.
+  // With a kind picked, that kind's share stands in full ink inside the day's whole height.
+  plain(cx, W, step, base, room, warp) {
+    const { ctx: c, days, R, kind } = this, unit = Math.min(9, room / Math.max(this.max, 3)), g = 1 - (1 - this.grow) ** 3;
+    c.fillStyle = this.colors.text;
+    days.forEach(({ devs }, i) => {
+      const mid = this.x(i), x0 = warp(mid - step / 2), x1 = warp(mid + step / 2), near = Math.max(0, 1 - Math.abs(mid - cx) / R), w = Math.max(1.5, Math.min(x1 - x0 - Math.min(2, step * 0.18), 14));
+      const bar = (count, ink) => { if (!count) return; const h = Math.max(1.5, unit * count * g); c.globalAlpha = ink; c.beginPath(); c.roundRect((x0 + x1) / 2 - w / 2, base - h, w, h, Math.min(3, w / 3, h / 2)); c.fill(); };
+      const full = 0.66 + 0.34 * near;
+      if (!devs.length) { c.globalAlpha = 0.26; c.beginPath(); c.arc((x0 + x1) / 2, base - 1.5, Math.min(1.6, step * 0.3), 0, 7); c.fill(); }
+      else if (!kind) bar(devs.length, full);
+      else { bar(devs.length, 0.2); bar(devs.filter((d) => d.kind === kind).length, full); }
+    });
+    c.globalAlpha = 1; this.lp.style.translate = `${cx}px`; this.onDraw?.(cx, W);
   }
   down(e) {
     if (e.button) return;

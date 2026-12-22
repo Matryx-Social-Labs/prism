@@ -46,7 +46,10 @@
 .reader .also .stmts{margin-top:10px}
 
 /* desktop column */
-.slot{flex:0 0 500px;scroll-snap-align:none;min-width:0;align-self:flex-start}
+.slot{flex:0 0 500px;min-width:0;align-self:flex-start}
+/* beside a board that stands still the report scrolls inside its own glass */
+.pin .slot .reader{display:flex;flex-direction:column;max-height:calc(var(--tall) - 62px)}
+.pin .slot .scroll{overflow-y:auto;min-height:0;scrollbar-width:thin;scrollbar-color:var(--ink-2) transparent}
 .slot .reader,.ghost .reader{margin-left:-6px}
 .ghost{position:absolute;z-index:2;pointer-events:none;transform-origin:0 100px}.ghost .reader,.ghost .one.open{animation:none!important}
 @media (prefers-reduced-motion:no-preference){
