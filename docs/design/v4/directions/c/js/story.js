@@ -10,8 +10,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const root = $('#story'), stage = $('#stage'), sky = $('#sky'), tiles = $('#tiles'), big = $('#bigdate'), title = $('#title');
 const room = $('#room');
 const AHEAD = 6, POOL = AHEAD + 3, SPAN = 15; // SPAN: how many days of sky one screen shows
+const TURN = .385; // the part of a step over which a pane turns from its far face to its near one
+const SWELL = .16, NUDGE = 20, WHEEL = 130; // how much a pane grows as it passes the reader; the least wheel that counts, and the wheel for one step, in px
 const p = new Spring(0), open = new Spring(1, .55), push = new Spring(0, .42), look = [new Spring(0, .6), new Spring(0, .6)];
-let S, meta, N = 0, g = {}, raf = 0, lastT = 0, drag = null, wheelTo = null, wheelIdle, settled = -1, seen = false, light = 0;
+let S, meta, N = 0, g = {}, raf = 0, lastT = 0, drag = null, wheelTo = null, wheelFrom = 0, wheelIdle, settled = -1, seen = false, light = 0;
 const pool = Array.from({ length: POOL }, () => { const el = document.createElement('article'); el.className = 'pane'; el.i = -1; stage.append(el); return el; });
 export const state = () => ({ S, i: clamp(Math.round(p.x), 0, N - 1) });
 const wide = () => innerWidth >= 1024;
@@ -21,7 +23,7 @@ const dark = () => document.documentElement.dataset.theme === 'dark';
 export const saidIn = (d, r) => { const o = S.outlets[r[0]]?.name || r[0], same = d.reports.filter(x => x[0] === r[0]).length; return d.quotes.filter(q => q.outlet === o && (same === 1 || q.at === r[2])); };
 export function row(r, k, n, plain, quote) {
   const l = r[4], o = S.outlets[r[0]]?.name || r[0];
-  return `<button class="rep" data-r="${k}" aria-label="Open the report by ${esc(o)}, in ${lang(l)}">
+  return `<button class="rep" data-r="${k}">
     <span class="rt"><span class="o">${esc(o)}</span><span class="m">${lang(l)}, ${clock(r[2])}${n !== undefined && dayDiff(r[2], n) ? ' ' + dayMonth(r[2]) : ''}</span></span>
     <span class="t" lang="${l}" dir="${dir(l)}">${esc(r[1])}</span>${quote ? `<span class="q" lang="${quote.lang}" dir="${dir(quote.lang)}">${quote.speech === 'direct' ? `“${esc(quote.quote)}”` : esc(quote.quote)}</span><span class="by">${esc(quote.speaker || 'Not named')}${quote.speech === 'direct' ? '' : ', reported by the outlet'}</span>` : ''}${plain ? '' : photo(r[5], o)}</button>`;
 }
@@ -81,7 +83,7 @@ export function measure() {
   while (g.n > 1 && strip() < 56) g.n--; // a pane behind shows its date and its whole first line, or is not shown
   g.top = top; g.e = clamp(strip(), 30, w ? 104 : 84);
   stage.style.setProperty('--pw', g.pw + 'px'); stage.style.setProperty('--ph', g.ph + 'px'); root.style.setProperty('--px', g.x + 6 + 'px');
-  pool.forEach(el => { el.i = -1; el.near = ''; });
+  pool.forEach(el => { el.i = -1; el.face = ''; });
   paintSky(); bar.draw(); frame(true);
 }
 function paintSky() { // the sky is the calendar: now at the foot, the days before it further up
@@ -107,9 +109,9 @@ function frame(force) {
     if (el.i !== i) fill(el, i);
     const z = i - x; let y, s, o = 1;
     if (z >= 0) { y = g.y - u * g.e * (1 - g.r ** z) / (1 - g.r); s = 1 - (1 - g.s ** z) * (.35 + .65 * u); o = clamp(g.n + 1 - z, 0, 1) * (z > .02 ? clamp(u * 3, 0, 1) : 1); }
-    else { y = g.y - z * g.fall; s = 1 - z * .16; o = clamp(1 + z * 1.55, 0, 1); }
-    const near = clamp(1 - z * 2.6, 0, 1).toFixed(2);
-    if (el.near !== near) { el.near = near; el.style.setProperty('--n', near); el.style.setProperty('--f', clamp(z * 3 - .7, 0, 1).toFixed(2)); el.classList.toggle('nearby', near > 0); }
+    else { y = g.y - z * g.fall; s = 1 - z * SWELL; o = clamp((1 + z) * 4, 0, 1); }
+    const near = clamp(1 - z / TURN, 0, 1).toFixed(2), far = clamp(z / TURN * 2.5 - 1.5, 0, 1).toFixed(2), face = near + far;
+    if (el.face !== face) { el.face = face; el.style.setProperty('--n', near); el.style.setProperty('--f', far); el.classList.toggle('nearby', near > 0); el.classList.toggle('covered', far === '1.00'); }
     if (el.firstChild.className === 'shot') el.firstChild.firstChild.style.transform = `translate3d(${(look[0].x * -12).toFixed(1)}px,${(z * -26 + look[1].x * -8).toFixed(1)}px,0) scale(1.05)`; // the photograph lies deeper than the glass
     const px = look[0].x * z * (wide() ? 7 : 0), py = look[1].x * z * (wide() ? 4 : 0);
     s *= 1 - back * (wide() ? .13 : .05);
@@ -137,6 +139,7 @@ function arrive() {
   const i = clamp(Math.round(p.to), 0, N - 1);
   if (i === settled || Math.abs(p.x - i) > .45) return;
   const was = settled, d = S.developments[i]; settled = i;
+  const held = [tiles, ...pool].some(el => el.contains(document.activeElement)); // what has the focus is about to be redrawn or put out of reach
   let now; pool.forEach(el => { const on = el.i === i; if (on) now = el; el.inert = !on; el.classList.toggle('front', on); });
   light_room(now);
   if (was !== -1 && was !== i) seen = true;
@@ -154,56 +157,80 @@ function arrive() {
     tiles.querySelectorAll('img').forEach(im => im.addEventListener('error', () => im.remove(), { once: true }));
     if (!calm.matches) tiles.querySelectorAll('.rep').forEach((el, k) => k < 7 && el.animate([{ transform: 'translate3d(-56px,14px,0) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 460, delay: 40 + k * 45, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
   }
+  const ends = [[$('#newer'), i === 0], [$('#older'), i === N - 1]], stuck = ends.some(([b, end]) => end && b === document.activeElement);
+  ends.forEach(([b, end]) => { b.disabled = end; });
+  if ((held || stuck) && !report.isOpen()) stage.focus({ preventScroll: true });
   note(`${dayMonthLong(d.at)}. ${d.title}. ${plural(d.reports.length, 'report')}`);
   if (was !== -1) place(`#/s/${S.slug}/${d.id.slice(0, 8)}`);
 }
 
 // ---- travelling
-export function travel(to, { v = 0, quick = false } = {}) {
+export function travel(to, { v = 0, cut = false } = {}) {
   to = clamp(Math.round(to), 0, N - 1);
   if (report.isOpen()) report.close();
-  if (calm.matches) { p.jump(to); light = dayAt(to); frame(true); arrive(); return; }
-  p.set(quick ? .24 : clamp(.4 + Math.abs(to - p.x) * .018, .4, .85), v ? .9 : 1); p.to = to; if (v) p.v = v; run();
+  if (calm.matches) { stand(to); if (!cut) stage.animate([{ opacity: .2 }, { opacity: 1 }], 160); return; } // no travel: the new place fades in
+  p.set(clamp(.4 + Math.abs(to - p.x) * .018, .4, .85), v ? .9 : 1); p.to = to; if (v) p.v = v; run();
 }
+function stand(i) { p.jump(i); light = dayAt(i); frame(true); arrive(); }
 const older = (n = 1) => travel(Math.round(p.to) + n), newer = (n = 1) => travel(Math.round(p.to) - n);
 function keys(e) {
   const big = Math.max(5, Math.round(N / 12)), m = { ArrowUp: () => older(), ArrowLeft: () => older(), ArrowDown: () => newer(), ArrowRight: () => newer(), PageUp: () => older(big), PageDown: () => newer(big), Home: () => travel(N - 1), End: () => travel(0) }[e.key];
   if (m) { e.preventDefault(); e.stopPropagation(); m(); }
 }
-root.addEventListener('keydown', e => { if (!report.isOpen() && !e.target.closest('input')) keys(e); });
+const plain = e => !(e.altKey || e.ctrlKey || e.metaKey); // Alt and Left is the browser's Back
+addEventListener('keydown', e => { if (!root.hidden && !report.isOpen() && plain(e)) keys(e); }); // wherever the focus is: a press on plain text leaves it on the page
 $('#older').onclick = () => older(); $('#newer').onclick = () => newer();
+// The dock is a slider over days: up and right are later, a page is a week. It stops only on days that have reports.
+const onDay = back => { const i = S.whole.findIndex(d => d >= back); return i < 0 ? N - 1 : i; }; // the newest development of that day, or of the nearest day before it
+function dayKeys(e) {
+  if (!plain(e)) return;
+  if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); e.stopPropagation(); return travel(e.key === 'Home' ? N - 1 : 0); }
+  const days = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 7, PageDown: -7 }[e.key]; if (!days) return;
+  e.preventDefault(); e.stopPropagation();
+  const now = S.whole[clamp(Math.round(p.to), 0, N - 1)];
+  travel(onDay(days < 0 ? now - days : S.whole.findLast(d => d <= now - days) ?? 0));
+}
 
-const bar = makeDock($('#dock'), { onKey: keys, onDrag(x, held) {
+const bar = makeDock($('#dock'), { onKey: dayKeys, onDrag(x, held) {
   if (!held) { travel(Math.round(p.to)); return; }
   if (report.isOpen()) report.close();
   const back = S.span - 1 - Math.round(x); // whole days before the newest
-  let i = S.pos.findIndex(d => Math.floor(d + .001) >= back); if (i < 0) i = N - 1;
-  if (calm.matches) return travel(i);
+  if (S.whole[clamp(Math.round(p.to), 0, N - 1)] === back) return; // still the same day: stay at the development the reader is on
+  const i = onDay(back);
+  if (calm.matches) return travel(i, { cut: true });
   p.set(.26); p.to = i; run();
 } });
 
+// An older pane is inert, so the pointer lands on the stage: find the pane by where it stands.
+const behind = e => e.target.closest?.('.pane.front') ? null : pool.filter(el => el.i > settled && el.style.visibility !== 'hidden').map(el => [el, el.getBoundingClientRect()]).filter(([, b]) => e.clientX > b.left && e.clientX < b.right && e.clientY > b.top - 10 && e.clientY < b.bottom).sort((a, b) => a[0].i - b[0].i)[0]?.[0];
+let hot = null, pressed = null;
+const warm = el => { if (el === hot) return; hot?.classList.remove('hot'); el?.classList.add('hot'); hot = el; stage.classList.toggle('over', !!el); };
+const unpress = () => { pressed?.classList.remove('pressed'); pressed = null; };
+stage.addEventListener('pointerleave', () => warm(null));
 stage.addEventListener('pointerdown', e => {
-  if (e.button || report.isOpen() && !wide()) return;
-  drag = { y: e.clientY, x: e.clientX, p: p.x, on: false, id: e.pointerId, vel: new Velocity(), was: p.to, target: e.target }; drag.vel.add(e.clientY);
+  if (e.button || drag || report.isOpen() && !wide()) return; // one finger holds the stage; a second one changes nothing
+  // The pane swells as it comes, so the point under the finger outruns its top edge: per is the finger's travel for one whole step there.
+  drag = { y: e.clientY, p: p.x, on: false, id: e.pointerId, vel: new Velocity(), was: clamp(Math.round(p.to), 0, N - 1), per: g.fall + SWELL * Math.max(0, e.clientY - g.y) }; drag.vel.add(e.clientY);
+  pressed = behind(e); pressed?.classList.add('pressed');
 });
 addEventListener('pointermove', e => {
   if (drag && e.pointerId === drag.id) {
     drag.vel.add(e.clientY); const dy = e.clientY - drag.y;
-    if (!drag.on) { if (Math.abs(dy) < 8) return; drag.on = true; drag.y += Math.sign(dy) * 8; stage.setPointerCapture(e.pointerId); if (report.isOpen()) report.close(); if (calm.matches) return; }
-    if (calm.matches) return;
-    let x = drag.p + (e.clientY - drag.y) / (g.fall * .82);
+    if (!drag.on) { if (Math.abs(dy) < 8) return; drag.on = true; drag.y += Math.sign(dy) * 8; unpress(); warm(null); stage.setPointerCapture(e.pointerId); if (report.isOpen()) report.close(); }
+    let x = drag.p + (e.clientY - drag.y) / drag.per;
     if (x < 0) x = -rubber(-x, 1.1); if (x > N - 1) x = N - 1 + rubber(x - N + 1, 1.1);
     p.x = p.to = x; p.v = 0; run(); return;
   }
-  if (e.pointerType === 'mouse' && wide() && !calm.matches && !root.hidden) { look[0].to = (e.clientX / g.W - .5) * -1; look[1].to = (e.clientY / g.H - .5) * -1; run(); }
+  if (e.pointerType !== 'mouse' || root.hidden) return;
+  warm(stage.contains(e.target) ? behind(e) : null);
+  if (wide() && !calm.matches) { look[0].to = (e.clientX / g.W - .5) * -1; look[1].to = (e.clientY / g.H - .5) * -1; run(); }
 });
 function lift(e) {
   if (!drag || e.pointerId !== drag.id) return;
-  const d = drag, v = d.vel.get() / (g.fall * .82); drag = null;
+  const d = drag, v = d.vel.get() / d.per, home = Math.round(d.p), moved = p.x - d.p; drag = null; unpress();
   if (!d.on) { p.to = d.was; run(); return; }
-  if (calm.matches) return travel(Math.round(d.p) + (e.clientY > d.y ? 1 : -1));
-  const to = clamp(Math.round(p.x + project(v, .9965)), 0, N - 1);
-  travel(to === Math.round(d.p) && Math.abs(v) > 1.2 ? to + Math.sign(v) : to, { v });
+  const to = clamp(Math.round(p.x + project(v, .9965)), 0, N - 1), way = Math.abs(v) > 1.2 ? Math.sign(v) : Math.abs(moved) > .35 ? Math.sign(moved) : 0;
+  travel(to === home ? to + way : to, { v });
 }
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 stage.addEventListener('click', e => {
@@ -211,26 +238,29 @@ stage.addEventListener('click', e => {
   if (el.i !== settled) return travel(el.i);
   const r = e.target.closest('[data-r]'); if (r) openReport(r.dataset.r, r);
 });
-// An older pane is inert, so a tap on it lands on the stage: find it by where it stands.
 stage.addEventListener('pointerup', e => {
-  if (drag?.on || e.target.closest?.('.pane.front')) return;
-  const hit = pool.filter(el => el.i > settled && el.style.visibility !== 'hidden').map(el => [el, el.getBoundingClientRect()]).filter(([, b]) => e.clientX > b.left && e.clientX < b.right && e.clientY > b.top - 10 && e.clientY < b.bottom).sort((a, b) => a[0].i - b[0].i)[0];
-  if (hit) setTimeout(() => travel(hit[0].i));
+  if (!drag || drag.on || e.pointerId !== drag.id) return;
+  const i = behind(e)?.i; if (i !== undefined) setTimeout(() => travel(i));
 });
 tiles.addEventListener('click', e => { const r = e.target.closest('[data-r]'); if (r) openReport(r.dataset.r, r); });
 root.addEventListener('wheel', e => {
-  if (e.target.closest('#tiles, #report') || e.ctrlKey) return;
-  e.preventDefault(); if (calm.matches) { if (!wheelIdle) { (e.deltaY > 0 ? older : newer)(); wheelIdle = setTimeout(() => { wheelIdle = 0; }, 220); } return; }
+  if (e.target.closest('#report') || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // sideways belongs to the browser
+  if (wheelTo === null && e.target.closest('#tiles') && tiles.scrollHeight > tiles.clientHeight + 1) return; // a long column scrolls itself, but never catches a journey already under way
+  e.preventDefault();
   const d = e.deltaMode ? e.deltaY * 34 : e.deltaY;
-  if (wheelTo === null) wheelTo = p.to;
-  wheelTo = clamp(wheelTo + d / 130, -.3, N - .7); if (report.isOpen()) report.close();
+  if (calm.matches) { if (!wheelIdle && Math.abs(d) > NUDGE) { (d > 0 ? older : newer)(); wheelIdle = setTimeout(() => { wheelIdle = 0; }, 220); } return; }
+  if (wheelTo === null) wheelTo = wheelFrom = clamp(Math.round(p.to), 0, N - 1);
+  wheelTo = clamp(wheelTo + d / WHEEL, -.3, N - .7); if (report.isOpen()) report.close();
   p.set(.22); p.to = wheelTo; run();
-  clearTimeout(wheelIdle); wheelIdle = setTimeout(() => { wheelTo = null; wheelIdle = 0; travel(p.to); }, 130);
+  clearTimeout(wheelIdle); wheelIdle = setTimeout(() => { // a small turn of the wheel is still a request to move
+    const moved = wheelTo - wheelFrom, to = Math.round(wheelTo), short = to === wheelFrom && Math.abs(moved) * WHEEL > NUDGE;
+    wheelTo = null; wheelIdle = 0; travel(short ? to + Math.sign(moved) : to);
+  }, 130);
 }, { passive: false });
 
 export function openReport(k, from) {
   const i = settled, d = S.developments[i];
-  place(`#/s/${S.slug}/${d.id.slice(0, 8)}/${k}`, true);
+  place(`#/s/${S.slug}/${d.id.slice(0, 8)}/${k}`, !!from); // opened from its own address there is no earlier step to go back to
   report.open({ S, d, k, from });
 }
 export const pushed = v => { push.to = v; if (calm.matches) { push.jump(v); frame(true); } else run(); };
@@ -255,7 +285,9 @@ export async function show(entry, at) {
   open.jump(calm.matches ? 1 : 0); open.to = 1; light = dayAt(i);
   measure(); arrive();
 }
-export function moveTo(at) { const i = at ? S.developments.findIndex(d => d.id.startsWith(at)) : 0; if (i >= 0 && i !== settled) travel(i); }
+const placeOf = at => at ? S.developments.findIndex(d => d.id.startsWith(at)) : 0;
+export function moveTo(at) { const i = placeOf(at); if (i >= 0 && i !== settled) travel(i); }
+export function standAt(at) { const i = placeOf(at); if (i >= 0 && i !== settled) stand(i); }
 export const unfold = () => { open.to = 1; run(); };
 export function fold() { open.jump(.0); frame(true); }
 export const front = () => pool.find(el => el.i === clamp(Math.round(p.x), 0, N - 1));

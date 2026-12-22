@@ -1,4 +1,4 @@
-import { index, icon } from './data.js';
+import { index, icon, story as load } from './data.js';
 import * as list from './list.js';
 import * as story from './story.js';
 import * as report from './report.js';
@@ -20,23 +20,27 @@ function theme(t, keep) {
 theme(asked || kept() || 'light');
 document.querySelectorAll('.theme').forEach(b => b.addEventListener('click', () => {
   const t = html.dataset.theme === 'dark' ? 'light' : 'dark';
-  document.startViewTransition && !calm.matches ? document.startViewTransition(() => theme(t, true)) : theme(t, true);
+  document.startViewTransition ? document.startViewTransition(() => theme(t, true)) : theme(t, true);
 }));
 
 let hush; const live = $('#live');
 export function note(text) { clearTimeout(hush); hush = setTimeout(() => { live.textContent = text; }, 350); }
 
 // ---- one address for everything: #/ · #/following · #/s/<story>/<development or @day>/<report>
-export function place(hash, push) { history[push ? 'pushState' : 'replaceState']({ ours: push || history.state?.ours }, '', hash); }
+export function place(hash, push) {
+  try { history[push ? 'pushState' : 'replaceState']({ ours: push || history.state?.ours }, '', hash); }
+  catch (e) { console.warn('address not updated', e); } // Safari refuses more than a hundred in half a minute; the next one puts it right
+}
 export function back(v) { if (history.state?.ours) history.back(); else { report.close(typeof v === 'number' ? v : 0); place(location.hash.split('/').slice(0, 4).join('/')); } }
 export function go(hash, { from, clear } = {}) {
   if (clear) { field.value = ''; list.filter({ query: '', ...(hash ? { only: false } : {}) }); seek(false); }
   if (hash === null || hash === undefined) return;
-  if (hash !== location.hash) history.pushState({ ours: true }, '', hash);
+  if (hash !== location.hash) place(hash, true);
   return route(from);
 }
-const morph = (change, before, after, still) => {
-  if (!document.startViewTransition || calm.matches || still) { change(); after?.(); return Promise.resolve(); }
+// With reduced motion nothing carries a name, so the same call is only a short fade (base.css).
+const morph = async (change, before, after, still) => {
+  if (!document.startViewTransition || still) { await change(); after?.(); return; }
   before?.(); vt = document.startViewTransition(change);
   vt.ready.then(after, () => after?.());
   return vt.finished.catch(() => {}).finally(() => { vt = null; });
@@ -44,28 +48,33 @@ const morph = (change, before, after, still) => {
 addEventListener('pointerdown', () => { vt?.skipTransition(); html.classList.remove('keys'); }, true);
 addEventListener('keydown', () => html.classList.add('keys'), true); // the stage takes focus by itself, so its ring waits for a key
 
+let turn = 0; // the reader may have gone elsewhere while a story was on its way: only the newest turn may change the page
 async function route(from) {
-  const direct = !drawn; drawn = true;
+  const direct = !drawn, mine = ++turn, stale = () => mine !== turn; drawn = true;
   const [, kind, slug, at, rep] = location.hash.split('/');
   if (kind === 's') {
     const entry = list.bySlug(slug); if (!entry) return go('#/');
     if (story.current() === slug && !storyEl.hidden) {
-      if (rep === undefined) { if (report.isOpen()) report.close(); else story.moveTo(at); }
-      else if (!report.isOpen()) story.openReport(rep);
+      if (rep === undefined) { if (report.isOpen()) report.close(); story.moveTo(at); }
+      else { story.standAt(at); story.openReport(rep); }
       return;
     }
     const card = from?.querySelector('.face') || list.face(slug), wait = setTimeout(() => card?.classList.add('busy'), 120);
-    try { await (await import('./data.js')).story(slug); } catch { clearTimeout(wait); card?.classList.remove('busy'); return fail(slug); }
+    const got = await load(slug).then(() => true, () => false);
     clearTimeout(wait); card?.classList.remove('busy');
-    const seen = card && inView(card);
+    if (stale()) return;
+    if (!got) return fail(slug);
+    const seen = card && inView(card) && !calm.matches;
     await morph(async () => {
       if (card) card.style.viewTransitionName = '';
+      if (stale()) return;
       storyEl.hidden = false; html.classList.add('in-story'); listEl.inert = nav.inert = $('#top').inert = true;
       await story.show(entry, at);
       if (seen) story.front().style.viewTransitionName = 'face';
       document.title = `${entry.label} · readPrism.news`;
     }, () => { if (seen) card.style.viewTransitionName = 'face'; }, story.unfold, direct); // opened from its address: nothing to move from, so nothing to wait for
     const f = story.front(); if (f) f.style.viewTransitionName = '';
+    if (stale()) return;
     if (!document.activeElement || document.activeElement === document.body || listEl.contains(document.activeElement)) $('#stage').focus({ preventScroll: true });
     if (rep !== undefined) story.openReport(rep);
     return;
@@ -74,11 +83,11 @@ async function route(from) {
   tab(only ? 'following' : 'stories');
   if (!storyEl.hidden) {
     const was = story.current(); if (report.isOpen()) report.close();
-    const f = story.front(); list.filter({ only }); let card = list.face(was);
+    const f = story.front(); list.filter({ only }); const card = list.face(was), named = card && !calm.matches;
     if (card && !inView(card)) card.scrollIntoView({ block: 'center', behavior: 'instant' });
-    await morph(() => { if (f) f.style.viewTransitionName = ''; storyEl.hidden = true; html.classList.remove('in-story'); listEl.inert = nav.inert = $('#top').inert = false; if (card) card.style.viewTransitionName = 'face'; list.paint(); document.title = 'Stories · readPrism.news'; },
-      () => { if (f && card) f.style.viewTransitionName = 'face'; story.fold(); });
-    if (card) { card.style.viewTransitionName = ''; card.focus({ preventScroll: true }); }
+    await morph(() => { if (f) f.style.viewTransitionName = ''; if (stale()) return story.unfold(); storyEl.hidden = true; html.classList.remove('in-story'); listEl.inert = nav.inert = $('#top').inert = false; if (named) card.style.viewTransitionName = 'face'; list.paint(); document.title = 'Stories · readPrism.news'; },
+      () => { if (f && named) f.style.viewTransitionName = 'face'; if (!calm.matches) story.fold(); });
+    if (card) { card.style.viewTransitionName = ''; if (!stale()) card.focus({ preventScroll: true }); }
   } else { list.filter({ only }); }
 }
 const inView = el => { const b = el.getBoundingClientRect(); return b.bottom > 60 && b.top < innerHeight - 60; };

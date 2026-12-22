@@ -4,10 +4,11 @@ import { hues, addDays, dayMonth, monthShort, dayNum, tint, wear } from './time.
 import { plural } from './data.js';
 import { clamp } from './motion.js';
 const BARS = 34, WIDE = 24; // the tallest and the widest a bar gets
+const LENS = 31, SLOP = 3; // half the lens; how far a finger on it moves before the lens does
 
 export function dock(el, { onDrag, onKey }) {
   const strip = el.querySelector('.strip'), lens = el.querySelector('.lens'), big = lens.querySelector('canvas'), track = el.querySelector('.track'), say = el.querySelector('.say'), marks = el.querySelector('.marks'), peek = el.querySelector('.peek'), date = lens.querySelector('.date');
-  let d, pitch = 4, mag = 2.3, dragging = false, last = '';
+  let d, pitch = 4, mag = 2.3, grab = null, last = '', mid = 0, labels = [];
   const dark = () => document.documentElement.dataset.theme === 'dark';
   const tall = r => r ? Math.max(4, r / Math.max(...d.days.map(x => x[1])) * BARS) : 2.5; // a bar is as long as its count
   const words = i => { const t = addDays(d.from, i), [n, r] = d.days[i]; return n ? `${dayMonth(t)}: ${plural(r, 'report')}` : `${dayMonth(t)}: no reports`; };
@@ -38,9 +39,14 @@ export function dock(el, { onDrag, onKey }) {
       prev = left; out.push(`<span class="${left === w ? 'end' : ''}" style="left:${left}px">${i === 0 || dayNum(t) === '1' || short ? `<i class="dot" style="${tint(t)}"></i>` : ''}${short ? dayMonth(t) : monthShort(t)}</span>`);
     });
     marks.innerHTML = out.join('');
+    labels = [...marks.children].map(m => { const b = m.getBoundingClientRect(), t = track.getBoundingClientRect(); return { m, a: b.left - t.left, z: b.right - t.left }; });
+    under();
   }
+  // The lens carries its own date, so a month's name steps aside while the lens stands on it, instead of being cut.
+  const under = () => labels.forEach(l => l.m.classList.toggle('under', l.z > mid - LENS - 5 && l.a < mid + LENS + 5));
   function at(x) { // x in days from the first; a whole number is that day's middle
-    const px = (x + .5) * pitch;
+    const px = mid = (x + .5) * pitch;
+    under();
     lens.style.transform = `translate3d(${px}px,0,0)`;
     big.style.transform = `translate3d(${-px * mag}px,0,0)`;
     const i = clamp(Math.round(x), 0, d.days.length - 1), key = d.from + i;
@@ -50,7 +56,7 @@ export function dock(el, { onDrag, onKey }) {
     if (!el.classList.contains('peeking')) say.textContent = words(i);
     track.setAttribute('aria-valuenow', i); track.setAttribute('aria-valuetext', `${dayMonth(addDays(d.from, i))}, ${n ? plural(n, 'development') + ', ' + plural(r, 'report') : 'no reports'}`);
   }
-  const from = e => clamp((e.clientX - strip.getBoundingClientRect().left) / pitch - .5, 0, d.days.length - 1);
+  const from = (e, off = 0) => clamp((e.clientX - off - strip.getBoundingClientRect().left) / pitch - .5, 0, d.days.length - 1);
   function hover(e) { // the day under the pointer answers before it is pressed
     const i = Math.round(from(e)), gap = Math.max(Math.min(3, pitch * .28), pitch - WIDE);
     wear(peek, addDays(d.from, i)); el.classList.add('peeking');
@@ -58,10 +64,19 @@ export function dock(el, { onDrag, onKey }) {
     peek.firstChild.textContent = words(i);
   }
   const unhover = () => el.classList.remove('peeking');
-  track.addEventListener('pointerdown', e => { if (e.button) return; dragging = true; unhover(); track.setPointerCapture(e.pointerId); el.classList.add('held'); onDrag(from(e), true); });
-  track.addEventListener('pointermove', e => { if (dragging) onDrag(from(e), true); else if (e.pointerType === 'mouse') hover(e); });
+  track.addEventListener('pointerdown', e => {
+    if (e.button || grab) return;
+    const off = e.clientX - strip.getBoundingClientRect().left - mid, on = Math.abs(off) <= LENS; // taken by the lens, it stays under the finger; elsewhere the lens comes to the finger
+    grab = { id: e.pointerId, x: e.clientX, off: on ? off : 0, moving: !on };
+    unhover(); track.setPointerCapture(e.pointerId); el.classList.add('held'); if (!on) onDrag(from(e), true);
+  });
+  track.addEventListener('pointermove', e => {
+    if (!grab) { if (e.pointerType === 'mouse') hover(e); return; }
+    if (e.pointerId !== grab.id || !(grab.moving ||= Math.abs(e.clientX - grab.x) > SLOP)) return;
+    onDrag(from(e, grab.off), true);
+  });
   track.addEventListener('pointerleave', unhover);
-  const end = () => { if (dragging) { dragging = false; el.classList.remove('held'); onDrag(null, false); } };
+  const end = e => { if (grab && e.pointerId === grab.id) { grab = null; el.classList.remove('held'); onDrag(null, false); } };
   track.addEventListener('pointerup', end); track.addEventListener('pointercancel', end); track.addEventListener('lostpointercapture', end);
   track.addEventListener('keydown', onKey);
   return { set(x) { d = x; last = ''; track.setAttribute('aria-valuemax', d.days.length - 1); draw(); }, draw, at };

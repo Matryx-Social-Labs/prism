@@ -30,5 +30,20 @@ const I = {
   older: '<path d="M10 15.5v-11M5.5 9 10 4.5 14.5 9"/>', newer: '<path d="M10 4.5v11M5.5 11l4.5 4.5 4.5-4.5"/>',
 };
 export const icon = n => `<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
-// A photograph shows itself only once it is decoded, so it never stops the frame it arrives in.
-export const photo = (url, outlet, cls = '', soon = 'eager') => url ? `<img class="ph ${cls}" src="${safeUrl(url)}" alt="" title="Photo: ${esc(outlet)}" loading="${soon}" decoding="async" onload="this.decode().catch(()=>{}).then(()=>{this.dataset.in=1})" referrerpolicy="no-referrer">` : '';
+export const photo = (url, outlet) => url ? `<img class="ph" src="${safeUrl(url)}" alt="" title="Photo: ${esc(outlet)}" decoding="async" referrerpolicy="no-referrer">` : '';
+// A photograph shows itself only once it is decoded, so it never stops the frame it arrives in. Publishers send pictures many
+// times the size of a card, and each one costs a frame as it scrolls in, so a card in the list keeps a small copy instead.
+// shortcut: the small copy is made in the reader's browser; the product needs an image service that sends the right size.
+const SMALL = 560; // px: covers the largest card picture on a double-density screen
+async function small(img) {
+  const k = SMALL / img.naturalWidth; if (k >= 1) return img;
+  const cv = document.createElement('canvas'); cv.className = img.className; cv.title = img.title;
+  cv.width = SMALL; cv.height = Math.round(img.naturalHeight * k);
+  const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(img, 0, 0, cv.width, cv.height);
+  img.replaceWith(cv); return cv;
+}
+document.addEventListener('load', async e => {
+  let ph = e.target; if (!ph.matches?.('img.ph')) return;
+  try { await ph.decode(); if (ph.closest('.pic')) ph = await small(ph); } catch { /* not decodable: the picture's own error handler has removed it */ }
+  requestAnimationFrame(() => { ph.dataset.in = 1; });
+}, true);

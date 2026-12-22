@@ -1,6 +1,6 @@
 # Direction C · The story as a space
 
-T-085. This file is also the Handoff. State after the second session, 2026-12-22.
+T-085. This file is also the Handoff. State after the third session, 2026-12-22.
 
 ## The idea
 
@@ -86,19 +86,23 @@ Tokens are in `css/base.css`, the months in `js/time.js`. Roles, as OKLCH with `
 | Card | .945 .055 h to .865 .115 h to .815 .125 s | .43 .125 d to .36 .12 d to .35 .125 s |
 | Reading sheet | .985 .014 h | .255 .07 (d - 16) |
 
-**Contrast, measured last, on the final colours.** Rendered pixels behind each piece of text, worst 5 percent, seven
-screens at two widths in two themes: **28 of 28 screens have nothing below AA; the lowest text is 5.44.** The first
-session's dark theme went down to 2.7. Lowest per screen:
+**Contrast, measured after the last edit.** Rendered pixels behind each piece of text, worst 5 percent, ten screens at
+two widths in two themes: **40 of 40 screens have nothing below AA; the lowest text is 5.44.** Lowest per screen:
 
-| Width, theme | List | List, scrolled | Dec | Urdu report | Oct | Nov | Report |
-|---|---|---|---|---|---|---|---|
-| 390 light | 7.36 | 6.56 | 7.05 | 7.42 | 7.48 | 6.22 | 8.80 |
-| 390 dark | 7.17 | 5.48 | 7.04 | 7.98 | 8.47 | 8.46 | 10.83 |
-| 1440 light | 7.41 | 7.51 | 5.96 | 7.42 | 7.30 | 6.99 | 7.04 |
-| 1440 dark | 5.44 | 5.47 | 5.92 | 6.96 | 6.61 | 6.70 | 8.91 |
+| Screen | 390 light | 390 dark | 1440 light | 1440 dark |
+|---|---|---|---|---|
+| List | 7.36 | 7.17 | 7.41 | 5.44 |
+| List, scrolled | 6.56 | 5.48 | 7.51 | 5.47 |
+| December | 7.33 | 7.04 | 6.02 | 5.92 |
+| Urdu report | 7.42 | 7.98 | 7.42 | 6.96 |
+| October | 7.60 | 8.47 | 7.30 | 6.61 |
+| November | 6.22 | 8.46 | 6.99 | 6.70 |
+| Report | 8.80 | 10.83 | 7.04 | 8.91 |
+| Following, empty | 6.64 | 6.38 | 7.51 | 5.44 |
+| Statements beside a development | 7.15 | 6.96 | 7.50 | 5.50 |
+| November, solid glass | 6.22 | 8.46 | 7.34 | 6.70 |
 
-Not in this run: the statement tiles, the empty Following page, the seven months the data has no days in, and text
-over a photograph while it is moving.
+Not measured: the seven months the data has no days in, and text over a photograph while it is moving.
 
 ## Glass
 
@@ -113,43 +117,73 @@ over a photograph while it is moving.
 - **The light in the room.** The front development's photograph is drawn at 9 by 6 pixels, stretched over the ground
   without its colour, and blended with soft-light: the date keeps its hue and only the lightness moves. No filter runs.
 - **The dock's lens** holds a real enlarged copy of the bars, so it needs nothing only Chromium has.
-- Without backdrop blur, or when the reader asks for less transparency, glass becomes the solid reading sheet.
-  More contrast adds a 2 px outline. One fault is open here: the pressed "Following" button (finding 6 below).
+- Without backdrop blur, or when the reader asks for less transparency or more contrast, glass becomes the solid reading
+  sheet and nothing is blurred; more contrast adds a 2 px outline. Every glass surface was checked in both modes and
+  both themes. The pressed "Following" button is now 8.8 in light and 10.8 in dark (it was 1.1). Forced colours sit
+  on the system's own ground and were looked at.
+- **Safari's glass has not been seen.** The WebKit build used for testing (26.0, headless) paints no backdrop blur at
+  all, so it proves the page works there and says nothing about how the glass looks.
 
-**Smoothness, measured last.** Chromium's own frame trace, real touch and wheel gestures, 60 Hz, M1 Pro with GPU:
+**Smoothness of the list.** The expensive part was repainting, not the photographs. Each card carried two scroll-tied
+animations on `transform` (rising in, sinking away). Chromium cannot hand two animations of one property to the GPU, so
+it repainted the cards at every step of the scroll. They are now one animation with named ranges, and it looks the same.
+Cards also draw a 560 px copy of the publisher's photograph; that is a shortcut, and production still needs an image
+service. Repainting per 6,000 px pass, over all runs, busy and quiet:
 
-| | Median, p95, worst ms | Drawn, dropped (light) | Drawn, dropped (dark) |
-|---|---|---|---|
-| 390 list, 6,000 px fling | 16.7, 16.8, 33.4 | 166, 4 | 195, 4 |
-| 390 story, four drags and a flick | 16.7, 16.8, 16.8 | 284, 1 | 285, 1 |
-| 390 dock, scrub across 60 days | 16.7, 16.8, 33.4 | 173, 2 | 173, 2 |
-| 1440 list, 6,000 px scroll | 16.7, 16.8, 33.4 | 153, 10 | 153, 10 |
-| 1440 story, wheel | 16.7, 16.7, 33.2 | 203, 3 | 205, 1 |
-| 1440 story, jump and return | 16.7, 16.8, 16.8 | 133, 1 | 132, 0 |
+| Repainting, ms | 1440 down | 1440 back | 390 down | 390 back |
+|---|---|---|---|---|
+| Before | 397 to 547 | 375 to 410 | 312 to 434 | 221 to 295 |
+| After | 20 to 49 | 2 to 4 | 20 to 49 | 1 to 4 |
 
-These come from a quieter moment. Earlier the same day, with the machine far busier, a first pass down the list
-dropped 5 to 16 frames at 390 and 17 to 55 at 1440, against 2 with photographs off: decoding full-size publisher
-photographs is the cost, so production needs an image-resizing service. No real phone and no Safari was measured.
+**Gaps over 25 ms in the final list runs are not settled.** The machine was very busy (load 32 to 220). Two passes each way:
+
+| | Gaps | Worst, ms |
+|---|---|---|
+| 1440 light | 0, 0, 0, 0 | 18 |
+| 1440 dark | 10, 2, 10, 5 | 267 |
+| 390 light | 1, 15, 2, 15 | 136 |
+| 390 dark | 3, 2, 1, 1 | 101 |
+
+The old and new pages were then run in turn, three pairs, down and back, with the machine busier still:
+
+| Gaps over 25 ms | Old | New |
+|---|---|---|
+| 1440 dark | 8, 7, 2, 3, 24, 13 | 15, 12, 1, 4, 13, 19 |
+| 390 light | 1, 2, 21, 16, 1, 1 | 2, 8, 23, 15, 2, 2 |
+
+Both versions rise and fall with the load, but **the new one had more gaps in 9 of these 12 pairs**, usually by a few (116
+against 99 in all). It always ran second, so this may be the order or the load; it may also be real. At 1440 light,
+earlier and calmer, both had none. What is proven is about a tenth of the repainting; fewer visible gaps is **not**
+proven. First thing to settle, on a quiet machine and with the order swapped: `node pass.mjs 1440 dark`, and with `OLD=1`.
+
+**Story and dock**, final files, both themes: median 16.7 ms, 95th percentile 16.8 at most, worst 33.4. Frames over
+20 ms, light and dark: 390 drags 0 and 0, 390 dock scrub 3 and 1, 1440 wheel 1 and 1, 1440 jump and return 0 and 0.
+All of this is Chromium on an M1 Pro. No real phone was measured.
 
 ## Motion
 
 | What moves | How |
 |---|---|
 | Travel between developments | Spring, .4 to .85 s by distance, no overshoot; a slight one after a flick |
-| The near and far face of a pane | Fade against each other over the first third of a step |
+| The near and far face of a pane | Fade against each other over the first 38% of a step |
 | The photograph inside a pane | Slides up to 26 px a step behind its glass; on desktop up to 6 px with the pointer |
-| Drag | Starts after 8 px, rubber band at both ends, release carries the speed. Meant to be 1:1; the pane moves 1.22 times the finger (finding 4 below) |
-| Dock lens | Spring .26 s behind the finger; the panes follow |
+| Drag | Starts after 8 px; the point under the finger stays under it (within 0.9 px over 162 px); rubber band at both ends, release carries the speed |
+| Dock lens | Held where it was touched, moves after 3 px. Spring .26 s behind the finger; the panes follow |
 | Room light | Fades to the new photograph in .7 s |
 | Story opens | The card becomes the front pane, .52 s; the panes behind unfold, .55 s |
 | Navigation and dock | Phone: one becomes the other, .5 s. Desktop: the dock rises, .5 s |
 | Report opens, closes | Grows out of its row .44 s, returns .36 s; the panes step back .42 s |
 | Date numeral | Rolls, .42 s |
-| List card | Rises as it enters, its days unfold, shrinks to 88% as it leaves, without fading: tied to the scroll, not to time |
-| Press | Shrinks to between .94 and .98 in 80 to 100 ms |
+| List card | Rises as it enters, its days unfold, shrinks to 88% as it leaves, without fading: one animation, tied to the scroll, not to time |
+| Press | Shrinks to between .94 and .98 in 80 to 100 ms. Panes behind the front one answer hover and press too |
 
-**Reduced motion:** springs jump to the end, the shared-element moves and the scroll-tied motion are off, the report
-fades in 140 ms, the photographs do not slide. Not finished: finding 11 below.
+**Reduced motion:** springs jump to the end, the shared-element moves and the scroll-tied motion are off, and the
+photographs do not slide. A screen, a theme or a new place in a story fades in 160 ms, the report in 140. Dragging and
+pulling down still follow the finger 1:1, and the loading bar stands still.
+
+**Keyboard in a story:** arrows and Page Up/Down travel, wherever the focus is; Alt, Ctrl and Command combinations are
+left to the browser. On the dock an arrow moves one day that has reports, a page moves a week, Home is the first day
+and End the newest.
 
 ## Type and Indian scripts
 
@@ -203,11 +237,30 @@ one. That part is untested with readers.
 - **A day sheet opened the wrong day** while the block was still unfolding (labelled 6 November, opened the 9th).
   A click now opens the day the label shows.
 
-**Interaction checks, on the final files: 40 of 40 pass** (tap, pull down, back keeps the place, drag, flick, tapping a pane
-behind, dock scrub, All reports, next and previous, publisher link, click, wheel, hover, day sheet, search, Escape,
-Tab order and ring, Enter, arrows, Page Up, focus return). They did not cover what the motion critic found below.
-Widths 360, 768, 1024 and 1920, and reports in Urdu, Hindi, Kannada and Malayalam, were looked at before the last
-round of changes and not again.
+**Third session: the motion critic's twelve findings.** Each was reproduced on the old files, fixed, and checked in the
+browser:
+
+1. After a direct link the first Close works, and a pull down closes the report.
+2. Page Down, Space and End scroll the report.
+3. A second finger no longer leaves the stage between two panes, nor disturbs the open report.
+4. The pane moves 1:1 with the finger and is still solid at 102 px.
+5. Pressing the lens off its centre does not jump.
+6. "Following" is readable with less transparency and more contrast; forced colours work.
+7. Screen readers get the headlines.
+8. Slow data cannot open a story after the reader has gone back, and a refused history call does not freeze the stage.
+9. The page answers 7 to 20 ms after Close (it was 453).
+10. Arrow keys keep the focus.
+11. Reduced motion is finished, as described above.
+12. Newer and Older stop at the ends; panes behind have hover and press; the dock steps by day; on the phone the report
+    is modal; a small wheel step travels and a sideways wheel goes to the browser.
+
+Also fixed: the lens no longer covers half a month label (labels fade out under it); panes behind stayed half
+see-through after moving to a newer day; a sliver of photograph showed above far panes; a pasted address of another
+report was ignored; Escape failed after a direct link; Alt+Left was swallowed; the lines above rows were curved.
+
+**Interaction checks, on the final files: 98 of 98 pass**, among them catching a move in mid-air and throwing it back,
+and three keys in one move. The new checks fail on the old files, so they test something. In WebKit at 390 and 1440,
+opening a story, three arrows, a report, close and leave complete without an error.
 
 ## What the critics said
 
@@ -219,40 +272,26 @@ previous month at the top of the ground, because it is what you travel towards.
 
 **Motion, touch and glass** (emil-design-eng, apple-design, ecc:liquid-glass-design, 21st.dev `check`): "Strong idea
 and smooth, but closing, grabbing and keyboard use break. Fix 1 to 7 before showing it." From 21st.dev `check` nothing
-held. The report arrived at the end of this session: **none of its findings is applied**, and I have not reproduced them.
+held. **All twelve findings were applied in the third session.**
 
 ## Unfinished, in order
 
-The motion critic's findings, with the place and the suggested fix:
-
-1. `story.js openReport`: after a direct link or browser Forward, the first Close does nothing and a pull down sticks
-   at 322 px. Use `place(hash, !!from)`.
-2. `report.js open`: Page Down, Space and End do not scroll the report. Focus `.scroll`; add `tabindex=-1` to `.scroll.list`.
-3. `story.js` pointerdown and `lift`: a second finger leaves the stage between two panes. `if (drag) return`; round `d.was`.
-4. `story.js` drag and `frame`: the pane moves 1.22 times the finger and is gone by 102 px. Divide by `g.fall`;
-   opacity `clamp((1+z)*4,0,1)`.
-5. `dock.js from`: pressing the lens off its centre jumps six days. Keep the grab offset within 28 px; move after 3 px.
-6. `base.css` preferences: with less transparency or more contrast, "Following" is white on near-white. Give
-   `[aria-pressed=true].pill` the `--strong` ground. In forced colours use `Canvas` behind text and no blur.
-7. `story.js row`: the `aria-label` hides every headline from screen readers. Delete it.
-8. `main.js route`: slow data can open a story after the reader has gone Back. Check a turn number after the `await`.
-   Catch a throwing `replaceState` in `place`, or the stage freezes.
-9. `report.js close`: the closing sheet blocks the stage for 453 ms. Set `inert`, and `pointer-events: none` on the scrim.
-10. `arrive`, `swap`: arrow keys drop focus to the body. Refocus `#stage` or `.scroll`.
-11. Reduced motion: the loading bar flickers, pull down is ignored, stories cut hard. Use a still bar, a 1:1 drag and a
-    160 ms fade.
-12. States: disable Newer and Older at the ends; give the panes hover and press; step the dock slider by day, Up for
-    newer; on the phone make the report `aria-modal` with the rest inert; let a small wheel step (over 20 px) travel
-    and let a sideways wheel through.
-
-Mine:
-
-13. The lens covers part of the month label beside it ("Oc", "De").
-14. Never tested: Safari, a real phone, VoiceOver, catching a move in the middle and reversing it.
-15. Never tested with readers: whether they learn that a month is a colour. The dots and dates are there to teach it.
+1. Final screenshots were not taken: the third session's context ran out first. `.context/tmp/t085-c/final/` is empty;
+   working frames of the final look are in `s3/`. `look3.mjs` takes them.
+2. Whether the list shows fewer frame gaps than before, in dark and at 390, on a quiet machine (see Smoothness).
+3. Never tested: real Safari, a real phone, VoiceOver (names were read from Chromium's accessibility tree only).
+4. Never tested with readers: whether they learn that a month is a colour. The dots and dates are there to teach it.
+5. Not looked at again after the last changes: widths 360, 768, 1024 and 1920, and reports led by Hindi, Kannada and
+   Malayalam. The direct-link stall test and 21st.dev `check` were not run again either.
+6. On the first pass down the list about 30 frames get their main-thread part one frame late, roughly one for each new
+   card. Nothing is seen missing; the cause is not found.
+7. The hint "Drag down" is hidden under 1024 px, so a phone never says how to travel.
 
 ## Where the scratch is
 
-`.context/tmp/t085-c/`, not in the repository. `act2.mjs <phone|flick|scrub|all|desk|keys>` are the interaction
-checks, `contrast.mjs`, `smooth.mjs` and `ab.mjs` the measurements, `stall.mjs` the direct-link test, `wide.mjs`
-other widths, `s/` the frames, `critic-look/` and `critic-motion/` the two critics.
+`.context/tmp/t085-c/`, not in the repository. `act2.mjs <phone|flick|scrub|all|desk|keys>` and
+`act3.mjs <direct|fingers|catch|sheet|names|keys|slow|calm|dock|modes|wheel>` are the interaction checks and `all.sh` runs
+them. `pass.mjs <width> <theme>` and `cost.mjs` measure the list, `smooth.mjs` the story and dock, `contrast.mjs` the text.
+`look3.mjs <folder> "name=width,theme,hash"` takes screenshots, `stall.mjs` is the direct-link test, `wide.mjs` other
+widths. `OLD=1` before a check runs it on the version of commit 73605b73, kept in `old/`. `s3/` holds the third session's outputs,
+`s/` the frames, `critic-look/` and `critic-motion/` the two critics.

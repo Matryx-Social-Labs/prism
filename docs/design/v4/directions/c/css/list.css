@@ -21,15 +21,16 @@
 .lead .copy { position: relative; display: block; margin-top: auto; padding: 12px 14px 14px } .lead .hl { font-size: 2.125rem; line-height: 1; letter-spacing: -.028em }
 .dek { display: block; margin-top: 6px; font-size: 1.125rem; line-height: 1.25 }
 .since, .tip { display: none }
-.face.busy { opacity: .72 } .face.busy::after { content: ""; position: absolute; left: 26px; right: 26px; bottom: 0; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--strong), transparent) 0 / 40% 100% no-repeat; animation: run 1s linear infinite } @keyframes run { from { background-position: -60% 0 } to { background-position: 160% 0 } }
+.face.busy { opacity: .72 } .face.busy::after { content: ""; position: absolute; left: 26px; right: 26px; bottom: 0; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--strong), transparent) 0 / 40% 100% no-repeat; animation: run 1s linear infinite } @media (prefers-reduced-motion: reduce) { .face.busy::after { animation: none; background: var(--strong) } } @keyframes run { from { background-position: -60% 0 } to { background-position: 160% 0 } }
 .face.failed .sum { color: var(--ink); font-weight: 600 }
 .none { display: grid; justify-items: start; gap: 16px; padding: 48px 8px } .none p { font-size: 1.5rem; line-height: 1.2; font-weight: 550 }
 @media (hover: hover) { .face:hover { transform: translateY(-4px); box-shadow: inset 0 1.5px 0 -.25px var(--rim), inset 0 0 0 1.5px var(--rim), inset 0 -22px 26px -22px var(--pool), 0 3px 4px var(--cast2), 0 30px 40px -18px var(--bloom) } .face:hover:active { transform: scale(.99) } }
 
-/* The list is part of the same space: a block rises as it arrives and sinks away as it leaves. */
+/* The list is part of the same space: a block rises as it arrives and sinks away as it leaves.
+   One animation a block, never two: two on the same property run on the main thread and paint the block again at every step of its scale. */
 @supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) {
-  .slab { transform-origin: 50% 100%; animation: rise linear both, sink linear both; animation-timeline: view(), view(); animation-range: entry 0% entry 90%, exit 10% exit 100% }
-  @keyframes rise { from { transform: translateY(64px) scale(.92) } } @keyframes sink { to { transform: translateY(70px) scale(.88) } }
+  .slab { transform-origin: 50% 100%; animation: pass linear both; animation-timeline: view() }
+  @keyframes pass { entry 0% { transform: translateY(64px) scale(.92) } entry 90% { transform: none } exit 10% { transform: none } exit 100% { transform: translateY(70px) scale(.88) } }
   .days { transform-origin: 50% 100%; animation: unfold linear both; animation-timeline: view(); animation-range: entry 60% cover 42% } @keyframes unfold { from { transform: scale(.94, .16) } }
   .lead .days { animation: unfold 1s var(--glide) .1s backwards; animation-timeline: auto }
   .lead .ph { animation: drift linear both; animation-timeline: view() } @keyframes drift { from { transform: translateY(-4%) scale(1.08) } to { transform: translateY(5%) scale(1.08) } }
