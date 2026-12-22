@@ -1,6 +1,6 @@
 # Direction C · The story as a space
 
-T-085. This file is also the Handoff. State after the fourth session, 2026-12-22.
+T-085. This file is also the Handoff. State after the fifth session, 2026-12-22.
 
 ## The idea
 
@@ -32,7 +32,8 @@ It leads light. The theme button switches it and the choice is kept.
 ## What each screen is
 
 - **List.** The title is the date you are at ("15 December"). A story is a block of coloured glass. Its face is the
-  card, led by its counts; behind it stands one sheet for each day it has run, fuller on days with more reports. A dot
+  card, led by its counts; behind it stands one sheet for each day it has run, all the same height and the same
+  distance apart, fuller in colour on days with more reports and pale on days with none. A dot
   in the month's colour sits beside "since 17 Sep" and beside each month on the dock, so the colour is taught where it
   is used. The days unfold behind the card as it scrolls into view, and the card shrinks a little as it leaves. The first story is a photograph under a plate of glass, the same object as a pane inside
   a story. On desktop every sheet answers the pointer: it lifts in its own month's colour, names its day, and opens
@@ -135,8 +136,8 @@ months the data has no days in, and text over a photograph while it is moving.
   sheet and nothing is blurred; more contrast adds a 2 px outline. Every glass surface was checked in both modes and
   both themes. The pressed "Following" button is now 8.8 in light and 10.8 in dark (it was 1.1). Forced colours sit
   on the system's own ground and were looked at.
-- **Safari's glass has not been seen.** The WebKit build used for testing (26.0, headless) paints no backdrop blur at
-  all, so it proves the page works there and says nothing about how the glass looks.
+- **Safari paints this glass.** Seen in Safari 27.2 on a Mac, both themes: see "Fifth session". The WebKit build used for
+  testing (26.0, headless) paints no backdrop blur, so it proves the page works there and nothing about the glass.
 
 **Smoothness of the list.** The expensive part was repainting, not the photographs. Each card carried two scroll-tied
 animations on `transform` (rising in, sinking away). Chromium cannot hand two animations of one property to the GPU, so
@@ -298,6 +299,35 @@ and three keys in one move. The new checks fail on the old files, so they test s
 55 opened. The third session also opened a story, travelled, read a report and left in WebKit at 390 and 1440 without an
 error; that was not repeated on the final files.
 
+## Fifth session, 2026-12-22: the day sheets, and a look in Safari
+
+**Changed, in `js/slab.js` only.** The sheets behind a card tapered away from it, which came close to the forbidden fan.
+Now every sheet in a block has one height (12 px in from the card at each end) and stands the same distance from the
+next, so the block's edges are straight and parallel. Corners are 10 px. Each sheet is one flat tone instead of a
+shaded pleat, and the white line on its edge gets fainter as sheets get thinner; both made the block look like an
+accordion. The block's reach is the same formula as before, so no card moved. The number of sheets did not change:
+one for each day from the first report to the last, as the card says ("90 days, since 17 Sep"). That includes days
+without a report, which are the palest sheets; the war story has 3 of them.
+
+**Measured after that edit:**
+
+| Check | Result |
+|---|---|
+| Edges of the block, read from its pixels: 29 stories, 6 widths (320 to 1920), both themes | They move 0 px. Before: up to 48 px |
+| Sheets against the days between first and last report, and their reports against the story's count | Equal for all 29 |
+| Card overlap in the scrolled list | 0 of 141 places at 390, 0 of 112 at 1440 |
+| Gestures and keyboard | 98 of 98, 12 of 12, 4 of 4 |
+| Contrast | 50 of 50 screens have nothing under 4.5; lowest 5.34 |
+
+Six of the check scripts ran out of time in the first run, on a very busy machine. Four passed when run again two at a
+time, the other two (`dock`, `slow`) only when run alone. Frame times were not measured again. `list` and `list-scrolled` in `final/` are new, both widths and themes.
+
+**Safari 27.2 on this Mac**, window 1324 by 940, light and dark: the list, the long story, and a Malayalam report beside it.
+The glass is real there: the photograph is blurred and tinted under the plates, and the text on them is clear. Edges,
+lens, light of the room and Indian scripts look as they do in Chromium, and the list's ground has the same colour to
+within one step in 255. Only looked at, not operated: Safari refuses remote control on this Mac, and that setting was
+left alone. Frames in `.context/tmp/t085-c/safari/`.
+
 ## What the critics said
 
 **Look** (impeccable, design-taste-frontend, unslop): "Alive, colourful and more than tinted, but the colour code is
@@ -313,7 +343,7 @@ held. **All twelve findings were applied in the third session.**
 ## Unfinished, in order
 
 1. Late frames in the list when other programs compete (see Smoothness). A real phone has to settle it.
-2. Never tested: real Safari, a real phone, VoiceOver (names were read from Chromium's accessibility tree only).
+2. Never tested: Safari beyond a look at three screens, a real phone, VoiceOver (names were read from Chromium's accessibility tree only).
 3. Never tested with readers: whether they learn that a month is a colour, and whether the hint is enough.
 4. January to August have no days in the data, so their colours have only been seen as values, never on a real page.
 5. In an open report a thin slice of the next line shows below the "Read at" button, because the text runs under it.
@@ -331,5 +361,6 @@ session: `fit.mjs <WxH ...>` finds overlaps in all stories, `cover.mjs` in the s
 are the new interaction checks, `months.mjs` the dates, `photos.mjs` the refused photographs, `ab4.mjs` and `ab5.mjs` the
 old and new list in turn, `final.mjs <width> <theme>` the 20 frames in `final/`. `AT=<folder>` runs a check on another
 version: `old4/` is the state before the fourth session.
-`OLD=1` before a check runs it on the version of commit 73605b73, kept in `old/`. `s3/` and `s4/` hold the sessions' outputs,
+`dhover.mjs` measures the day sheets, `dk.mjs` shoots the list at six widths, `all5.sh` runs every check into `s5/`; `old5/` is the
+state before the fifth session. `OLD=1` before a check runs it on the version of commit 73605b73, kept in `old/`. `s3/` and `s4/` hold the sessions' outputs,
 `s/` the frames, `critic-look/` and `critic-motion/` the two critics.
