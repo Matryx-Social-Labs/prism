@@ -1,4 +1,4 @@
-import { $, $$, esc, web, icon, n, count, at, dayKey, day, lux, GLASS, SUBJECTS, LANGS, node, wide, say, lightAt, litFrom, lightUp } from './util.js';
+import { $, $$, esc, web, icon, n, count, at, dayKey, day, lux, GLASS, SUBJECTS, LANGS, KINDS, node, wide, say, lightAt, litFrom, lightUp, kind, named } from './util.js';
 import { state, headline, loadStory } from './data.js';
 import { arrive, fan, makeRoom } from './motion.js';
 import { images } from './list.js';
@@ -7,8 +7,8 @@ import { ambience } from './ambience.js';
 /* The hour a development stands at is the hour of its first report. */
 const firstAt = ({ d, r }) => r[0][0][2] || d.at;
 /* A day is lit like its brightest pane: by its most widely reported development. */
-const outlets = (r) => new Set(r.map(([x]) => x[0])).size;
-const widest = (devs) => Math.max(...devs.map(({ r }) => outlets(r)));
+const outlets = (r, names) => new Set(r.map(([x]) => names[x[0]][2])).size;
+const widest = (devs, names) => Math.max(...devs.map(({ r }) => outlets(r, names)));
 
 /* Builds one story's layer. The hero needs only the index, so it is on screen at once; the reports follow. */
 export function buildStory(s, { onDays, onDay }) {
@@ -19,7 +19,7 @@ export function buildStory(s, { onDays, onDay }) {
         <p class="facts">${n(s.reports, 'report')}${n(s.outlets, 'outlet')}${n(s.languages, 'language')}${n(s.days, 'day')}</p>
         <div class="acts"><div class="seg" role="group" aria-label="Order"><i></i><button data-order="new" aria-pressed="true">Latest first</button><button data-order="old" aria-pressed="false">From the start</button></div>
           <button class="pill follow desk" data-act="follow" aria-pressed="${state.followed.has(s.slug)}"></button></div></div></div>
-    <div class="chips langs" role="group" aria-label="Language of the reports"></div>
+    <div class="chips langs" role="group" aria-label="Kind of development" data-by="kind"></div><div class="chips langs" role="group" aria-label="Language of the reports" data-by="lang"></div>
     <div class="time" aria-busy="true"><div class="day"><div class="devs"><div class="dev glass unlit" style="min-height:180px"></div></div></div></div></div></section>`);
   images(el);
   const view = { el, s, data: null, order: 'new', lang: s.langs[state.lang] && state.lang !== 'en' ? state.lang : null, days: [] };
@@ -27,35 +27,44 @@ export function buildStory(s, { onDays, onDay }) {
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) fill(e.target); }), { root: el, rootMargin: '1100px 0px' });
 
   function group() {
-    const m = new Map();
+    /* A development stands on the day it began. A day's figure is the reports published on that calendar day in India, whichever development they are of. */
+    const m = new Map(), tally = new Map(), names = view.data.outlets;
     for (const d of view.data.devs) {
-      const r = view.lang ? d.r.map((x, i) => [x, i]).filter(([x]) => x[4] === view.lang) : d.r.map((x, i) => [x, i]);
-      if (!r.length) continue;
-      const k = dayKey(d.at); if (!m.has(k)) m.set(k, []);
+      const r = d.r.map((x, i) => [x, i]).filter(([x]) => !view.lang || x[4] === view.lang);
+      if (!r.length || (view.kind && d.k !== view.kind)) continue;
+      const k = dayKey(d.at), w = outlets(r, names); if (!m.has(k)) m.set(k, []);
       m.get(k).push({ d, r });
+      for (const [x] of r) { const p = dayKey(x[2] || d.at), c = tally.get(p); tally.set(p, { n: (c?.n || 0) + 1, wide: Math.max(c?.wide || 0, w) }); }
     }
-    const days = [...m].map(([k, devs]) => ({ k, devs, n: devs.reduce((a, x) => a + x.r.length, 0) })).sort((a, b) => (a.k < b.k ? 1 : -1));
+    view.tally = tally;
+    const days = [...m].map(([k, devs]) => ({ k, devs, n: tally.get(k)?.n || 0 })).sort((a, b) => (a.k < b.k ? 1 : -1));
     if (view.order === 'old') { days.reverse(); days.forEach((x) => x.devs.reverse()); }
     return days;
   }
   function render(focusDay) {
     view.days = group(); io.disconnect();
     time.removeAttribute('aria-busy');
-    const gap = (i) => Math.round(Math.abs(new Date(view.days[i - 1].k) - new Date(view.days[i].k)) / 864e5) - 1;
-    time.innerHTML = view.days.map((x, i) => `${i && gap(i) ? `<p class="quiet" style="--gap:${Math.min(12, gap(i))}"><span>${count(gap(i), 'day')} without a report${view.lang ? ` in ${LANGS[view.lang][1]}` : ''}</span></p>` : ''}<section class="day" data-d="${x.k}" style="min-height:${x.devs.length * (wide.matches ? 170 : 230) + 80}px" aria-label="${day.long(x.k)}"></section>`).join('')
+    const which = `${view.lang ? ` in ${LANGS[view.lang][1]}` : ''}${view.kind ? ' of this kind' : ''}`;
+    const quiet = (i) => {
+      if (!i) return '';
+      const [a, z] = [view.days[i - 1].k, view.days[i].k].sort(), between = []; for (let k = day.next(a); k < z; k = day.next(k)) between.push(k);
+      if (!between.length) return '';
+      const late = between.reduce((t, k) => t + (view.tally.get(k)?.n || 0), 0);
+      return `<p class="quiet" style="--gap:${Math.min(12, between.length)}"><span>${count(between.length, 'day')} ${late ? `with nothing new${which}, and ${count(late, 'more report')} on what had begun` : `without a report${which}`}</span></p>`;
+    };
+    time.innerHTML = view.days.map((x, i) => `${quiet(i)}<section class="day" data-d="${x.k}" style="min-height:${x.devs.length * (wide.matches ? 170 : 230) + 80}px" aria-label="${day.long(x.k)}"></section>`).join('')
       + `<p class="end">${view.order === 'new' ? `The first report here is from ${day.long(view.days[view.days.length - 1].k)}.` : `The latest report here is from ${day.long(view.days[view.days.length - 1].k)}.`} Prism writes the headline of each development; every report keeps its outlet’s own words.</p>`;
     view.sections = $$('.day', time);
     view.sections.slice(0, 2).forEach(fill);
     view.sections.forEach((x) => io.observe(x));
-    const shown = view.days.reduce((a, x) => a + x.n, 0);
-    langs(shown);
+    chips([...view.tally.values()].reduce((a, x) => a + x.n, 0));
     onDays?.(view);
     if (focusDay) seek(focusDay);
   }
   function fill(sec) {
     if (sec.firstChild) return;
     const x = view.days[view.sections.indexOf(sec)];
-    const l = lux(widest(x.devs));
+    const l = lux(widest(x.devs, view.data.outlets));
     sec.innerHTML = `<header class="date glass chrome"><b data-lux="${l}">${day.num(x.k)}</b><span>${day.long(x.k).replace(/^\d+ /, '')}</span><em>${count(x.n, 'report')}</em></header>
       <div class="devs">${devs(x)}</div>`;
     images(sec);
@@ -66,26 +75,26 @@ export function buildStory(s, { onDays, onDay }) {
   const alone = (r) => r.length === 1 && ['en', state.lang].includes(r[0][0][4]);
   /* One development is one pane, lit by the same rule as the list: how many outlets reported it. */
   function dev({ d, r }, k, pair, second) {
-    const outs = outlets(r), g = GLASS[lux(outs)], big = outs >= 3, show = wide.matches && big ? 3 : 2;
+    const outs = outlets(r, view.data.outlets), g = GLASS[lux(outs)], big = outs >= 3, show = wide.matches && big ? 3 : 2;
     const all = r.length <= show + 1 || view.openDevs?.has(d.id), first = all ? r : r.slice(0, show), rest = r.length - first.length;
     const own = alone(r), pic = big && r.find(([x]) => x[5]);
     const light = litFrom(firstAt({ d, r })), sheets = rest > 0 ? `;--sheets:${Math.min(3, rest)}` : '';
     return `<article class="dev glass ${g}${big ? ' big' : ''}${pair ? ' pair' : ''}${own ? ' own-only' : ''}" data-dev="${d.id}" style="${light}${sheets}">${second ? '' : `<span class="hr" aria-hidden="true">${at(r[0][0][2], k)}</span>`}${pic ? shot(d, pic) : ''}
-      ${own ? '' : `<header><h3>${esc(d.t)}</h3>${r.length > 1 ? `<p class="facts">${n(r.length, 'report')}${n(outs, 'outlet')}</p>` : ''}</header>`}
-      <ol class="reps${(first.length + (rest > 0 ? 1 : 0)) % 2 ? ' odd' : ''}">${first.map((x) => rep(d, x, k, r.length, !big)).join('')}${rest > 0 ? more(d, rest) : ''}</ol></article>`;
+      ${own ? '' : `<header>${kind(d.k)}<h3>${esc(d.t)}</h3>${r.length > 1 ? `<p class="facts">${n(r.length, 'report')}${n(outs, 'outlet')}</p>` : ''}</header>`}
+      <ol class="reps${(first.length + (rest > 0 ? 1 : 0)) % 2 ? ' odd' : ''}">${first.map((x) => rep(d, x, k, r.length, !big, own)).join('')}${rest > 0 ? more(d, rest) : ''}</ol></article>`;
   }
   const shot = (d, [x, i]) => `<a class="shot" href="#/s/${s.slug}/${d.id.slice(0, 8)}/${i}" tabindex="-1"><img src="${web(x[5])}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async"><span class="by glass chrome">Photo: ${esc(outlet(x))}</span></a>`;
   /* Reports not shown yet are sheets under the pane; their edges show. */
   const more = (d, rest) => `<li class="hid"><button class="more touch" data-more="${d.id}"><span>${count(rest, 'more report', 'more reports')}</span>${icon.down}</button>${[1, 2, 3].slice(0, Math.min(3, rest)).map((q) => `<i style="--k:${q}"></i>`).join('')}</li>`;
-  const outlet = (x) => (view.data.outlets[x[0]] || [x[0]])[0];
-  function rep(d, [x, i], k, total, small) {
+  const outlet = (x) => named(view.data.outlets[x[0]]);
+  function rep(d, [x, i], k, total, small, own) {
     const name = outlet(x), pic = small && x[5];   // in a small pane each outlet's photograph stands in its own row, which is its credit
-    return `<li class="rep touch${pic ? ' pic' : ''}" data-rep="${d.id}:${i}"><a href="#/s/${s.slug}/${d.id.slice(0, 8)}/${i}"><span class="words"><span class="who">${esc(name)} <time>${at(x[2], k)}</time>${i === 0 && total > 1 ? '<span class="n">first</span>' : ''}</span><span class="own" lang="${x[4]}">${esc(x[1])}</span></span>${pic ? `<img class="th" src="${web(x[5])}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">` : ''}</a>
+    return `<li class="rep touch${pic ? ' pic' : ''}" data-rep="${d.id}:${i}"><a href="#/s/${s.slug}/${d.id.slice(0, 8)}/${i}"><span class="words">${own ? kind(d.k) : ''}<span class="who">${esc(name)} <time>${at(x[2], k)}</time>${i === 0 && total > 1 ? '<span class="n">first</span>' : ''}</span><span class="own" lang="${x[4]}">${esc(x[1])}</span></span>${pic ? `<img class="th" src="${web(x[5])}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">` : ''}</a>
       <a class="out" href="${web(x[3])}" target="_blank" rel="noopener" aria-label="Read at ${esc(name)}, opens the publisher’s site">${icon.out}</a></li>`;
   }
   /* On a desktop two small panes share a row when they will be about as tall as each other, so neither is mostly empty glass.
      Time still reads left to right, top to bottom. */
-  const small = ({ r }) => outlets(r) < 3;
+  const small = ({ r }) => outlets(r, view.data.outlets) < 3;
   const tall = ({ d, r }) => (alone(r) ? 45 + r[0][0][1].length + (r[0][0][5] ? 155 : 0) : 60 + d.t.length + r.slice(0, 3).reduce((a, [q]) => a + (q[5] ? Math.max(120, 45 + q[1].length * 1.4) : 45 + q[1].length * 0.75), 0));
   const alike = (a, b) => { const [p, q] = [tall(a), tall(b)]; return Math.max(p, q) < Math.min(p, q) * 1.35; };
   function devs(x) {
@@ -96,10 +105,27 @@ export function buildStory(s, { onDays, onDay }) {
     }
     return html;
   }
-  function langs(shown) {
-    const e = Object.entries(s.langs).sort((a, b) => b[1] - a[1]), box = $('.langs', el);
-    if (e.length < 2) { box.remove(); return; }
-    box.innerHTML = `<button class="pill touch glass" data-lang="" aria-pressed="${!view.lang}">All languages</button>${e.map(([k, c]) => `<button class="pill touch glass" data-lang="${k}" aria-pressed="${view.lang === k}" aria-label="${LANGS[k][1]}, ${count(c, 'report')}"><span lang="${k}">${LANGS[k][0]}</span> <small>${c}</small></button>`).join('')}`;
+  /* Two counted filters that hold together: each one's numbers are what is left under the other. They are written once and then only recounted,
+     so a row keeps its place and the chip under the finger keeps the focus. */
+  function chips(shown) {
+    const n = { lang: {}, kind: {} }, all = { lang: 0, kind: 0 }, add = (by, k, v = 1) => { n[by][k] = (n[by][k] || 0) + v; all[by] += v; };
+    for (const d of view.data.devs) {
+      if (!view.kind || d.k === view.kind) d.r.forEach((x) => add('lang', x[4]));
+      if (!view.lang || d.r.some((x) => x[4] === view.lang)) add('kind', d.k);
+    }
+    for (const [by, every, one, unit] of [['kind', 'All kinds', (k) => `${KINDS[k][1]}${KINDS[k][0]}`, 'development'], ['lang', 'All languages', (k) => `<span lang="${k}">${LANGS[k][0]}</span>`, 'report']]) {
+      const box = $(`.langs[data-by=${by}]`, el); if (!box) continue;
+      const ks = Object.keys(n[by]).sort((a, b) => n[by][b] - n[by][a]);
+      if (!box.firstChild) {
+        if (ks.length < 2) { box.remove(); continue; }
+        box.innerHTML = ['', ...ks].map((k) => `<button class="pill touch glass" data-${by}="${k}">${k ? one(k) : every} <small></small></button>`).join('');
+      }
+      $$('button', box).forEach((b) => {
+        const k = b.dataset[by], c = k ? n[by][k] || 0 : all[by];
+        $('small', b).textContent = c.toLocaleString('en-IN'); b.setAttribute('aria-pressed', String((view[by] || '') === k)); b.disabled = !c;
+        if (by === 'lang' && k) b.setAttribute('aria-label', `${LANGS[k][1]}, ${count(c, unit)}`);
+      });
+    }
     if (view.touched) say(`${count(shown, 'report')} shown`);
   }
   function seek(k) {
@@ -131,17 +157,17 @@ export function buildStory(s, { onDays, onDay }) {
   view.put = ({ d, y, top }) => { if (d) view.show(d, 0, y); else el.scrollTop = top; };
   view.seek = seek;
   view.setOrder = (o) => { view.order = o; $$('[data-order]', el).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.order === o))); segment(); const y = el.scrollTop; render(); el.scrollTop = Math.min(y, time.offsetTop); arrive(time); };
-  view.setLang = (l) => { view.lang = l || null; view.touched = true; const y = el.scrollTop; render(); el.scrollTop = Math.min(y, time.offsetTop); arrive(time); };
+  view.pick = (by, v) => { view[by] = v || null; view.touched = true; const y = el.scrollTop; render(); el.scrollTop = Math.min(y, time.offsetTop); arrive(time); };
   view.destroy = () => { io.disconnect(); el.remove(); };
   const segment = () => { const b = $(`[data-order="${view.order}"]`, el), i = $('.seg i', el); if (!b?.offsetWidth) return; i.style.width = b.offsetWidth - 8 + 'px'; i.style.transform = `translateX(${b.offsetLeft + 4}px)`; };
-  view.segment = segment;
+  view.segment = segment; document.fonts.ready.then(segment);   // the words take their real width when the typeface arrives
   view.followLabel = () => { const b = $('.follow', el), on = state.followed.has(s.slug); if (b) { b.setAttribute('aria-pressed', String(on)); b.innerHTML = `${on ? icon.followed : icon.follow}<span>${on ? 'Following' : 'Follow'}</span>`; } };
   view.followLabel();
 
   el.addEventListener('click', (e) => {
-    const o = e.target.closest('[data-order]'), l = e.target.closest('[data-lang]'), m = e.target.closest('[data-more]');
+    const o = e.target.closest('[data-order]'), l = e.target.closest('.langs button'), m = e.target.closest('[data-more]');
     if (o) view.setOrder(o.dataset.order);
-    if (l) { view.setLang(l.dataset.lang); $(`[data-lang="${l.dataset.lang}"]`, el)?.focus({ preventScroll: true }); }
+    if (l) { const by = l.parentNode.dataset.by; view.pick(by, l.dataset[by]); }
     if (m) unfold(m);
   });
   /* The light stands at the hour printed on the pane being read, and that pane takes it on its rim. */
@@ -178,10 +204,11 @@ export function buildStory(s, { onDays, onDay }) {
 
 /* Every day from the first to the last, so an empty week looks empty. */
 export function calendar(view) {
-  const has = new Map(view.days.map((x) => [x.k, x])), ks = [...has.keys()].sort(), out = [];
+  const has = new Map(view.days.map((x) => [x.k, x])), ks = [...has.keys(), ...view.tally.keys()].sort(), out = [];
   for (let k = ks[0]; k <= ks[ks.length - 1]; k = day.next(k)) {
     const x = has.get(k);
-    out.push({ k, n: x?.n || 0, wide: x ? widest(x.devs) : 0, head: x && x.devs.reduce((a, b) => (b.r.length > a.r.length ? b : a)).d.t });
+    const t = view.tally.get(k);
+    out.push({ k, on: !!x, n: t?.n || 0, wide: x ? widest(x.devs, view.data.outlets) : t?.wide || 0, head: x && x.devs.reduce((a, b) => (b.r.length > a.r.length ? b : a)).d.t });
   }
   return out;
 }

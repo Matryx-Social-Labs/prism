@@ -1,14 +1,15 @@
 import { $, $$, wide, still, saved, icon, node, LANGS, say, lightAt, dayKey } from './util.js';
-import { db, state, loadIndex, toggleFollow } from './data.js';
-import { renderList, refresh, markCurrent, paneFor, focusLight } from './list.js';
+import { db, state, loadIndex, toggleFollow, visible } from './data.js';
+import { renderList, refresh, markCurrent, paneFor, focusLight, lens } from './list.js';
+import { renderFront, refreshFront, tileFor, frontLight, waiting, failed } from './front.js';
 import { buildStory } from './story.js';
 import { buildReport, turn } from './report.js';
 import { grow, fade, dragDown, followLight, flip } from './motion.js';
 import { face, paintTabs, paintLang, mountDays, markDay, followFace } from './dock.js';
 import { refract } from './refract.js';
 
-const root = document.documentElement, body = document.body, stage = $('#stage'), layerRoot = $('#panes'), list = $('#list'), room = $('#room');
-let view = null, leaving = null, report = null, storyMove = null, origin = null, quick = false, settleBy = 0;
+const root = document.documentElement, body = document.body, stage = $('#stage'), layerRoot = $('#panes'), list = $('#list'), front = $('#front'), room = $('#room');
+let view = null, leaving = null, report = null, storyMove = null, origin = null, quick = false, settled = false, settleBy = 0;
 
 const parse = (h = location.hash) => { const [, , slug, dev, i] = h.split('/'); return { slug: db.bySlug.has(slug) ? slug : null, dev, i: +i || 0 }; };
 const light = (s, at) => { room.dataset.s = s; if (at) $('i', room).style.transform = lightAt(at); body.dataset.s = s; $('meta[name=theme-color]').content = getComputedStyle(room).getPropertyValue('--ground'); };
@@ -16,18 +17,18 @@ const rect = (el) => { if (!el) return null; const r = el.getBoundingClientRect(
 
 /* ---- routes: #/ · #/s/<story> · #/s/<story>/<development>/<report> ---- */
 async function sync() {
-  const r = parse(), slug = r.slug || (wide.matches ? db.stories[0].slug : null);   // a desktop always has a story open beside the list: at #/ it is the first
+  const r = parse(), slug = r.slug;
   if (slug && slug !== view?.s.slug) openStory(db.bySlug.get(slug)); else if (!slug && view) closeStory();
   const v = view;
   if (r.slug && r.dev) { try { await v?.ready; } catch { return; } if (v === view && parse().dev === r.dev) showReport(r.dev, r.i); } else closeReport();
-  document.title = view && r.slug ? `${view.s.label} · readPrism.news` : 'Stories · readPrism.news';
+  document.title = view ? `${view.s.label} · readPrism.news` : 'Stories · readPrism.news';
 }
 /* Each history entry knows how deep it is (n) and how deep the list behind it is (null when the reader came by a link), so the browser's own back and
    forward keep both true. Where the reader was in each entry, in the list and in the story, is kept beside it. */
 let entry = history.state;
 const places = new Map();
 const shelf = () => (wide.matches ? $('#panes-list') : list);
-const keep = () => places.set(entry.n, { list: shelf().scrollTop, s: view?.s, at: view?.place() });
+const keep = () => places.set(entry.n, { front: front.scrollTop, list: shelf().scrollTop, s: view?.s, at: view?.place() });
 const enter = (n, h, how = 'replaceState') => { entry = { n, list: parse(h).slug ? entry?.list ?? null : n }; history[how](entry, '', h); };
 const go = (h, instead) => {
   if (instead) enter(entry.n, h); else { keep(); enter(entry.n + 1, h, 'pushState'); places.delete(entry.n); }
@@ -38,32 +39,34 @@ const back = (up) => { const to = up === '#/' ? entry.list : entry.n > 0 ? entry
 function travel() {
   keep();
   if (history.state) entry = history.state; else { enter(entry.n + 1); places.delete(entry.n); }   // an address typed by hand
-  const was = places.get(entry.n), from = view?.s.slug, closing = !!report, r = parse();
+  const was = places.get(entry.n), closing = !!report, r = parse();
   sync();
-  if (wide.matches && !r.slug) paneFor(from)?.focus({ preventScroll: true });
   if (!was) return;
-  shelf().scrollTop = was.list;
+  shelf().scrollTop = was.list; if (!r.slug) front.scrollTop = was.front;
   const v = view; if (v?.s === was.s && !closing && !r.dev) v?.ready.then(() => { if (v === view) v.put(was.at); }, () => { /* the story says itself that its reports did not load */ });
 }
 
-/* ---- list to story ---- */
+/* ---- the front page or the list, to a story ----
+   On a desktop a story grows out of its pane on the front page and the shelf of all the stories comes in beside it; from there, stories open from the shelf.
+   Going back is the same move the other way, to the front page as it was left. */
+const doorFor = (slug) => (wide.matches ? tileFor(slug) : paneFor(slug));
 function openStory(s) {
   closeReport(true);
   leaving?.destroy(); leaving = null;
-  const old = view, from = origin?.closest?.('.pane') || paneFor(s.slug), box = origin ? rect(from) : null, slabBox = box && !wide.matches ? rect($('.slab', from)) : null;
+  const old = view, from = origin?.closest?.('.pane,.tile'), box = rect(from), slabBox = box && !(wide.matches && from.matches('.pane')) ? rect($('.slab', from)) : null;
   origin = null;
   if (old && storyMove?.live) storyMove.clear();
   view = buildStory(s, { onDays: (v) => v === view && mountDays(v), onDay: markDay }); leaving = old;
   stage.append(view.el); view.segment(); images0(view.el);
-  light(s.subject, s.at); markCurrent(s.slug);
-  const first = !old && wide.matches && !box, me = view;
+  body.classList.add('in-story'); light(s.subject, s.at); markCurrent(s.slug); shut(false);
+  const first = !settled, me = view;
   settleBy = performance.now() + 250;   // the second half of a double tap is not a choice
   view.ready.catch(() => me === view && mountDays(null));
-  storyMove = first || quick ? { done: Promise.resolve(true), clear() {} } : grow(view.el, box, { slab: $('.hero .slab', view.el), fromSlab: slabBox });
+  storyMove = first || quick ? { done: Promise.resolve(true), clear() {} } : grow(view.el, box, { slab: $('.hero .slab', view.el), fromSlab: slabBox, photo: wide.matches && from?.matches('.tile') && $('img', from) });
   if (old && wide.matches && !quick && !still()) $('.body', old.el).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
   quick = false;
   const mine = storyMove;
-  mine.done.then((ok) => { if (!ok || view !== me) return; mine.clear(); if (leaving === old) { old?.destroy(); leaving = null; } if (!wide.matches) list.classList.add('behind'); });
+  mine.done.then((ok) => { if (!ok || view !== me) return; mine.clear(); if (leaving === old) { old?.destroy(); leaving = null; } (wide.matches ? front : list).classList.add('behind'); });
   if (!first) view.el.focus({ preventScroll: true });
   if (!wide.matches) face('story', { story: s.slug });
 }
@@ -72,13 +75,14 @@ const images0 = (el) => { const i = $('.hero img', el); if (i && !still() && wid
 function closeStory() {
   const v = view; if (!v) return;
   closeReport(true); view = null;
-  list.classList.remove('behind');
-  const pane = paneFor(v.s.slug), done = () => { v.destroy(); };
-  face('tabs'); markCurrent(null); focusLight();
+  body.classList.remove('in-story'); list.classList.remove('behind'); front.classList.remove('behind'); shut(false);
+  const pane = doorFor(v.s.slug), done = () => { v.destroy(); };
+  if (wide.matches) { mountDays(null); v.el.inert = true; }
+  face('tabs'); markCurrent(null); focusLight(); frontLight();
   if (storyMove?.live) storyMove.reverse().done.then(done);
   else {
     const box = v.el.scrollTop > innerHeight * 0.6 ? null : rect(pane);
-    (box ? grow(v.el, box, { slab: $('.hero .slab', v.el), fromSlab: rect($('.slab', pane)), out: true }) : fade(v.el, 0)).done.then(done);
+    (box ? grow(v.el, box, { slab: $('.hero .slab', v.el), fromSlab: rect($('.slab', pane)), photo: wide.matches && $('img', pane), out: true }) : fade(v.el, 0)).done.then(done);
   }
   storyMove = null; pane?.focus({ preventScroll: true });
 }
@@ -106,8 +110,8 @@ function showReport(devId, i) {
   report.el.focus({ preventScroll: true });
   mark(); face0();
 }
-/* What the open report covers cannot be reached: the story on a phone, the shelf on a desktop. */
-const shut = (on) => { list.inert = on; if (view) view.el.inert = on && !wide.matches; };
+/* What is covered cannot be reached: by a report, the story on a phone and the shelf on a desktop; by a story, the front page. */
+const shut = (on) => { list.inert = on || (wide.matches && !view); front.inert = !!view; if (view) view.el.inert = on && !wide.matches; };
 const face0 = () => { if (!wide.matches) face('report', { report }); };
 function mark() { $$('.rep.open', view.el).forEach((e) => e.classList.remove('open')); tileOf(report.id)?.classList.add('open'); }
 
@@ -145,15 +149,18 @@ function openMenu(by, html, label) {
 const item = (act, v, label, on, note = '') => `<button role="menuitemradio" aria-checked="${on}" data-act="${act}" data-v="${v}">${label}<small>${note}</small></button>`;
 const langItems = () => Object.keys(LANGS).map((k) => [k, db.stories.filter((s) => s.heads[k]).length]).filter(([, c]) => c)
   .map(([k, c]) => item('set-lang', k, `<span lang="${k}">${LANGS[k][0]}</span>`, k === state.lang, k === 'en' ? '' : `${c} of ${db.stories.length}`)).join('');
-const lookItems = () => `<h2>Theme</h2>${item('theme', 'dark', 'Dark', root.dataset.theme === 'dark')}${item('theme', 'light', 'Light', root.dataset.theme === 'light')}
+const lookItems = () => `<h2>Theme</h2>${item('theme', '', 'As the device', !state.look)}${item('theme', 'dark', 'Dark', state.look === 'dark')}${item('theme', 'light', 'Light', state.look === 'light')}
   <h2>Glass</h2>${item('glass', 'clear', 'Clear', state.glass === 'clear')}${item('glass', 'solid', 'Solid', state.glass === 'solid')}`;
 const langLabel = () => paintLang(`<span lang="${state.lang}">${LANGS[state.lang][0]}</span>`);
 
 /* One fallback for every reason not to see through things. */
 const less = matchMedia('(prefers-reduced-transparency:reduce)'), blurs = CSS.supports('backdrop-filter:blur(1px)') || CSS.supports('-webkit-backdrop-filter:blur(1px)');
 function setGlass() { root.dataset.glass = less.matches || !blurs ? 'solid' : state.glass; }
-function setTheme(t) {
-  const set = () => { root.dataset.theme = t; try { localStorage.setItem('a.theme', t); } catch { /* this visit only */ } if (view || room.dataset.s) light(room.dataset.s); };
+/* The theme is the device's until the reader chooses one; it then changes with the device again only if they ask for that. */
+const day = matchMedia('(prefers-color-scheme:light)');
+function setTheme() {
+  const t = state.look || (day.matches ? 'light' : 'dark'); if (t === root.dataset.theme) return;
+  const set = () => { root.dataset.theme = t; if (view || room.dataset.s) light(room.dataset.s); };
   if (!document.startViewTransition || still()) return set();
   document.startViewTransition(set);
 }
@@ -162,26 +169,36 @@ function toast(html) {
   const t = node(`<div class="toast glass chrome shut">${html}</div>`); body.append(t); t.offsetWidth; t.classList.remove('shut'); say(t.textContent);
   setTimeout(() => { t.classList.add('shut'); setTimeout(() => t.remove(), 400); }, 1900);
 }
-function follow() { const on = toggleFollow(view.s.slug); view.followLabel(); followFace(view.s.slug); paintTabs(); if (state.tab === 'following') refresh(); toast(on ? 'Following this story' : 'No longer following'); }
+function follow() { const on = toggleFollow(view.s.slug); view.followLabel(); followFace(view.s.slug); paintTabs(); if (state.tab === 'following') changed(); toast(on ? 'Following this story' : 'No longer following'); }
+
+/* What is shown has changed: by a subject, a word, an order, or what is followed. Both pages show the same stories in the same order. */
+function changed() {
+  $$('.find input').forEach((i) => { if (i.value !== state.query) i.value = state.query; }); $$('.find [data-act=clear]').forEach((b) => { b.hidden = !state.query; });
+  refresh(); refreshFront();
+}
+const page = () => (wide.matches && !view ? front : list), smooth = () => (still() ? 'auto' : 'smooth');
+const redraw = () => { flip(list, '.pane', () => renderList()); refreshFront(); paintTabs(); langLabel(); };
 
 const ACTS = {
+  skip: () => $(wide.matches && !view ? '.tile' : '.pane', page())?.focus(),
+  sort: (b) => { state.sort = b.dataset.v; saved.set('sort', state.sort); $$('.sort').forEach((g) => { $$('button', g).forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === state.sort))); lens(g); }); changed(); },
   back: () => (report ? back(`#/s/${view.s.slug}`) : back('#/')), close: () => back(`#/s/${view.s.slug}`),
   right: () => (report ? step(1) : follow()), follow,
-  subject: (b) => { state.subject = b.dataset.v || null; refresh(); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: still() ? 'auto' : 'smooth' }); },
-  clear: () => { state.query = ''; $('.find input').value = ''; refresh(); $('.find input').focus(); },
-  all: () => { state.subject = null; state.query = ''; state.tab = 'stories'; paintTabs(); renderList(); $('.pane', list)?.focus({ preventScroll: true }); },
+  subject: (b) => { state.subject = b.dataset.v || null; changed(); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: smooth() }); },
+  clear: () => { state.query = ''; changed(); $('.find input', page()).focus(); },
+  all: () => { state.subject = null; state.query = ''; state.tab = 'stories'; changed(); redraw(); page().scrollTo({ top: 0, behavior: smooth() }); $('.pane,.tile', page())?.focus({ preventScroll: true }); },
   lang: (b) => openMenu(b, langItems(), 'Reading language'), look: (b) => openMenu(b, lookItems(), 'Settings'),
-  'set-lang': (b) => { state.lang = b.dataset.v; saved.set('lang', state.lang); closeMenu(); langLabel(); flip(list, '.pane', () => renderList()); if (view) { const s = view.s; view.destroy(); view = null; if (wide.matches) openStory(s); } $$('[data-act=lang]').find((b) => b.offsetWidth)?.focus({ preventScroll: true }); },
-  theme: (b) => { closeMenu(); setTheme(b.dataset.v); }, glass: (b) => { state.glass = b.dataset.v; saved.set('glass', state.glass); setGlass(); closeMenu(); },
+  'set-lang': (b) => { state.lang = b.dataset.v; saved.set('lang', state.lang); closeMenu(); redraw(); if (view) { const s = view.s; view.destroy(); view = null; if (wide.matches) { quick = true; openStory(s); } } $$('[data-act=lang]').find((b) => b.offsetWidth)?.focus({ preventScroll: true }); },
+  theme: (b) => { closeMenu(); state.look = b.dataset.v || null; saved.set('look', state.look); setTheme(); }, glass: (b) => { state.glass = b.dataset.v; saved.set('glass', state.glass); setGlass(); closeMenu(); },
   retry: () => { const s = view.s; view.destroy(); view = null; openStory(s); },
 };
 function tab(k, by) {
   if (k === 'settings') return openMenu(by, lookItems(), 'Settings');
   const same = state.tab === k;
-  if (same && !by.hasAttribute('data-toggle')) return list.scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' });
+  if (same && !by.hasAttribute('data-toggle')) return list.scrollTo({ top: 0, behavior: smooth() });
   state.tab = same ? 'stories' : k; state.query = ''; state.subject = null;
-  paintTabs(); flip(list, '.pane', () => renderList()); list.scrollTop = 0; focusLight();
-  if (k === 'search') $('.find input')?.focus(); else if (document.activeElement === body) by.focus({ preventScroll: true });
+  redraw(); page().scrollTop = 0; focusLight();
+  if (k === 'search') $('.find input', list)?.focus(); else if (document.activeElement === body) $('[data-toggle]', page())?.focus({ preventScroll: true });
 }
 
 document.addEventListener('click', (e) => {
@@ -194,7 +211,7 @@ document.addEventListener('click', (e) => {
   if (link && !e.metaKey && !e.ctrlKey) {
     e.preventDefault(); origin = link;
     const h = link.getAttribute('href');
-    if (h === '#/') { if (wide.matches) return ACTS.all(); return list.scrollTo({ top: 0, behavior: 'smooth' }); }
+    if (h === '#/') { if (view) return back('#/'); if (wide.matches) return ACTS.all(); return list.scrollTo({ top: 0, behavior: smooth() }); }
     if (h !== location.hash) go(h, !!link.closest('.report'));
   }
 });
@@ -207,11 +224,14 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.target.matches('input')) return;
   if (report && /Arrow(Left|Right)/.test(e.key)) step(e.key === 'ArrowRight' ? 1 : -1);
-  if (wide.matches && !report && /^[jk]$/.test(e.key)) {
+  if (wide.matches && !view && /^[jk]$/.test(e.key)) { const t = $$('.tile', front), i = t.indexOf(document.activeElement), q = t[i < 0 ? 0 : i + (e.key === 'j' ? 1 : -1)]; q?.focus({ preventScroll: true }); q?.scrollIntoView({ block: 'nearest' }); }
+  if (view && wide.matches && !report && /^[jk]$/.test(e.key)) {
     const p = $$('.pane', list), i = p.findIndex((x) => x.dataset.k === view?.s.slug), q = p[i + (e.key === 'j' ? 1 : -1)]; if (q) { q.scrollIntoView({ block: 'nearest' }); quick = true; go(q.getAttribute('href')); }
   }
 });
-wide.addEventListener('change', () => { const s = view?.s; closeReport(true); view?.destroy(); view = null; list.classList.remove('behind'); storyMove = null; renderList(); face('tabs'); if (s && parse().slug) openStory(s); sync(); });
+wide.addEventListener('change', () => { const s = view?.s; closeReport(true); view?.destroy(); view = null; [list, front].forEach((x) => x.classList.remove('behind')); body.classList.remove('in-story'); storyMove = null; renderFront(); redraw(); mountDays(null); face('tabs'); shut(false); settled = false; if (s && parse().slug) openStory(s); sync(); settled = true; if (!view) { focusLight(); frontLight(); } });
+day.addEventListener('change', setTheme);
+document.addEventListener('input', (e) => { if (e.target.closest('.find')) { state.query = e.target.value; changed(); } });
 
 /* ---- grain, so wide soft light does not band ---- */
 { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), im = g.createImageData(128, 128);
@@ -220,18 +240,21 @@ wide.addEventListener('change', () => { const s = view?.s; closeReport(true); vi
 
 /* ---- start ---- */
 setGlass(); less.addEventListener('change', setGlass);
+waiting();
 try {
   await loadIndex();
   if (!LANGS[state.lang]) state.lang = 'en';
-  if (!still()) list.classList.add('rise');
-  renderList({ light }); paintTabs(); langLabel(); face('tabs');
-  light(db.stories[0].subject, db.stories[0].at); followLight(document);
-  setTimeout(() => list.classList.remove('rise'), 1700);
+  if (!still()) body.classList.add('rise');
+  renderList({ light }); renderFront({ light }); paintTabs(); langLabel(); face('tabs'); shut(false);
+  document.fonts.ready.then(() => $$('.sort').forEach(lens));
+  const [top] = visible(); light(top.subject, top.at); followLight(document);
+  setTimeout(() => body.classList.remove('rise'), 1700);
   $$('#dock .part').forEach((p) => refract(p));
   if (!entry) enter(0);
   addEventListener('popstate', travel);
-  await sync();
+  await sync(); settled = true; frontLight();
 } catch (err) {
-  console.error(err); $('#dock').hidden = true; light('', Date.now());
-  list.innerHTML = `<div class="empty glass"><h2>The stories did not load</h2><p>Check your connection, then try again.</p><button class="pill" onclick="location.reload()">Try again</button></div>`;
+  console.error(err); $('#dock').hidden = true;
+  const html = '<div class="empty glass" role="alert"><h2>The stories did not load</h2><p>Check your connection, then try again.</p><button class="pill" onclick="location.reload()">Try again</button></div>';
+  if (wide.matches) failed(html); else list.innerHTML = html;
 }

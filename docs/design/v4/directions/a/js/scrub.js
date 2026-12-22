@@ -1,6 +1,6 @@
 import { day, count, node, esc, lux, GLASS } from './util.js';
 
-/* A story's days as a control. days: [{k, n, head}] oldest first, empty days included. */
+/* A story's days as a control. days: [{k, on, n, wide, head}] oldest first, empty days included. A day that is not `on` has reports but no pane of its own. */
 export function scrubber(host, days, { vertical, reverse, seek }) {
   const order = reverse ? [...days].reverse() : days, max = Math.max(...days.map((d) => d.n));
   const bars = node(`<div class="bars">${order.map((d) => `<i class="${d.n ? `l${lux(d.wide)}` : 'none'}" style="--v:${d.n ? (0.12 + 0.88 * Math.sqrt(d.n / max)).toFixed(3) : 0}"></i>`).join('')}</div>`);
@@ -31,7 +31,7 @@ export function scrubber(host, days, { vertical, reverse, seek }) {
     const b = bars.getBoundingClientRect(), f = vertical ? (e.clientY - b.top) / b.height : (e.clientX - b.left) / b.width;
     return Math.max(0, Math.min(order.length - 1, Math.floor(f * order.length)));
   };
-  const nearest = (i) => { for (let k = 0; k < order.length; k++) { if (order[i + k]?.n) return i + k; if (order[i - k]?.n) return i - k; } return i; };
+  const nearest = (i) => { for (let k = 0; k < order.length; k++) { if (order[i + k]?.on) return i + k; if (order[i - k]?.on) return i - k; } return i; };
   const go = (i) => { paint(i, true); seek(order[nearest(i)].k); };
 
   host.onpointerdown = (e) => { dragging = true; host.setPointerCapture(e.pointerId); host.classList.add('scrubbing'); go(pick(e)); };
@@ -47,7 +47,7 @@ export function scrubber(host, days, { vertical, reverse, seek }) {
     if (!step) return;
     e.preventDefault();
     let i = Math.max(0, Math.min(order.length - 1, now + step));
-    if (Math.abs(step) === 1) while (order[i] && !order[i].n && i > 0 && i < order.length - 1) i += step;
+    if (Math.abs(step) === 1) while (order[i] && !order[i].on && i > 0 && i < order.length - 1) i += step;
     go(i);
   };
   const at = new Map(order.map((d, i) => [d.k, i]));

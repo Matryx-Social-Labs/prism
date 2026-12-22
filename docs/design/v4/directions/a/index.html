@@ -7,9 +7,9 @@
 <title>Stories · readPrism.news</title>
 <meta name="theme-color" content="#0d0f0d">
 <script>
-  // Theme before paint. Dark leads; ?theme=light and the saved choice win.
-  (function(){var q=new URLSearchParams(location.search).get('theme'),s;try{s=localStorage.getItem('a.theme')}catch(e){}
-  document.documentElement.dataset.theme=q||s||'dark'})();
+  // Theme before paint. It follows the device; a device that states no preference gets dark. ?theme= and the reader's own choice win.
+  (function(){var q=new URLSearchParams(location.search).get('theme'),s;try{s=JSON.parse(localStorage.getItem('a.look'))}catch(e){}
+  document.documentElement.dataset.theme=q||s||(matchMedia('(prefers-color-scheme:light)').matches?'light':'dark')})();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,13 +18,15 @@
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/glass.css">
 <link rel="stylesheet" href="css/list.css">
+<link rel="stylesheet" href="css/front.css">
 <link rel="stylesheet" href="css/story.css">
 <link rel="stylesheet" href="css/dock.css">
 </head>
 <body>
-<a class="skip" href="#list">Skip to the stories</a>
+<button class="skip" data-act="skip">Skip to the stories</button>
 <div id="room" aria-hidden="true"><i></i></div>
 <nav id="dock" aria-label="Prism"></nav>
+<main id="front" tabindex="-1"></main>
 <main id="list" tabindex="-1"></main>
 <div id="stage"></div>
 <div id="panes"></div>

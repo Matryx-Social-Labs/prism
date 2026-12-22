@@ -6,15 +6,18 @@
 .brand b{font-weight:800;font-stretch:108%;letter-spacing:-.025em}
 .brand span{color:var(--tx-2)}
 .top{display:flex;justify-content:space-between;align-items:center;padding:0 10px}
-.masthead{padding:18px 10px 14px}
-.masthead h1{font-size:clamp(2.75rem,13.4vw,3.5rem);line-height:.96;font-weight:330;font-stretch:112%;letter-spacing:-.05em}
-.masthead p{color:var(--tx-2);margin-top:10px}
+.masthead{padding:18px 10px 14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}
+.masthead h1{flex:1 0 100%;font-size:clamp(2.75rem,13.4vw,3.5rem);line-height:.96;font-weight:330;font-stretch:112%;letter-spacing:-.05em}
+.masthead p{color:var(--tx-2)}
+.masthead .up,.masthead .desk,.top .tools{display:none}
 
 .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px 10px 16px;margin:0 -8px;scroll-padding:10px}
 .chips::-webkit-scrollbar{display:none}
 .chips .pill{padding:0 14px 0 12px;font-size:.875rem;flex:none}
-.chips:not(.langs) .pill{background:var(--half);color:var(--half-ink);--tx-2:var(--half-ink-2)}
-.chips .pill[aria-pressed=true]{background:var(--body)!important;color:var(--ink)}
+@media (max-width:999px){.chips:not(.langs) .pill{background:var(--half);color:var(--half-ink);--tx-2:var(--half-ink-2);--gather:var(--half-gather)}}
+/* A desktop shows them all at once, so there each is clear glass with a point of its colour, and only the chosen one is filled. */
+@media (min-width:1000px){.chips:not(.langs) .pill{background:var(--chrome)}}
+.chips .pill[aria-pressed=true]{background:var(--body)!important;color:var(--ink);--gather:oklch(1 0 0/.34)}
 .chips .pill[data-none]{opacity:.5}
 .chips .pill i{width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 32% 28%,var(--lit),var(--mid) 55%,var(--far));box-shadow:0 0 0 1px oklch(1 0 0/.3)}
 .chips .pill[data-v=""][aria-pressed=true]{background:var(--tx)!important;color:var(--ground)}.chips .pill[data-v=""][aria-pressed=true] small{color:inherit}   /* every subject, so no subject's colour */
@@ -43,10 +46,10 @@
 .pane.tall h2{font-size:clamp(1.75rem,8.1vw,2.125rem);line-height:1.04;letter-spacing:-.034em}
 @media (max-width:999px){.pane.tall h2:not([lang=en]){font-size:1.6875rem}}
 /* Slab over a photograph: the top is clear enough to see the picture through, the words sit where the tint is nearly full. */
-.pane .slab.lit,.hero .slab.lit{background:linear-gradient(176deg,color-mix(in oklch,var(--lit) 40%,transparent),color-mix(in oklch,var(--mid) 74%,transparent) 46%,color-mix(in oklch,var(--far) 86%,transparent));--lift:blur(20px) saturate(2.4) contrast(.5) brightness(1.5);
+:is(.pane,.tile,.hero) .slab.lit{background:linear-gradient(176deg,color-mix(in oklch,var(--lit) 40%,transparent),color-mix(in oklch,var(--mid) 78%,transparent) 46%,color-mix(in oklch,color-mix(in oklch,var(--mid) 62%,var(--far)) 88%,transparent));--lift:blur(20px) saturate(2.4) contrast(.5) brightness(1.5);
   -webkit-backdrop-filter:var(--lift);backdrop-filter:var(--lift)}
-.pane .slab.half,.hero .slab.half{background:linear-gradient(176deg,color-mix(in oklch,var(--half) 42%,transparent),color-mix(in oklch,var(--half) 80%,transparent) 62%);-webkit-backdrop-filter:var(--half-lift);backdrop-filter:var(--half-lift)}
-.pane .slab.unlit,.hero .slab.unlit{background:var(--unlit),var(--chrome);-webkit-backdrop-filter:var(--chrome-filter);backdrop-filter:var(--chrome-filter)}
+:is(.pane,.tile,.hero) .slab.half{background:linear-gradient(176deg,color-mix(in oklch,var(--half) 54%,transparent),color-mix(in oklch,var(--half) 84%,transparent) 54%);-webkit-backdrop-filter:var(--half-lift);backdrop-filter:var(--half-lift)}
+:is(.pane,.tile,.hero) .slab.unlit{background:var(--unlit),var(--chrome);-webkit-backdrop-filter:var(--chrome-filter);backdrop-filter:var(--chrome-filter)}
 /* No photograph, or it did not load: the glass stands alone. */
 @media (max-width:999px){.pane.bare:is(.tall,.wide){min-height:0;padding:0}.pane.bare:is(.tall,.wide) .slab{border-radius:inherit;padding:22px 20px 18px;-webkit-backdrop-filter:none;backdrop-filter:none}
   .pane.bare .slab.lit{background:var(--body)}.pane.bare .slab.half{background:var(--half-body)}}
@@ -85,9 +88,10 @@
   #list.behind{visibility:visible}
   .has-report #list{transform:translateX(-440px)}
   .top{padding:12px 10px 0 22px}.lang-btn{display:none}
-  .masthead{padding:4px 22px 12px;display:flex;align-items:baseline;justify-content:space-between}
-  .masthead h1{font-size:1.75rem;font-weight:560;font-stretch:100%;letter-spacing:-.035em}
-  .masthead p{margin:0;font-size:.875rem}
+  .masthead{padding:4px 22px 12px;flex-wrap:nowrap}
+  .masthead :is(h1,.sort){display:none}
+  .masthead .up{display:inline-flex;padding:0 16px 0 10px;gap:4px;margin-left:-8px}
+  .masthead p{margin:0;font-size:.875rem;text-align:right}.masthead .desk{display:inline}.top .tools{display:flex}
   .chips{margin:0;padding:2px 14px 12px;flex:none;-webkit-mask:linear-gradient(90deg,transparent,#000 16px calc(100% - 40px),transparent);mask:linear-gradient(90deg,transparent,#000 16px calc(100% - 40px),transparent)}
   .find{margin:0 14px 12px;height:48px;flex:none}
   #panes-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 14px 20px;gap:8px;align-content:start;grid-auto-rows:max-content;scrollbar-width:thin;scrollbar-color:var(--tx-2) transparent}

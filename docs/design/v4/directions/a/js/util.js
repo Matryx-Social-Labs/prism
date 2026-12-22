@@ -2,6 +2,21 @@ export const SUBJECTS = {
   politics: 'Politics', civic: 'Civic & Safety', business: 'Business & Markets', sports: 'Sports',
   tech: 'Tech & Cyber', health: 'Health & Science', education: 'Education', entertainment: 'Entertainment',
 };
+/* What a development is within its story: Prism's own fixed list (the record's `facet`). Always an icon and its word, in the ink of the glass it is on;
+   it never takes a colour, because colour is the subject. */
+const K = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+export const KINDS = {
+  event: ['What happened', K('<circle cx="12" cy="12" r="3.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="8.4"/>')],
+  response: ['Response', K('<path d="M4 20h16M5 9.500h14L12 4.500 5 9.500zM7.200 9.500v7.300M12 9.500v7.300M16.800 9.500v7.300"/>')],
+  diplomacy: ['Talks', K('<circle cx="9" cy="12" r="5.800"/><circle cx="15" cy="12" r="5.800"/>')],
+  reactions: ['Reactions', K('<path d="M20 12a8 8 0 0 1-11.600 7.100L4 20l1-4.100A8 8 0 1 1 20 12z"/>')],
+  impact: ['Impact', K('<path d="M3.500 17l6-6 4 4 7-8M15 7h5.500v5.500"/>')],
+  investigation: ['Investigation', K('<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>')],
+  politics: ['Party politics', K('<path d="M5 21V4M5 4.500c4-2.400 8 2.400 14 0v9c-6 2.400-10-2.400-14 0"/>')],
+  people: ['People', K('<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c1-4 4-6 7.500-6s6.500 2 7.500 6"/>')],
+  explainer: ['Explainer', K('<path d="M12 6.500C10 4.800 7 4.500 3.500 5v13.500c3.500-.5 6.500-.2 8.500 1.500 2-1.700 5-2 8.500-1.500V5C17 4.500 14 4.800 12 6.500zM12 6.500V20"/>')],
+};
+export const kind = (k) => `<span class="kind">${KINDS[k][1]}<span>${KINDS[k][0]}</span></span>`;
 export const LANGS = {
   en: ['English', 'English'], hi: ['हिन्दी', 'Hindi'], ml: ['മലയാളം', 'Malayalam'], kn: ['ಕನ್ನಡ', 'Kannada'], ta: ['தமிழ்', 'Tamil'],
   te: ['తెలుగు', 'Telugu'], mr: ['मराठी', 'Marathi'], or: ['ଓଡ଼ିଆ', 'Odia'], ur: ['اردو', 'Urdu'], bn: ['বাংলা', 'Bengali'],
@@ -24,6 +39,7 @@ export const time = (t) => T.format(new Date(t)).toLowerCase();
 export const dayKey = (t) => DAYKEY.format(new Date(t));
 export const dayShort = (t) => DM.format(new Date(t));
 const noon = (k) => new Date(k + 'T12:00:00+05:30');
+export const daysBefore = (k, i) => dayKey(noon(k).getTime() - i * 864e5);
 export const day = { num: (k) => +k.slice(8), long: (k) => DMON.format(noon(k)), month: (k) => MON.format(noon(k)), week: (k) => WD.format(noon(k)), next: (k) => dayKey(noon(k).getTime() + 864e5) };
 export const at = (t, onDay) => (!t ? 'time not given' : dayKey(t) === onDay ? time(t) : `${dayShort(t)}, ${time(t)}`);
 export function after(ms) {
@@ -45,6 +61,8 @@ export function lightAt(t) {
   const h = hourOf(t);
   return `translate3d(${(4 + (h / 24) * 92).toFixed(1)}vw,${(82 - Math.sin((h / 24) * Math.PI) * 66).toFixed(1)}vh,0) scale(${wide.matches ? 22 : 15})`;
 }
+/* Outlets are counted by publisher, as Prism's API counts them, and a row names the publisher with the edition after it: BBC · Telugu. */
+export const named = ([, , , pub, ed]) => (ed ? `${pub} · ${ed}` : pub);
 export const lux = (outlets) => (outlets >= 10 ? 3 : outlets >= 3 ? 2 : 1);
 export const GLASS = { 3: 'lit', 2: 'half', 1: 'unlit' };
 export const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;

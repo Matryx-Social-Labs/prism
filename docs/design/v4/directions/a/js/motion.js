@@ -1,4 +1,4 @@
-import { still } from './util.js';
+import { still, wide } from './util.js';
 
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const MOVE = 585, BACK = 420;
@@ -6,7 +6,7 @@ const running = new WeakMap();
 
 /* Grow a layer out of the pane or tile that was touched, or (out) shrink it back into it.
    Both ends are clip-path + transform, so either can be reversed in flight. */
-export function grow(layer, from, { round = 30, end = 0, slab, fromSlab, out } = {}) {
+export function grow(layer, from, { round = 30, end = 0, slab, fromSlab, photo, out } = {}) {
   const to = layer.getBoundingClientRect();
   running.get(layer)?.cancel();
   if (still() || !from) return fade(layer, out ? 0 : 1);
@@ -15,22 +15,35 @@ export function grow(layer, from, { round = 30, end = 0, slab, fromSlab, out } =
     ? [from.top - to.top, to.right - from.right, to.bottom - from.bottom, from.left - to.left]
     : [0, to.width - from.width, to.height - from.height, 0];
   const inset = (b, r) => `inset(${b.map((v) => Math.max(0, v).toFixed(1) + 'px').join(' ')} round ${typeof r === 'number' ? r + 'px' : r})`;
-  const opts = { duration: out ? BACK : MOVE, easing: css('--smooth'), fill: 'both' }, way = (f) => (out ? f.reverse() : f);
+  const opts = { duration: out ? BACK : MOVE, easing: css('--smooth'), fill: 'both' }, way = (f) => (out ? f.reverse().map((k) => ('offset' in k ? { ...k, offset: 1 - k.offset } : k)) : f);
   const group = [layer.animate(way([
     { clipPath: inset(box, round), transform: `translate(${pin.x}px,${pin.y}px)` },
+    ...(slab && wide.matches ? [{ clipPath: inset(box.map((v) => v * 0.08), round), transform: 'translate(0px,0px)', offset: 0.92 }] : []),   // the corners stay round until it is nearly there
     { clipPath: inset([0, 0, 0, 0], end), transform: 'translate(0px,0px)' }]), opts)];
   /* A report turns into its tile, and a tile into its report, instead of one being swapped for the other at the end. In a story the headline
      does that by itself, so what stands around the headline has to be out of its way while it travels. */
-  const show = way([{ opacity: 0, offset: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 1, offset: 1 }]).map((k) => ({ ...k, offset: out ? 1 - k.offset : k.offset }));
-  const late = way([{ opacity: 0, offset: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1, offset: 1 }]).map((k) => ({ ...k, offset: out ? (1 - k.offset) ** 3 : k.offset }));
-  if (slab) layer.querySelectorAll('.langs,.time').forEach((e) => group.push(e.animate(late, { ...opts, easing: 'linear' })));
+  const show = way([{ opacity: 0, offset: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 1, offset: 1 }]);
+  const late = way([{ opacity: 0, offset: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1, offset: 1 }]).map((k) => ({ ...k, offset: out ? k.offset ** 3 : k.offset }));
+  if (slab) layer.querySelectorAll(wide.matches ? '.langs,.time,.facts,.acts' : '.langs,.time').forEach((e) => group.push(e.animate(late, { ...opts, easing: 'linear' })));
   if (!slab || out) group.push(layer.animate(show, { ...opts, easing: 'linear' }));
   if (slab && fromSlab) {
     const s = slab.getBoundingClientRect(), k = fromSlab.width / s.width;
     group.push(slab.animate(way([
       { transform: `translate(${fromSlab.left - s.left}px,${fromSlab.bottom - s.bottom}px) scale(${k})` }, { transform: 'none' }]), opts));
   }
-  return track(layer, group);
+  const moving = photo && carry(layer, photo, { ...opts, way, out });
+  return track(layer, moving ? [...group, ...moving.group] : group, moving?.el);
+}
+/* The pane's own photograph travels with it and becomes the story's: a copy fills the opening pane from its first frame, and gives way to the real one
+   only where the two lie on each other, so there are never two pictures to be seen. */
+function carry(layer, photo, { way, out, ...opts }) {
+  const fig = layer.querySelector('.hero figure'); if (!fig?.offsetWidth) return null;
+  const a = photo.getBoundingClientRect(), b = fig.getBoundingClientRect(), o = fig.offsetParent.getBoundingClientRect(), k = Math.max(b.width / a.width, b.height / a.height), el = photo.cloneNode();
+  el.removeAttribute('loading');
+  el.style.cssText += `;position:absolute;left:${a.left - o.left}px;top:${a.top - o.top}px;width:${a.width}px;height:${a.height}px;object-fit:cover;transform-origin:0 0`; fig.after(el);
+  return { el, group: [
+    el.animate(way([{ transform: 'none' }, { transform: `translate(${b.left + (b.width - a.width * k) / 2 - a.left}px,${b.top + (b.height - a.height * k) / 2 - a.top}px) scale(${k})` }]), opts),
+    el.animate(out ? [{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { ...opts, easing: 'linear' })] };
 }
 
 export function fade(layer, to) {
@@ -38,12 +51,12 @@ export function fade(layer, to) {
   return track(layer, [a]);
 }
 
-function track(layer, group) {
+function track(layer, group, extra) {
   const t = {
     done: Promise.all(group.map((a) => a.finished)).then(() => true, () => false),
     reverse() { group.forEach((a) => a.reverse()); t.done = Promise.all(group.map((a) => a.finished)).then(() => true, () => false); return t; },
     cancel() { group.forEach((a) => a.cancel()); },
-    clear() { group.forEach((a) => a.cancel()); running.delete(layer); },
+    clear() { group.forEach((a) => a.cancel()); extra?.remove(); running.delete(layer); },
     get live() { return group.some((a) => a.playState === 'running'); },
   };
   running.set(layer, t);

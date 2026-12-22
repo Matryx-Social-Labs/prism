@@ -12,26 +12,28 @@
   --latin:"Mona Sans",system-ui,sans-serif;
   color-scheme:dark;
 }
-/* Eight subjects, eight hues. lit = brightest glass, mid = the glass itself, far = where its light falls off, deep = the same glass unlit.
-   The hue travels as it does through thick glass: warmer where light enters, cooler where it leaves. The body keeps the subject's own hue. */
-[data-s]{--lit:oklch(.95 .14 124);--mid:oklch(.82 .18 146);--far:oklch(.72 .13 172);--deep:oklch(.33 .065 180);--dim:oklch(.46 .12 150);--h:150}
-[data-s=politics]{--lit:oklch(.88 .09 28);--mid:oklch(.73 .195 6);--far:oklch(.67 .21 350);--deep:oklch(.33 .12 346);--dim:oklch(.47 .175 6);--h:4}
-[data-s=civic]{--lit:oklch(.93 .10 84);--mid:oklch(.79 .155 56);--far:oklch(.70 .18 40);--deep:oklch(.35 .095 32);--dim:oklch(.50 .135 46);--h:50}
-[data-s=business]{--lit:oklch(.97 .11 110);--mid:oklch(.87 .165 92);--far:oklch(.79 .16 70);--deep:oklch(.38 .098 54);--dim:oklch(.47 .098 76);--h:90}
-[data-s=health]{--lit:oklch(.95 .075 166);--mid:oklch(.82 .12 190);--far:oklch(.72 .125 222);--deep:oklch(.34 .075 232);--dim:oklch(.47 .085 198);--h:190}
-[data-s=education]{--lit:oklch(.93 .07 205);--mid:oklch(.78 .13 234);--far:oklch(.69 .155 256);--deep:oklch(.33 .11 262);--dim:oklch(.47 .115 242);--h:234}
-[data-s=tech]{--lit:oklch(.86 .085 240);--mid:oklch(.70 .165 266);--far:oklch(.66 .19 290);--deep:oklch(.31 .145 288);--dim:oklch(.45 .19 270);--h:266}
-[data-s=entertainment]{--lit:oklch(.89 .09 335);--mid:oklch(.73 .175 314);--far:oklch(.66 .19 292);--deep:oklch(.31 .145 288);--dim:oklch(.46 .18 312);--h:312}
-/* The light itself, at four stations of the day. Dawn and dusk are different colours, so morning does not look like evening; each subject keeps
-   to its own side of the wheel, with its own hue between the stations. */
-[data-s]{--dawn:oklch(.86 .17 134);--noon:oklch(.92 .18 114);--dusk:oklch(.68 .13 188);--night:oklch(.50 .14 240);--cc:.05}
-[data-s=politics]{--dawn:oklch(.72 .18 18);--noon:oklch(.82 .155 55);--dusk:oklch(.64 .24 342);--night:oklch(.50 .24 296)}
-[data-s=civic]{--dawn:oklch(.80 .15 66);--noon:oklch(.90 .155 92);--dusk:oklch(.67 .21 30);--night:oklch(.50 .20 354);--cc:.04}
-[data-s=business]{--dawn:oklch(.85 .16 78);--noon:oklch(.93 .155 100);--dusk:oklch(.73 .18 52);--night:oklch(.56 .20 22);--cc:.034}
-[data-s=health]{--dawn:oklch(.84 .12 174);--noon:oklch(.91 .13 152);--dusk:oklch(.63 .14 230);--night:oklch(.48 .19 274)}
-[data-s=education]{--dawn:oklch(.80 .125 218);--noon:oklch(.88 .115 192);--dusk:oklch(.60 .19 264);--night:oklch(.47 .23 296)}
-[data-s=tech]{--dawn:oklch(.74 .14 246);--noon:oklch(.84 .12 218);--dusk:oklch(.58 .23 292);--night:oklch(.46 .23 316)}
-[data-s=entertainment]{--dawn:oklch(.74 .18 334);--noon:oklch(.80 .155 6);--dusk:oklch(.58 .24 300);--night:oklch(.46 .24 274)}
+/* Eight subjects, eight hues, no two nearer than 36 degrees. lit = brightest glass, mid = the glass itself, far = where its light falls off, deep = the same
+   glass unlit, dim = half lit by night. The hue travels as it does through thick glass, warmer where light enters and cooler where it leaves, and stays
+   nearer its own subject's --h than any other's. Politics is a deep violet, which is no large party's colour; pink is Entertainment. */
+[data-s]{--lit:oklch(.95 .14 124);--mid:oklch(.82 .18 146);--far:oklch(.72 .13 164);--deep:oklch(.33 .065 164);--dim:oklch(.46 .12 150);--h:148}
+[data-s=politics]{--lit:oklch(.87 .085 318);--mid:oklch(.67 .185 299);--far:oklch(.62 .185 289);--deep:oklch(.30 .135 291);--dim:oklch(.43 .19 298);--h:300}
+[data-s=civic]{--lit:oklch(.90 .075 62);--mid:oklch(.79 .155 52);--far:oklch(.70 .18 38);--deep:oklch(.35 .095 32);--dim:oklch(.50 .135 44);--h:46}
+[data-s=business]{--lit:oklch(.97 .11 108);--mid:oklch(.87 .165 92);--far:oklch(.79 .16 75);--deep:oklch(.38 .082 73);--dim:oklch(.47 .098 78);--h:90}
+[data-s=health]{--lit:oklch(.95 .075 171);--mid:oklch(.82 .12 186);--far:oklch(.72 .115 200);--deep:oklch(.34 .062 200);--dim:oklch(.47 .08 190);--h:186}
+[data-s=education]{--lit:oklch(.91 .085 209);--mid:oklch(.78 .13 224);--far:oklch(.68 .14 236);--deep:oklch(.33 .066 233);--dim:oklch(.47 .105 226);--h:222}
+[data-s=tech]{--lit:oklch(.86 .072 247);--mid:oklch(.69 .165 258);--far:oklch(.60 .20 268);--deep:oklch(.30 .13 267);--dim:oklch(.45 .175 260);--h:258}
+[data-s=entertainment]{--lit:oklch(.87 .08 6);--mid:oklch(.74 .185 352);--far:oklch(.67 .215 338);--deep:oklch(.33 .12 340);--dim:oklch(.48 .18 352);--h:350}
+/* The light itself, at four stations of the day: morning and noon lean to the warm side of the subject's own hue, dusk and night to its cool, deep side.
+   The hour may brighten, deepen and lean; it may never reach a hue that is nearer another subject's (hue.mjs reads every half hour of all eight).
+   --bc is the most colour that hue can hold once it is deep inside dark glass: asked for more, a screen clips it and the hue moves. */
+[data-s]{--dawn:oklch(.86 .17 136);--noon:oklch(.93 .18 123);--dusk:oklch(.68 .14 162);--night:oklch(.48 .105 163);--cc:.05;--bc:.12}
+[data-s=politics]{--dawn:oklch(.74 .16 310);--noon:oklch(.81 .15 319);--dusk:oklch(.60 .235 292);--night:oklch(.46 .24 285);--bc:.225}
+[data-s=civic]{--dawn:oklch(.79 .14 56);--noon:oklch(.86 .098 63);--dusk:oklch(.66 .21 32);--night:oklch(.50 .185 25);--cc:.04;--bc:.14}
+[data-s=business]{--dawn:oklch(.86 .16 84);--noon:oklch(.94 .16 104);--dusk:oklch(.77 .16 77);--night:oklch(.62 .13 78);--cc:.034;--bc:.113}
+[data-s=health]{--dawn:oklch(.85 .13 178);--noon:oklch(.92 .12 172);--dusk:oklch(.64 .115 199);--night:oklch(.49 .082 199);--bc:.086}
+[data-s=education]{--dawn:oklch(.81 .125 216);--noon:oklch(.88 .105 210);--dusk:oklch(.61 .13 233);--night:oklch(.47 .10 233);--bc:.098}
+[data-s=tech]{--dawn:oklch(.74 .13 252);--noon:oklch(.82 .095 248);--dusk:oklch(.57 .22 268);--night:oklch(.44 .24 272);--bc:.16}
+[data-s=entertainment]{--dawn:oklch(.76 .16 358);--noon:oklch(.82 .115 9);--dusk:oklch(.62 .25 338);--night:oklch(.47 .205 331);--bc:.195}
 
 :root,[data-s]{
   /* Lit glass: light enters top left, the body is the hue, the far corner is where the glass is thick. */
@@ -64,9 +66,9 @@
 }
 /* Yellow and orange turned down are brown, so half-lit they stay bright enough to be gold and amber, and carry dark ink. */
 [data-theme=dark] :is([data-s=business],[data-s=civic]){--half-ink:var(--ink);--half-ink-2:var(--ink);--half-glow:var(--ink);--half-line:oklch(.17 .035 var(--h)/.24);--half-over:oklch(1 0 0/.2);--half-gather:oklch(1 0 0/.34);--half-well:oklch(0 0 0/.12);--half-thumb:oklch(1 0 0/.6);--half-lift:blur(20px) saturate(2.2) contrast(.5) brightness(1.2);
-  --half-body:radial-gradient(120% 120% at 0% -12%,color-mix(in oklab,var(--lit) 34%,transparent),transparent 58%),radial-gradient(120% 130% at 104% 112%,oklch(from var(--half) calc(l - .06) c calc(h - 16)),transparent 70%),var(--half)}
+  --half-body:radial-gradient(120% 120% at 0% -12%,color-mix(in oklab,var(--lit) 34%,transparent),transparent 58%),radial-gradient(120% 130% at 104% 112%,oklch(from var(--half) calc(l - .06) c calc(h - 8)),transparent 70%),var(--half)}
 [data-theme=dark] [data-s=business]{--half:oklch(.70 .138 82)}
-[data-theme=dark] [data-s=civic]{--half:oklch(.65 .155 48)}
+[data-theme=dark] [data-s=civic]{--half:oklch(.65 .155 45)}
 [data-theme=light],[data-theme=light] [data-s]{
   --ground:oklch(.95 .045 var(--h,140));
   --tx:oklch(.20 .045 var(--h,140));

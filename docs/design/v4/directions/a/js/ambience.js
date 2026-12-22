@@ -1,6 +1,7 @@
 /* A photograph's colours, thrown into the room. Each photograph is drawn once, small and soft, and only scaled and faded after that,
    so nothing is blurred while the page scrolls. The picture is never read back, so photographs from other sites work. */
 const W = 72, H = 72;
+export const REST = 120;
 export function ambience([a, b]) {
   let on = a, off = b, now = null;
   [a, b].forEach((c) => { c.width = W; c.height = H; });
@@ -15,9 +16,15 @@ export function ambience([a, b]) {
     [on, off] = [off, on];
     on.classList.add('on'); off.classList.remove('on');
   };
-  return (img) => {
-    if (!img || img === now) return;
+  const take = (img) => {
     now = img;
     if (img.complete && img.naturalWidth) paint(img); else img.addEventListener('load', () => now === img && paint(img), { once: true });
+  };
+  /* Drawing a photograph makes the browser decode it there and then, up to 46 ms. So the room takes its colours once the page has come to rest;
+     this is called on every frame of a scroll, and each call puts it off. The first photograph does not wait. */
+  let rest = 0;
+  return (img) => {
+    clearTimeout(rest); if (!img || img === now) return;
+    if (now) rest = setTimeout(take, REST, img); else take(img);
   };
 }
