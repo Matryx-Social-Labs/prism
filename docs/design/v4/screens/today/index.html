@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Today and one story: three compositions · readPrism.news</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mona+Sans:wdth,wght@75..125,200..900&display=swap">
+<link rel="stylesheet" href="../../directions/a/css/tokens.css"><link rel="stylesheet" href="../../directions/a/css/glass.css"><link rel="stylesheet" href="css/base.css">
+<style>main{max-width:720px;padding:48px 24px}h1{font-size:2.25rem;font-weight:320;letter-spacing:-.04em;margin-bottom:28px}h2{font-size:1.5rem;letter-spacing:-.025em}li{padding:22px 0;border-top:1px solid var(--line)}li p{color:var(--tx-2);margin:4px 0 12px}li a{margin:0 6px 6px 0}</style>
+</head>
+<body>
+<main id="main"><h1>14 December, three ways</h1><ol id="l"></ol></main>
+<script>
+  const st = 'f62f94fa-2b72-4765-b6be-5a52e0529f19';
+  document.getElementById('l').innerHTML = [['whole', 'One sheet', 'The whole day on one pane of glass. It ends at the foot of the sheet.'], ['steps', 'One at a time', 'One story fills the window. The day ends on an eighth page.'], ['hours', 'By the hour', 'Seven stories on one line of time, midnight to midnight. The day ends at midnight.']]
+    .map(([p, t, d]) => `<li><h2>${t}</h2><p>${d}</p>` + [['Today, dark', '?theme=dark'], ['Today, light', '?theme=light'], ['One story, dark', `?theme=dark#/r/${st}`], ['One story, light', `?theme=light#/r/${st}`], ['A day still filling', '#/day/2026-12-15'], ['An empty day', '#/day/2026-12-16'], ['Loading', '?state=loading'], ['Failure', '?state=error'], ['Offline', '?state=offline'], ['No photographs', '?state=nophoto'], ['Hindi first', '?lang=hi']]
+      .map(([l, q]) => `<a class="pill glass" href="${p}.html${q}">${l}</a>`).join('') + '</li>').join('');
+</script>
+</body>
+</html>

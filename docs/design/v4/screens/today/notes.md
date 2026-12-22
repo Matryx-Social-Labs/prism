@@ -1,7 +1,14 @@
 # Today and the record page (T-083-c): notes
 
-Session 1, 22 December 2026. **No page is built yet.** This folder holds real data and the tool that builds it.
-The three compositions below are decided on paper only: no HTML, CSS or JS exists for them, and `css/` and `js/` are empty.
+Session 2, 22 December 2026. All three compositions are built as working pages, each with Today and the record page at 390 and 1440, dark and
+light. `index.html` links to every page and state.
+
+**State at 16:53Z. The pages are complete, and no browser has opened them since the last edits.** Those edits came at 16:45Z to 16:51Z, at the start
+of a quiet window on the shared Mac: the shared logo, the way back, and small fixes in each composition. Every contrast, logo and keyboard
+figure below was measured before them. "Still owed" lists what to run.
+
+**Machine rule (orchestrator, 22 December):** one headless browser at a time across everybody. `.context/tmp/t083c/pw.mjs` holds the lock, and every
+tool there uses it. A frame-time or timeout result taken at a load above about 12 is invalid.
 
 ## What each page is for
 
@@ -71,51 +78,74 @@ All seven belong to a story. For a record in no story, use `db403b7e` or `239f70
 `etimg.etb2bimg.com` send thumbnails, so the builder drops all five. One live record carries a malformed image address
 (`https://www.sakshi.com` followed by Telugu text), which the data side should fix; the builder skips it.
 
-## The three compositions (decided, not built)
+## The three compositions, as built
 
-The order in all three is the specification's: most reported first.
+The order in all three is the specification's: most reported first. Each says that its counts include reports after midnight.
 
 ### 1. One sheet (`whole.html`)
-- **Reads:** the whole day is one pane of glass on one screen: seven numbered lines, each led by its outlet count, no photo tiles.
-  A line opens in place as lit glass in its subject's colour, with the photograph, one quote and the way to the record. The other
-  lines stay clear, and the room takes the open item's light. A read line gets a mark and the word "Read".
-- **Ends:** at the sheet's last line, "You're up to date". Everything else starts below the sheet.
-- **Record:** a two-page spread. Languages are rows with counts. Opening one shows its reports and changes the large headline to an
-  outlet's own headline in that language.
+- **Reads:** the day is one pane of glass. The first story is open as lit glass in its subject's colour, with its photograph, its count and the way
+  to its reports. The others are numbered lines that open in place, one at a time. On a phone, six stories and the start of the seventh are in view on arrival.
+- **Ends:** at the sheet's last line, "{k} of 7 read" and "You're up to date". "Everything reported today" starts below the sheet, by subject.
+- **Record:** a spread. Languages are rows with counts. Opening one shows its reports, and pressing a report puts that outlet's headline in the large type.
 
 ### 2. One at a time (`steps.html`)
-- **Reads:** each item fills the window with its subject's glass, words directly on it. The reader swipes, uses the arrows, or picks
-  from a labelled index of seven. The dock splits into back, "2 of 7" and next. On desktop, a wide stage with its neighbours at the edges.
-- **Ends:** on an eighth page where the seven come back as a list to tap, with counts in a sentence.
-- **Record:** a wall of every outlet's own headline in its own script, then quotes, the full list and the story.
+- **Reads:** one story fills the window, words directly on its glass. Swipe, arrow keys, or an index of seven.
+  On desktop the date, the counts and the index stand in a column at the left.
+- **Ends:** on an eighth page that gives the seven back as a list, with the counts in a sentence.
+  "Everything reported today" follows, 20 rows and then "Show all 441".
+- **Record:** a wall of outlets' own headlines in their own scripts, then the quotes, the full list and the story.
+  "Next" replaces the record, so the way back is still Today.
 
 ### 3. By the hour (`hours.html`)
-- **Reads:** seven bands in rank order on one midnight-to-midnight axis, each made of its real report times. Dragging the hour moves
-  the room's light and makes each count climb.
-- **Ends:** at midnight, then everything reported, by hour. The counts at midnight are the "by midnight" columns above (22 for the
-  Azure outage, not 23), so later reports need their own printed line.
-- **Record:** reports in the order they were published. A fixed figure climbs from 1 to 23 outlets and languages light up as they join.
-- **Risk:** seven long bars in seven hues would be a rainbow strip, which is banned. Use separate marks, with only the band being
-  read fully lit.
+- **Reads:** seven bands in rank order, each made of its real report times, on one midnight-to-midnight axis. Dragging the hour moves the light and
+  makes each count climb. On desktop the story being read is a tall still pane at the left, and all seven bands share one axis at the right.
+- **Ends:** at midnight, then everything reported, by hour. Reports after midnight have a printed line of their own.
+- **Record:** the reports in the order they were published, with a figure that climbs from 1 to 23 outlets.
+- Only the band being read is fully lit, so seven bars never make a rainbow strip.
 
-### States each one needs
-Rest, hover, press, focus, selected, loading (same box sizes, no shift), an empty day (16 December, saying Prism was not
-collecting), failure (in the block that failed, with a retry), a day still filling (15 December, "so far", with the time last read),
-a failed photograph, reduced motion, solid glass, and the whole page by keyboard.
+### Files
+`js/sys.js` is the only file that imports direction A's modules. `js/data.js` loads and counts. `js/chrome.js` holds the navigation, the logo, the
+panels, the room's light and the router. `css/base.css` is shared. Each composition then has its own `css/{name}.css` and `js/{name}*.js`.
 
-### Planned files
-`js/sys.js` is the only file that imports direction A's modules, so its changes reach these pages in one place. Then `data.js`,
-`chrome.js` (dock and bar), `chart.js` (everything reported), `record.js`, and one JS and one CSS file for each composition. Pages link
-`../../directions/a/css/tokens.css` and `glass.css`. Routes: `#/`, `#/r/<id>`, `#/day/<date>`. Switches: `?theme=`, `?lang=`,
-`?state=loading|error|offline`. A record whose story is not in direction A's prototype links to the live story page.
+- **Routes:** `#/`, `#/r/<id>`, `#/day/<date>`.
+- **Switches, before the `#`:** `?theme=dark|light`, `?lang=hi|ur|ml…`, `?state=loading|error|offline|record-error|nophoto`.
+- **You** opens three choices that belong to the You page once it is drawn: Look, Glass, and Headlines first in.
+- **Not in this preview:** Search, Following and You as pages, and any day but 14, 15 and 16 December. Each says so when pressed.
 
-No token has been added. None is waiting for the system session.
+### Tokens added (none is in direction A)
+- `whole.css`: `--t-in --t-r --t-on --t-done --t-done-ink --t-done-on`
+- `steps.css`: `--t-day-lit --t-day --t-day-far --t-day-glass --t-hold --t-logo --t-seam`
+- `hours.css`: `--t-hold`
+- `base.css` sets plain grey `--lit --mid --far --deep --dim` at `:root`, for the moment before a page has a subject.
 
-## For the system session: navigation
+### The logo (D-44)
+Every page carries it, in direction A's shared form (`directions/a/css/logo.css`), with the fixed files from `web/public/brand`. The full lockup is at the
+head of the phone's Today, in the desktop bar, and above the index in One at a time. The mark alone is in the phone's record bar and in the rail.
+
+- One at a time draws it at 24 px, not 26, from 360 to 389 px wide, because the date shares its row.
+- On a phone it scrolls away with Today's header, so a scrolled phone Today shows no logo.
+
+## For the system (T-099)
 
 Specification 05 fixes five places in this order: Today, Stories, Search, Following, You, with names always visible. Direction A's
 dock has four (Stories, Following, Search, Settings), so Today has no place in it. Direction A also titles its Stories page with a
 large date. The date belongs to Today; Stories should be titled "Stories".
+
+**The one proposal: the same five places everywhere, in one of three forms.**
+
+| Where | Form |
+|---|---|
+| Phone, on Today, Stories, Search, Following, You | One glass bar under the thumb with all five, icon over name. The lit drop slides to the current place. |
+| Phone, on a story or a single event | The same bar parts into three: the way back, named for where it goes ("Today"); the page's one action; and "Menu", which opens the five in the same order. This is direction A's parting dock with Menu added. |
+| Desktop, every page | One bar across the top: wordmark, Today, Stories, the search field in the centre, Following, You. Direction A's front page has this bar already; it gains Today, Stories and You as words. On a story page the shelf of stories starts under the bar and gives up its own wordmark, search and tools. |
+
+- Follow moves from the right part of direction A's dock onto the story page itself, beside the story's name, because Menu takes that place.
+- Language, theme and glass leave the navigation (rule 3 of the specification) and live under You.
+- Composition 2 is drawn with a rail down the left edge instead of the top bar. It gives the stage its full height, and costs 96 px of width on every other page, so it is not the proposal.
+- The logo leads the desktop bar and the way back in the phone's parted bar, where it is the mark alone.
+- "Next" should replace the record, as One at a time does, so that the way back is still Today. One sheet and By the hour still add a step, and their way back then says "Back".
+- Drawn in `js/chrome.js` and `css/base.css` (`mount('top')`, `mount('rail')`, `place()`), ready to be taken.
+- From 600 to 999 px the phone form is used here. The specification asks for a form of its own there; it is not drawn.
 
 ## References
 
@@ -156,23 +186,64 @@ Not found on Mobbin: news where position means time, participants grouped by lan
 No live product showed an empty day. The Economist, Axios, 1440, Morning Brew, The New York Times, AllSides and Ground News refused the
 browser, so nothing here rests on them.
 
-## What was checked, and when
+## What was measured, and when
 
-| Check | When | Result |
-|---|---|---|
-| Every record names as many outlets as it counts | After the last data edit | 782 of 782 |
-| Day totals, the seven, kinds, photographs, quotes, times by midnight | After the last data edit | As printed above |
-| Photo hosts load in Chromium | Before the last data edit | The hosts named above failed or sent thumbnails |
-| Direction A seen at 390 and 1440 dark (list) and 1440 dark (story), and the live feed at 1440 | Before direction A's latest changes | Look again before building |
+Times are UTC on 22 December. **"Before" means before the last edits, so the figure has to be taken again.** The load was above 12 in every browser run, so there is no valid
+frame time. Contrast counts are lines of text under 4.5:1, or 3:1 for large text.
 
-**Not checked, because no page exists:** contrast, keyboard, reduced motion, scrolling, states, both themes, 390 and 1440, the craft
-skills, 21st.dev `check`, own critique. A live record page was not opened either.
+| Check | One sheet | One at a time | By the hour |
+|---|---|---|---|
+| Last edit (shared files count) | 16:51 | 16:51 | 16:51 |
+| Contrast at rest, 390 dark | Before, 16:39: 0 of 2,079, lowest 4.54 | Before, 16:32: 0 of 1,650, lowest 4.72 | Before, 16:40: **8 of 1,113** |
+| 390 light | Before, 16:43: 0 of 2,063, lowest 4.84 | Before, 16:42: 0 of 1,650, lowest 4.56 | Not run on this layout |
+| 1440 dark | **No clean run** | Before, 16:35: 0 of 2,704, lowest 4.57 | Before, 16:36: **11 of 1,717** |
+| 1440 light | Before, 16:25: 0 of 3,708, lowest 4.76 | Out of date, 16:13 | Before, 16:37: **1 of 1,717** |
+| Contrast in hover, press and focus | 2 readings under in each theme at 390, and in 1440 light, all on a focused number | No failures reported | 1 of 111 in each theme at 1440, 5 of 159 at 390 dark |
+| Logo, in the older form | 72 read, 0 failing, lowest 4.53 | 80 read, 0 failing, lowest 4.91 | 72 read, 0 failing, lowest 4.73, on the older layout |
+| Keyboard | Before: 2 flags on the phone's Today (language buttons off screen), 0 elsewhere | Owed | Before: 60 stops on each page and width, 0 flags |
+| Reduced motion | Before: clean | Before: seen on the desktop Today | Before: worked, no errors |
+| Solid glass | Never measured | Desktop Today seen, not measured | Never seen |
+
+**By the hour's failures.** Two are real: the figure over the 15 December photograph (2.15) and "178 developments" (4.03). Both photo fades were changed
+for them, and nobody has measured the result. The builder reads the rest as text passing under a fixed bar, or as text boxes larger than their
+letters. That is not proven.
+
+**The focused number in One sheet.** The focus ring is drawn inside the row and probably crosses the number's text box. That is not proven either.
+
+Checked without a browser, after the last edits:
+- Every script parses.
+- The way back and the returning focus pass a test of the real router (`way.mjs`, jsdom): the link that was pressed gets the focus, the label is
+  "Today" or "Back" according to where it goes, and "Next" in One at a time keeps "Today".
+- The four logo files are served from the address the pages use.
+- A pattern search of the scripts found no headline, outlet or quote placed in markup unescaped. The full read was at 15:43, before the later edits.
+
+Earlier, and still true because the data has not changed: 782 of 782 records name as many outlets as they count.
+
+**21st.dev `check`:** nothing to fix. `whole.css` and `base.css` went in full, everything else as excerpts. The logo change and the router change came after it.
+
+**Critique so far:** mine, on frames up to 16:32Z, plus the builders' own readings. `ecc:liquid-glass-design` was not used by anyone.
+
+## Still owed
+
+1. From `.context/tmp/t083c`, run `bash owed.sh`, or `bash owed.sh hours` for one composition. It covers the logo, contrast at both widths and themes and in solid glass,
+   the painted ink, the keyboard, the movements between pages, the widths, Hindi and Urdu, the 15 December page, and the 24 final frames in `final/`. The script itself has not been run.
+2. Look at all 24 frames. `final/` is empty, and nobody has seen a page with the shared logo. On One sheet's phone page, `logo.css` puts a soft ground behind the logo: check that it does not show as a patch.
+3. By the hour first: it is the only one with known contrast failures.
+4. By hand, in One sheet: story 6, "Next", then "Back to the seven" must open Today.
+5. Frame times, at a load under 12.
+6. Safari and a real phone. Nothing has been opened on either.
+
+## Weak points
+
+- "You're up to date" shows even when 1 of 7 is read. The specification's rule 3 allows it, but it reads oddly.
+- One sheet: a long headline on desktop squeezes the photograph, and the open story looks half empty without one. It loads several record files before it draws.
+- By the hour: the 63-report record has many lit slabs and may look heavy.
+- The names in the phone bar are 11 px.
+- 15 and 16 December are the only other days, so the arrows soon reach a day that is not here.
 
 ## Next
 
-1. Look at direction A again; its glass, list, front and story styles changed during this session.
-2. Build the shared files, then composition 1 with its record page at 390 and 1440 in both themes. Look at it before starting 2 and 3.
-3. Build 2 and 3, then every state in each.
-4. After the last edit: contrast (4.5:1, 3:1 for large text), keyboard, reduced motion, scrolling, and screenshots in both themes.
-5. Run the craft skills and 21st.dev `check` (log it in the usage ledger), then critique and fix.
-6. Write the behaviour notes for web and for the app.
+1. The owed checks, then fix what they show and measure again after the last edit.
+2. An independent critic, then the advisor (the orchestrator starts both).
+3. The behaviour notes for web and for the app, which the task asks for and nobody has written.
+4. The navigation form for 600 to 999 px.

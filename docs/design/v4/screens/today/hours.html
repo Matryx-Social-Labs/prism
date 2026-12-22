@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Today · readPrism.news</title>
+<meta name="theme-color" content="#0d0f0d">
+<script>
+  // Theme before paint, as direction A does it: ?theme= wins, then the reader's own choice, then the device.
+  (function(){var q=new URLSearchParams(location.search).get('theme'),s;try{s=JSON.parse(localStorage.getItem('a.look'))}catch(e){}
+  document.documentElement.dataset.theme=q||s||(matchMedia('(prefers-color-scheme:light)').matches?'light':'dark')})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mona+Sans:wdth,wght@75..125,200..900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wdth,wght@75..125,100..800&family=Anek+Devanagari:wdth,wght@75..125,100..800&family=Anek+Gujarati:wdth,wght@75..125,100..800&family=Anek+Gurmukhi:wdth,wght@75..125,100..800&family=Anek+Kannada:wdth,wght@75..125,100..800&family=Anek+Malayalam:wdth,wght@75..125,100..800&family=Anek+Odia:wdth,wght@75..125,100..800&family=Anek+Tamil:wdth,wght@75..125,100..800&family=Anek+Telugu:wdth,wght@75..125,100..800&family=Noto+Nastaliq+Urdu:wght@400..700&display=swap">
+<link rel="stylesheet" href="../../directions/a/css/tokens.css">
+<link rel="stylesheet" href="../../directions/a/css/glass.css">
+<link rel="stylesheet" href="../../directions/a/css/logo.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/hours.css">
+</head>
+<body>
+<div id="room" aria-hidden="true"><i></i><div class="wash"><canvas></canvas><canvas></canvas></div><b class="sun"></b></div>
+<main id="main" tabindex="-1"></main>
+<div id="grain" aria-hidden="true"></div>
+<p id="live" class="vh" role="status"></p>
+<noscript><p style="padding:24px">This preview needs JavaScript.</p></noscript>
+<script type="module" src="js/hours.js"></script>
+</body>
+</html>

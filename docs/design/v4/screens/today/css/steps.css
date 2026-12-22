@@ -1,0 +1,509 @@
+/* One at a time. A story is the window: its photograph goes out of focus into its own lit glass, and the words stand on the glass. */
+:root{
+  --t-day-lit:oklch(1 0 0);--t-day:oklch(.93 0 0);--t-day-far:oklch(.81 0 0);   /* plain daylight: the end belongs to no subject, so its glass has no hue */
+  --t-day-glass:radial-gradient(120% 90% at 12% -8%,var(--t-day-lit),transparent 64%),radial-gradient(110% 90% at 104% 108%,var(--t-day-far),transparent 60%),var(--t-day);
+  --t-hold:62%;                                                                  /* how much of the room's light is held back where words stand on the room itself */
+  --t-logo:94%;                                                                  /* how much of the ground stands behind the logo, whatever photograph is under it */
+  --t-seam:46%;                                                                  /* how far in from its edge a page takes the colour of the next one while they change */
+}
+.day{position:relative}
+.vh{white-space:normal}
+
+/* ---- the head ---- */
+.head{position:absolute;z-index:4;inset:0 0 auto;padding:max(6px,env(safe-area-inset-top)) var(--gut) 34px;display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:8px}
+@media (min-width:360px) and (max-width:389.98px){.head .logo{--s:24px}}   /* the date shares this row: at 26 px a long weekday would not fit */
+.head::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(color-mix(in oklab,var(--rim) var(--t-logo),transparent) 54px,color-mix(in oklab,var(--rim) 58%,transparent) 84px);-webkit-backdrop-filter:var(--chrome-filter);backdrop-filter:var(--chrome-filter);
+  -webkit-mask:linear-gradient(#000 72%,transparent);mask:linear-gradient(#000 72%,transparent)}
+.date{display:flex;align-items:center;justify-content:flex-end;gap:0;margin-right:-12px}
+.date h1{font-size:1.0625rem;font-weight:640;letter-spacing:-.02em;line-height:1.1;text-align:center;white-space:nowrap;margin:0 -4px}
+.date small{display:block;font-size:.8125rem;font-weight:520;letter-spacing:0;color:var(--tx-2)}
+.date>span{width:12px}
+.date .full{display:none}
+.turn{width:44px;height:44px;display:grid;place-items:center;border-radius:22px;transition:transform var(--quick) var(--snap),background-color var(--quick) ease}
+.turn:active{transform:scale(.9)}
+.head .line{grid-column:1/-1;order:3;display:flex;justify-content:space-between;font-size:.8125rem;font-weight:540;color:var(--tx-2);padding-top:4px}
+.head .line:not(.more){display:none}
+.head .strip{grid-column:1/-1;order:4;padding:4px 0 0;background:none;font-size:.8125rem;font-weight:600;gap:0 5px}
+.head nav{grid-column:1/-1;order:2;position:relative;margin:0 calc(4px - var(--gut))}
+.index{display:grid;grid-template-columns:repeat(8,1fr)}
+.index button{position:relative;width:100%;height:44px;display:grid;place-items:center;border-radius:22px;transition:transform var(--quick) var(--snap)}
+.index button:active{transform:scale(.9)}
+.index b{font-size:1.0625rem;font-weight:600;line-height:1;transition:color var(--quick) ease}
+.index .e{font-size:.875rem}
+.index [aria-current] b{color:var(--ink);font-weight:760}
+.index :is(.t,.o){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.index .tick{position:absolute;left:0;right:0;bottom:1px;display:grid;place-items:center;color:var(--tx)}
+.index [aria-current] .tick{color:var(--ink);bottom:4px}
+.disc{position:absolute;left:-19px;top:-19px;width:38px;height:38px;border-radius:19px;background:var(--body);box-shadow:inset 0 1px 0 oklch(1 0 0/.8),inset 0 0 0 1px oklch(1 0 0/.25);transition:transform .52s var(--flick)}
+.disc:not([data-s]){background:var(--t-day-lit)}
+
+/* ---- the pager ---- */
+.stage{position:relative}
+.pager{display:flex;align-items:flex-start;overflow:auto hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;outline-offset:-3px}
+.pager::-webkit-scrollbar{display:none}
+.page{flex:none;position:relative;width:100%;min-height:100vh;min-height:100dvh;overflow:clip;scroll-snap-align:start;scroll-snap-stop:always;view-timeline:--pass inline}
+:root .page:is(.lit,.half){box-shadow:none}
+.shot{position:absolute;inset:0 0 auto;height:66%;max-height:640px;-webkit-mask:linear-gradient(#000 46%,transparent);mask:linear-gradient(#000 46%,transparent)}
+.shot .ph{height:100%;background:none}
+/* The photograph loses focus as it goes into the glass. */
+.melt{position:absolute;left:0;right:0;top:calc(var(--y,240px) - 104px);bottom:0;--clear:blur(26px) saturate(2.4) contrast(.5) brightness(1.5);-webkit-backdrop-filter:var(--clear);backdrop-filter:var(--clear);
+  background:linear-gradient(color-mix(in oklch,var(--lit) 34%,transparent),color-mix(in oklch,var(--mid) 70%,transparent) 44%,color-mix(in oklch,var(--far) 84%,transparent));-webkit-mask:linear-gradient(transparent,#000 132px);mask:linear-gradient(transparent,#000 132px)}
+.half .melt{--clear:var(--half-lift);background:linear-gradient(color-mix(in oklch,var(--half) 40%,transparent),color-mix(in oklch,var(--half) 80%,transparent) 44%,transparent)}
+.unlit .melt{--clear:var(--chrome-filter);background:linear-gradient(color-mix(in oklch,var(--sheet) 56%,transparent),color-mix(in oklch,var(--sheet) 86%,transparent) 44%,transparent)}
+[data-glass=solid] .melt{-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(transparent,var(--mid) 34%,transparent)}
+[data-glass=solid] .half .melt{background:linear-gradient(transparent,var(--half) 34%,transparent)}
+[data-glass=solid] .unlit .melt{background:linear-gradient(transparent,var(--sheet) 34%)}
+/* While two pages pass, each takes the colour of the other at the edge they share, so the light changes hands and no line is seen. */
+.page{--own:var(--mid)}.end{--own:var(--t-day)}
+.seam{position:absolute;top:0;bottom:0;width:var(--t-seam);opacity:0;pointer-events:none;--mix:color-mix(in oklab,var(--own),var(--mid))}
+.seam.r:not([data-s]){--mix:color-mix(in oklab,var(--own),var(--t-day))}
+.seam.l{left:0;background:linear-gradient(90deg,var(--mix) 6%,transparent)}
+.seam.r{right:0;background:linear-gradient(270deg,var(--mix) 6%,transparent)}
+
+.words{position:relative;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:flex-end;padding:150px var(--gut) calc(var(--foot) - 12px)}
+.count{order:-1;display:flex;align-items:flex-end;gap:12px;font-size:.9375rem;line-height:1.28;font-weight:540}
+.count>b{font-size:8.5rem;font-weight:230;letter-spacing:-.07em;line-height:.74;margin-left:-.05em;padding-right:.05em}
+.count>span{display:grid;padding-bottom:0}
+.count>span>:first-child{font-weight:700;font-size:1.0625rem}
+.about{display:flex;justify-content:space-between;gap:12px;font-weight:660;font-size:.9375rem;margin-top:22px}
+.words h2{letter-spacing:-.034em;line-height:1.02;margin-top:6px;text-wrap:pretty}
+.words h2 a{display:block;outline-offset:8px}
+[data-glass=solid] .by{background:none}
+/* The width of the letters is the look's own. A long headline is set smaller first, and only then a little narrower. */
+.z1{font-size:2.375rem}.z2{font-size:2.125rem;font-stretch:96%}.z3{font-size:2rem;font-stretch:91%}.z4{font-size:1.75rem;font-stretch:90%}
+:is(.words h2,.lede h1)[lang]:not([lang=en],[lang=ur]){font-stretch:100%;letter-spacing:0}
+.z1[lang]:not([lang=en],[lang=ur]){font-size:2.125rem}.z2[lang]:not([lang=en],[lang=ur]){font-size:1.9375rem}.z3[lang]:not([lang=en],[lang=ur]){font-size:1.75rem}.z4[lang]:not([lang=en],[lang=ur]){font-size:1.5rem}
+:is(.words h2,.lede h1)[lang=ml][lang]{font-size:1.5rem;overflow-wrap:break-word}   /* Malayalam's words are the longest here: one of them has to fit a line */
+.words h2[lang=ur]{font-size:1.5rem}
+.by{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:.8125rem;font-weight:520;color:var(--tx-2);margin-top:9px}
+.say{margin-top:16px}
+.say blockquote{font-size:1.125rem;line-height:1.24;font-weight:560;letter-spacing:-.012em;text-wrap:pretty}
+.say blockquote[lang]:not([lang=en]){line-height:var(--lh)}
+.say figcaption{font-size:.8125rem;line-height:1.35;color:var(--tx-2);font-weight:520;margin-top:4px}
+.part{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:16px;padding-top:12px;border-top:1px solid var(--line);font-size:.875rem;line-height:1.3;font-weight:520}
+.part a{font-weight:660;text-decoration-thickness:1px}
+.part span{white-space:nowrap}
+.pill.follow{flex:none;padding:0 16px 0 12px}
+.read{align-self:flex-start;margin-top:14px;min-height:52px;border-radius:26px;padding:0 22px;font-size:1rem;--fill:var(--ink);--on:var(--lit)}
+:root .page .read{background:var(--fill);color:var(--on)}
+.half .read{--fill:var(--half-ink);--on:oklch(from var(--half-ink) calc(1.1 - l) 0 0)}
+.unlit .read{--fill:var(--tx);--on:var(--ground)}
+
+/* Next stays under the thumb while the stories pass behind it. */
+.step{position:sticky;z-index:3;bottom:calc(var(--foot) - 12px);height:52px;margin:calc(-40px - var(--foot)) 0 calc(var(--foot) - 12px);pointer-events:none;display:flex;justify-content:flex-end;gap:8px;padding:0 var(--gut)}
+.step>*{pointer-events:auto}
+.step .of,.step [data-step="-1"]{display:none}
+.step button{height:52px;min-width:52px;border-radius:26px;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 14px 0 22px;font-weight:660;transition:transform var(--quick) var(--snap),opacity var(--quick) ease}
+.step button:active{transform:scale(.95);transition-duration:var(--press)}
+.step button[hidden]{display:none}
+
+/* The change follows the finger, because it is tied to the scroll and not to a clock. */
+@supports (animation-timeline:--pass){
+  @media (prefers-reduced-motion:no-preference){
+    .page .shot .ph{animation:slow linear both;animation-timeline:--pass}
+    .page :is(.words,.fin){animation:lead linear both;animation-timeline:--pass}
+    .page .count>b{animation:far linear both;animation-timeline:--pass}
+    .seam.l{animation:in linear both;animation-timeline:--pass}
+    .seam.r{animation:out linear both;animation-timeline:--pass}
+  }
+  @media (prefers-reduced-motion:reduce){
+    /* Nothing travels: the page that leaves and the page that comes stand still and one fades into the other. */
+    .page,:root .page:is(.lit,.half){overflow:visible;background:none;box-shadow:none}.seam{display:none}   /* the page itself still moves, since snapping goes by where it is; its glass and all that stands on it are held */
+    .page:not(.end)::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--body)}.page.half::before{background:var(--half-body)}.page.unlit::before{background:var(--unlit)}
+    .page>*,.page:not(.end)::before{animation:hold linear both;animation-timeline:--pass}.page.now{z-index:1}.page:not(.now)>*{pointer-events:none}
+  }
+}
+@keyframes slow{0%{transform:translateX(-42%)}50%{transform:none}100%{transform:translateX(42%)}}
+@keyframes lead{0%{transform:translateX(14%);opacity:0}14%{opacity:0}42%,58%{opacity:1}50%{transform:none}86%{opacity:0}100%{transform:translateX(-14%);opacity:0}}
+@keyframes far{0%{transform:translateX(24%)}50%{transform:none}100%{transform:translateX(-24%)}}
+@keyframes in{0%{opacity:0}10%,34%{opacity:1}47%,100%{opacity:0}}
+@keyframes out{0%,53%{opacity:0}66%,90%{opacity:1}100%{opacity:0}}
+@keyframes hold{0%{transform:translateX(calc(-1*var(--w,100%)));opacity:0}50%{transform:none;opacity:1}100%{transform:translateX(var(--w,100%));opacity:0}}
+
+/* ---- the end ---- */
+.end{color:var(--ink);--tx:var(--ink);--tx-2:var(--ink-2);--line:oklch(0 0 0/.16);--over:oklch(1 0 0/.5);background:var(--t-day-far)}
+.silver{position:absolute;inset:0;background:var(--t-day-glass)}
+.page.end:not(.now) .silver{opacity:.5}.silver{transition:opacity .6s ease}
+.fin{position:relative;padding:148px var(--gut) calc(var(--foot) + 8px)}
+.close h2{font-size:min(26vw,7.75rem);font-weight:240;letter-spacing:-.065em;line-height:.84;margin-left:-.04em;text-wrap:initial}
+.sum{font-size:1.25rem;line-height:1.3;letter-spacing:-.012em;margin-top:26px;max-width:26em;text-wrap:pretty}
+.close .line{display:flex;gap:18px;font-size:.9375rem;font-weight:640;margin-top:12px}
+.again{margin-top:30px}
+.again a{display:grid;grid-template-columns:30px 1fr auto;gap:0 6px;align-items:baseline;padding:13px 0;min-height:44px;border-top:1px solid var(--line);line-height:1.24;font-weight:600;letter-spacing:-.01em;transition:transform var(--quick) var(--snap)}
+.again a:active{transform:scale(.985)}
+.again b{font-weight:300;font-size:1.375rem;line-height:1}
+.again [lang]:not([lang=en]){line-height:var(--lh)}
+.again em{font-style:normal;font-size:.8125rem;color:var(--tx-2);padding-left:10px}
+.mine{border-top:1px solid var(--line);padding:18px 0 22px}
+.mine h3{font-size:1.0625rem;letter-spacing:-.015em}
+.mine p,.mine li{margin-top:4px;color:var(--tx-2)}
+.mine li{display:flex;flex-wrap:wrap;gap:0 12px;align-items:center}
+.mine li a{display:inline-flex;align-items:center;min-height:44px;color:var(--tx);font-weight:620;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em}
+.acts{display:grid;gap:10px;justify-items:stretch}
+.acts .pill{min-height:52px;border-radius:26px;padding:0 20px;white-space:normal;line-height:1.2;background:oklch(1 0 0/.5);--gather:oklch(1 0 0/.6);box-shadow:inset 0 0 0 1px oklch(1 0 0/.7)}
+.acts .tell{background:var(--ink);color:var(--t-day-lit);box-shadow:none}
+.acts .tell[aria-pressed=true]{background:var(--t-day-lit);color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.acts u{text-underline-offset:.2em}
+.door{display:flex;width:100%;align-items:center;justify-content:space-between;gap:16px;text-align:left;margin-top:30px;padding:18px 0;border-top:1px solid var(--line);font-size:1.625rem;line-height:1.04;letter-spacing:-.035em;font-weight:620;transition:transform var(--quick) var(--snap)}
+.door svg{width:34px;height:34px;transition:transform .42s var(--flick)}
+.door:active{transform:scale(.985)}
+[data-end] #room{filter:grayscale(1)}
+[data-end] :is(.places .drop,.rail a.pill[aria-current]){background:var(--t-day-glass);box-shadow:inset 0 1px 0 var(--t-day-lit),inset 0 0 0 1px oklch(1 0 0/.3)}   /* at the end the place you are in is lit by the same plain daylight as the page */
+
+/* Words that stand on the room itself, not on a pane: the light is still there, turned down until they can be read over it. */
+.all,.rest{background:color-mix(in oklab,var(--rim) var(--t-hold),transparent);margin-bottom:calc(-1*var(--foot))}
+
+/* ---- everything reported today ---- */
+.all{padding:72px 0 calc(var(--foot) + 40px)}
+.top{padding:0 var(--gut) 20px}
+.top h2{font-size:2.75rem;font-weight:300;letter-spacing:-.055em;line-height:.94;outline-offset:8px}
+.top p{margin-top:16px;color:var(--tx-2);max-width:38em;text-wrap:pretty}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:5px var(--gut);scroll-padding:0 var(--gut)}
+.chips::-webkit-scrollbar{display:none}
+.chips .pill{flex:none;gap:7px}
+.chips small{font-size:.8125rem;font-weight:560;opacity:.86}
+.sheet2 ol{padding:12px 0}
+.sheet2 li{content-visibility:auto;contain-intrinsic-size:auto 132px}
+.sheet2 li>a{position:relative;display:grid;grid-template-columns:62px minmax(0,1fr);padding:13px var(--gut);border-top:1px solid var(--line);transition:transform var(--quick) var(--snap)}
+.sheet2 li>a:active{transform:scale(.985)}
+.sheet2 .o b{display:block;font-size:2.25rem;font-weight:280;letter-spacing:-.06em;line-height:.84;color:var(--glow)}
+.sheet2 .o small{display:block;font-size:.75rem;color:var(--tx-2);margin-top:6px}
+.sheet2 .h{display:block;font-size:1.25rem;font-weight:600;letter-spacing:-.024em;line-height:1.12;text-wrap:pretty}
+.sheet2 .h[lang]:not([lang=en]){line-height:var(--lh);letter-spacing:0}
+.sheet2 .h[lang=ur]{font-size:1.0625rem}
+.sheet2 .f{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:.875rem;line-height:1.36;color:var(--tx-2);margin-top:4px}
+.sheet2 .f .s{font-weight:640;color:var(--glow)}
+.sheet2 .kind{font-weight:560;gap:5px}.sheet2 .kind svg{width:16px;height:16px}
+.sheet2 [data-mark]:empty{display:none}.sheet2 [data-mark]{font-weight:640;color:var(--tx)}
+.every{margin:22px var(--gut) 0;min-height:52px;border-radius:26px;padding:0 24px;font-size:1rem}.every[hidden]{display:none}
+.beside{display:none}
+
+/* ---- waiting, failing, nothing ---- */
+.wait .page{background:var(--unlit)}
+.wait .bone{position:absolute}
+.wait .head .bone{position:relative;grid-column:1/-1}.b1{height:44px;border-radius:22px}.b2{height:16px;width:60%;margin-top:6px}
+.b3{left:var(--gut);bottom:434px;width:150px;height:112px}.b4{left:var(--gut);right:var(--gut);bottom:262px;height:132px}.b5{left:var(--gut);right:var(--gut);bottom:172px;height:62px}.b6{left:var(--gut);bottom:calc(var(--foot) - 12px);width:210px;height:52px;border-radius:26px}
+.fail{display:grid;align-content:center;padding:var(--gut)}
+.none .fin{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:flex-end}
+.none .acts{margin-top:26px;justify-items:start}
+
+@media (hover:hover) and (pointer:fine){
+  .turn:hover{background:var(--over)}
+  .index button:not([aria-current]):hover b{color:var(--glow)}
+  .words h2 a:hover,.again a:hover span,.sheet2 a:hover .h{text-decoration:underline;text-decoration-thickness:.05em;text-underline-offset:.12em}
+  .words h2[lang]:not([lang=en]) a:hover{text-underline-offset:.24em}
+  .step button:hover{background:var(--chrome-solid)}
+  .page[data-s]{cursor:pointer}
+  .door:hover svg{transform:translateY(5px)}.onward:hover svg{transform:translateX(8px)}
+  :is(.wall,.plain,.sits) a:hover :is(.w,.h),.sits h2 a:hover,.said figcaption a:hover{text-decoration:underline;text-decoration-thickness:.05em;text-underline-offset:.12em}
+  .pill:not([aria-pressed=true],.read,.tell):hover{background:var(--tile-hi)}.all .chips .pill:not([aria-pressed=true]):hover{background:var(--tile);box-shadow:inset 0 0 0 1.5px var(--tx-2)}
+  .lit .pill:not(.read,[aria-pressed=true]):hover,.end .acts .pill:not(.tell):hover{background:oklch(1 0 0/.62)}
+  :root .page .read:hover,.acts .tell:hover{box-shadow:0 0 0 3px color-mix(in oklab,var(--t-day-lit) 55%,transparent)}
+}
+@media (prefers-reduced-motion:reduce){.silver,.disc,.door svg,.onward svg,.sum2 summary svg,.wall li::before,.wall :is(.w,.m){transition:none}.index button:active,.turn:active,.step button:active,.again a:active,.door:active,:is(.sheet2,.wall,.plain,.sits) li>a:active,.onward:active{transform:none!important}.door:hover svg,.onward:hover svg{transform:none!important}}
+
+/* ---- the record page: a wall of headlines on one sheet of the subject's glass ---- */
+.rec .slab{position:relative;isolation:isolate;border-radius:0 0 var(--r-room) var(--r-room);   /* no overflow here: a rounded clip makes Chromium drop the mask of the frosted layer inside it */
+  padding-bottom:36px}
+:root .slab:is(.lit,.half){box-shadow:none}
+.slab.unlit{background:var(--unlit),color-mix(in oklab,var(--sheet) 64%,transparent)}
+.slab .shot{height:min(58vh,500px)}
+.slab .melt{top:calc(var(--yh,300px) - 140px);bottom:auto;height:560px;-webkit-mask:linear-gradient(transparent,#000 150px,#000 60%,transparent);mask:linear-gradient(transparent,#000 150px,#000 60%,transparent)}
+.slab.lit .melt{background:linear-gradient(color-mix(in oklch,var(--lit) 34%,transparent),color-mix(in oklch,var(--mid) 70%,transparent) 44%,color-mix(in oklch,var(--mid) 70%,transparent))}
+.lede{position:relative;padding:min(33vh,280px) var(--gut) 0}
+.lede .tools{display:none}
+.lede h1{font-weight:620;letter-spacing:-.034em;line-height:1.02;margin-top:6px;text-wrap:pretty}
+.lede h1[lang=ur]{font-size:1.5rem}
+.lede .strip{margin-bottom:14px}
+.nums{display:flex;justify-content:space-between;gap:10px;margin:30px 0 0}
+.nums>div{display:flex;flex-direction:column}
+.nums dd{margin:0 0 0 -.04em;font-size:5rem;font-weight:240;letter-spacing:-.07em;line-height:.78}
+.nums dt{font-weight:640;margin-top:12px}
+.split{margin-top:12px;font-weight:540;text-wrap:pretty}
+.sum2{position:relative;margin:26px var(--gut) 0;padding-top:16px;border-top:1px solid var(--line)}
+.sum2 h2{font-size:1.0625rem}
+.sum2 .s1{font-size:1.375rem;line-height:1.2;letter-spacing:-.018em;font-weight:560;margin:6px 0 12px;text-wrap:pretty}
+.sum2 summary{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:640;cursor:pointer;list-style:none}.sum2 summary::-webkit-details-marker{display:none}
+.sum2 summary svg{transition:transform .42s var(--flick)}.sum2 [open] summary svg{transform:rotate(180deg)}
+.sum2 .note2{margin-top:6px;font-size:.875rem;color:var(--tx-2)}
+.wall{padding:52px var(--gut) 0;position:relative}
+.wall h2{font-size:2.5rem;font-weight:280;letter-spacing:-.055em;line-height:.94}
+:is(.page,.slab):has(.shot .ph.none) .by span+span{display:none}   /* no photograph on the page, no credit for one */
+.langs2{position:sticky;z-index:3;top:0;margin:14px calc(-1*var(--gut)) 0;padding:max(8px,env(safe-area-inset-top)) 0 14px}
+.langs2::before{content:"";position:absolute;inset:-16px 0 0;pointer-events:none;background:color-mix(in oklab,var(--mid) 62%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);-webkit-mask:linear-gradient(transparent,#000 16px,#000 72%,transparent);mask:linear-gradient(transparent,#000 16px,#000 72%,transparent)}   /* fades in from above, off the window once the row is held at the top */
+.half .langs2::before{background:color-mix(in oklab,var(--half) 70%,transparent)}.unlit .langs2::before{background:color-mix(in oklab,var(--rim) 66%,transparent)}
+.langs2 .chips{position:relative}
+.wall ol{margin-top:8px}
+.wall li{break-inside:avoid;scroll-margin:120px 0 var(--foot);border-top:1px solid var(--line);position:relative}
+.wall li>a{position:relative;display:block;padding:14px 0 18px;transition:transform var(--quick) var(--snap)}
+.wall li>a:active{transform:scale(.985)}
+/* Light gathers behind the headlines in the language asked for; the rest go quiet and can still be read. */
+.wall li::before{content:"";position:absolute;inset:-34px calc(-1*var(--gut)) -34px -60px;pointer-events:none;opacity:0;transition:opacity .42s ease;background:radial-gradient(closest-side,oklch(1 0 0/.6),oklch(1 0 0/.42) 48%,transparent)}
+.half .wall li::before,.unlit .wall li::before{background:radial-gradient(closest-side,var(--gather),transparent)}
+.wall li.on::before{opacity:1}
+.wall :is(.w,.m){transition:color .32s ease}
+.wall [data-on] li:not(.on) :is(.w,.m){color:color-mix(in oklab,var(--tx) 87%,var(--mid))}
+.w{display:block;font-weight:640;letter-spacing:-.034em;line-height:1;text-wrap:pretty;overflow-wrap:break-word}
+.w[lang]:not([lang=en]){line-height:var(--lh);letter-spacing:0}
+.w1 .w{font-size:2.625rem}.w2 .w{font-size:2.125rem}.w3 .w{font-size:1.6875rem;font-stretch:96%}.w4 .w{font-size:1.375rem;font-stretch:96%;line-height:1.08}
+.w5 .w{font-size:1.0625rem;font-weight:500;letter-spacing:-.014em;line-height:1.18}
+.w1 .w:not([lang=en]){font-size:2.125rem}.w2 .w:not([lang=en]){font-size:1.75rem}.w3 .w:not([lang=en]){font-size:1.5rem}.w4 .w:not([lang=en]){font-size:1.25rem}
+.w5 .w[lang]:not([lang=en]){line-height:var(--lh)}
+.w[lang=ur]{font-size:1.375rem!important}.w5 .w[lang=ur]{font-size:1.0625rem!important}
+.m{display:flex;flex-wrap:wrap;align-items:center;gap:1px 12px;font-size:.8125rem;font-weight:540;margin-top:8px;color:var(--tx-2)}
+.m .nb{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.m svg,.plain svg,.said svg{width:16px;height:16px}
+/* One column still reads as a wall: later reports step in from the side of the page the first one does not use. */
+@media (max-width:999px){.wall .w5>a{padding-left:28%}.wall .w4>a{padding-right:8%}.wall .w2:nth-child(even)>a,.wall .w3:nth-child(3n)>a{padding-left:10%}}
+
+.rest{padding:0 var(--gut) var(--foot)}
+.rest>section{padding-top:64px}
+.rest h2{font-size:2.5rem;font-weight:280;letter-spacing:-.055em;line-height:.94}
+.quiet{color:var(--tx-2);margin-top:12px}
+.who{border-top:1px solid var(--line);margin-top:26px;padding-top:16px}
+.who h3{font-size:1.0625rem}.who small{display:block;font-size:.9375rem;font-weight:500;color:var(--tx-2)}
+.said figure{margin-top:20px}
+.said blockquote{font-weight:560;letter-spacing:-.026em;line-height:1.1;text-wrap:pretty;overflow-wrap:break-word}
+.said blockquote[lang]:not([lang=en]){line-height:var(--lh);letter-spacing:0}
+.q1 blockquote{font-size:1.875rem}.q2 blockquote{font-size:1.5rem}.q3 blockquote{font-size:1.25rem}
+.said blockquote[lang]:not([lang=en]){font-size:1.375rem}.said .q3 blockquote[lang]:not([lang=en]){font-size:1.125rem}
+.said figcaption{display:flex;flex-wrap:wrap;gap:0 14px;align-items:center;font-size:.875rem;color:var(--tx-2);margin-top:4px}
+.said figcaption a{display:inline-flex;align-items:center;gap:4px;min-height:44px;color:var(--tx);font-weight:640}
+.pill.more{margin-top:26px;min-height:52px;border-radius:26px;padding:0 24px;font-size:1rem}
+.plain ol{margin-top:14px}
+.plain li>a{display:grid;grid-template-columns:78px 1fr auto 20px;gap:2px 8px;align-items:baseline;padding:11px 0;min-height:44px;border-top:1px solid var(--line);font-size:.875rem;transition:transform var(--quick) var(--snap)}
+.plain li>a:active{transform:scale(.985)}
+.plain .t,.plain .l{color:var(--tx-2);font-variant-numeric:tabular-nums}
+.plain .h{grid-column:2/-1;grid-row:2;font-size:1rem;line-height:1.3}
+.plain .h[lang]:not([lang=en]){line-height:var(--lh)}
+.plain svg{grid-column:4;grid-row:1;align-self:center;color:var(--tx-2)}
+.on-day h3{font-size:1.0625rem;padding:20px 0 8px}
+.sits>p:first-child{color:var(--tx-2);font-weight:560}
+.sits h2 a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.1em}
+.sits h2{font-size:1.875rem;font-weight:600;letter-spacing:-.03em;line-height:1.02;margin-top:4px}
+.row2{display:flex;align-items:center;gap:18px;margin-top:14px;font-weight:560}
+.sits ol{margin-top:20px}
+.sits li>a{display:block;border-top:1px solid var(--line);padding:14px 0 16px;transition:transform var(--quick) var(--snap)}
+.sits li>a:active{transform:scale(.985)}
+.sits .h{display:block;font-size:1.25rem;font-weight:600;line-height:1.16;letter-spacing:-.02em;margin:4px 0}
+.sits .h[lang]:not([lang=en]){line-height:var(--lh)}
+.sits .f{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:.875rem;color:var(--tx-2)}.sits .f b{color:var(--tx)}
+.rest .fixed{padding-top:48px}
+.fixed h2{font-size:1.25rem;font-weight:620;font-stretch:100%;letter-spacing:-.02em}
+.fixed :is(p,li){color:var(--tx-2);margin-top:4px}
+/* The next story is already lit, and waits at the foot of this one. */
+.onward{position:relative;display:grid;grid-template-columns:1fr auto;gap:10px 14px;align-items:end;margin:56px calc(8px - var(--gut)) 0;padding:20px 20px 24px;min-height:240px;align-content:space-between;border-radius:var(--r-pane);transition:transform var(--quick) var(--snap)}
+.onward:active{transform:scale(.985)}
+.onward .about{grid-column:1/-1;margin:0}
+.onward .h{font-size:1.875rem;font-weight:620;letter-spacing:-.03em;line-height:1.02;text-wrap:pretty}
+.onward .h[lang]:not([lang=en]){line-height:var(--lh);font-size:1.625rem;letter-spacing:0}
+.onward svg{width:34px;height:34px;transition:transform .42s var(--flick)}
+.plain-day{color:oklch(.17 0 0);background:var(--t-day-glass)}
+.rec>.fail,.wall>.note{min-height:60vh}.wall>.note{min-height:0;background:var(--over)}.wall>.note h2{font-size:1.5rem;font-weight:620;font-stretch:100%;letter-spacing:-.025em;line-height:1.15}
+.wait2 .slab{min-height:100vh;background:var(--unlit)}.wait2 .bone{display:block}.c1{height:132px;margin-top:26px}.c2{height:92px;margin-top:44px}.c3{height:120px;margin-top:40px}
+
+/* The story grows into its page: the photograph and the headline are the same two things in both. */
+.page.now .shot,.slab .shot{view-transition-name:photo}
+.page.now h2,.rec h1,.going{view-transition-name:headline}
+[data-src=list] .page.now :is(.shot,h2){view-transition-name:none}
+.real li{content-visibility:visible!important}
+/* While a photograph travels between pages it is drawn over the frosted layer; that layer then comes up softly, not all at once. */
+.melt{transition:opacity .45s ease}
+:root:active-view-transition .melt{opacity:0;transition:none}
+#nav>*{view-transition-name:nav}
+::view-transition-group(*){animation-duration:.52s;animation-timing-function:var(--smooth)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.28s}
+::view-transition-old(photo),::view-transition-new(photo){height:100%;object-fit:cover;object-position:50% 0}
+::view-transition-group(nav){z-index:9}
+[data-way=back]::view-transition-group(*){animation-duration:.42s}
+
+/* ---- 1000 px and over: a rail, the seven in words, and a stage ---- */
+@media (min-width:1000px){
+  :root{--left:136px;--side:clamp(248px,21.5vw,372px);--peek:58px;--gap:14px;--low:40px}
+  .day{background:linear-gradient(color-mix(in oklab,var(--rim) var(--t-hold),transparent) 72px,transparent 190px),color-mix(in oklab,var(--rim) var(--t-hold),transparent);display:grid;grid-template-columns:var(--side) minmax(0,1fr);padding-left:var(--left);align-items:start}
+  .head{position:sticky;top:0;inset:auto;min-height:100vh;min-height:100dvh;padding:26px 0 22px;display:flex;flex-direction:column;align-items:stretch}
+  .head::before{display:none}
+  .head .brand{align-self:flex-start;margin-bottom:12px}
+  .date{display:block;position:relative;margin:0}
+  .date h1{display:flex;flex-direction:column-reverse;text-align:left;font-size:clamp(2.25rem,3.5vw,4rem);font-weight:280;letter-spacing:-.055em;line-height:.96}
+  .date h1 small{height:44px;display:flex;align-items:center;font-size:1rem;font-weight:620;letter-spacing:-.01em;color:var(--tx)}
+  .date .full{display:inline}.date .brief{display:none}
+  .turn{position:absolute;top:0;right:0}.turn:first-child{right:44px}
+  .head .line:not(.more),.head .line{display:flex;order:0;flex-wrap:wrap;justify-content:flex-start;gap:2px 16px;font-size:.875rem;padding-top:14px}
+  .head .strip{order:0;padding:12px 16px;margin-top:14px;background:var(--unlit);font-size:.875rem}
+  .head nav{order:0;margin:auto 0 0 -8px}
+  .index{grid-template-columns:none;gap:2px}
+  .index button{height:auto;min-height:48px;grid-template-columns:36px 1fr auto;gap:10px;place-items:start;text-align:left;padding:7px 6px 7px 0;border-radius:18px}
+  .index button:active{transform:scale(.98)}
+  .index b{width:36px;height:36px;display:grid;place-items:center;font-size:1.125rem}
+  .index .e{font-size:.875rem}
+  .index .t:not(.vh){position:static;width:auto;height:auto;clip-path:none;overflow:visible;font-size:1rem;line-height:1.2;font-weight:540;letter-spacing:-.014em;color:color-mix(in oklab,var(--tx),var(--tx-2));padding-top:7px;text-wrap:pretty}
+  .index .t[lang]:not([lang=en]){line-height:var(--lh)}.index .t[lang=ur]{padding-top:0;font-size:.875rem}
+  .index .o{position:static;width:auto;height:auto;clip-path:none;font-size:1.5rem;font-weight:300;letter-spacing:-.05em;line-height:1;padding-top:6px}
+  .index [aria-current] .t{color:var(--tx);font-weight:680;font-stretch:96%}
+  .index [aria-current] .o{font-weight:600}
+  .index .tick,.index [aria-current] .tick{left:12px;right:auto;top:43px;bottom:auto;color:var(--tx)}
+
+  .stage{padding:16px 0}
+  .pager{padding-left:24px;scroll-padding-left:24px;-webkit-mask:linear-gradient(90deg,transparent 10px,#000 23px);mask:linear-gradient(90deg,transparent 10px,#000 23px)}   /* the page that has gone leaves no sliver behind the index */
+  .pager::after{content:"";flex:none;width:var(--peek)}
+  .page{width:calc(100% - var(--gap) - var(--peek));margin-right:var(--gap);min-height:calc(100vh - 32px);border-radius:var(--r-room);view-timeline-inset:10px var(--peek)}
+  :root .page:is(.lit,.half){box-shadow:var(--bevel)}
+  .shot{left:20%;height:80%;max-height:none;-webkit-mask:linear-gradient(90deg,transparent 4%,#000 48%),linear-gradient(#000 48%,transparent 92%);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,transparent 4%,#000 48%),linear-gradient(#000 48%,transparent 92%);mask-composite:intersect}
+  .melt{top:0;border-radius:inherit;background:linear-gradient(200deg,color-mix(in oklch,var(--mid) 24%,transparent) 20%,color-mix(in oklch,var(--mid) 64%,transparent) 58%,color-mix(in oklch,var(--mid) 30%,transparent));
+    -webkit-mask:linear-gradient(98deg,#000 32%,transparent 58%),linear-gradient(transparent calc(var(--yh,50%) - 120px),#000 calc(var(--yh,50%) + 24px));mask:linear-gradient(98deg,#000 32%,transparent 58%),linear-gradient(transparent calc(var(--yh,50%) - 120px),#000 calc(var(--yh,50%) + 24px))}
+  .words{min-height:calc(100vh - 32px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 40px;align-content:end;padding:38px 44px var(--low)}
+  .words>*{grid-column:1/-1}
+  .count{font-size:1.0625rem;flex-direction:column;align-items:flex-start;gap:18px;align-self:start}
+  .count>span{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;max-width:16rem}
+  .count>b{font-size:clamp(9rem,16.4vw,19rem);font-weight:210}
+  .count>span>:first-child{font-size:1.375rem}
+  .about{align-self:end;justify-content:flex-start;gap:24px;font-size:1.0625rem;margin-top:24px}
+  .words h2{margin-top:10px;letter-spacing:-.04em;line-height:.99}
+  .z1{font-size:clamp(2.75rem,5vw,6.5rem)}.z2{font-size:clamp(2.625rem,4.8vw,6rem)}.z3{font-size:clamp(2.5rem,4.45vw,5.5rem)}.z4{font-size:clamp(2.125rem,3.5vw,4.25rem)}
+  .words h2[lang=ur]{font-size:clamp(1.75rem,2.7vw,3.25rem)}
+  .words h2[lang]:not([lang=en],[lang=ur]){font-size:clamp(1.875rem,3.3vw,4rem)}:is(.words h2,.lede h1)[lang=ml][lang]{font-size:clamp(1.625rem,2.7vw,3.25rem)}
+  .by{font-size:.9375rem;margin-top:14px}
+  .words .say,.words .part{grid-column:auto;margin-top:26px;padding-top:16px;border-top:1px solid var(--line);align-items:flex-start}
+  .say blockquote{font-size:1.25rem}.say figcaption{font-size:.875rem;margin-top:6px}
+  .part{font-size:.9375rem}
+  .read{margin-top:26px;justify-self:start;grid-column:1!important}
+
+  .step{bottom:32px;width:max-content;margin:calc(-52px - var(--low)) calc(var(--peek) + var(--gap) + 44px) var(--low) auto;padding:0;align-items:center}   /* on the foot of the page, or on the foot of the window when the page is the taller */
+  [data-end] .stage .step .of{display:none}
+  .step .of{display:block;font-weight:600;margin-right:8px;color:var(--ink)}
+  .step [data-step="-1"]{display:flex;padding:0}
+  .step [data-step="-1"]:disabled{opacity:.4;cursor:default}
+
+  .fin{min-height:calc(100vh - 32px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:1fr auto auto;gap:0 40px;padding:40px 44px 28px}
+  .close{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-content:start}
+  .close h2{grid-column:1/-1;font-size:min(15.8vw,(100vw - var(--left) - var(--side) - 184px)/3.7,21rem);font-weight:210;margin-top:-.03em}
+  .none .close h2{max-width:none;font-size:clamp(5rem,11.4vw,14rem)}
+  .sum{font-size:1.5rem;margin-top:36px}
+  .close .line{align-self:end;justify-content:flex-start;margin:36px 0 4px;font-size:1.0625rem;gap:26px}
+  .again{display:none}   /* the seven stand beside this page already, numbered and marked */
+  .mine{grid-column:1;border:0;padding:26px 0 0}
+  .fin .acts{grid-column:2;padding-top:26px;align-content:start;justify-items:start}
+  .acts .pill{padding:0 24px}
+  .fin .door{grid-column:1/-1;justify-content:flex-start;gap:20px;padding-right:120px!important;margin-top:26px;padding:22px 0 12px;font-size:clamp(1.75rem,2.9vw,3.25rem)}
+  .door svg{width:44px;height:44px}
+
+  .all{padding:96px 24px 40px var(--left)}
+  .top{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:40px;align-items:end;padding:0 0 26px}
+  .top h2{font-size:clamp(3.25rem,6vw,7.5rem);font-weight:230;line-height:.9}
+  .chips{padding:4px 0;gap:6px;flex-wrap:wrap;overflow:visible}.chips .pill{padding:0 13px;font-size:.875rem;gap:6px}
+  .sheet2{display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,32vw,560px);gap:40px;align-items:start;padding-top:18px}
+  .sheet2 li{contain-intrinsic-size:auto 108px}
+  .sheet2 li>a{grid-template-columns:clamp(72px,6.2vw,104px) minmax(0,1fr);padding:14px 8px 14px 0}
+  .sheet2 .o b{font-size:clamp(2.5rem,3.5vw,3.75rem);font-weight:250}
+  .sheet2 .o small{font-size:.8125rem}
+  .sheet2 .h{font-size:clamp(1.375rem,1.9vw,2.25rem);line-height:1.06;letter-spacing:-.03em}
+  .sheet2 .h[lang=ur]{font-size:clamp(1.125rem,1.4vw,1.75rem)}
+  .sheet2 .f{font-size:.9375rem;margin-top:5px}.sheet2 .f>*{flex:none}.sheet2 .f>.pt{flex:1 1 9rem;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* on the same line while nine rem are left for it; its whole name is on the page this opens */
+  .beside{display:block;position:sticky;top:16px;height:calc(100vh - 32px);max-height:980px;border-radius:var(--r-room);overflow:clip}
+  .face{position:absolute;inset:0;border-radius:inherit;overflow:clip;transition:opacity .28s ease}
+  @starting-style{.face:not(:only-child){opacity:0}}
+  .face .shot{left:0;height:66%;-webkit-mask:linear-gradient(#000 54%,transparent);mask:linear-gradient(#000 54%,transparent)}
+  .face .tell2{position:absolute;inset:auto 32px 32px;font-size:1.0625rem;line-height:1.36;font-weight:540}
+  .face .big{font-size:clamp(8rem,12.4vw,13rem);font-weight:210;letter-spacing:-.075em;line-height:.74;margin-left:-.04em}
+  .face .own{display:none}
+  .face:has(.ph.none) .own{display:block;position:absolute;inset:32px 32px auto;font-size:clamp(2rem,2.9vw,3.25rem);font-weight:620;letter-spacing:-.036em;line-height:1.02;text-wrap:pretty}   /* no photograph: the words take its place */
+  .face .own[lang]:not([lang=en]){line-height:var(--lh);letter-spacing:0;font-size:clamp(1.625rem,2.3vw,2.5rem)}
+  .face .u{font-size:1.375rem;font-weight:700;margin:14px 0 6px}
+  :is(.wait,.none) .stage{padding:16px 24px}.none .page{width:100%;margin:0}
+  .none .fin{min-height:calc(100vh - 32px);display:grid;grid-template-rows:auto auto;align-content:end}.none .fin .acts{grid-column:1/-1}
+  .rec>.fail{padding:0 24px 0 calc(var(--left) + 24px)}
+
+  .rec .slab{padding:0 0 64px var(--left)}
+  .slab .shot{left:38%;height:min(100vh,1000px)}
+  .slab .melt{top:0;height:min(100vh,1000px);-webkit-mask:linear-gradient(98deg,transparent 8%,#000 30%,transparent 60%),linear-gradient(transparent calc(var(--yh,50%) - 60px),#000 calc(var(--yh,50%) + 160px),#000 80%,transparent);mask:linear-gradient(98deg,transparent 8%,#000 30%,transparent 60%),linear-gradient(transparent calc(var(--yh,50%) - 60px),#000 calc(var(--yh,50%) + 160px),#000 80%,transparent)}
+  .slab.lit .melt{background:linear-gradient(200deg,transparent 24%,color-mix(in oklch,var(--mid) 60%,transparent) 66%)}
+  .lede{min-height:min(100vh,1000px);padding:28px 48px 44px 24px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:auto 1fr auto auto auto;gap:0 56px;align-items:start}
+  .lede .tally{grid-column:1/-1}
+  .lede>*{grid-column:1}
+  .lede .tools{display:flex;gap:8px;grid-column:1/-1}
+  .lede .tools .pill:first-child{padding-left:12px}
+  .lede .strip{grid-row:2;align-self:start;margin-top:14px;justify-self:start}
+  .lede .about{align-self:end;grid-row:2}
+  .lede h1:not([lang=ur]){max-width:10.4em}
+  .lede h1{margin-top:10px;letter-spacing:-.04em;line-height:.99}
+  .lede h1[lang]:not([lang=en],[lang=ur]){font-size:clamp(1.875rem,3.3vw,4rem);max-width:17em}.lede h1[lang=ur]{font-size:clamp(1.75rem,2.7vw,3.25rem)}
+  .lede .by{grid-column:1/-1}
+  .nums{justify-content:flex-start;gap:clamp(32px,4.4vw,84px);margin-top:44px}
+  .nums dd{font-size:clamp(6.5rem,10.4vw,13rem);font-weight:210}
+  .nums dt{font-size:1.1875rem;margin-top:16px}
+  .split{font-size:1.0625rem}
+  .sum2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 56px;margin:0 48px 0 24px;padding-top:26px;align-items:start}
+  .sum2 .s1{font-size:clamp(1.625rem,2.3vw,2.5rem);line-height:1.12;letter-spacing:-.028em;grid-column:1}.sum2 h2{grid-column:1}.sum2 .note2{grid-column:1}.sum2 details{grid-column:2;grid-row:1/span 4}.sum2 summary{margin-top:-12px}
+  .wall{padding:56px 48px 0 24px}
+  .wall h2{font-size:clamp(3.25rem,6vw,7.5rem);font-weight:230;line-height:.9}
+  .langs2{margin:22px 0 0;padding:12px 0 18px}.langs2::before{inset:-16px -48px 0 -60px}
+  .every{margin-left:0}
+  .wall ol{columns:3;column-gap:clamp(28px,2.8vw,56px);margin-top:14px}
+  .wall li::before{inset:-40px -34px -40px -60px}
+  .wall li>a{padding:16px 0 24px}
+  .w1 .w{font-size:clamp(2.5rem,4.3vw,5.25rem);line-height:.96}.w2 .w{font-size:clamp(2rem,3.1vw,3.75rem);line-height:.98}.w3 .w{font-size:clamp(1.625rem,2.3vw,2.75rem)}.w4 .w{font-size:clamp(1.375rem,1.8vw,2.125rem)}
+  .w5 .w{font-size:clamp(1.0625rem,1.22vw,1.4375rem)}
+  .w1 .w:not([lang=en]){font-size:clamp(2.125rem,3.3vw,4rem)}.w2 .w:not([lang=en]){font-size:clamp(1.75rem,2.5vw,3rem)}.w3 .w:not([lang=en]){font-size:clamp(1.5rem,1.95vw,2.25rem)}.w4 .w:not([lang=en]){font-size:clamp(1.1875rem,1.45vw,1.6875rem)}
+  .w[lang=ur]{font-size:clamp(1.25rem,1.7vw,2rem)!important}.w5 .w[lang=ur]{font-size:1.125rem!important}
+  .few{columns:2!important}
+  .rest{padding:0 48px var(--foot) calc(var(--left) + 24px)}
+  .rest>section{padding-top:112px}
+  .rest h2{font-size:clamp(3rem,4.7vw,5.75rem);font-weight:230;line-height:.92}
+  .who{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:40px;margin-top:36px;padding-top:22px}
+  .who[hidden]{display:none}
+  .who h3{font-size:1.25rem;position:sticky;top:24px;align-self:start}
+  .said figure:first-child{margin-top:0}.said figure{margin-top:36px}
+  .q1 blockquote{font-size:clamp(2.25rem,3.6vw,4.25rem);line-height:1.01;letter-spacing:-.04em}.q2 blockquote{font-size:clamp(1.75rem,2.4vw,2.875rem);line-height:1.08}.q3 blockquote{font-size:1.5rem;line-height:1.24;max-width:44em}
+  .said blockquote[lang]:not([lang=en]){font-size:clamp(1.625rem,2.2vw,2.5rem)}.said .q3 blockquote[lang]:not([lang=en]){font-size:1.375rem}
+  .plain li>a{grid-template-columns:96px minmax(160px,220px) 104px minmax(0,1fr) 20px;gap:16px;font-size:.9375rem;padding:12px 0}
+  .plain .h{grid-column:auto;grid-row:auto}.plain svg{grid-column:5}
+  .on-day h3{font-size:1.25rem;padding-top:32px}
+  .rest .sits{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 56px;align-items:start}
+  .sits>p:first-child{grid-column:1}.sits h2{font-size:clamp(2.125rem,3vw,3.5rem);font-weight:600;line-height:1}
+  .sits ol{grid-column:2;grid-row:1/span 4;margin:0}.sits .h{font-size:1.625rem}
+  .fixed h2{font-size:1.5rem;font-weight:620;font-stretch:100%;letter-spacing:-.02em}
+  .onward{margin:96px 0 0 -24px;min-height:360px;padding:32px 40px 40px;border-radius:var(--r-room)}
+  .onward .h{font-size:clamp(2.5rem,4.5vw,5.5rem);line-height:.99;max-width:14em}.onward .h[lang]:not([lang=en]){font-size:clamp(1.875rem,3.1vw,3.75rem)}
+  .onward svg{width:56px;height:56px}
+}
+/* A short window: a phone with the browser's own bars showing, or a laptop. The story still fits in one view, so Next and Follow never meet. */
+@media (max-width:999px) and (max-height:780px){
+  .words{padding-top:112px}
+  .count>b{font-size:6.75rem}
+  .about{margin-top:16px}.part{margin-top:12px}
+  .z1{font-size:2.125rem}.z2{font-size:2rem}.z3{font-size:1.75rem}.z4{font-size:1.5rem}
+}
+@media (max-width:999px) and (max-height:720px),(max-width:374px) and (max-height:780px){.say{display:none}}   /* the quote is on the record page too; it is the first thing to give way */
+@media (min-width:1000px) and (max-height:820px){
+  :root{--low:28px}
+  .words{padding-top:28px}
+  .count{gap:12px}.count>b{font-size:min(16.4vw,22vh)}
+  .about{margin-top:12px}.words h2{margin-top:6px}.by{margin-top:10px}
+  .words .say,.words .part{margin-top:16px;padding-top:12px}.read{margin-top:18px}
+  .z1{font-size:min(5vw,8vh)}.z2{font-size:min(4.8vw,7.5vh)}.z3{font-size:min(4.45vw,6.8vh)}.z4{font-size:min(3.5vw,5.6vh)}
+  .words h2[lang]:not([lang=en],[lang=ur]){font-size:min(3.3vw,5.2vh)}:is(.words h2,.lede h1)[lang=ml][lang]{font-size:min(2.7vw,4.2vh)}.words h2[lang=ur]{font-size:min(2.7vw,4.4vh)}
+  .fin{padding-top:28px;padding-bottom:20px}.close h2{font-size:min(15.8vw,24vh,(100vw - var(--left) - var(--side) - 184px)/3.7)}.sum{margin-top:22px}.close .line{margin-top:22px}
+  .mine,.fin .acts{padding-top:16px}.fin .door{margin-top:14px;padding-top:16px}
+  .head{padding:20px 0 14px}
+}
+@media (min-width:1000px) and (max-width:1199px){.wall ol{columns:2}.words :is(.say,.part){grid-column:1/-1}}
+@media (min-width:1000px) and (max-width:1199px) and (max-height:820px){.say{display:none}}
+@media (min-width:1000px) and (max-width:1199px) and (max-height:820px){.z1{font-size:4.4vw}.z2{font-size:4.1vw}.z3{font-size:3.8vw}.z4{font-size:3.2vw}}
+@media (min-width:1000px) and (max-height:760px){
+  .date h1{font-size:2.5rem}.index button{padding-block:4px}.index .t[lang=ur]:not(.vh){font-size:.8125rem}
+  .index .t:not(.vh,[lang=ur]){font-size:.9375rem}
+  .head{padding:14px 0 6px}.head .line:not(.more),.head .line{padding-top:8px}
+}
+/* Where the seven would run past the window, each keeps to a few lines: the story that is open says its headline in full beside this. */
+@media (min-width:1000px) and (max-height:820px),(min-width:1000px) and (max-width:1199px){.index .t:not(.vh){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}}
+@media (min-width:1000px) and (max-height:790px){.index .t:not(.vh){-webkit-line-clamp:2}}
+@media (min-width:1000px) and (min-height:821px) and (max-height:1040px){.index .t[lang]:not(.vh,[lang=en]){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}}
+@media (min-width:1000px) and (max-height:1040px){.index .t[lang=ur]:not(.vh){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}}
+/* With reduced motion no neighbour shows its edge, so the page takes that room. */
+@media (prefers-reduced-motion:reduce){.page.end{background:none}}
+@media (min-width:1000px) and (prefers-reduced-motion:reduce){
+  :root{--peek:0px}
+  .shot{overflow:clip;border-top-right-radius:var(--r-room)}.melt,.silver{border-radius:var(--r-room)}
+  :root .day .page:is(.lit,.half){box-shadow:none}:root .page:is(.lit,.half)::before{box-shadow:var(--bevel)}
+}
