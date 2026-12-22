@@ -8,75 +8,93 @@
 @media (min-width:1000px){
   #front{display:block;position:fixed;inset:0;z-index:1;overflow-y:auto;overscroll-behavior:contain;padding:14px max(24px,(100vw - 1720px)/2) 96px;scroll-padding:96px 0 40px;scrollbar-width:thin;scrollbar-color:var(--tx-2) transparent;outline:0}
   #front.behind{visibility:hidden}
-  #front .wash{position:sticky;top:0;height:100vh;margin:-14px calc(-1*max(24px,(100vw - 1720px)/2)) calc(14px - 100vh);overflow:hidden;pointer-events:none;z-index:-1}
-  #front .wash canvas{left:50%}
   /* What scrolls up behind the bar goes out of focus above it, too. */
   #front .edge{display:block;top:-14px;height:60px;margin:-14px calc(-1*max(24px,(100vw - 1720px)/2)) -46px;z-index:5}
-  .bar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:16px;height:60px;border-radius:30px;padding:0 8px 0 24px;box-shadow:0 8px 20px -14px var(--cast)}
-  .bar .find{flex:0 1 420px;margin:0 auto;height:44px}
+  .bar{position:sticky;top:0;z-index:6;display:grid;grid-template-columns:1fr minmax(0,420px) 1fr;align-items:center;justify-items:start;gap:16px;height:60px;border-radius:30px;padding:0 8px 0 24px;box-shadow:0 8px 20px -14px var(--cast)}
+  .bar .find{justify-self:stretch;margin:0;height:44px}.bar .tools{justify-self:end}
   .bar .find button{width:40px;height:40px}
-  .head{display:flex;align-items:end;gap:40px;padding:30px 0 16px 8px}
-  .head h1{font-size:clamp(3.25rem,5.4vw,5rem);line-height:.9;font-weight:330;font-stretch:112%;letter-spacing:-.055em;white-space:nowrap}
-  .says{flex:1;max-width:66ch;margin:0 auto 0 0;color:var(--tx);text-wrap:pretty}.says b{font-weight:700}
-  .head .sort{flex:none;margin-bottom:2px}
+  .head{display:flex;align-items:center;gap:16px;padding:18px 0 8px 8px}
+  .head h1{font-size:2.75rem;line-height:1;font-weight:330;font-stretch:112%;letter-spacing:-.05em;white-space:nowrap}
+  .says{align-self:end;margin:0 auto 4px 0;font-weight:540;color:var(--tx)}
+  .head .sort{flex:none}
   #front .chips{margin:0 -6px 12px;padding:4px 6px;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
   .all{position:relative}
+  /* The room is lit by the panes: each throws its subject's light on the ground round it. A box shadow is drawn once and then scrolls with the page. */
+  body[data-s]:not(.in-story) #room i{opacity:.22}
+  .lights{position:absolute;inset:-240px calc(-1*max(24px,(100vw - 1720px)/2)) -96px;overflow:clip;pointer-events:none;z-index:-1}
+  .lights i{--pour:color-mix(in oklch,var(--dim) 74%,transparent);position:absolute;border-radius:28px;box-shadow:0 0 150px 34px var(--pour)}
+  [data-theme=light] .lights i{--pour:color-mix(in oklch,var(--half) 90%,transparent)}
   .mosaic{display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:minmax(clamp(58px,4.2vw,76px),auto);gap:12px}
   #front .rest{padding:44px 8px 14px;font-size:1.25rem;font-weight:560;letter-spacing:-.02em;color:var(--tx)}
   #front>.end{width:max-content;max-width:100%;margin-left:0}
 
   .tile{position:relative;grid-column:span var(--w);grid-row:span var(--rows);display:flex;flex-direction:column;border-radius:28px;padding:18px 20px 18px;min-width:0;overflow:clip;transition:transform var(--quick) var(--snap),box-shadow var(--quick) ease}
   #front .tile:not(.over){box-shadow:inset 0 1px 0 oklch(1 0 0/.3),0 22px 40px -30px var(--cast)}
-  .tile.over{--cut:72%;--gather:oklch(1 0 0/.2);padding:10px;justify-content:flex-end;background:var(--sheet);box-shadow:0 26px 50px -30px var(--cast)}
-  .tile .pic{position:absolute;inset:0;border-radius:inherit;overflow:clip;z-index:-2;transition:transform .7s var(--snap)}
-  .tile .pic img{position:absolute;inset:0 0 auto;width:100%;height:var(--cut);object-fit:cover}
-  .tile .pic img+img{top:calc(var(--cut) - 2px);transform:scaleY(-1)}
+  .tile.over{--cut:72%;--melt:48px;--gather:oklch(1 0 0/.2);display:grid;grid-template:minmax(78px,1fr) auto/minmax(0,1fr);padding:10px;background:var(--sheet);box-shadow:0 26px 50px -30px var(--cast)}
+  /* The photograph, and past its end its own colours, turned over so that they meet it. They are also what is there until it has loaded. */
+  .tile .pic{position:absolute;inset:0;border-radius:inherit;overflow:clip;z-index:-2;transition:transform .7s var(--snap);background:var(--soft) var(--at)/cover}
+  .tile .pic>*{position:absolute;inset:0 0 auto;width:100%;height:var(--cut)}
+  .tile .pic img{object-fit:cover;-webkit-mask:linear-gradient(#000 calc(100% - var(--melt)),transparent);mask:linear-gradient(#000 calc(100% - var(--melt)),transparent)}
+  .tile .pic i,.soft{background:var(--soft) 50% 100%/cover;transform:scaleY(-1)}
+  .tile .pic i{top:calc(var(--cut) - var(--melt))}
+  /* The same colours behind the glass, lifted as light through coloured glass is: a change of tone and no blur, so it is painted once. */
+  .soft{grid-area:2/1;z-index:-2;border-radius:20px;filter:saturate(2.4) contrast(.5) brightness(1.5)}
+  .soft[data-g=half]{filter:saturate(2.2) brightness(.62)}.soft[data-g=unlit]{filter:saturate(1.9) brightness(.62)}
+  .tile:is([data-s=business],[data-s=civic]) .soft[data-g=half]{filter:saturate(2.2) contrast(.5) brightness(1.2)}
+  [data-theme=light] .tile .soft:is([data-g=half],[data-g=unlit]){filter:saturate(2.2) contrast(.5) brightness(1.62)}
+  #front .slab{-webkit-backdrop-filter:none;backdrop-filter:none}
   .tile .subject{font-size:.875rem;font-weight:640;color:var(--tx-2)}.tile.half .subject{color:var(--tx)}
-  .tags{position:absolute;inset:12px 12px auto;display:flex;align-items:center;justify-content:space-between;gap:8px}.tile.wide .tags{justify-content:end}
-  .tile.lead .tags{justify-content:start}   /* outlets print their own mark in the top right corner of a photograph */
-  .tile .tags .subject.unlit{background:var(--chrome-solid)}
-  .tile .tags .subject{min-height:30px;padding:0 12px;border-radius:15px;font-size:.8125rem;color:var(--tx)}
-  .tile .by{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.75rem;font-weight:560;line-height:1;padding:8px 11px;border-radius:15px;color:oklch(.985 .008 var(--h));background:oklch(.17 .03 var(--h)/.74)}
+  .tile>.subject{grid-area:1/1;place-self:start;margin:2px;min-height:30px;padding:0 12px;border-radius:15px;font-size:.8125rem;color:var(--tx)}
+  .tile>.subject.unlit{background:var(--chrome-solid)}
+  /* The credit stands on the glass at its right end, clear of faces, and is never cut: a long one takes two lines. */
+  .tile .by{grid-area:1/1;place-self:end;margin:0 0 8px;font-size:.75rem;font-weight:560;line-height:1.2;text-align:right;text-wrap:balance;padding:7px 11px;border-radius:15px;color:oklch(.985 .008 var(--h));background:oklch(.17 .03 var(--h)/.8)}
   .tile .slab{display:flex;flex-direction:column;flex:1;min-width:0;z-index:1}
-  .tile.over .slab{flex:none;padding:14px 16px 13px;border-radius:20px}
+  .tile.over .slab{grid-area:2/1;padding:14px 16px 13px;border-radius:20px}
   .tile h2{font-size:1.3125rem;line-height:1.12;letter-spacing:-.024em;text-wrap:pretty;margin-top:4px}
-  .tile .tags:has(.subject)~.slab h2{margin-top:0}.tile.std.long h2{font-size:1.1875rem;letter-spacing:-.02em}
+  .tile>.subject~.slab h2{margin-top:0}.tile.std.long h2{font-size:1.1875rem;letter-spacing:-.02em}
   .tile .said{margin-top:6px}
   .late{font-size:.9375rem;line-height:1.3;font-weight:500;margin-top:2px;color:var(--tx);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-  .foot{display:flex;align-items:end;justify-content:space-between;gap:20px;margin-top:auto;padding-top:10px}
+  .foot{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 16px;margin-top:auto;padding-top:10px}
   .fig{display:grid;grid-template:1fr auto/auto auto;align-items:end;column-gap:9px;font-size:.8125rem;line-height:1.24;font-weight:560;color:var(--tx-2);white-space:nowrap}
   .fig b{grid-row:1/3;font-size:2.25rem;line-height:.78;font-weight:380;font-stretch:108%;letter-spacing:-.055em;color:var(--tx)}
   /* Fourteen days, one column each. A day without a report keeps its place as a tick. */
-  .cols{flex:0 1 150px;min-width:84px}
+  .cols{flex:1;min-width:max-content;max-width:150px}
   .cols>span{display:flex;align-items:end;gap:3px;height:24px}
   .cols i{flex:1;height:max(2px,calc(var(--v)*100%));border-radius:2px;background:currentColor;color:var(--tx);opacity:.62}
   .cols i[style="--v:0"]{opacity:.32}
   .cols .now{opacity:1}
   .cols small{display:flex;justify-content:space-between;margin-top:3px;font-size:.75rem;line-height:1.2;white-space:nowrap;font-weight:540;color:var(--tx-2)}
 
-  .tile.lead h2{font-size:clamp(2.125rem,3.1vw,3.125rem);line-height:1;letter-spacing:-.044em;font-weight:600;text-wrap:balance}
+  .tile.lead h2{font-size:clamp(2.125rem,3.5vw,3.75rem);line-height:1;letter-spacing:-.044em;font-weight:600;text-wrap:balance}
   /* The lead's glass is low and wide: what is happening on the left, how widely and how often on the right. */
   .tile.lead.over{--cut:84%}.tile.lead.tall.over{--cut:72%}
-  .tile.lead .slab{padding:18px 22px 17px;border-radius:22px}
+  .tile.lead .slab{padding:18px 22px 17px}.tile.lead.over :is(.slab,.soft){border-radius:22px}
   .tile.lead:not(.tall) .slab{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,31%);column-gap:32px;align-content:end}
   .tile.lead:not(.tall) .foot{grid-column:2;grid-row:1/span 4;flex-direction:column;align-items:stretch;justify-content:end;gap:12px;padding:0}
   .tile.lead .late{font-size:1.1875rem;line-height:1.24;font-weight:560;letter-spacing:-.012em;margin-top:4px}
   .tile.lead .fig{font-size:.9375rem;justify-content:start}.tile.lead .fig b{font-size:3.5rem}
-  .tile.lead .cols{flex:none}.tile.lead.tall .cols{flex:0 1 220px}.tile.lead .cols>span{height:38px;gap:4px}
+  .tile.lead .cols{flex:none;max-width:none}.tile.lead.tall .cols{flex:0 1 220px}.tile.lead .cols>span{height:38px;gap:4px}
   .tile.lead.bare{padding:28px 32px}.tile.lead.bare .slab{padding:0;border-radius:0}.tile.lead.bare h2{font-size:clamp(2.75rem,4.6vw,4.5rem);line-height:.96}.tile.lead.bare .cols>span{height:110px}
   .tile.wide h2{font-size:1.5rem;letter-spacing:-.03em;line-height:1.08}
-  .tile.wide.over{--cut:44%}.tile.wide.over .slab{width:58%;height:100%}
-  .tile.wide .tags{left:calc(58% + 14px)}
-  @media (max-width:1239px){.tile.wide.over{--cut:36%}.tile.wide.over .slab{width:69%}.tile.wide .tags{left:calc(69% + 10px)}.tile.wide .foot{gap:12px}}
-  .tile.wide .pic img{inset:0 0 0 auto;width:var(--cut);height:100%}.tile.wide .pic img+img{top:0;right:calc(var(--cut) - 2px);width:calc(100% - var(--cut));transform:scaleX(-1)}
+  @media (min-width:1680px){.tile.wide h2[lang=en]{font-size:1.875rem;letter-spacing:-.034em}}
+  /* A wide pane is the same thing on its side: glass at the left, photograph at the right. */
+  .tile.wide.over{--cut:50%;grid-template:1fr/58% minmax(0,1fr)}
+  .tile.wide :is(.slab,.soft){grid-area:1/1}.tile.wide .by{grid-area:1/2;margin:0 2px 2px 10px}
+  .tile.wide .pic>*{inset:0 0 0 auto;width:var(--cut);height:100%}
+  .tile.wide .pic img{-webkit-mask:linear-gradient(90deg,transparent,#000 var(--melt));mask:linear-gradient(90deg,transparent,#000 var(--melt))}
+  .tile.wide .pic i,.tile.wide .soft{background-position:var(--at);transform:scaleX(-1)}
+  .tile.wide .pic i{right:calc(var(--cut) - var(--melt));width:calc(100% - var(--cut) + var(--melt))}
+  @media (max-width:1239px){.tile.wide.over{--cut:38%;--melt:24px;grid-template-columns:69% minmax(0,1fr)}.tile.wide .by{margin-left:4px}
+    .tile.std.over{--cut:58%;--melt:24px}}   /* a low pane shows less of its picture, so the picture is drawn smaller and faces stay clear of the glass */
+  @media (max-width:1279px){.tile.lead .cols time{display:none}}
   .tile.slim{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:14px 12px 12px 20px;grid-template-rows:auto 1fr}
   .tile.slim .slab{grid-column:1}
   .tile.slim h2{font-size:1.125rem;letter-spacing:-.016em;line-height:1.16}
   .tile.slim>img{grid-area:1/2/3/3;width:112px;height:100%;min-height:96px;object-fit:cover;border-radius:18px}
   .tile.slim .news{margin-top:auto;padding-top:8px}.tile.slim .last{margin-top:0}
-  .tile.slim .foot{margin-top:4px;padding:0}.tile.slim .fig{display:flex;align-items:baseline;gap:0 5px;font-size:.875rem;line-height:1.3}
-  .tile.slim .fig .subject{margin-right:7px}.tile.slim .late{-webkit-line-clamp:1}
-  .tile.slim .fig b{font-size:1em;line-height:inherit;font-weight:760;font-stretch:100%;letter-spacing:0}.tile.slim .fig span+span{margin-left:7px}
+  .tile.slim .foot{margin-top:4px;padding:0}.tile.slim .fig{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;font-size:.875rem;line-height:1.3}
+  .tile.slim .fig b{font-size:1em;line-height:inherit;font-weight:760;font-stretch:100%;letter-spacing:0}
+  @media (max-width:1239px){.tile.slim .fig .subject{flex:1 0 100%}.tile.slim .late{-webkit-line-clamp:1}}
 
   @media (hover:hover) and (pointer:fine){
     .tile:hover{transform:translateY(-4px)}.tile:hover:not(:focus-visible){outline:2px solid color-mix(in oklch,var(--ring) 72%,transparent)}

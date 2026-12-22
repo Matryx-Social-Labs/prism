@@ -34,8 +34,14 @@ export function face(name, { story, report } = {}) {
   }
   if (name === 'report') {
     l.innerHTML = icon.down; l.setAttribute('aria-label', 'Back to the story');
-    $('.mid', dock).classList.toggle('solo', report.d.r.length === 1); r.style.visibility = report.d.r.length === 1 ? 'hidden' : '';
+
+    if (!report.d) {
+      $('.mid', dock).classList.add('solo'); r.style.visibility = 'hidden';
+      $('.go', dock).innerHTML = { wait: WAIT('Loading the report'), failed: AGAIN('The report did not load') }[report.state] || '<p>This report is not here</p>';
+      return;
+    }
     const last = report.i >= report.d.r.length - 1;
+    $('.mid', dock).classList.toggle('solo', report.d.r.length === 1); r.style.visibility = report.d.r.length === 1 ? 'hidden' : '';
     r.innerHTML = icon.next; r.setAttribute('aria-label', 'Next report'); r.removeAttribute('aria-pressed'); r.disabled = last; r.style.opacity = last ? 0.45 : '';
     $('.go', dock).innerHTML = `<a href="${esc(report.url)}" target="_blank" rel="noopener"><span><small>Read at</small>${esc(report.name)}</span>${icon.out}</a>`;
   }
@@ -47,10 +53,15 @@ export function followFace(slug) {
 }
 
 /* The days of the open story: along the dock on a phone, down the right edge on a desktop. */
-export function mountDays(view) {
+/* The pill is never empty: it says that the days are on their way, or that they did not come and what to do. */
+const WAIT = (t) => `<p class="waits">${t}<i class="run"></i></p>`, AGAIN = (t) => `<button class="again" data-act="retry"><span><small>${t}</small>Try again</span></button>`;
+export function mountDays(view, how) {
   const host = $('.scrub', dock);
   phone?.destroy(); ruler?.destroy(); phone = ruler = null;
-  if (!view) { rule.hidden = true; host.replaceChildren(); return; }   // its reports did not load, so there are no days to move through
+  if (!view) {
+    rule.hidden = true; ['role', 'tabindex', 'aria-label', 'aria-orientation', 'aria-valuemin', 'aria-valuemax', 'aria-valuenow', 'aria-valuetext'].forEach((a) => host.removeAttribute(a));
+    host.innerHTML = how === 'wait' ? WAIT('Loading the days') : how === 'failed' ? AGAIN('The days did not load') : ''; return;
+  }
   const days = calendar(view), many = days.length > 3;
   rule.hidden = !many || !wide.matches; rule.dataset.s = view.s.subject; rule.style.setProperty('--days', days.length);
   if (!many) {

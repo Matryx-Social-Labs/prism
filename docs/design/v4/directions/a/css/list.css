@@ -2,9 +2,6 @@
 #list::-webkit-scrollbar{display:none}
 #list.behind{visibility:hidden}
 
-.brand{font-size:1.0625rem;font-weight:400;letter-spacing:-.01em;display:inline-flex;align-items:center;min-height:44px}
-.brand b{font-weight:800;font-stretch:108%;letter-spacing:-.025em}
-.brand span{color:var(--tx-2)}
 .top{display:flex;justify-content:space-between;align-items:center;padding:0 10px}
 .masthead{padding:18px 10px 14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}
 .masthead h1{flex:1 0 100%;font-size:clamp(2.75rem,13.4vw,3.5rem);line-height:.96;font-weight:330;font-stretch:112%;letter-spacing:-.05em}

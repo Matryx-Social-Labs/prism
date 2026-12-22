@@ -5,7 +5,7 @@ const cache = new Map();
 const REFUSES = /^https:\/\/(\w+\.ndtvimg\.com|img-mm\.manoramaonline\.com)\//;
 const usable = (j) => ({ ...j, devs: j.devs.map((d) => ({ ...d, r: d.r.map((x) => (REFUSES.test(x[5]) ? x.slice(0, 5) : x)) })) });
 export const DAYS = 14;   // how far back a story may have its newest report and still be among the latest; the columns on a pane are these days
-export const db = { stories: [], bySlug: new Map(), read_at: null };
+export const db = { stories: [], bySlug: new Map(), read_at: null, at: null };   // at: when the newest report of any story was published
 export const state = {
   tab: 'stories', subject: null, query: '', sort: saved.get('sort', 'wide'),
   lang: new URLSearchParams(location.search).get('lang') || saved.get('lang', 'en'),
@@ -15,8 +15,9 @@ export const state = {
 
 export async function loadIndex() {
   const j = await (await fetch('data/index.json')).json();
-  const first = daysBefore(dayKey(j.stories[0].at), DAYS - 1);
-  db.stories = j.stories.map((s) => ({ ...s, old: dayKey(s.at) < first })); db.read_at = j.read_at; db.bySlug = new Map(db.stories.map((s) => [s.slug, s]));
+  /* A story stands at the development its timeline opens on, so a pane names what opening it shows. Whether it has gone quiet is told by its newest report. */
+  db.at = j.stories[0].at; const first = daysBefore(dayKey(db.at), DAYS - 1);
+  db.stories = j.stories.map((s) => ({ ...s, at: s.new[2], old: dayKey(s.at) < first })); db.read_at = j.read_at; db.bySlug = new Map(db.stories.map((s) => [s.slug, s]));
 }
 export function loadStory(slug) {
   if (!cache.has(slug)) {
@@ -36,7 +37,7 @@ export function headline(s, lang = state.lang) {
   const h = lang !== 'en' && s.heads[lang];
   return h ? { text: h[1], lang, by: h[0] } : { text: s.label, lang: 'en', by: null };
 }
-const ORDER = { wide: (a, b) => a.old - b.old || b.outlets - a.outlets || b.reports - a.reports, new: () => 0 };   // the file is newest first already
+const ORDER = { wide: (a, b) => a.old - b.old || b.outlets - a.outlets || b.reports - a.reports, new: (a, b) => (a.at < b.at ? 1 : -1) };
 export function visible(subject = state.subject) {
   const q = state.query.trim().toLocaleLowerCase();
   return [...db.stories].sort(ORDER[state.sort]).filter((s) => (state.tab !== 'following' || state.followed.has(s.slug))

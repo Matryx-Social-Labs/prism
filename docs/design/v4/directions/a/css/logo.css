@@ -1,0 +1,20 @@
+/* The logo (D-44): the one shared form, for every page. The files in web/public/brand/ as they were drawn: never recoloured, tilted, blurred or moved on their own.
+   <a class="logo" href="#/" aria-label="readPrism.news, all stories"><i></i></a> is the lockup; with class "mark" it is the mark alone, for places without room.
+   --s is the mark's height, as in web/src/components/Brand.tsx: the gap is .42 of it and the words .95, which is how the file is drawn, so the lockup is 7.625 of it wide.
+   That width is kept whatever the words are. "Prism News" in the same type is shorter, so nothing beside it will move when the file changes. */
+.logo{--s:26px;flex:none;position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 12px;margin:0 -12px;border-radius:22px;-webkit-tap-highlight-color:transparent}
+.logo>i{display:block;width:calc(var(--s)*7.625);height:var(--s);background:url(../../../../../../web/public/brand/readprism-lockup-on-dark.svg) left/auto 100% no-repeat}
+[data-theme=light] .logo>i{background-image:url(../../../../../../web/public/brand/readprism-lockup-on-light.svg)}
+.logo.mark{width:44px;padding:0;margin:0}
+.logo.mark>i{width:var(--s);background-image:url(../../../../../../web/public/brand/prism-mark-on-dark.svg)}
+[data-theme=light] .logo.mark>i{background-image:url(../../../../../../web/public/brand/prism-mark-on-light.svg)}
+/* It answers a pointer and a press with the ground behind it. The logo itself does not change. */
+.logo::before{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:var(--chrome-solid);box-shadow:inset 0 0 0 1px var(--edge-3);opacity:0;transition:opacity var(--quick) ease}
+.logo:active::before{opacity:1;transition-duration:var(--press)}
+@media (hover:hover) and (pointer:fine){.logo:hover::before{opacity:.8}.logo:active::before{opacity:1}}
+@media (max-width:359px){.logo:not(.mark){--s:22px}}
+/* Its quiet letters need 4.5:1 against what is really behind them. A bar of glass takes the colour of what passes under it, so the end of the bar that holds the lockup is
+   closed; with no bar, a soft ground lies behind it (--behind). The colour of the logo is never the thing that gives. */
+:root,[data-s]{--behind:color-mix(in oklch,var(--chrome-solid) 72%,transparent)}
+.chrome:has(>.logo:not(.mark)){background:linear-gradient(90deg,var(--behind) 236px,transparent 340px),var(--chrome)}
+@media (max-width:999px){.top>.logo{background:var(--behind);box-shadow:0 0 16px 8px var(--behind)}}

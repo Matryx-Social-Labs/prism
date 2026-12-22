@@ -1,6 +1,7 @@
-import { $, $$, esc, web, icon, n, count, at, dayKey, day, lux, GLASS, SUBJECTS, LANGS, wide, kind } from './util.js';
+import { $, $$, esc, web, icon, n, count, at, dayKey, day, lux, GLASS, SUBJECTS, LANGS, wide, kind, LOGO } from './util.js';
 import { DAYS, db, state, visible, headline, loadStory } from './data.js';
 import { flip } from './motion.js';
+import { REST } from './ambience.js';
 
 const list = $('#list');
 let current = null, act = {};
@@ -22,9 +23,9 @@ function pane(s, i, first) {
     ${photo && !own ? img(s, i) : ''}<div class="slab${own ? '' : ` glass ${g}`}"><h2 lang="${h.lang}">${esc(h.text)}</h2>${h.by ? `<span class="said">${esc(h.by)}</span>` : ''}${facts}</div>${photo && own ? img(s, i) : ''}</a>`;
 }
 const img = (s, i) => `<img src="${web(s.photo[0])}" style="object-position:${esc(s.photo[3])}" alt="" referrerpolicy="no-referrer" decoding="async" ${i > 3 ? 'loading="lazy"' : ''}>`;
-export const today = () => dayKey(db.stories[0].at);
-/* What the newest report is of, and when it was published. */
-export const last = (s) => `<p class="last">${kind(s.last[0])}<time datetime="${s.at}">${at(s.at, today())}</time></p>`;
+export const today = () => dayKey(db.at);
+/* The development the story opens on, and when it was first reported. */
+export const last = (s) => `<p class="last">${kind(s.new[0])}<time datetime="${s.at}">${at(s.at, today())}</time></p>`;
 
 function rows() {
   return groups().map(({ head, all }) => (head ? `<h2 class="rest">${head}</h2>` : '') + all.map((s, i) => pane(s, head ? i + 1 : i, !head)).join('')).join('') || empty();
@@ -63,27 +64,38 @@ export function chips() {
 export const finder = (hide) => `<label class="find glass"${hide ? ' hidden style="display:none"' : ''}>${icon.search}<span class="vh">Search stories</span><input type="search" enterkeyhint="search" placeholder="Search stories" value="${esc(state.query)}"><button type="button" data-act="clear" aria-label="Clear search"${state.query ? '' : ' hidden'}>${icon.x}</button></label>`;
 /* A desktop keeps these beside the wordmark, on the front page and on the shelf. */
 export const TOOLS = `<div class="tools"><button class="pill sq" data-tab="following" data-toggle></button><button class="pill" data-act="lang" aria-haspopup="menu"></button><button class="pill sq" data-act="look" aria-haspopup="menu" aria-label="Settings">${icon.settings}</button></div>`;
+/* While the stories load their places are already there, and if they do not load it is said in the same place. */
+export function waitingList() {
+  list.innerHTML = `<div class="top">${LOGO}</div><div class="masthead"><h1>Loading</h1></div><div class="chips" aria-hidden="true">${[64, 108, 138, 150].map((w, i) => `<i class="pill glass unlit ghost" style="--i:${i};width:${w}px"></i>`).join('')}</div>
+    <div id="panes-list" aria-hidden="true">${['tall', 'wide', 'field', 'wide'].map((k, i) => `<i class="pane glass unlit ghost ${k}" style="--i:${i}"></i>`).join('')}</div>`;
+}
+export function failedList(html) {
+  $('h1', list).textContent = 'Stories'; $('.chips', list).remove(); const all = $('#panes-list', list); all.removeAttribute('aria-hidden'); all.innerHTML = html; $('button', all).focus();
+}
 export function renderList(handlers) {
   if (handlers) act = handlers;
-  list.innerHTML = `<div class="top"><a class="brand" href="#/" aria-label="readPrism.news, all stories"><span>read</span><b>Prism</b><span>.news</span></a>
+  list.innerHTML = `<div class="top">${LOGO}
       <button class="pill lang-btn" data-act="lang" aria-haspopup="menu"><span lang="${state.lang}">${LANGS[state.lang][0]}</span></button>${TOOLS}</div>
     <div class="masthead"><button class="pill up" data-act="back">${icon.back}All stories</button><h1>${title()}</h1><p id="under">${under()}</p>${sorter()}</div>
     ${finder(state.tab !== 'search' && !wide.matches)}
     ${chips()}
     <div id="panes-list">${rows()}</div>`;
-  images(list); chipCounts(list); lens($('.sort', list));
+  chipCounts(list); lens($('.sort', list));
 }
 /* Only the panes change, so the search field keeps its focus and the panes can slide. */
 export function refresh() {
   flip(list, '.pane', () => { $('#panes-list').innerHTML = rows(); });
-  images(list);
   $('#under').innerHTML = under();
   chipCounts(list);
   focusLight();
 }
-export function images(root) {
-  $$('img', root).forEach((i) => { i.onerror = () => { i.classList.add('gone'); i.closest('.pane,.hero')?.classList.add('bare'); i.closest('.rep')?.classList.remove('pic'); }; });
-}
+/* A photograph that does not load leaves no hole: its pane closes up over the place, or becomes a pane that never had one. */
+export const watchPhotos = (root) => root.addEventListener('error', ({ target: i }) => {
+  if (i.tagName !== 'IMG') return;
+  const place = i.closest('.shot'); if (place || i.closest('.near')) return (place || i).remove();
+  i.classList.add('gone'); i.closest('.pane,.hero')?.classList.add('bare'); i.closest('.rep')?.classList.remove('pic');
+}, true);
+watchPhotos(list);
 export function markCurrent(slug) {
   current = slug;
   $$('.pane', list).forEach((p) => (p.dataset.k === slug && wide.matches ? p.setAttribute('aria-current', 'true') : p.removeAttribute('aria-current')));
@@ -92,22 +104,22 @@ export function markCurrent(slug) {
 const shelf = () => { const p = paneFor(current); if (wide.matches && p) p.scrollIntoView({ block: 'nearest' }); };
 export const paneFor = (slug) => $(`.pane[data-k="${CSS.escape(slug)}"]`, list);
 
-/* The room takes the colour of the pane being read. */
-let raf = 0;
-export function focusLight() {
+/* The room takes the colour of the pane being read, once the page has come to rest: a new subject restyles the whole page. */
+let rest = 0;
+export function focusLight(e) {
   if (wide.matches || list.classList.contains('behind')) return;
-  raf ||= requestAnimationFrame(() => {
-    raf = 0;
+  clearTimeout(rest);
+  rest = setTimeout(() => {
     const mid = innerHeight * 0.42;
     let best = null, d = 1e9;
     for (const p of $$('.pane', list)) {
       const r = p.getBoundingClientRect(); if (r.bottom < 0) continue; if (r.top > innerHeight) break;
       const x = Math.max(r.top - mid, mid - r.bottom, 0); if (x < d) { d = x; best = p; }
     }
-    if (best) act.light?.(best.dataset.s, db.bySlug.get(best.dataset.k).at);
-  });
+    if (best?.dataset.k) act.light?.(best.dataset.s, db.bySlug.get(best.dataset.k).at);
+  }, e?.type === 'scroll' ? REST : 0);
 }
 list.addEventListener('scroll', focusLight, { passive: true });
 ['pointerover', 'pointerdown', 'focusin'].forEach((t) => list.addEventListener(t, (e) => {
-  const p = e.target.closest?.('.pane'); if (p) loadStory(p.dataset.k).catch(() => {});
+  const p = e.target.closest?.('.pane[data-k]'); if (p) loadStory(p.dataset.k).catch(() => {});
 }, { passive: true }));

@@ -71,6 +71,8 @@ export const saved = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('a.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('a.' + k, JSON.stringify(v)); } catch { /* private mode: the choice lasts for this visit */ } },
 };
+/* The logo on every page (css/logo.css): the lockup, and the mark alone where there is no room for it. */
+export const LOGO = '<a class="logo" href="#/" aria-label="readPrism.news, all stories"><i></i></a>', MARK = LOGO.replace('"logo"', '"logo mark glass chrome"');
 export const say = (t) => { $('#live').textContent = t; };
 
 const S = (d, extra = '') => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" ${extra}>${d}</svg>`;

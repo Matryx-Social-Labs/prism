@@ -1,0 +1,29 @@
+/* Loading and failure, said in the place where the thing will stand. */
+
+/* A place that is waiting: the glass it will be, breathing, with one light running along the foot of the first. */
+.ghost{animation:wait 1.6s ease-in-out infinite alternate;animation-delay:calc(var(--i)*90ms)}
+@keyframes wait{from{opacity:.5}to{opacity:1}}
+.pane.ghost,.dev.ghost{display:block}.pane.ghost{overflow:clip}
+.dev.ghost{min-height:150px;overflow:clip}.dev.ghost.big{min-height:300px}
+.run,.dev.ghost:first-child::after,.pane.ghost:first-child::after,.g-shot::after{content:"";position:absolute;z-index:3;inset:auto auto 0 0;width:40%;height:3px;padding:0;border-radius:3px;-webkit-mask:none;mask:none;background:linear-gradient(90deg,transparent,var(--tx),transparent);animation:run 1.3s linear infinite}
+@keyframes run{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+.wait .date b::before{content:"";width:16px;height:16px;border-radius:50%;background:currentColor;opacity:.5}
+
+.ghosts{display:grid;gap:12px;padding:0 8px}
+.ghosts .ghost{position:relative;overflow:clip;display:block;height:26px;margin:0 14px;border-radius:9px;background:var(--line)}.ghosts .g-shot{height:auto;aspect-ratio:16/10;margin:0 0 12px;border-radius:26px}.ghosts .short{width:52%}
+.report .empty{background:none;padding:34px 22px}
+.time .empty{margin:26px 0 0;background:var(--unlit),var(--chrome-solid)}
+.time:focus{outline:none}
+
+/* The pill under the thumb, while the days load and if they do not. */
+#dock[inert] .face{opacity:.5!important}
+.waits,.again{position:absolute;inset:5px;border-radius:27px;overflow:clip;display:grid;place-content:center;text-align:center;font-weight:600;font-size:.9375rem}
+.again{inset:5px;color:var(--ink);background:var(--body);box-shadow:inset 0 1px 0 oklch(1 0 0/.8);font-weight:680;transition:transform var(--quick) var(--snap)}
+.again span{line-height:1.2}.again small{display:block;font-size:.8125rem;font-weight:560}
+.again:active{transform:scale(.975)}
+@media (hover:hover) and (pointer:fine){.again:hover,.go a:hover{filter:brightness(1.06)}}
+.go p{position:absolute;inset:0;display:grid;place-content:center;font-weight:600;font-size:.9375rem}
+@media (min-width:1000px){.dev.ghost.pair{grid-column:auto}.dev.ghost{min-height:170px}.dev.ghost.big{min-height:250px}.time .empty{margin:36px 0 0 172px;max-width:560px}.ghosts{padding:0 12px}}
+@media (min-width:1760px){.dev.ghost.pair{grid-column:span 3}}
+@media (prefers-reduced-motion:reduce){.ghost{animation:none}.run,.dev.ghost:first-child::after,.pane.ghost:first-child::after,.g-shot::after{animation:none;width:100%;background:var(--tx);opacity:.5}}
+.ruler.dates .bars{left:58px}.ruler.dates .needle{left:52px}

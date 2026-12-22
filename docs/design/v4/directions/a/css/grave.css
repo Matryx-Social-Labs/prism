@@ -1,0 +1,56 @@
+/* A grave story, one about deaths or war: data-grave on the element that carries data-s. The same hue taken deep, with pale words on it. Never on an element that
+   holds other subjects (body, the list, the front page). Linked after the other stylesheets.
+   Every colour comes from two facts the subject already has: its hue --h, and --bc, the most colour that hue holds deep in glass. */
+[data-grave]{--turn:1;--gc:min(.13,var(--bc)*.88);
+  --lit:oklch(.54 calc(var(--gc)*1.04) calc(var(--h) + 11*var(--turn)));--mid:oklch(.475 var(--gc) var(--h));--far:oklch(.375 calc(var(--gc)*.82) calc(var(--h) - 9*var(--turn)));
+  --deep:oklch(.225 calc(var(--gc)*.5) calc(var(--h) - 8*var(--turn)));--dim:oklch(.35 calc(var(--gc)*.74) var(--h));
+  --dawn:oklch(.545 calc(var(--gc)*1.05) calc(var(--h) + 7*var(--turn)));--noon:oklch(.575 calc(var(--gc)*1.04) calc(var(--h) + 12*var(--turn)));--dusk:oklch(.48 var(--gc) calc(var(--h) - 9*var(--turn)));--night:oklch(.40 calc(var(--gc)*.86) calc(var(--h) - 12*var(--turn)));
+  --ink:oklch(.985 .01 var(--h));--ink-2:oklch(.965 .018 var(--h));
+  --bevel:inset 0 1px 0 oklch(1 0 0/.36),inset 0 0 0 1px oklch(1 0 0/.1),inset 0 0 0 5px oklch(1 0 0/.035),inset 0 -14px 26px -16px oklch(0 0 0/.4)}
+[data-grave]:is([data-s=sports],[data-s=health],[data-s=education],[data-s=tech]){--turn:-1}   /* these four are warmer below their hue, not above it */
+/* Orange this deep is brown, so Civic stops a step higher, at burnt orange. */
+[data-grave][data-s=civic]{--lit:oklch(.555 .144 54);--mid:oklch(.515 .141 45);--far:oklch(.42 .112 38)}
+/* Deep yellow is brown, whatever is done to it. So Business goes down only as far as old gold, and keeps dark words. */
+[data-grave][data-s=business]{--lit:oklch(.84 .115 96);--mid:oklch(.735 .132 86);--far:oklch(.655 .126 77);--deep:oklch(.27 .056 74);--dim:oklch(.485 .101 77);
+  --dawn:oklch(.75 .13 83);--noon:oklch(.81 .125 92);--dusk:oklch(.67 .13 78);--night:oklch(.55 .114 76);--ink:oklch(.17 .035 90);--ink-2:oklch(.215 .045 90)}
+
+[data-theme=dark] [data-grave]{--ground:oklch(.135 .016 var(--h));--smoke:oklch(.13 .02 var(--h)/.8);--glow:oklch(.86 .07 var(--h));--chrome:oklch(.185 var(--cc) var(--h)/.56);--chrome-solid:oklch(.21 var(--cc) var(--h));
+  --edge-1:oklch(1 0 0/.4);--edge-3:oklch(1 0 0/.17);--over:oklch(from var(--mid) .40 min(c,.1) h/.42);
+  --half:var(--dim);--half-body:radial-gradient(120% 120% at 0% -12%,color-mix(in oklab,var(--lit) 24%,transparent),transparent 60%),radial-gradient(120% 130% at 104% 112%,var(--deep),transparent 72%),var(--dim);
+  --half-ink:oklch(.985 .01 var(--h));--half-ink-2:oklch(.95 .022 var(--h));--half-glow:oklch(.94 .05 var(--h));--half-line:oklch(1 0 0/.17);--half-over:oklch(0 0 0/.18);--half-well:oklch(0 0 0/.24);--half-thumb:oklch(1 0 0/.18);--half-lift:blur(20px) saturate(1) brightness(.46)}
+[data-theme=light] [data-grave]{--ground:oklch(.965 .012 var(--h));--glow:oklch(.38 .085 var(--h));--cast:oklch(.34 .05 var(--h)/.28);
+  --half:oklch(.79 calc(var(--gc)*.66) var(--h));--half-body:radial-gradient(120% 120% at 0% -12%,color-mix(in oklch,var(--half) 60%,white),transparent 62%),var(--half);
+  --half-ink:oklch(.17 .035 var(--h));--half-ink-2:oklch(.215 .045 var(--h));--half-glow:oklch(.27 .07 var(--h))}
+[data-theme=light] [data-grave][data-s=civic]{--half:oklch(.80 .092 57)}[data-theme=light] [data-grave][data-s=business]{--half:oklch(.875 .075 90)}
+
+/* Pale words need the glass under them held down, where dark words needed it lifted. */
+[data-grave]:not([data-s=business]).lit,[data-grave]:not([data-s=business]) .lit{--edge-1:oklch(1 0 0/.55);--edge-2:oklch(1 0 0/.12);--edge-3:oklch(1 0 0/.26);--line:oklch(1 0 0/.2);--over:oklch(0 0 0/.16);--well:oklch(0 0 0/.22);--thumb:oklch(1 0 0/.13);--seg:var(--thumb)}
+[data-grave]:not([data-s=business]) .pill:is([aria-pressed=true],[aria-current=true]){--over:oklch(0 0 0/.16)}
+:root [data-grave]:not([data-s=business]) .slab.lit{--lift:blur(20px) saturate(1) brightness(.44)}
+:root [data-grave][data-s=business] .slab.lit{--lift:blur(20px) saturate(.5) contrast(.5) brightness(1.5)}   /* or a lawn behind old gold turns it olive */
+[data-grave]:not([data-s=business]) .lit .pill:not(.lit,[aria-pressed=true]){background:var(--well)!important}
+[data-grave]:not([data-s=business]) .lit .pill:not(.lit,[aria-pressed=true]):hover{background:oklch(0 0 0/.34)!important}
+[data-grave]:not([data-s=business]) .lit .pill:not(.lit)[aria-pressed=true]{color:var(--deep)}
+/* The day ruler carries no words, so its three strengths may stand further apart than the panes do. */
+:where([data-theme=dark] [data-grave]:not([data-s=business])) .bars{.l1{--bar:oklch(from var(--mid) .50 c h)}.l2{--bar:oklch(from var(--mid) .65 c h)}.l3{--bar:oklch(from var(--mid) .82 calc(c*.7) h)}}
+[data-theme=light] :where([data-grave]) .bars{.l1{--bar:oklch(from var(--mid) .63 c h)}.l2{--bar:oklch(from var(--mid) .475 min(c,.095) h)}.l3{--bar:var(--deep)}}
+/* The shelf's mark round the open story is drawn in --ink, which is pale here and would be lost on pale glass. */
+[data-theme=light] [data-grave].pane:not(.lit)[aria-current=true]{outline-color:var(--half-ink)}
+
+/* Light in the panes and in the room. By night it is lower; by day the room goes toward white, and only the glass is deep. */
+[data-theme=dark] [data-grave] :is(.dev.lit,.dev.half,.dev.unlit,.quote.glass,.near.unlit),[data-theme=dark] [data-grave].report{--beam:oklch(from var(--sun-c) .335 calc(var(--bc)*.64) h);--rim-c:oklch(from var(--sun-c) .60 min(c,.11) h/.62);--foot:oklch(from var(--mid) .33 min(c,.085) h)}
+[data-theme=dark] [data-grave] .sun b{--sun-in:oklch(from var(--sun-c) clamp(.35,l - .13,.45) calc(var(--bc)*.7) h)}
+[data-theme=dark] [data-grave][data-s=business] :is(.dev.lit,.dev.half,.dev.unlit,.quote.glass,.near.unlit),[data-theme=dark] [data-grave][data-s=business].report{--beam:oklch(from var(--sun-c) .42 .086 min(h,78));--foot:oklch(.38 .078 74)}
+[data-theme=dark] [data-grave][data-s=business] .sun b{--sun-in:oklch(from var(--sun-c) .47 .096 min(h,78))}
+[data-theme=light] [data-grave] .sun b{--sun-in:oklch(from var(--sun-c) .87 min(c,.07) h)}
+[data-theme=light] .story[data-grave] .wash{background:radial-gradient(110% 66% at 104% 96%,color-mix(in oklch,var(--half) 42%,transparent),transparent)}
+[data-theme=light] [data-grave] .dev{--full:var(--half);--rim-c:oklch(from var(--sun-c) .56 min(c,.09) h/.6)}
+[data-theme=light] [data-grave] .date b[data-lux="1"]{background:color-mix(in oklch,var(--half) 42%,white)}
+[data-theme=light] [data-grave] :is(.dev.unlit,.quote.glass,.near.unlit){--beam:oklch(from var(--sun-c) .90 min(c,.05) h);background:radial-gradient(96% 230px at var(--hx) -24px,var(--beam),transparent),linear-gradient(0deg,color-mix(in oklab,var(--half) 34%,transparent),transparent 130px),oklch(1 0 0/.62)}
+
+/* Nothing moves toward the reader or follows the hand, and a photograph's own colours stay in the photograph. */
+:root [data-grave] :is(.shot,.hero figure) img,:root [data-grave].pane img{animation:none}
+[data-grave].tile .pic{transform:none!important}
+:where([data-grave]) .touch::before{background:var(--over)}   /* :where, so a pane still comes in with the others when the page opens */
+:where([data-grave]).touch::before,:where([data-grave]) .rep::before{background:none}
+[data-grave] .wash canvas{display:none}

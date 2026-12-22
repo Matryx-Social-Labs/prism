@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Grave colours, a specimen · readPrism.news</title>
+<meta name="theme-color" content="#0d0f0d">
+<script>
+  // Theme before paint. It follows the device; a device that states no preference gets dark. ?theme= and the reader's own choice win.
+  (function(){var q=new URLSearchParams(location.search),s,g;try{s=JSON.parse(localStorage.getItem('a.look'));g=JSON.parse(localStorage.getItem('a.glass'))}catch(e){}
+  document.documentElement.dataset.theme=q.get('theme')||s||(matchMedia('(prefers-color-scheme:light)').matches?'light':'dark');document.documentElement.dataset.glass=q.get('glass')||g||'clear'})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mona+Sans:wdth,wght@75..125,200..900&display=swap">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/glass.css">
+<link rel="stylesheet" href="css/logo.css">
+<link rel="stylesheet" href="css/list.css">
+<link rel="stylesheet" href="css/front.css">
+<link rel="stylesheet" href="css/story.css">
+<link rel="stylesheet" href="css/dock.css">
+<link rel="stylesheet" href="css/grave.css">
+<style>
+/* The specimen's own page: a neutral wall, so only the subjects have a colour. The parts on it keep the product's rules. */
+html,body{height:auto;overflow:visible}
+body:not([data-s]){filter:none;background:var(--wall)}
+:root{--wall:oklch(.115 0 0);--tx:oklch(.97 0 0);--tx-2:oklch(.80 0 0);--chrome:oklch(.2 0 0/.6);--chrome-solid:oklch(.2 0 0);--ring:oklch(.99 0 0);--well:oklch(1 0 0/.09)}
+[data-theme=light]{--wall:oklch(.93 0 0);--tx:oklch(.2 0 0);--tx-2:oklch(.4 0 0);--chrome:oklch(.99 0 0/.7);--chrome-solid:oklch(.99 0 0);--ring:oklch(.2 0 0);--well:oklch(0 0 0/.07)}
+main{padding:0 8px 80px;max-width:1500px;margin:auto}
+.intro{padding:34px 10px 22px}
+.intro h1{font-size:clamp(2.75rem,5.4vw,5rem);line-height:.94;font-weight:330;font-stretch:112%;letter-spacing:-.05em}
+.intro p{max-width:62ch;margin-top:16px;font-size:1.0625rem;text-wrap:pretty}.intro p+p{margin-top:8px;color:var(--tx-2);font-size:.9375rem}.intro p a{text-decoration:underline;text-underline-offset:3px}
+.jump{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:14px}.jump a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;font-size:.9375rem;border-radius:12px}.jump a:hover{text-decoration:underline;text-underline-offset:4px}
+.set{position:sticky;top:8px;z-index:50;display:flex;gap:6px;justify-content:space-between;width:max-content;max-width:calc(100% - 4px);margin:0 auto;padding:6px;border-radius:30px;--seg:oklch(1 0 0/.94)}
+.set .seg{background:var(--well)}.set [aria-pressed=true]{color:oklch(.17 0 0)}.set .seg button{padding:0 15px}
+.subj{padding-top:88px;scroll-margin-top:0}
+.subj>h2{font-size:clamp(2rem,3.4vw,3rem);font-weight:380;font-stretch:108%;letter-spacing:-.045em;line-height:1;padding:0 10px 4px}
+.pair{display:grid;gap:8px;margin-top:18px}
+.cap{font-size:.8125rem;font-weight:600;color:var(--tx-2);padding:0 10px 5px}.cap b{color:var(--tx);font-weight:700}
+/* A room: the story's own ground, its light, and the parts standing in it. */
+:is(.room,.hour).story{position:relative;inset:auto;z-index:0;overflow:clip;border-radius:28px;padding:8px;will-change:auto;isolation:isolate;--w:auto}
+.room .wash{position:absolute;inset:0;height:auto;margin:0;z-index:-1}
+.room .sun{left:var(--sx);top:var(--sy);transform:scale(9)}
+.room>figure{position:absolute;inset:0 0 auto;height:62%;z-index:-1}.room>figure img{width:100%;height:100%;object-fit:cover;object-position:57% 35%;-webkit-mask:linear-gradient(#000 60%,transparent);mask:linear-gradient(#000 60%,transparent)}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.sw{border-radius:20px;padding:12px 12px 13px;min-height:92px;display:flex;flex-direction:column;justify-content:space-between;font-weight:680;color:var(--tx)}.sw span{font-size:.8125rem;line-height:1.2;font-weight:540;color:var(--tx-2)}
+.room .pane.wide{min-height:252px}
+.room .day{padding:0;margin:0}.room .date{position:static;margin:0}.room .devs{grid-template-columns:1fr;gap:10px}.room .dev,.room .dev.big{display:block;margin:0}.room .dev h3{font-size:1.25rem;line-height:1.14;letter-spacing:-.022em}.room .dev header{padding:14px 16px 13px}.room .dev.big header{min-height:0;display:block}.room .dev.big .facts{padding:0;margin-top:9px;font-size:.9063rem}.room .dev.big .reps{display:block;margin:0}
+.room .hero{padding:0;width:auto}.room .hero h1{font-size:1.75rem;line-height:1.04;letter-spacing:-.036em}.room .hero .slab{padding:18px 20px;border-radius:26px}.room .hero .desk{display:inline-flex}
+.room .langs{margin:0;width:auto;padding:12px 0;flex-wrap:wrap;overflow:visible;-webkit-mask:none;mask:none}
+.dates{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.dates .date{width:auto;min-width:0;padding-right:8px;gap:8px}.dates .date em{white-space:nowrap}.dates .date span{display:none}.rule{grid-column:1/-1;border-radius:22px;padding:11px 16px 13px;font-size:.8125rem;font-weight:560}.rule .bars{margin-top:9px}
+.hours{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.hour.story{border-radius:22px;padding:22px 6px 6px}.hour .sun{transform:scale(3.4)}.room .hour .dev{border-radius:17px;padding:10px 10px 11px;min-height:78px;font-weight:640;font-size:.9375rem;color:var(--tx)}
+.room .report{position:relative;inset:auto;height:auto;width:auto;border-radius:26px;margin-top:64px;z-index:0}
+.room .report .scroll{height:auto;padding-bottom:8px;-webkit-mask:none;mask:none}.room .report .own{font-size:1.625rem;line-height:1.1}.room .report .place{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;padding-bottom:16px}
+.room .leave{display:flex;position:static;padding:0 8px 8px;gap:8px}.room .leave::before{content:none}.room .leave .pill{min-height:52px;border-radius:26px}.room .leave .go{flex:1}
+@media (min-width:1000px){
+  main{padding:0 24px 120px}.intro{padding:56px 8px 28px}.set{top:14px}
+  .subj{padding-top:150px}.pair{grid-template-columns:1fr 1fr;gap:16px;margin-top:22px}
+  .room.story{padding:16px;border-radius:var(--r-room)}.room .sun{transform:scale(13)}
+  .front{display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:12px}.front .three{grid-template-columns:1fr;margin:0;gap:12px}.front .tile{height:348px}.sw{padding:15px 17px 16px;font-size:1.1875rem;border-radius:24px}.sw span{font-size:.875rem}
+  .room .day{grid-template-columns:108px minmax(0,1fr);gap:14px;min-height:0}.room .day>.date{flex-direction:column}
+  .parts{display:grid;grid-template-columns:minmax(0,1fr) 236px;gap:0 14px}.parts .hours{grid-column:1/-1;grid-template-columns:repeat(4,1fr)}
+  .dates{grid-template-columns:1fr;align-content:start}.dates .date{flex-direction:row;height:52px;align-items:center;padding:5px 12px 5px 5px;border-radius:26px}.dates .date b{width:42px;height:42px;font-size:1.375rem;border-radius:21px;margin:0}.dates .date span{display:inline;padding:0 0 0 2px}.dates .date em{padding:0;margin-left:auto}
+  .hour.story{padding:34px 8px 8px}.hour .sun{transform:scale(4.6)}.room .hour .dev{padding:13px 14px;min-height:86px}
+  .room .report{margin:84px 0 0 72px}.room .report header{padding:20px 14px 12px 24px}.room .report .own{font-size:1.875rem;padding:0 24px}.room .report .place{padding:10px 24px 18px}
+}
+</style>
+</head>
+<body>
+<div class="set glass chrome"><div class="seg" role="group" aria-label="Theme"><i></i><button data-set="theme" data-v="dark">Dark</button><button data-set="theme" data-v="light">Light</button></div>
+  <div class="seg" role="group" aria-label="Glass"><i></i><button data-set="glass" data-v="clear">Clear</button><button data-set="glass" data-v="solid">Solid</button></div></div>
+<main id="spec"></main>
+<p id="live" class="vh" role="status"></p>
+<noscript><p style="padding:24px">This preview needs JavaScript.</p></noscript>
+<script type="module" src="js/grave.js"></script>
+</body>
+</html>

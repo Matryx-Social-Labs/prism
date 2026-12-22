@@ -28,3 +28,12 @@ export function ambience([a, b]) {
     if (now) rest = setTimeout(take, REST, img); else take(img);
   };
 }
+/* The light at the hour being read. A colour that changes over 1.4 s is worked out again on the page's own thread for every frame of a scroll, so there are
+   two lights in one place, and one fades up while the other fades down: the same change to look at, done by the compositor. */
+export function sun(el, key, paint) {
+  let [on, off] = [...el.children], now = null;
+  return (t) => {
+    if (key(t) === now) return; now = key(t);
+    [on, off] = [off, on]; paint(on, t); on.classList.add('on'); off.classList.remove('on');
+  };
+}

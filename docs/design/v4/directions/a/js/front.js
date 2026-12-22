@@ -1,12 +1,12 @@
-import { $, $$, esc, web, count, at, dayShort, daysBefore, lux, GLASS, SUBJECTS, wide } from './util.js';
+import { $, $$, esc, web, n, count, at, dayShort, daysBefore, lux, GLASS, SUBJECTS, wide, LOGO } from './util.js';
 import { DAYS, db, state, visible, headline, loadStory } from './data.js';
 import { chips, chipCounts, finder, sorter, lens, title, today, last, empty, groups, TOOLS } from './list.js';
 import { flip } from './motion.js';
-import { ambience, REST } from './ambience.js';
+import { REST } from './ambience.js';
 
 /* The desktop's front page. On a phone the list is the front page, and this stays empty. */
 const front = $('#front'), roomy = matchMedia('(min-width:1240px)');
-let act = {}, cast = () => {};
+let act = {};
 
 /* ---- how large each pane is: [columns of 12, rows, columns, rows ...] in order ----
    Ranked by outlets, no pane is larger than the one before it, and every row is full. `lit` is how many of the n are reported by ten outlets or more;
@@ -39,36 +39,41 @@ export function inOrder(luxes) {
 
 /* ---- one pane ---- */
 const lost = new Set();   // stories whose photograph did not load
-/* The story's last fourteen days in its own ink: a column a day. Each story is on its own scale, so what the tallest column stands for is printed. */
+/* Who took the photograph a story shows, and from which day it is when the story has moved on since. */
+const STALE = 2 * 864e5;
+export const credit = ({ photo: [, by, , , t], new: [, , now] }) => `Photo: ${esc(by)}${Date.parse(now) - Date.parse(t) > STALE ? `, ${dayShort(t)}` : ''}`;
+/* The story's last fourteen days in its own ink: a column a day. Each story is on its own scale, so the tallest column's count and day are printed.
+   The scale never closes in on fewer than ten reports, or a story with one report a day would stand as tall as one with a hundred. */
+const LEAST = 10;
 function columns(s, ends) {
-  const per = Array.from({ length: DAYS }, (_, i) => s.by[daysBefore(today(), DAYS - 1 - i)] || 0), sum = per.reduce((a, b) => a + b, 0), top = Math.max(...per), newest = per.findLastIndex((n) => n);
+  const per = Array.from({ length: DAYS }, (_, i) => s.by[daysBefore(today(), DAYS - 1 - i)] || 0), sum = per.reduce((a, b) => a + b, 0), top = Math.max(...per), newest = per.findLastIndex((k) => k);
   if (!sum) return '';
-  const most = `up to ${top.toLocaleString('en-IN')} a day`, date = (i) => `<span>${dayShort(`${daysBefore(today(), i)}T12:00:00+05:30`)}</span>`;
-  return `<span class="cols" role="img" aria-label="${count(sum, 'report')} in the last ${DAYS} days, ${most}"><span>${per.map((n, i) => `<i${i === newest ? ' class="now"' : ''} style="--v:${(n / top).toFixed(3) * 1}"></i>`).join('')}</span><small aria-hidden="true">${ends ? date(DAYS - 1) : ''}<span>${most}</span>${ends ? date(0) : ''}</small></span>`;
+  const day = (i) => dayShort(`${daysBefore(today(), DAYS - 1 - i)}T12:00:00+05:30`), most = `${count(top, 'report')} on ${day(per.lastIndexOf(top))}`, end = (i) => (ends ? `<time>${day(i)}</time>` : '');
+  return `<span class="cols" role="img" aria-label="${count(sum, 'report')} in the last ${DAYS} days, the most in one day: ${most}"><span>${per.map((k, i) => `<i${i === newest ? ' class="now"' : ''} style="--v:${(k / Math.max(LEAST, top)).toFixed(3) * 1}"></i>`).join('')}</span><small aria-hidden="true">${end(0)}<span>${most}</span>${end(DAYS - 1)}</small></span>`;
 }
-/* Every pane has its story's photograph under the glass. On a large one the glass lies over the picture's edge, not over what it is of: the picture ends a
-   little way under it, and a mirrored copy goes on from there, so the glass has the same colours behind all of it. */
+/* Every pane has its story's photograph under the glass. On a large one the glass lies over the picture's edge, not over what it is of: the picture melts, under
+   the glass, into its own colours (`--soft`, eight pixels across, in the data), and the glass has the same colours behind it. Nothing is blurred by the browser. */
 function tile(s, i, [w, h]) {
   const g = GLASS[lux(s.outlets)], hd = headline(s), shape = { [LEAD]: 'lead', [WIDE]: 'wide', [SLIM]: 'slim' }[h] || 'std', slim = shape === 'slim';
   const pic = s.photo && !lost.has(s.slug), over = pic && !slim, top = over && shape !== 'wide', subject = SUBJECTS[s.subject];
   const img = pic ? `<img src="${web(s.photo[0])}" style="object-position:${esc(s.photo[3])}" alt="" referrerpolicy="no-referrer" decoding="async"${i > 6 ? ' loading="lazy"' : ''}>` : '';
-  return `<a class="tile touch glass ${shape}${over ? ' over' : ` ${g}`}${pic ? '' : ' bare'}${shape === 'lead' && w < 7 ? ' tall' : ''}${hd.text.length > 46 ? ' long' : ''}" data-k="${s.slug}" data-s="${s.subject}" href="#/s/${s.slug}" style="--i:${i};--w:${w};--rows:${h}">
-    ${over ? `<span class="pic">${img}${img}</span>` : ''}${over ? `<span class="tags">${top ? `<span class="subject pill ${g}">${subject}</span>` : ''}<span class="by glass chrome">Photo: ${esc(s.photo[1])}</span></span>` : ''}
+  return `<a class="tile touch glass ${shape}${over ? ' over' : ` ${g}`}${pic ? '' : ' bare'}${shape === 'lead' && w < 7 ? ' tall' : ''}${hd.text.length > 46 ? ' long' : ''}" data-k="${s.slug}" data-s="${s.subject}" href="#/s/${s.slug}" style="--i:${i};--w:${w};--rows:${h}${over ? `;--soft:url(${esc(s.photo[5])});--at:${esc(s.photo[3])}` : ''}">
+    ${over ? `<span class="pic"><i></i>${img}</span>` : ''}${top ? `<span class="subject pill ${g}">${subject}</span>` : ''}${over ? `<span class="by glass">${credit(s)}</span><i class="soft" data-g="${g}"></i>` : ''}
     <div class="slab${over ? ` glass ${g}` : ''}">${top || slim ? '' : `<p class="subject">${subject}</p>`}<h2 lang="${hd.lang}">${esc(hd.text)}</h2>${hd.by ? `<p class="said">${esc(hd.by)}</p>` : ''}
-      <div class="news">${last(s)}${s.last[1] === hd.text ? '' : `<p class="late">${esc(s.last[1])}</p>`}</div>
-      <div class="foot"><p class="fig">${slim ? `<span class="subject">${subject}</span>` : ''}<b>${s.outlets.toLocaleString('en-IN')}</b><span>${s.outlets === 1 ? 'outlet' : 'outlets'}</span><span>${count(s.languages, 'language')}</span></p>${slim ? '' : columns(s, shape === 'lead')}</div></div>${over ? '' : img}</a>`;
+      <div class="news">${last(s)}${s.new[1] === hd.text ? '' : `<p class="late">${esc(s.new[1])}</p>`}</div>
+      <div class="foot"><p class="fig">${slim ? `<span class="subject">${subject}</span>${n(s.outlets, 'outlet')}` : `<b>${s.outlets.toLocaleString('en-IN')}</b><span>${s.outlets === 1 ? 'outlet' : 'outlets'}</span>`}<span>${count(s.languages, 'language')}</span></p>${slim ? '' : columns(s, shape === 'lead')}</div></div>${over ? '' : img}</a>`;
 }
 function panes(all, quiet) {
   const per = roomy.matches ? 4 : 3, few = all.findIndex((s) => s.outlets < 10);
   const sizes = quiet ? slims(all.length, per) : state.sort === 'wide' ? plan(all.length, few < 0 ? all.length : few, per) : inOrder(all.map((s) => lux(s.outlets)));
   return `<div class="mosaic">${all.map((s, i) => tile(s, i, sizes[i])).join('')}</div>`;
 }
-const mosaic = () => groups().map((g) => (g.head ? `<h2 class="rest">${g.head}</h2>` : '') + panes(g.all, g.quiet)).join('') || empty();
-const says = () => { const k = visible().length; return k ? `<b>${count(k, 'story', 'stories')}${k > 1 ? `,</b> ${state.sort === 'wide' ? 'the most widely reported first and largest' : 'the latest first'}` : '</b>'}. Glass is bright from 10 outlets, half lit from 3 and clear below that. Columns are reports a day, over ${DAYS} days.` : ''; };
+const mosaic = () => { const all = groups(); return all.length ? `<div class="lights" aria-hidden="true"></div>${all.map((g) => (g.head ? `<h2 class="rest">${g.head}</h2>` : '') + panes(g.all, g.quiet)).join('')}` : empty(); };
+const says = () => { const k = visible().length; return k ? count(k, 'story', 'stories') : ''; };
 
 /* ---- the page ---- */
 /* While the stories load their places are already there, and if they do not load it is said in the same place. */
-const BAR = '<header class="bar glass chrome"><a class="brand" href="#/" aria-label="readPrism.news, all stories"><span>read</span><b>Prism</b><span>.news</span></a>';
+const BAR = `<header class="bar glass chrome">${LOGO}`;
 export function waiting() {
   if (!wide.matches) return;
   const per = roomy.matches ? 4 : 3;
@@ -81,25 +86,31 @@ export function failed(html) {
 export function renderFront(handlers) {
   if (handlers) act = handlers;
   if (!wide.matches) { front.replaceChildren(); return; }
-  front.innerHTML = `<div class="wash" aria-hidden="true"><canvas></canvas><canvas></canvas></div><div class="edge"></div>
+  front.innerHTML = `<div class="edge"></div>
     ${BAR}${finder()}${TOOLS}</header>
     <div class="head"><h1>${title()}</h1><p class="says">${says()}</p>${sorter()}</div>
     ${chips()}
     <div class="all">${mosaic()}</div>
-    <p class="end">The newest report here is from ${at(db.stories[0].at)}. All times are India time.</p>`;
+    <p class="end">The newest report here is from ${at(db.at)}. All times are India time.</p>`;
   chipCounts(front); lens($('.sort', front));
-  cast = ambience($$('.wash canvas', front));
+  placed.disconnect(); placed.observe($('.all', front));
 }
+/* Each pane throws its subject's light on the ground round it. The lights lie under all the panes, one behind each, and move only when the panes do. */
+function lights() {
+  const box = $('.lights', front); if (!box) return;
+  box.innerHTML = $$('.tile[data-k]', front).map((t) => `<i data-s="${t.dataset.s}" style="left:${t.offsetLeft - box.offsetLeft}px;top:${t.offsetTop - box.offsetTop}px;width:${t.offsetWidth}px;height:${t.offsetHeight}px"></i>`).join('');
+}
+const placed = new ResizeObserver(lights);
 /* Only the panes change, so what the reader is holding, the search field or a chip, keeps its place and its focus. */
 export function refreshFront() {
   if (!wide.matches || !front.firstChild) return;
   flip(front, '.tile', () => { $('.all', front).innerHTML = mosaic(); });
-  $('.says', front).innerHTML = says(); $('h1', front).textContent = title();
-  chipCounts(front); frontLight();
+  $('.says', front).textContent = says(); $('h1', front).textContent = title();
+  chipCounts(front); lights(); frontLight();
 }
 export const tileFor = (slug) => $(`.tile[data-k="${CSS.escape(slug)}"]`, front);
 
-/* The room takes the colour, the hour and the photograph of the story at the reading line. */
+/* The room takes the colour and the hour of the story at the reading line. */
 let rest = 0;
 export function frontLight(e) {
   if (!wide.matches || front.inert) return;
@@ -108,7 +119,7 @@ export function frontLight(e) {
   rest = setTimeout(() => {   // a new subject restyles the whole page, so it waits until the page has come to rest
     const line = innerHeight * 0.45;
     const t = $$('.tile', front).find((e) => e.getBoundingClientRect().bottom > line); if (!t || front.inert) return;
-    act.light(t.dataset.s, db.bySlug.get(t.dataset.k).at); cast($('img:not(.gone)', t));
+    act.light(t.dataset.s, db.bySlug.get(t.dataset.k).at);
   }, e?.type === 'scroll' ? REST : 0);
 }
 /* A photograph that does not load leaves a pane of coloured glass, drawn as one from the start. */
