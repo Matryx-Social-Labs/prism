@@ -762,8 +762,8 @@ WITH s AS (
       -- an outlet joining an existing record does not touch the story row, so a
       -- story that could still be listed is re-read until it no longer can
       AND (CAST(:everything AS boolean) OR status = 'active'
-           OR (jsonb_array_length(member_event_ids) >= 2
-               AND last_updated_at > now() - interval '{RUNNING_LISTED_FOR_H} hours'))
+           OR (last_updated_at > now() - interval '{RUNNING_LISTED_FOR_H} hours'
+               AND (SELECT count(*) FROM (SELECT FROM story_events se WHERE se.story_id = stories.id LIMIT 2) two) >= 2))
 ),
 rec AS (
     SELECT se.story_id, e.id, e.first_seen_at, coalesce(e.first_published_at, e.first_seen_at) AS at
