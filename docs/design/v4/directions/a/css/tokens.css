@@ -11,35 +11,49 @@
   --latin:"Mona Sans",system-ui,sans-serif;
   color-scheme:dark;
 }
-/* Eight subjects, eight hues. lit = brightest glass, mid = the glass itself, far = where its light falls off, deep = the same glass unlit. */
-[data-s]{--lit:oklch(.94 .11 138);--mid:oklch(.82 .18 146);--far:oklch(.70 .17 152);--deep:oklch(.33 .08 152);--dim:oklch(.47 .125 150);--h:150}
-[data-s=politics]{--lit:oklch(.87 .095 4);--mid:oklch(.73 .195 4);--far:oklch(.63 .225 10);--deep:oklch(.33 .115 2);--dim:oklch(.47 .175 5);--h:4}
-[data-s=civic]{--lit:oklch(.92 .085 66);--mid:oklch(.79 .155 54);--far:oklch(.70 .175 46);--deep:oklch(.36 .085 46);--dim:oklch(.51 .135 46);--h:50}
-[data-s=business]{--lit:oklch(.96 .09 98);--mid:oklch(.87 .16 92);--far:oklch(.77 .155 82);--deep:oklch(.37 .072 84);--dim:oklch(.52 .108 82);--h:90}
-[data-s=health]{--lit:oklch(.94 .06 184);--mid:oklch(.82 .12 188);--far:oklch(.71 .12 194);--deep:oklch(.34 .062 194);--dim:oklch(.47 .085 193);--h:190}
-[data-s=education]{--lit:oklch(.93 .055 228);--mid:oklch(.79 .125 232);--far:oklch(.69 .145 238);--deep:oklch(.34 .078 238);--dim:oklch(.47 .11 238);--h:234}
-[data-s=tech]{--lit:oklch(.85 .08 262);--mid:oklch(.70 .165 265);--far:oklch(.61 .205 267);--deep:oklch(.31 .13 266);--dim:oklch(.45 .185 266);--h:266}
-[data-s=entertainment]{--lit:oklch(.88 .085 312);--mid:oklch(.73 .175 312);--far:oklch(.64 .215 314);--deep:oklch(.32 .12 310);--dim:oklch(.46 .175 311);--h:312}
+/* Eight subjects, eight hues. lit = brightest glass, mid = the glass itself, far = where its light falls off, deep = the same glass unlit.
+   The hue travels as it does through thick glass: warmer where light enters, cooler where it leaves. The body keeps the subject's own hue. */
+[data-s]{--lit:oklch(.95 .14 124);--mid:oklch(.82 .18 146);--far:oklch(.72 .13 172);--deep:oklch(.33 .065 180);--dim:oklch(.46 .12 150);--h:150}
+[data-s=politics]{--lit:oklch(.88 .09 28);--mid:oklch(.73 .195 6);--far:oklch(.67 .21 350);--deep:oklch(.33 .12 346);--dim:oklch(.47 .175 6);--h:4}
+[data-s=civic]{--lit:oklch(.93 .10 84);--mid:oklch(.79 .155 56);--far:oklch(.70 .18 40);--deep:oklch(.35 .095 32);--dim:oklch(.50 .135 46);--h:50}
+[data-s=business]{--lit:oklch(.97 .11 110);--mid:oklch(.87 .165 92);--far:oklch(.79 .16 70);--deep:oklch(.36 .08 60);--dim:oklch(.47 .098 76);--h:90}
+[data-s=health]{--lit:oklch(.95 .075 166);--mid:oklch(.82 .12 190);--far:oklch(.72 .125 222);--deep:oklch(.34 .075 232);--dim:oklch(.47 .085 198);--h:190}
+[data-s=education]{--lit:oklch(.93 .07 205);--mid:oklch(.78 .13 234);--far:oklch(.69 .155 256);--deep:oklch(.33 .11 262);--dim:oklch(.47 .115 242);--h:234}
+[data-s=tech]{--lit:oklch(.86 .085 240);--mid:oklch(.70 .165 266);--far:oklch(.66 .19 290);--deep:oklch(.31 .145 288);--dim:oklch(.45 .19 270);--h:266}
+[data-s=entertainment]{--lit:oklch(.89 .09 335);--mid:oklch(.73 .175 314);--far:oklch(.66 .19 292);--deep:oklch(.31 .145 288);--dim:oklch(.46 .18 312);--h:312}
 
 :root,[data-s]{
   /* Lit glass: light enters top left, the body is the hue, the far corner is where the glass is thick. */
   --body:radial-gradient(130% 120% at 12% -12%,var(--lit),transparent 58%),radial-gradient(110% 130% at 104% 112%,var(--far),transparent 62%),var(--mid);
   --bevel:inset 0 1.5px 0 oklch(1 0 0/.72),inset 0 0 0 1px oklch(1 0 0/.2),inset 0 0 0 5px oklch(1 0 0/.09),inset 0 -14px 26px -16px color-mix(in oklch,var(--far) 70%,black),inset 0 0 34px oklch(1 0 0/.16);
   --ink:oklch(.17 .035 var(--h,140));          /* text on lit glass, both themes */
-  --ink-2:oklch(.27 .05 var(--h,140));
-  --ground:oklch(.155 .034 var(--h,140));
+  --ink-2:oklch(.215 .045 var(--h,140));
+  --ground:oklch(.155 .016 var(--h,140));
   --tx:oklch(.975 .008 var(--h,140));
-  --tx-2:oklch(.83 .03 var(--h,140));
-  --glow:oklch(.84 .13 var(--h,140));           /* hue as text on the ground */
+  --tx-2:oklch(.90 .032 var(--h,140));
+  --glow:oklch(.88 .11 var(--h,140));           /* hue as text on the ground */
   --tile:linear-gradient(155deg,color-mix(in oklch,var(--mid,#6a6) 26%,transparent),color-mix(in oklch,var(--mid,#6a6) 12%,transparent));
   --tile-hi:color-mix(in oklch,var(--mid,#6a6) 34%,transparent);
   --edge-1:oklch(1 0 0/.62);--edge-2:oklch(1 0 0/.09);--edge-3:oklch(1 0 0/.26);
+  --ring:oklch(.99 .005 var(--h,140));
+  --well:oklch(.12 .03 var(--h,140)/.5);--thumb:color-mix(in oklch,var(--mid,#6a6) 34%,oklch(.2 .04 var(--h,140)));
   --chrome:oklch(.20 .03 var(--h,140)/.50);
   --chrome-solid:oklch(.24 .035 var(--h,140));
   --chrome-filter:blur(22px) saturate(1.9) brightness(.62);
-  --unlit:oklch(.27 .055 var(--h,140)/.62);
+  /* Half-lit glass. By night it is the hue turned down; by day it is the hue let through white. */
+  --half:var(--dim);--half-body:radial-gradient(120% 120% at 0% -12%,color-mix(in oklab,var(--lit) 19%,transparent),transparent 60%),radial-gradient(120% 130% at 104% 112%,var(--deep),transparent 72%),var(--dim);
+  --half-ink:oklch(.985 .008 var(--h,140));--half-ink-2:oklch(.945 .025 var(--h,140));--half-glow:oklch(.94 .06 var(--h,140));--half-line:oklch(1 0 0/.2);--half-over:oklch(1 0 0/.13);
+  --half-lift:blur(20px) saturate(2.2) brightness(.62);--half-well:oklch(0 0 0/.24);--half-thumb:oklch(1 0 0/.2);
+  --smoke:oklch(.19 .022 var(--h,140)/.7);
+  --unlit:linear-gradient(160deg,color-mix(in oklab,var(--mid,#6a6) 20%,oklch(1 0 0/.07)),oklch(1 0 0/.05) 56%,color-mix(in oklab,var(--mid,#6a6) 13%,oklch(1 0 0/.05))),linear-gradient(var(--smoke),var(--smoke));   /* smoked: it holds the room's light back so words stay readable */
+  --line:oklch(1 0 0/.14);--over:oklch(1 0 0/.1);        /* hairline between rows; a row under the hand */
   --cast:oklch(.05 .02 var(--h,140)/.55);
 }
+/* Yellow and orange turned down are brown, so half-lit they stay bright enough to be gold and amber, and carry dark ink. */
+[data-theme=dark] :is([data-s=business],[data-s=civic]){--half-ink:var(--ink);--half-ink-2:var(--ink);--half-glow:var(--ink);--half-line:oklch(.17 .035 var(--h)/.24);--half-over:oklch(1 0 0/.2);--half-well:oklch(0 0 0/.12);--half-thumb:oklch(1 0 0/.6);--half-lift:blur(20px) saturate(2.2) contrast(.5) brightness(1.2);
+  --half-body:radial-gradient(120% 120% at 0% -12%,color-mix(in oklab,var(--lit) 34%,transparent),transparent 58%),radial-gradient(120% 130% at 104% 112%,oklch(from var(--half) calc(l - .06) c calc(h - 16)),transparent 70%),var(--half)}
+[data-theme=dark] [data-s=business]{--half:oklch(.70 .138 82)}
+[data-theme=dark] [data-s=civic]{--half:oklch(.65 .155 48)}
 [data-theme=light],[data-theme=light] [data-s]{
   --ground:oklch(.95 .045 var(--h,140));
   --tx:oklch(.20 .045 var(--h,140));
@@ -48,29 +62,35 @@
   --tile:linear-gradient(155deg,oklch(1 0 0/.8),oklch(1 0 0/.5));
   --tile-hi:oklch(1 0 0/.94);
   --edge-1:oklch(1 0 0/1);--edge-2:oklch(1 0 0/.55);--edge-3:oklch(1 0 0/.8);
+  --ring:oklch(.2 .045 var(--h,140));
+  --well:oklch(.3 .08 var(--h,140)/.12);--thumb:oklch(1 0 0/.92);
   --chrome:oklch(.985 .012 var(--h,140)/.66);
   --chrome-solid:oklch(.975 .016 var(--h,140));
   --chrome-filter:blur(22px) saturate(2.2) contrast(.5) brightness(1.62);
-  --unlit:oklch(.99 .012 var(--h,140)/.62);
+  --half:color-mix(in oklch,var(--mid) 50%,white);--half-body:radial-gradient(120% 120% at 0% -12%,color-mix(in oklch,var(--lit) 62%,white),transparent 62%),radial-gradient(120% 130% at 104% 112%,color-mix(in oklch,var(--far) 58%,white),transparent 72%),var(--half);
+  --half-ink:var(--ink);--half-ink-2:var(--ink-2);--half-glow:oklch(.32 .11 var(--h,140));--half-line:oklch(.17 .035 var(--h,140)/.2);--half-over:oklch(1 0 0/.42);
+  --half-lift:blur(20px) saturate(2.2) contrast(.5) brightness(1.62);--half-well:oklch(.3 .08 var(--h,140)/.12);--half-thumb:oklch(1 0 0/.86);
+  --unlit:linear-gradient(160deg,oklch(1 0 0/.86),oklch(1 0 0/.56));
+  --line:oklch(.3 .08 var(--h,140)/.16);--over:oklch(1 0 0/.75);
   --cast:oklch(.55 .15 var(--h,140)/.34);
 }
 [data-theme=light]{color-scheme:light}
 
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden}
-body{font:450 1rem/1.45 var(--latin);color:var(--tx);background:var(--ground);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-variant-numeric:tabular-nums}
+body{font:450 1rem/1.45 var(--latin);color:var(--tx);background:var(--ground);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 button,input{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer}
 a{color:inherit;text-decoration:none}
 ol,ul{list-style:none;padding:0}
-img{display:block}
+img{display:block;object-position:50% 24%}
 h1,h2,h3{font-weight:620;text-wrap:balance}
 svg{display:block;flex:none}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .skip{position:fixed;z-index:99;left:16px;top:-80px;padding:12px 18px;border-radius:14px;background:var(--tx);color:var(--ground)}
 .skip:focus{top:16px}
-:focus-visible{outline:3px solid var(--tx);outline-offset:3px}
-.lit :focus-visible,.lit:focus-visible{outline-color:var(--tx)}
+:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+:is(.lit,.half) :focus-visible{outline-color:var(--tx)}   /* inside a coloured pane the ring takes that pane's ink; around one, the page's */
 #list:focus,.story:focus{outline:none}
 
 /* One type voice in two cuts: Mona Sans for Latin, Anek for nine Indian scripts (both carry width and weight), Nastaliq for Urdu. */

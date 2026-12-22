@@ -8,19 +8,20 @@ let current = null, act = {};
 /* On the phone the list has a rhythm: the first story is tall, then photograph, plain glass, photograph. */
 function shape(s, i, first) {
   const l = lux(s.outlets);
+  if (wide.matches) return 'row';
   if (l < 3) return l === 1 ? 'row bare' : 'row';
   if (i === 0 && first) return 'tall';
   return i % 3 === 1 ? 'field' : 'wide';
 }
 
 function pane(s, i, first) {
-  const l = lux(s.outlets), g = GLASS[l], sh = shape(s, i, first), h = headline(s), photo = s.photo && (wide.matches || !/field|bare/.test(sh));
+  const g = GLASS[lux(s.outlets)], sh = shape(s, i, first), h = headline(s), photo = s.photo && (wide.matches || !/field|bare/.test(sh));
   const own = /field|row/.test(sh) || wide.matches;
   const facts = `<p class="facts">${n(s.outlets, 'outlet')}${n(s.languages, 'language')}<time datetime="${s.at}">${at(s.at, today())}</time></p>`;
-  return `<a class="pane touch glass ${sh}${own ? ' ' + g : ''}${photo ? '' : ' bare'} lux${l}" data-k="${s.slug}" data-s="${s.subject}" style="--i:${i}" href="#/s/${s.slug}"${s.slug === current && wide.matches ? ' aria-current="true"' : ''}>
+  return `<a class="pane touch glass ${sh}${own ? ' ' + g : ''}${photo ? '' : ' bare'} lux${lux(s.outlets)}" data-k="${s.slug}" data-s="${s.subject}" style="--i:${i}" href="#/s/${s.slug}"${s.slug === current && wide.matches ? ' aria-current="true"' : ''}>
     ${photo && !own ? img(s, i) : ''}<div class="slab${own ? '' : ` glass ${g}`}"><h2 lang="${h.lang}">${esc(h.text)}</h2>${h.by ? `<span class="said">${esc(h.by)}</span>` : ''}${facts}</div>${photo && own ? img(s, i) : ''}</a>`;
 }
-const img = (s, i) => `<img src="${web(s.photo[0])}" alt="" referrerpolicy="no-referrer" decoding="async" ${i > 3 ? 'loading="lazy"' : ''}>`;
+const img = (s, i) => `<img src="${web(s.photo[0])}" style="object-position:${esc(s.photo[3])}" alt="" referrerpolicy="no-referrer" decoding="async" ${i > 3 ? 'loading="lazy"' : ''}>`;
 const today = () => dayKey(db.stories[0].at);
 
 function rows() {
@@ -38,12 +39,18 @@ function empty() {
 const title = () => (state.tab === 'following' ? 'Following' : state.tab === 'search' ? 'Search' : day.long(today()));
 const under = () => {
   const k = visible().length;
-  return state.tab === 'search' && !state.query ? 'Any word, in any language' : `${count(k, 'story', 'stories')}, latest first`;
+  return state.tab === 'search' && !state.query ? 'Any word, in any language' : state.tab === 'following' && !k ? 'Nothing yet' : `${count(k, 'story', 'stories')}, latest first`;
 };
 
+/* The number on a subject is how many of the stories now in view it would leave. */
+function chipCounts() {
+  const base = visible(null);
+  $$('.chips .pill', list).forEach((b) => { const c = b.dataset.v ? base.filter((s) => s.subject === b.dataset.v).length : base.length; $('small', b).textContent = c; b.toggleAttribute('data-none', !c); });
+}
 export function renderList(handlers) {
   if (handlers) act = handlers;
   const subjects = Object.keys(SUBJECTS).map((k) => [k, db.stories.filter((s) => s.subject === k).length]).filter(([, c]) => c).sort((a, b) => b[1] - a[1]);
+  const tools = $('.tools');
   list.innerHTML = `<div class="top"><a class="brand" href="#/" aria-label="readPrism.news, all stories"><span>read</span><b>Prism</b><span>.news</span></a>
       <button class="pill lang-btn" data-act="lang" aria-haspopup="menu"><span lang="${state.lang}">${LANGS[state.lang][0]}</span></button></div>
     <div class="masthead"><h1>${title()}</h1><p id="under">${under()}</p></div>
@@ -51,7 +58,8 @@ export function renderList(handlers) {
     <div class="chips" role="group" aria-label="Subject"><button class="pill touch glass" data-act="subject" data-v="" aria-pressed="${!state.subject}">All <small>${db.stories.length}</small></button>${
       subjects.map(([k, c]) => `<button class="pill touch glass" data-s="${k}" data-act="subject" data-v="${k}" aria-pressed="${state.subject === k}"><i></i>${SUBJECTS[k]} <small>${c}</small></button>`).join('')}</div>
     <div id="panes-list">${rows()}</div>`;
-  images(list);
+  if (tools) $('.top', list).append(tools);   // the desktop keeps these controls beside the wordmark
+  images(list); chipCounts();
   $('.find input', list)?.addEventListener('input', (e) => { state.query = e.target.value; refresh(); });
 }
 /* Only the panes change, so the search field keeps its focus and the panes can slide. */
@@ -60,6 +68,7 @@ export function refresh() {
   images(list);
   $('#under').textContent = under();
   $('.find [data-act=clear]', list)?.toggleAttribute('hidden', !state.query);
+  chipCounts();
   $$('.chips .pill', list).forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.v || null) === state.subject)));
   focusLight();
 }
@@ -86,7 +95,7 @@ export function focusLight() {
       const r = p.getBoundingClientRect(); if (r.bottom < 0) continue; if (r.top > innerHeight) break;
       const x = Math.max(r.top - mid, mid - r.bottom, 0); if (x < d) { d = x; best = p; }
     }
-    if (best) act.light?.(best.dataset.s);
+    if (best) act.light?.(best.dataset.s, db.bySlug.get(best.dataset.k).at);
   });
 }
 list.addEventListener('scroll', focusLight, { passive: true });

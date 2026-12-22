@@ -1,9 +1,11 @@
 # Direction A · Light through glass
 
-T-085, D-42. This file is also the Handoff. Last updated 2026-12-22.
+T-085, D-42. This file is also the Handoff. Last updated 2026-12-22, at the end of the second session.
 
-**State:** a clickable prototype on real data, phone and desktop, dark (lead) and light. The builder stopped because its
-context was compacted once, as the brief asks. The defects under "What is unfinished" are known and **not fixed**.
+**State:** a clickable prototype on real data, phone and desktop, dark (lead) and light. The four defects the first session left
+are fixed. No line of text failed AA on the screens measured, and a story scrolled at a median of 16.7 ms a frame on an M1 Pro
+(light contrast and scrolling were measured before the last edits).
+The second session stopped because its context was compacted once, as its brief asks. What it did not check is listed at the end.
 
 ## Open it
 
@@ -14,8 +16,10 @@ Serve the repository root (`python3 -m http.server 8921 --bind 127.0.0.1`), then
 | Stories, dark | http://127.0.0.1:8921/docs/design/v4/directions/a/ |
 | Stories, light | http://127.0.0.1:8921/docs/design/v4/directions/a/?theme=light |
 | Stories led by Hindi | http://127.0.0.1:8921/docs/design/v4/directions/a/?lang=hi |
+| Widely reported story (politics) | http://127.0.0.1:8921/docs/design/v4/directions/a/#/s/narendra-modi-to-visit-united-states-for-g20-sum-8b1019 |
+| Business, gold glass | http://127.0.0.1:8921/docs/design/v4/directions/a/#/s/rbi-may-begin-rate-hikes-as-rate-cut-cycle-ends-e79c85 |
+| Technology | http://127.0.0.1:8921/docs/design/v4/directions/a/#/s/microsoft-cloud-service-outage-affects-indigo-ai-f3710f |
 | Long story (877 developments) | http://127.0.0.1:8921/docs/design/v4/directions/a/#/s/russia-ukraine-war-39b035 |
-| Quieter story | http://127.0.0.1:8921/docs/design/v4/directions/a/#/s/supreme-court-bench-split-over-chief-election-co-8e8979 |
 | Short story | http://127.0.0.1:8921/docs/design/v4/directions/a/#/s/uae-sheikh-theyab-arrives-in-india-to-boost-bila-24bd67 |
 | One outlet, in Kannada | http://127.0.0.1:8921/docs/design/v4/directions/a/#/s/gokak-taluk-kannada-literature-conference-on-dec-382132 |
 
@@ -24,96 +28,106 @@ Fonts come from Google Fonts and photographs from the publishers' own servers, s
 ## The idea in three sentences
 
 Every story is a pane of coloured glass, and its colour is its subject. How brightly the glass is lit is how many outlets
-report the story, always with the number printed on it. Opening a story takes you into a room lit by that colour and by its
-photograph, where the reports are laid out in time and the light dims on days with fewer reports.
+report it, always with the number printed on it. Opening a story takes you into a room lit by that colour and by its
+photograph, where the reports are laid out in time and the light stands where the hour you are reading is.
 
 ## What carries meaning
 
 | Seen | Means | Also said in words by |
 |---|---|---|
 | Hue | the story's subject (eight) | the subject's name |
-| Lit, half-lit or unlit glass | 10 or more outlets, 3 to 9, 1 or 2 | "21 outlets" |
-| Brightness of the room | how many reports the day being read has (three steps: 1, .8, .58) | "20 reports" beside the date |
+| Lit, half-lit or unlit glass, on stories and on each development | 10 or more outlets, 3 to 9, 1 or 2 | "21 outlets" |
+| Where the light stands in the room | the hour being read, India time: left at midnight, high at noon, right at night | the time on each pane |
+| Brightness of the room | how many reports the day being read has: 10 or more, 3 to 9, fewer (1, .8, .6) | "20 reports" beside the date |
+| Space between two days | days with no report | a line that says so |
 | Sheet edges under "n more reports" | reports not shown yet | the number |
 | Bars on the day ruler | reports per day | the date and count while scrubbing |
 
 The colours cast into the room come from the photograph itself (a small blurred copy, scaled up). They are atmosphere and
-carry no meaning.
+carry no meaning. "All" among the subject filters is neutral, because it is no subject's colour.
 
 ## Palette
 
 All values are OKLCH (lightness, chroma, hue) and live in `css/tokens.css`. *Lit* is where light enters, *mid* is the body of the
-glass, *far* is the thick corner, *deep* is the same glass unlit, *dim* is the half-lit body.
+glass, *far* is the thick corner, *deep* is the same glass unlit, *dim* is the half-lit body in dark. The hue travels through each
+pane, warmer where light enters and cooler where it leaves, so a pane holds two or three neighbouring colours instead of one.
 
 | Subject | lit | mid | far | deep | dim | hue |
 |---|---|---|---|---|---|---|
-| Politics, rani pink | .87 .095 4 | .73 .195 4 | .63 .225 10 | .33 .115 2 | .47 .175 5 | 4 |
-| Civic & Safety, tangerine | .92 .085 66 | .79 .155 54 | .70 .175 46 | .36 .085 46 | .51 .135 46 | 50 |
-| Business & Markets, haldi yellow | .96 .09 98 | .87 .16 92 | .77 .155 82 | .37 .072 84 | .52 .108 82 | 90 |
-| Sports, parrot green | .94 .11 138 | .82 .18 146 | .70 .17 152 | .33 .08 152 | .47 .125 150 | 150 |
-| Health, sea glass | .94 .06 184 | .82 .12 188 | .71 .12 194 | .34 .062 194 | .47 .085 193 | 190 |
-| Education, sky | .93 .055 228 | .79 .125 232 | .69 .145 238 | .34 .078 238 | .47 .11 238 | 234 |
-| Technology, ultramarine | .85 .08 262 | .70 .165 265 | .61 .205 267 | .31 .13 266 | .45 .185 266 | 266 |
-| Entertainment, jamun violet | .88 .085 312 | .73 .175 312 | .64 .215 314 | .32 .12 310 | .46 .175 311 | 312 |
+| Politics | .88 .09 28 | .73 .195 6 | .67 .21 350 | .33 .12 346 | .47 .175 6 | 4 |
+| Civic & Safety | .93 .10 84 | .79 .155 56 | .70 .18 40 | .35 .095 32 | .50 .135 46 | 50 |
+| Business & Markets | .97 .11 110 | .87 .165 92 | .79 .16 70 | .36 .08 60 | .47 .098 76 | 90 |
+| Sports | .95 .14 124 | .82 .18 146 | .72 .13 172 | .33 .065 180 | .46 .12 150 | 150 |
+| Health | .95 .075 166 | .82 .12 190 | .72 .125 222 | .34 .075 232 | .47 .085 198 | 190 |
+| Education | .93 .07 205 | .78 .13 234 | .69 .155 256 | .33 .11 262 | .47 .115 242 | 234 |
+| Technology | .86 .085 240 | .70 .165 266 | .66 .19 290 | .31 .145 288 | .45 .19 270 | 266 |
+| Entertainment | .89 .09 335 | .73 .175 314 | .66 .19 292 | .31 .145 288 | .46 .18 312 | 312 |
 
 | Role | Dark | Light |
 |---|---|---|
-| Ground | `.155 .034 h` | `.95 .045 h` |
-| Text / secondary text | `.975 .008 h` / `.83 .03 h` | `.20 .045 h` / `.40 .055 h` |
-| Hue used as text | `.84 .13 h` | `.42 .13 h` |
-| Text on lit glass / secondary | `.17 .035 h` / `.27 .05 h` | the same |
-| Text on half-lit glass / secondary | `.985 .008 h` / `.91 .035 h` | the same |
+| Ground | `.155 .016 h` | `.95 .045 h` |
+| Text / secondary text | `.975 .008 h` / `.90 .032 h` | `.20 .045 h` / `.40 .055 h` |
+| Hue used as text | `.88 .11 h` | `.42 .13 h` |
+| Text on lit glass / secondary | `.17 .035 h` / `.215 .045 h` | the same |
+| Text on half-lit glass / secondary | `.985 .008 h` / `.945 .025 h` | the two inks of lit glass |
 
-### Contrast calculated from the tokens
-
-Opaque colours only. In each cell the first figure is main text and the second is secondary text; the last two columns add
-hue-as-text. Below 4.5 is in bold.
-
-| Subject | On lit glass, mid | On lit glass, far corner | On half-lit glass | On the dark ground | On the light ground |
-|---|---|---|---|---|---|
-| Politics | 7.1 / 5.6 | 4.9 / **3.9** | 7.2 / 5.7 | 18.2 / 11.5 / 10.7 | 15.2 / 7.9 / 7.5 |
-| Civic & Safety | 9.3 / 7.4 | 6.8 / 5.4 | 5.8 / 4.6 | 18.2 / 11.5 / 11.0 | 15.3 / 7.9 / 7.4 |
-| Business & Markets | 12.9 / 10.2 | 9.1 / 7.2 | 5.3 / **4.3** | 18.2 / 11.6 / 11.9 | 15.7 / 8.0 / 7.3 |
-| Sports | 11.6 / 9.0 | 7.6 / 5.9 | 6.2 / 5.0 | 18.1 / 11.6 / 12.5 | 15.7 / 7.9 / 6.9 |
-| Health | 11.4 / 8.9 | 7.7 / 6.0 | 6.2 / 5.0 | 18.1 / 11.6 / 12.5 | 15.6 / 7.9 / 6.4 |
-| Education | 10.1 / 7.9 | 7.0 / 5.5 | 6.4 / 5.1 | 18.2 / 11.6 / 12.0 | 15.6 / 7.9 / 6.8 |
-| Technology | 7.0 / 5.5 | 4.8 / **3.8** | 7.5 / 6.0 | 18.2 / 11.6 / 11.4 | 15.5 / 7.9 / 7.4 |
-| Entertainment | 7.5 / 6.0 | 5.2 / **4.1** | 7.5 / 5.9 | 18.2 / 11.5 / 11.4 | 15.5 / 8.0 / 7.7 |
+- **Dark ground is nearly neutral** so that yellow and orange stay gold and amber over it. A tinted ground turned them brown.
+- **Half-lit in dark** is the hue turned down (*dim*). Business (`.70 .138 82`) and Civic (`.65 .155 48`) are the exceptions: they
+  stay bright and carry dark ink, because yellow turned down is brown.
+- **Half-lit in light** is *mid* at 50% in white with dark ink, so more coverage always means more colour: white, pastel, full.
 
 ### Contrast measured on the rendered pages
 
-Glass over a photograph cannot be judged from tokens, so the text was hidden and the pixels behind each line were read.
-Five screens (list, long story, Kannada story, short story, open report), each at two scroll positions, in headless Chromium.
-A line fails when its worst 5% of pixels fall under 4.5, or under 3 for large text.
+Glass over a photograph cannot be judged from tokens, so the text is hidden and the pixels behind each line are read. Nine
+screens, each at three scroll positions, in headless Chromium. A line fails when its worst 5% of pixels fall under 4.5, or under 3
+for large text.
 
-| Size and theme | Lines read | Lines failing |
-|---|---|---|
-| Phone 390, dark | 231 | 14 |
-| Phone 390, light | 231 | 3 |
-| Desktop 1440, dark | 800 | 74 |
-| Desktop 1440, light | 800 | **102** |
+| Size and theme | Lines read | Failing | Lowest ratio | First session's failures |
+|---|---|---|---|---|
+| Phone 390, dark | 595 | 0 | 4.90 | 14 of 231 |
+| Desktop 1440, dark | 2,409 | 0 | 4.67 | 74 of 800 |
+| Phone 390, light | 582 | 0 | 5.24 | 3 of 231 |
+| Desktop 1440, light | 2,413 | 0 | 4.72 | 102 of 800 |
 
-**So the direction does not meet AA yet.** The desktop shelf is on screen in every desktop frame, so its failures are counted
-several times. Some failures are lines passing under a scroll edge, which fades them on purpose. The real ones are listed below.
+- The dark rows were measured after the last edits. **The light rows were measured just before the last batch** (interaction and
+  keyboard fixes) and were not repeated.
+- On the phone, lines passing under the top or bottom edge fade on purpose. They were counted apart and not judged: 54 in dark,
+  81 in light.
+- The first session's method also counted clipped lines, so its figures are not strictly comparable.
 
 ## The glass recipe
 
 - **Edge:** a 1 px ring that is bright at the top left, almost gone in the middle and brighter again at the far corner, plus
   inset shadows for a 5 px inner band and a darker foot.
 - **Body of a plain pane:** *lit* from the top left, *mid*, and *far* in the opposite corner. No blur, so a list of them costs little.
-- **Lit slab over a photograph:** hue at 40%, 74% and 86% from top to bottom over
+- **Lit slab over a photograph:** *lit* 40%, *mid* 74%, *far* 86% from top to bottom over
   `blur(20px) saturate(2.4) contrast(.5) brightness(1.5)`. The contrast and brightness pair lifts dark photographs, which is what
   keeps coloured glass from turning muddy.
-- **Half-lit slab:** *dim* at 36% to 74% over `blur(20px) saturate(2.2) brightness(.62)`.
-- **Chrome (dock, toolbar, shelf):** dark `blur(22px) saturate(1.9) brightness(.62)` under `oklch(.20 .03 h / .50)`; light
+- **Half-lit slab:** the half-lit colour at 42% to 80% over `blur(20px) saturate(2.2) brightness(.62)`; where the ink is dark (light
+  theme, and gold and amber in dark) the backing is lifted with `contrast(.5)` and brightness 1.2 to 1.62 instead.
+- **Unlit in dark:** a faint tint of the hue over smoke (`oklch(.19 .022 h / .7)`), which holds the room's light back so the words
+  stay readable. `--unlit` must contain gradients only, because other rules stack it above a colour.
+- **Chrome (dock, tools, shelf):** dark `blur(22px) saturate(1.9) brightness(.62)` under `oklch(.20 .03 h / .50)`; light
   `blur(22px) saturate(2.2) contrast(.5) brightness(1.62)` under `oklch(.985 .012 h / .66)`.
 - **Report sheet:** `blur(34px) saturate(1.9) brightness(.5)`; light `blur(34px) saturate(1.8) brightness(1.14)`.
-- **Bent rim:** the dock's parts and the desktop toolbar bend what is behind their edge with an SVG displacement map (bezel 22,
-  scale 64, blur 9). Chromium only; other browsers get the plain chrome.
-- **Fallbacks written:** no `backdrop-filter` support, `prefers-reduced-transparency`, `prefers-contrast: more`, and a "solid
-  glass" setting. The solid forms have not been looked at.
-- **Cost:** kept down by painting the room as an 80 × 120 px gradient scaled up and by filling day sections only as they come near.
-  **Scroll smoothness has not been measured.**
+- **Bent rim:** the dock's parts bend what is behind their edge with an SVG displacement map (bezel 22, scale 64, blur 9). Chromium
+  only; other browsers get the plain chrome.
+- **Fallbacks:** no `backdrop-filter` support, `prefers-reduced-transparency`, `prefers-contrast: more`, and a "solid glass" setting.
+- **A trap in the CSS:** the light theme's `[data-theme=light] [data-s]` block outranks a single class, so rules that set a pane's
+  ink are written `:root .lit` and `:root .half`. Without `:root`, light text goes pale again.
+
+### Scroll smoothness, measured
+
+Real GPU (Apple M1 Pro), headless Chromium 159, dark theme, the politics story above, about 7,200 px of scroll by synthesised
+touch fling or wheel. The machine was busy (load average about 344).
+
+| | Frames | Median | 95th / 99th | Longest | Over 34 ms | Long tasks |
+|---|---|---|---|---|---|---|
+| Phone 390 at 3x | 222 | 16.7 ms | 16.8 / 16.8 ms | 166.7 ms | 0.9% | 0 |
+| Desktop 1440 at 2x | 255 | 16.7 ms | 16.8 / 16.8 ms | 33.4 ms | 0% | 0 |
+
+A reviewer measured the 877-development story separately: median 16.7 ms while scrolling, longest frame 86 ms while dragging the
+day ruler. **These runs came before the last edits** and were not repeated. An M1 Pro says nothing about a mid-range phone.
 
 ## Motion
 
@@ -123,27 +137,36 @@ thrown. `--snap` is `cubic-bezier(.23,1,.32,1)`.
 | Moment | Duration and curve | With reduced motion |
 |---|---|---|
 | First load: the lights come up behind the panes, once | .9 s, 70 ms apart | already lit |
-| Pane grows into its story; closing plays it backwards | 585 ms `--smooth` | 160 ms fade |
+| Pane grows into its story; report tile grows into its report | 585 ms `--smooth` | 160 ms fade |
+| Either one closing, back into the pane or tile it came from | 420 ms `--smooth` | 160 ms fade |
 | The same, when the pane is off screen | 160 ms fade | the same |
-| Report tile grows into the report | 585 ms `--smooth` | 160 ms fade |
-| Desktop: shelf slides out, story moves left 424 px | 585 ms `--smooth` | instant |
-| Drag the report down to close (phone) | follows the finger; returns in 520 ms `--flick` | follows the finger, returns at once |
+| Desktop: the outgoing story fades under the new one | 160 ms | instant |
+| Desktop: shelf slides out, story moves left | 585 ms `--smooth` | instant |
+| j and k through the list | no animation, so repeated presses keep up | the same |
+| Pull the report down to close (phone) | follows the finger, can be caught in flight; returns in 520 ms `--flick`, leaves in 320 ms | follows the finger, then at once |
 | Dock divides into back, day ruler and follow | 520 ms; its faces crossfade in 220 ms | fade |
-| Hidden reports fan out from under the last one | 520 ms `--flick`, 28 ms apart | appear in place |
-| Filtering the list | 480 ms move, 320 ms arrival | instant |
-| Next or previous report | 300 ms, 26 px | fade |
+| Folded reports unfold and the panes below make room | 520 ms `--flick`, 28 ms apart; 420 ms `--smooth` | appear in place |
+| The light crosses the room to the hour being read | 1.4 s `--snap` | instant |
 | Room changes hue / brightness | .9 s / .7 s | instant |
+| Photographs drift behind their glass while scrolling | ±6.5%, opening photograph 14% | off |
+| Filtering the list | 480 ms move, 320 ms arrival | instant |
+| Next or previous report | 300 ms, 26 px | instant |
 | Theme change, top to bottom like a blind | .62 s | instant |
-| Press / menus from their button | 120 ms, scale .982 / 280 ms `--smooth` | no scale / fade |
+| Press / menus from their button | 120 ms, scale .94 to .982 / 280 ms `--smooth` | no scale on panes and pills / fade |
 
 ## The two compositions
 
-- **Phone:** one full-width column that changes rhythm (a tall lead, photograph panes, plain lit panes, rows). A dock under the
-  thumb holds Stories, Following, Search and Settings; in a story it becomes back, day ruler and follow; in a report it becomes
-  back, "Read at" the outlet, and next. The story and the report are layers over the list.
-- **Desktop:** a 408 px glass shelf of stories floats over the open story's room, with the story beside it and a day ruler down the
-  right edge. A report opens as a pane on the right while the shelf slides away. Esc closes, arrows change report, j and k move
-  through the list.
+- **Phone:** one full-width column that changes rhythm (a tall lead that ends above the dock, photograph panes, plain lit panes,
+  rows). A dock under the thumb holds Stories, Following, Search and Settings; in a story it becomes back, day ruler and follow; in
+  a report it becomes back, "Read at" the outlet, and next. The story and the report are layers over the list.
+- **Desktop:** a 408 px glass shelf of stories floats over the open story's room, with following, language and settings in its top
+  row beside the wordmark. The timeline carries the hour of each development on a rail at its left, small panes sit in pairs, and
+  the day ruler runs down the right edge (hidden on stories of three days or fewer). In light, the opening photograph is a framed
+  window instead of a full bleed. A report opens as a pane on the right while the shelf slides away.
+- **Keyboard:** Esc closes, arrows change report, j and k move through the list, Home and End work in menus, focus returns to the
+  pane or tile that was opened. The browser's back button and the dock's back button do the same thing.
+- **Beside a report:** "Just before this" and "Just after this" show the neighbouring developments' first report, in that outlet's
+  own words with its name, time and photograph. Prism's headline is never put above an outlet's name.
 - **Scripts:** Mona Sans for Latin, the Anek family for nine Indian scripts, Noto Nastaliq for Urdu. Choosing a reading language
   replaces a story's headline with an outlet's own headline in that language, with credit; stories without one come after a divider.
 
@@ -154,6 +177,8 @@ thrown. `--snap` is `cubic-bezier(.23,1,.32,1)`.
   in that file. `read_at` in `data/index.json` is the time the files were built, not the time of reading.
 - Nothing is invented: counts, headlines, statements and links are the record's. Story photographs were chosen by hand from the
   images the API lists, and each opened story credits its outlet with a link.
+- The fourth item of each story's `photo` in `data/index.json` is a focal point set by hand, so faces are not cropped. The real
+  product would need one computed for each photograph.
 
 ## References used
 
@@ -180,7 +205,7 @@ Mobbin, desktop:
 - [46731](https://21st.dev/@sajad/components/timeline-scrubber): the date ruler.
 - [45363](https://21st.dev/@aloksivastava1025/components/cue-cell-to-card-calendar-expansion): a cell that grows into a card.
 
-Skills loaded and used while building: `apple-design`, `emil-design-eng`.
+Skills used: `apple-design`, `emil-design-eng`, `design-taste-frontend`, `impeccable`, `ecc:liquid-glass-design`, `unslop:unslop`.
 
 ## What React Native would add
 
@@ -192,52 +217,50 @@ Skills loaded and used while building: `apple-design`, `emil-design-eng`.
   system's own glass where the platform has it.
 - **Other:** a Live Activity for a followed story, using the same lit, half-lit and unlit rule.
 
+## What the second session changed
+
+1. **The four known defects:** pale secondary text in light; Prism's headline above an outlet's name; small dark-theme text under
+   4.5; the dock covering the lead pane's counts.
+2. **The lesser ones:** the cropped photograph; language chips now stay on one scrolling row; the headline showing behind the
+   sticky date; the unused function. The empty lower half of a report without statements now holds neighbouring reports, but
+   that was not looked at again on desktop.
+3. **Three independent reviews** (taste, motion and material, keyboard and states). Their findings were applied, some with
+   different values. The taste critic's verdict before those fixes: new and alive on the phone list and at desktop openings, but dark
+   timelines went dead on scroll and desktop had visible breakages. That is why the timeline is now panes lit by their own outlets,
+   with photographs, a moving light and colour that travels. **The critic has not seen the result.**
+
 ## What is unfinished
-
-### Defects, most serious first
-
-1. **Light theme: secondary text is almost invisible on half-lit panes in the desktop shelf** (measured 1.0 to 2.3) and weak on
-   panes whose whole body is lit (2.6 to 3.1, phone included). Cause confirmed: `[data-theme=light] [data-s]` in `css/tokens.css`
-   is more specific than `.lit` and `.half` in `css/glass.css`, so `--tx-2` stays at the light theme's value. Likely fix, not tried:
-   write those two rules as `:root .lit` and `:root .half`.
-2. **"Before this" and "After this" in a report put Prism's headline above an outlet's name**, as if the outlet had written it
-   (`around()` in `js/report.js`). Use that outlet's own headline, or drop the name. The headline is also set too large and does not
-   line up with the name under it.
-3. **Dark theme, small text under 4.5:** counts inside language chips (2.8), outlet name and time on report tiles (3.4 to 4.5), white
-   headlines on half-lit yellow (3.7), the "Latest first / From the start" switch (4.4).
-4. On an 844 px tall phone the dock covers the lead pane's line of counts (the line ends at 771 px, the dock starts at 762 px).
-5. The Kohli and Rohit photograph is cropped through their heads.
-6. Desktop: language chips wrap to two rows on stories with many languages and push the timeline down.
-7. Desktop: a report with no statements still leaves the lower part of its pane empty.
-8. While a story grows out of the shelf on desktop, the old and new headlines are briefly cut together along the moving edge.
-9. A headline shows faintly behind the sticky date on the phone.
-10. `settle` in `js/main.js` is unused and can go.
 
 ### Checked, and how
 
-All in headless Chromium, by script, at 390 × 844 and 1440 × 900. No page or console errors in the screenshot runs (failed image
-loads were filtered out of that log).
-- Still frames in both themes: list, story opening, timelines of short, medium and 877-development stories, open reports.
-- Slow-motion frames: phone list to story and back, for a pane that was off screen, so only the fade was seen; desktop list to story,
-  and report open and close.
-- Going back on the phone: the list returned to the same scroll position (700 px) and focus returned to the pane.
-- Reduced motion: 60 ms after opening a story, only opacity was animating.
-- The light report sheet once looked khaki-grey over a dark photograph. Its backing was changed and it is clean over a light
-  photograph; it has not been looked at again over a dark one.
+In Chromium by script, at 390 × 844 and 1440 × 900.
+- 24 behaviours replayed after the fixes, all passing, with no page errors: next and close, slow and flick drags, pull-down on
+  content, both kinds of back, tapping outside a menu, double tap, ten quick j/k, four quick clicks, a report closing onto its tile,
+  focus return, unfolding, focus after a language filter, Tab closing menus.
+- Deep link, scrubbing, follow, following, search, Malayalam and settings run without page errors.
+- Filmed in slow motion and clean: the phone's pane growing into its story (dark), the desktop's story change (dark) and a desktop
+  report opening (light).
+- Stills in both themes at both sizes: list, story opening, timeline, open report.
+- Solid glass and reduced transparency: the phone timeline only.
+- 21st.dev `check`: 12 notes, all "hard-coded colour", none a real fault here (mask stops, fallbacks and `@property` initial values, which
+  must be literal). The files were retyped into the tool without most comments, and it is written for React and Tailwind, so a clean
+  result says little.
 
 ### Not checked
 
-- Scroll smoothness, on any device. The brief asks for it to be measured.
-- The phone's pane-to-story growth in motion, drag to close, scrubbing the ruler, search, follow, menus, theme change, language filter.
-- Keyboard use and focus order, screen readers, 44 px targets, solid glass.
-- Safari, Firefox, a real phone, and any width other than 390 and 1440.
+- **A final set of frames** at both sizes and themes, and a critique of it, after the last edits.
+- Scrolling in the list, in an open report and in light; any scrolling after the last edits; light contrast after the last batch.
+- Not looked at again after their fixes: the date bubble while scrubbing, the search field and its counts, hover, press and focus
+  states, a desktop report without statements.
+- Not filmed: closing, unfolding, theme change, filtering.
+- Reduced motion after the light's transition was changed; `prefers-contrast: more`; solid glass on desktop.
+- Safari, Firefox, a real phone, a screen reader, keyboard use in light, any width other than 390 and 1440.
 - What a reader sees when a photograph or a data file fails to load.
-- Not run: `design-taste-frontend`, `impeccable`, `ecc:liquid-glass-design`, `unslop:unslop`, 21st.dev `check`, and an
-  independent critique. Screenshots came from a local Playwright script, not the `browse` skill the task names.
 
 ### What comes next
 
-1. Fix defects 1 to 4, then measure contrast again until no line fails.
-2. Measure scrolling on a mid-range Android phone and in Safari with the long story open.
-3. Watch every transition at full speed and in slow motion, starting with the phone's pane-to-story growth.
-4. Run the remaining skills and 21st.dev `check`, then get an independent critique.
+1. Shoot the final frames, repeat light contrast and scrolling, and have the taste critic look again.
+2. Measure on a mid-range Android phone and in Safari, with the long story open.
+3. Film the closing transitions and the theme change.
+
+The scripts used are in `.context/tmp/t085-a/` of the workspace (not committed): `contrast.mjs`, `scroll.mjs`, `bugs.mjs`, `cine.mjs`.

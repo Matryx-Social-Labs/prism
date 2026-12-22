@@ -1,29 +1,28 @@
 import { still } from './util.js';
 
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-export const MOVE = 585;
+const MOVE = 585, BACK = 420;
 const running = new WeakMap();
 
-/* Grow a layer out of the pane or tile that was touched; play it backwards to put it back.
-   Both ends are clip-path + transform, so it can be reversed in flight. */
-export function grow(layer, from, { round = 30, end = 0, slab, fromSlab } = {}) {
+/* Grow a layer out of the pane or tile that was touched, or (out) shrink it back into it.
+   Both ends are clip-path + transform, so either can be reversed in flight. */
+export function grow(layer, from, { round = 30, end = 0, slab, fromSlab, out } = {}) {
   const to = layer.getBoundingClientRect();
   running.get(layer)?.cancel();
-  if (still() || !from) return fade(layer, 1);
+  if (still() || !from) return fade(layer, out ? 0 : 1);
   const pin = slab ? { x: 0, y: 0 } : { x: from.left - to.left, y: from.top - to.top };
   const box = slab
     ? [from.top - to.top, to.right - from.right, to.bottom - from.bottom, from.left - to.left]
     : [0, to.width - from.width, to.height - from.height, 0];
   const inset = (b, r) => `inset(${b.map((v) => Math.max(0, v).toFixed(1) + 'px').join(' ')} round ${typeof r === 'number' ? r + 'px' : r})`;
-  const opts = { duration: MOVE, easing: css('--smooth'), fill: 'both' };
-  const group = [layer.animate([
+  const opts = { duration: out ? BACK : MOVE, easing: css('--smooth'), fill: 'both' }, way = (f) => (out ? f.reverse() : f);
+  const group = [layer.animate(way([
     { clipPath: inset(box, round), transform: `translate(${pin.x}px,${pin.y}px)` },
-    { clipPath: inset([0, 0, 0, 0], end), transform: 'translate(0,0)' },
-  ], opts)];
+    { clipPath: inset([0, 0, 0, 0], end), transform: 'translate(0px,0px)' }]), opts)];
   if (slab && fromSlab) {
     const s = slab.getBoundingClientRect(), k = fromSlab.width / s.width;
-    group.push(slab.animate([
-      { transform: `translate(${fromSlab.left - s.left}px,${fromSlab.bottom - s.bottom}px) scale(${k})` }, { transform: 'none' }], opts));
+    group.push(slab.animate(way([
+      { transform: `translate(${fromSlab.left - s.left}px,${fromSlab.bottom - s.bottom}px) scale(${k})` }, { transform: 'none' }]), opts));
   }
   return track(layer, group);
 }
@@ -69,30 +68,47 @@ export function fan(els) {
     { duration: 520, delay: i * 28, easing: css('--flick'), fill: 'backwards' }));
 }
 
-/* Drag a sheet down by its header. Follows the finger, resists upwards, and a flick is enough. */
-export function dragDown(sheet, handle, onDismiss) {
-  let y0 = 0, dy = 0, last = [], id = null;
-  handle.addEventListener('pointerdown', (e) => {
-    if (id !== null || e.target.closest('button,a')) return;
-    id = e.pointerId; y0 = e.clientY; dy = 0; last = [[e.timeStamp, e.clientY]];
-    handle.setPointerCapture(id); running.get(sheet)?.clear();
-  });
-  handle.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== id) return;
-    const d = e.clientY - y0;
+/* Panes after one that has just grown slide down to make room. */
+export function makeRoom(els, was) {
+  if (still()) return;
+  els.forEach((e, i) => { const d = was[i] - e.getBoundingClientRect().top; if (Math.abs(d) > 1) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: BACK, easing: css('--smooth') }); });
+}
+
+/* Pull a sheet down to close it: by its handle at any time, by its content once that is at the top.
+   Follows the finger, resists upwards, takes hold in mid-flight, and a flick is enough. */
+export function dragDown(sheet, { scroller, handle, onDismiss }) {
+  const SLOP = 8, FRESH = 80;
+  let y0 = 0, x0 = 0, base = 0, dy = 0, last = [], held = false, on = false, byHandle = false;
+  const down = (x, y, target) => { x0 = x; y0 = y; dy = 0; on = false; held = true; byHandle = !!target.closest(handle); last = []; };
+  const move = (x, y, t) => {
+    if (!held) return false;
+    if (!on) {
+      const d = y - y0;
+      if (!byHandle && (scroller().scrollTop > 0 || d <= 0 || Math.abs(x - x0) > d)) { held = false; return false; }
+      if (Math.abs(d) < (byHandle ? 2 : SLOP)) return true;
+      on = true; y0 = y; base = new DOMMatrix(getComputedStyle(sheet).transform).m42;
+      running.get(sheet)?.clear(); sheet.getAnimations().forEach((a) => a.cancel());
+    }
+    const d = base + y - y0;
     dy = d > 0 ? d : -((-d * 60 * 0.55) / (60 + 0.55 * -d));
-    last = [...last.slice(-4), [e.timeStamp, e.clientY]];
+    last = [...last.filter(([q]) => t - q < FRESH), [t, y]];
     sheet.style.transform = `translateY(${dy}px)`;
-  });
-  const up = (e) => {
-    if (e.pointerId !== id) return;
-    id = null;
-    const [a, b] = [last[0], last[last.length - 1]], v = b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) : 0;
-    if (dy + v * 180 > sheet.offsetHeight * 0.32) { onDismiss(dy); return; }
+    return true;
+  };
+  const up = (t) => {
+    if (!held) return; held = false; if (!on) return; on = false;
+    const s = last.filter(([q]) => t - q < FRESH), a = s[0], b = s[s.length - 1], v = s.length > 1 && b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) : 0;
+    if (dy + v * 180 > sheet.offsetHeight * 0.32) return onDismiss();
     sheet.style.transform = '';
     if (dy) sheet.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: still() ? 0 : 520, easing: css('--flick') });
   };
-  handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up);
+  sheet.addEventListener('touchstart', (e) => { if (e.touches.length === 1) down(e.touches[0].clientX, e.touches[0].clientY, e.target); else held = false; }, { passive: true });
+  sheet.addEventListener('touchmove', (e) => { if (move(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp) && e.cancelable) e.preventDefault(); }, { passive: false });
+  sheet.addEventListener('touchend', (e) => up(e.timeStamp)); sheet.addEventListener('touchcancel', (e) => up(e.timeStamp));
+  /* A mouse in a narrow window has the handle. */
+  sheet.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.target.closest(handle) && !e.target.closest('button,a')) { down(e.clientX, e.clientY, e.target); sheet.setPointerCapture(e.pointerId); } });
+  sheet.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') move(e.clientX, e.clientY, e.timeStamp); });
+  sheet.addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') up(e.timeStamp); });
 }
 
 /* Light gathers where the pointer is. */

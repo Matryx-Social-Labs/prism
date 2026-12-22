@@ -30,9 +30,9 @@ export function headline(s, lang = state.lang) {
   const h = lang !== 'en' && s.heads[lang];
   return h ? { text: h[1], lang, by: h[0] } : { text: s.label, lang: 'en', by: null };
 }
-export function visible() {
+export function visible(subject = state.subject) {
   const q = state.query.trim().toLocaleLowerCase();
   return db.stories.filter((s) => (state.tab !== 'following' || state.followed.has(s.slug))
-    && (!state.subject || s.subject === state.subject)
+    && (!subject || s.subject === subject)
     && (!q || s.label.toLocaleLowerCase().includes(q) || Object.values(s.heads).some((h) => h[1].toLocaleLowerCase().includes(q))));
 }

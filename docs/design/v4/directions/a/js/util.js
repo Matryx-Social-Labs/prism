@@ -33,6 +33,11 @@ export function after(ms) {
   if (h < 48) return count(h, 'hour') + (m % 60 && h < 6 ? ` ${count(m % 60, 'minute')}` : '');
   return count(d, 'day');
 }
+/* Where the light stands at an hour of the day in India: left at midnight, high at noon, right at the end of the evening. */
+export function lightAt(t) {
+  const m = new Date(new Date(t).getTime() + 198e5), h = m.getUTCHours() + m.getUTCMinutes() / 60;
+  return `translate3d(${(4 + (h / 24) * 92).toFixed(1)}vw,${(82 - Math.sin((h / 24) * Math.PI) * 66).toFixed(1)}vh,0) scale(15)`;
+}
 export const lux = (outlets) => (outlets >= 10 ? 3 : outlets >= 3 ? 2 : 1);
 export const GLASS = { 3: 'lit', 2: 'half', 1: 'unlit' };
 export const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;

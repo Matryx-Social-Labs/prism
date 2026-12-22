@@ -1,9 +1,9 @@
 /* One piece of glass under the thumb. It parts into three when a story opens and closes again on the way back. */
 #dock{position:fixed;z-index:60;left:16px;right:16px;bottom:max(18px,env(safe-area-inset-bottom));height:64px}
-#dock::before{content:"";position:fixed;left:0;right:0;bottom:0;height:128px;pointer-events:none;background:linear-gradient(transparent,var(--ground) 82%);opacity:.86;z-index:-1}
+#dock::before{content:"";position:fixed;left:0;right:0;bottom:0;height:128px;pointer-events:none;background:linear-gradient(transparent,var(--ground) 64%);z-index:-1}
 #dock .part{position:absolute;top:0;height:64px;border-radius:32px;transition:left .52s var(--smooth),right .52s var(--smooth),opacity .2s ease,transform .52s var(--flick)}
 #dock .mid{left:0;right:0}
-#dock .side{width:64px;display:grid;place-items:center;opacity:0;pointer-events:none;visibility:hidden;transition:left .52s var(--smooth),right .52s var(--smooth),opacity .2s ease,transform .52s var(--flick),visibility 0s .3s}
+#dock .side{z-index:1;width:64px;display:grid;place-items:center;opacity:0;pointer-events:none;visibility:hidden;transition:left .52s var(--smooth),right .52s var(--smooth),opacity .2s ease,transform .52s var(--flick),visibility 0s .3s}
 #dock .side.l{left:0;transform:translateX(30px) scale(.8)}
 #dock .side.r{right:0;transform:translateX(-30px) scale(.8)}
 #dock[data-face=story] .side,#dock[data-face=report] .side{opacity:1;pointer-events:auto;visibility:visible;transform:none;transition-delay:0s}
@@ -24,6 +24,7 @@
 .go a{position:absolute;inset:5px;border-radius:27px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;font-weight:680;color:var(--ink);background:var(--body);box-shadow:inset 0 1px 0 oklch(1 0 0/.8);transition:transform var(--quick) var(--snap)}
 .go a:active{transform:scale(.975)}
 .go a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2;text-align:left}
+.go a span{font-stretch:86%}
 .go a small{display:block;font-size:.8125rem;font-weight:560}
 
 /* Time under the thumb: one bar a day, as tall as that day's reports. */
@@ -32,7 +33,8 @@
 .bars i{flex:1;min-width:0;height:max(3px,calc(var(--v)*100%));background:linear-gradient(var(--bar,var(--tx)),var(--bar,var(--tx))) center/min(5px,calc(100% - 1px)) 100% no-repeat;opacity:.5;border-radius:2px;transition:opacity .2s ease}
 .bars i.none{opacity:.2}
 .bars i.now{opacity:1;--bar:var(--glow)}
-.loupe{position:absolute;z-index:8;pointer-events:none;border-radius:22px;padding:10px 16px;min-width:132px;text-align:center;opacity:0;transition:opacity .16s ease,transform .3s var(--flick)}
+.loupe:is(.unlit,.none){background:var(--unlit),var(--chrome-solid)}   /* it lives inside another pane of glass, where a second blur would show nothing */
+.loupe{position:absolute;box-shadow:0 18px 40px -14px var(--cast);z-index:8;pointer-events:none;border-radius:22px;padding:10px 16px;min-width:132px;text-align:center;opacity:0;transition:opacity .16s ease,transform .3s var(--flick)}
 .loupe b{display:block;font-size:1.375rem;font-weight:640;letter-spacing:-.03em;line-height:1.1}
 .loupe span{font-size:.8125rem;font-weight:540;color:var(--tx-2)}
 #dock .loupe{bottom:76px;left:0;transform:translate(calc(var(--lx,0px) - 50%),10px) scale(.92);transform-origin:50% 100%;width:max-content}
@@ -45,12 +47,13 @@
 .ruler,.tools{display:none}
 @media (min-width:1000px){
   #dock{display:none}
-  .tools{display:flex;gap:4px;position:fixed;z-index:25;top:16px;right:16px;border-radius:28px;padding:6px;transition:transform var(--move) var(--smooth),opacity .2s ease}
-  .tools .pill{background:transparent;padding:0 16px}
-  .tools .pill:hover{background:var(--tile-hi)}
-  .tools .pill.sq{width:44px;padding:0}
-  .has-report .tools{opacity:0;pointer-events:none;transform:translateX(40px);visibility:hidden}
-  .ruler{display:block;position:fixed;z-index:15;right:16px;top:104px;height:min(100vh - 136px,var(--days)*30px + 40px);width:112px;border-radius:28px;cursor:ns-resize;touch-action:none;transition:transform var(--move) var(--smooth),opacity .2s ease}
+  .tools{display:flex;gap:2px}
+  .tools .pill{background:transparent;padding:0 12px;font-size:.875rem}
+  .tools .pill:hover{background:var(--over)}
+  .tools .pill[aria-pressed=true]{background:var(--body)}
+  .tools .pill.sq{min-width:44px;padding:0 10px;gap:5px}
+  .ruler{display:block;position:fixed;z-index:15;right:16px;top:16px;height:min(100vh - 32px,var(--days)*30px + 40px);width:112px;border-radius:28px;cursor:ns-resize;touch-action:none;transition:transform var(--move) var(--smooth),opacity .2s ease}
+  .ruler[hidden]{display:none}
   .has-report .ruler{opacity:0;pointer-events:none;transform:translateX(130px);visibility:hidden}
   .ruler .bars{position:absolute;inset:18px 14px 18px 46px;height:auto;flex-direction:column;align-items:stretch}
   .ruler .bars i{height:auto;width:max(4px,calc(var(--v)*100%));min-height:0;background:linear-gradient(var(--bar,var(--tx)),var(--bar,var(--tx))) 0 center/100% min(5px,calc(100% - 1px)) no-repeat}
@@ -70,7 +73,7 @@
 .menu button small{color:var(--tx-2);font-size:.875rem;font-weight:500}
 .menu button[aria-checked=true]{background:var(--tile-hi);font-weight:680}
 .menu button:active{transform:scale(.98)}
-@media (hover:hover) and (pointer:fine){.menu button:hover{background:var(--tile)}.menu button[aria-checked=true]:hover{background:var(--tile-hi)}.pill:hover{filter:brightness(1.08)}}
+@media (hover:hover) and (pointer:fine){.menu button:hover{background:var(--tile)}.menu button[aria-checked=true]:hover{background:color-mix(in oklch,var(--mid) 46%,transparent)}.pill:not([disabled]):hover{filter:brightness(1.1)}[data-theme=light] .pill:not(.lit,[aria-pressed=true],[disabled]):hover{filter:none;background:color-mix(in oklch,var(--mid) 38%,white)!important}}
 .menu h2{font-size:.875rem;font-weight:600;color:var(--tx-2);padding:12px 14px 6px}
 .toast{position:fixed;z-index:85;left:50%;bottom:104px;transform:translate(-50%,0);border-radius:22px;padding:12px 18px;font-weight:600;transition:transform .4s var(--smooth),opacity .2s ease;white-space:nowrap}
 .toast.shut{opacity:0;transform:translate(-50%,16px)}

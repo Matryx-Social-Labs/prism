@@ -1,7 +1,11 @@
 /* The room: one small gradient scaled up, so changing its colour repaints 60x120 px, not the screen. */
 #room{position:fixed;inset:0;overflow:hidden;background:var(--room-ground);transition:--room-ground .9s ease,background-color .9s ease}
-#room i{position:absolute;left:50%;top:42%;width:80px;height:120px;margin:-60px 0 0 -40px;transform:scale(11);will-change:transform;
-  background:radial-gradient(closest-side,var(--room-lit),transparent);opacity:.34;transition:--room-lit .9s ease}
+/* The light in the room stands where the hour being read is: left before dawn, high at noon, right at night. It moves as the reader does. */
+.sun,#room i{position:absolute;left:0;top:0;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;transform-origin:50% 50%;will-change:transform;transition:transform 1.4s var(--snap),--room-lit .9s ease}
+.sun{background:radial-gradient(closest-side,color-mix(in oklch,var(--lit) 70%,var(--mid)),color-mix(in oklch,var(--mid) 60%,var(--far)) 16%,color-mix(in oklch,var(--far) 46%,transparent) 44%,transparent);   /* falls off through the far end of the hue: gold dims to amber, not to olive */
+  opacity:.72}
+[data-theme=light] .sun{background:radial-gradient(closest-side,oklch(1 0 0/.95),color-mix(in oklch,var(--lit) 60%,transparent) 40%,transparent);opacity:.9}
+#room i{background:radial-gradient(closest-side,var(--room-lit),color-mix(in oklch,var(--far) 40%,transparent) 48%,transparent);opacity:.6}
 #room{--room-lit:var(--mid);--room-ground:var(--ground)}
 [data-theme=light] #room i{opacity:.6}
 #grain{position:fixed;inset:0;z-index:90;pointer-events:none;opacity:.028;background-size:96px}
@@ -13,22 +17,29 @@
   background:linear-gradient(150deg,var(--edge-1),var(--edge-2) 32%,var(--edge-2) 62%,var(--edge-3));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 
-/* Lit glass: ten outlets or more. */
-.lit{color:var(--ink);--tx:var(--ink);--tx-2:var(--ink-2);--glow:var(--ink);
-  --edge-1:oklch(1 0 0/.95);--edge-2:oklch(1 0 0/.2);--edge-3:oklch(1 0 0/.55);
+/* Lit glass: ten outlets or more. :root lifts these over the light theme's [data-s] block, which would otherwise win. */
+:root .lit{color:var(--ink);--tx:var(--ink);--tx-2:var(--ink-2);--glow:var(--ink);
+  --edge-1:oklch(1 0 0/.95);--edge-2:oklch(1 0 0/.2);--edge-3:oklch(1 0 0/.55);--line:oklch(.17 .035 var(--h)/.2);--over:oklch(1 0 0/.3);
   background:var(--body);box-shadow:var(--bevel)}
 /* Half lit: three to nine. */
-.half{background:radial-gradient(120% 110% at 0% -10%,color-mix(in oklch,var(--mid) 40%,transparent),transparent 60%),radial-gradient(110% 130% at 104% 112%,var(--deep),transparent 70%),var(--dim);box-shadow:inset 0 1px 0 oklch(1 0 0/.45),inset 0 0 0 5px oklch(1 0 0/.05);color:oklch(.985 .008 var(--h));--tx:oklch(.985 .008 var(--h));--tx-2:oklch(.91 .035 var(--h));--glow:oklch(.93 .07 var(--h))}
+:root .half{color:var(--half-ink);--tx:var(--half-ink);--tx-2:var(--half-ink-2);--glow:var(--half-glow);--line:var(--half-line);--over:var(--half-over);--well:var(--half-well);--thumb:var(--half-thumb);
+  --edge-1:oklch(1 0 0/.7);--edge-2:oklch(1 0 0/.12);--edge-3:oklch(1 0 0/.34);
+  background:var(--half-body);box-shadow:inset 0 1px 0 oklch(1 0 0/.45),inset 0 0 0 5px oklch(1 0 0/.06),inset 0 0 40px oklch(1 0 0/.05)}
 /* Unlit: one or two. */
 .unlit{background:var(--unlit)}
 
 .chrome{background:var(--chrome);-webkit-backdrop-filter:var(--chrome-filter);backdrop-filter:var(--chrome-filter);
   box-shadow:0 18px 40px -18px var(--cast),0 2px 8px -2px var(--cast)}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.chrome{background:var(--chrome-solid)}}
-[data-glass=solid] .chrome{background:var(--chrome-solid)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-@media (prefers-reduced-transparency:reduce){.chrome{background:var(--chrome-solid)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
+[data-glass=solid] :is(.chrome,.report,.menu,.toast){background:var(--chrome-solid)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+@media (min-width:1000px){[data-glass=solid] #list{background:var(--chrome-solid)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
+@media (prefers-reduced-transparency:reduce){:is(.chrome,.report,.menu,.toast){background:var(--chrome-solid)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
+@media (prefers-reduced-transparency:reduce) and (min-width:1000px){#list{background:var(--chrome-solid)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
 @media (prefers-contrast:more){:root,[data-s]{--edge-2:currentColor;--tx-2:var(--tx)}}
 
+/* Controls with no pane of their own still give when pressed. */
+.pill,.seg button,.brand,.x{transition:transform var(--quick) var(--snap),background-color var(--quick) ease,opacity var(--quick) ease}
+:is(.pill,.seg button,.brand):not([disabled]):active{transform:scale(.96);transition-duration:var(--press)}
 /* Light answers the hand: it gathers under the pointer, and the pane gives a little when pressed. */
 .touch{transition:transform var(--quick) var(--snap)}
 .touch::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:2;pointer-events:none;opacity:0;transition:opacity var(--quick) ease;
@@ -45,6 +56,6 @@
 .lit .pill:not(.lit)[aria-pressed=true]{background:var(--ink);color:var(--lit)}
 
 @media (prefers-reduced-motion:reduce){
-  #room,#room i{transition:none}
-  .touch,.touch:active{transform:none}
+  #room,#room i,.sun{transition:none}
+  .touch,.touch:active,:is(.pill,.seg button,.brand):active{transform:none}
 }

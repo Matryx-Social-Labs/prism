@@ -1,4 +1,4 @@
-import { $, $$, wide, still, saved, icon, node, LANGS, SUBJECTS, say } from './util.js';
+import { $, $$, wide, still, saved, icon, node, LANGS, say, lightAt, dayKey } from './util.js';
 import { db, state, loadIndex, toggleFollow } from './data.js';
 import { renderList, refresh, markCurrent, paneFor, focusLight } from './list.js';
 import { buildStory } from './story.js';
@@ -8,12 +8,11 @@ import { face, paintTabs, paintLang, mountDays, markDay, followFace } from './do
 import { refract } from './refract.js';
 
 const root = document.documentElement, body = document.body, stage = $('#stage'), layerRoot = $('#panes'), list = $('#list'), room = $('#room');
-let view = null, report = null, storyMove = null, inApp = 0, origin = null;
+let view = null, leaving = null, report = null, storyMove = null, origin = null, quick = false, settleBy = 0;
 
 const parse = () => { const [, , slug, dev, i] = location.hash.split('/'); return { slug: db.bySlug.has(slug) ? slug : null, dev, i: +i || 0 }; };
-const light = (s) => { room.dataset.s = s; body.dataset.s = s; $('meta[name=theme-color]').content = getComputedStyle(room).getPropertyValue('--ground'); };
+const light = (s, at) => { room.dataset.s = s; if (at) $('i', room).style.transform = lightAt(at); body.dataset.s = s; $('meta[name=theme-color]').content = getComputedStyle(room).getPropertyValue('--ground'); };
 const rect = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && r.width ? r : null; };
-const settle = (fn) => (still() ? 160 : 600, fn);
 
 /* ---- routes: #/ · #/s/<story> · #/s/<story>/<development>/<report> ---- */
 async function sync() {
@@ -23,22 +22,28 @@ async function sync() {
   if (r.slug && r.dev) { try { await v?.ready; } catch { return; } if (v === view && parse().dev === r.dev) showReport(r.dev, r.i); } else closeReport();
   document.title = view && r.slug ? `${view.s.label} · readPrism.news` : 'Stories · readPrism.news';
 }
-const go = (h) => { inApp++; location.hash = h; };
-const back = (up) => { if (inApp > 0) { inApp--; history.back(); } else location.replace(up); };
+/* How deep the reader is lives in the history entry itself, so the browser's own back and forward keep it true. */
+const depth = () => history.state?.n || 0;
+const go = (h, instead) => { history[instead ? 'replaceState' : 'pushState']({ n: depth() + (instead ? 0 : 1) }, '', h); sync(); };
+const back = (up) => { if (depth() > 0) history.back(); else go(up, true); };
 
 /* ---- list to story ---- */
 function openStory(s) {
   closeReport(true);
+  leaving?.destroy(); leaving = null;
   const old = view, from = origin?.closest?.('.pane') || paneFor(s.slug), box = origin ? rect(from) : null, slabBox = box && !wide.matches ? rect($('.slab', from)) : null;
   origin = null;
   if (old && storyMove?.live) storyMove.clear();
-  view = buildStory(s, { onDays: (v) => v === view && mountDays(v), onDay: markDay });
+  view = buildStory(s, { onDays: (v) => v === view && mountDays(v), onDay: markDay }); leaving = old;
   stage.append(view.el); view.segment(); images0(view.el);
-  light(s.subject); markCurrent(s.slug);
+  light(s.subject, s.at); markCurrent(s.slug);
   const first = !old && wide.matches && !box, me = view;
-  storyMove = first ? { done: Promise.resolve(true), clear() {} } : grow(view.el, box, { slab: $('.hero .slab', view.el), fromSlab: slabBox });
+  settleBy = performance.now() + 250;   // the second half of a double tap is not a choice
+  storyMove = first || quick ? { done: Promise.resolve(true), clear() {} } : grow(view.el, box, { slab: $('.hero .slab', view.el), fromSlab: slabBox });
+  if (old && wide.matches && !quick && !still()) $('.body', old.el).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
+  quick = false;
   const mine = storyMove;
-  storyMove.done.then((ok) => { if (!ok || view !== me) return; mine.clear(); old?.destroy(); if (!wide.matches) list.classList.add('behind'); });
+  mine.done.then((ok) => { if (!ok || view !== me) return; mine.clear(); if (leaving === old) { old?.destroy(); leaving = null; } if (!wide.matches) list.classList.add('behind'); });
   if (!first) view.el.focus({ preventScroll: true });
   if (!wide.matches) face('story', { story: s.slug });
 }
@@ -50,52 +55,58 @@ function closeStory() {
   list.classList.remove('behind');
   const pane = paneFor(v.s.slug), done = () => { v.destroy(); };
   face('tabs'); markCurrent(null); focusLight();
-  if (storyMove?.live) { storyMove.reverse().done.then(done); } else {
-    const box = rect(pane);
-    v.el.scrollTop > innerHeight * 0.6 || !box ? fade(v.el, 0).done.then(done)
-      : grow(v.el, box, { slab: $('.hero .slab', v.el), fromSlab: rect($('.slab', pane)) }).reverse().done.then(done);
-    if (box && !still() && v.el.scrollTop <= innerHeight * 0.6) finishFrom(v.el);
+  if (storyMove?.live) storyMove.reverse().done.then(done);
+  else {
+    const box = v.el.scrollTop > innerHeight * 0.6 ? null : rect(pane);
+    (box ? grow(v.el, box, { slab: $('.hero .slab', v.el), fromSlab: rect($('.slab', pane)), out: true }) : fade(v.el, 0)).done.then(done);
   }
   storyMove = null; pane?.focus({ preventScroll: true });
 }
-/* A reversed WAAPI group starts at its end, which is where the open story already is. */
-const finishFrom = (el) => el.getAnimations().forEach((a) => { if (a.playbackRate < 0 && a.currentTime === 0) a.finish(); });
 
 /* ---- story to report ---- */
+const tileOf = (id) => $(`[data-rep="${CSS.escape(id)}"]`, view.el);
 function showReport(devId, i) {
   const d = view.data.devs.find((x) => x.id.startsWith(devId)); if (!d?.r[i]) return;
   if (report?.d === d) { if (report.i !== i) { report = turn(report, view, i, still()); mark(); face0(); } return; }
-  if (report) closeReport(true);
+  if (report) {   // the way on, from inside the sheet: the same sheet, another report, and the story follows beside it
+    report = turn(report, view, i, still(), d); view.show(d, i); mark(); face0(); $('.scroll', report.el).focus({ preventScroll: true });
+    return;
+  }
   report = buildReport(view, d, i);
-  const tile = origin?.closest?.('.rep') || $(`[data-rep="${CSS.escape(`${d.id}:${i}`)}"]`, view.el); origin = null;
+  if (!origin && !rect(tileOf(report.id))) view.show(d, i);   // arrived by a link: put the story at that report behind it
+  const tile = origin?.closest?.('.rep,.dev') || tileOf(report.id); origin = null;
   const box = rect(tile), me = report;
-  if (!wide.matches) { me.scrim = node(`<div class="scrim" data-s="${view.s.subject}"></div>`); layerRoot.append(me.scrim); fade(me.scrim, 1); }
-  layerRoot.append(report.el); body.classList.add('has-report');
-  $('.scroll header', report.el) && !wide.matches && dragDown(report.el, $('.scroll header', report.el), () => { me.dropped = true; back(`#/s/${view.s.slug}`); });
+  if (!wide.matches) {
+    me.scrim = node(`<div class="scrim" data-act="close" data-s="${view.s.subject}"></div>`); layerRoot.append(me.scrim); fade(me.scrim, 1);
+    dragDown(me.el, { scroller: () => $('.scroll', me.el), handle: '.grab,header', onDismiss: () => { if (report) { report.dropped = true; back(`#/s/${view.s.slug}`); } } });
+  }
+  layerRoot.append(report.el); body.classList.add('has-report'); shut(true);
   me.move = grow(report.el, box, { round: 18, end: wide.matches ? 36 : '36px 36px 0px 0px' });
   me.move.done.then((ok) => ok && me.move.clear());
   report.el.focus({ preventScroll: true });
   mark(); face0();
 }
+/* What the open report covers cannot be reached: the story on a phone, the shelf on a desktop. */
+const shut = (on) => { list.inert = on; if (view) view.el.inert = on && !wide.matches; };
 const face0 = () => { if (!wide.matches) face('report', { report }); };
-function mark() { $$('.rep.open', view.el).forEach((e) => e.classList.remove('open')); $(`[data-rep="${CSS.escape(report.id)}"]`, view.el)?.classList.add('open'); }
+function mark() { $$('.rep.open', view.el).forEach((e) => e.classList.remove('open')); tileOf(report.id)?.classList.add('open'); }
 
 function closeReport(now) {
   const r = report; if (!r) return;
-  report = null; body.classList.remove('has-report');
+  report = null; body.classList.remove('has-report'); shut(false);
   const done = () => { r.el.remove(); r.scrim?.remove(); };
   if (r.scrim && !now) fade(r.scrim, 0);
-  const tile = view && $(`[data-rep="${CSS.escape(r.id)}"]`, view.el);
+  const tile = view && tileOf(r.id), box = rect(tile);
+  if (box && wide.matches) box.x -= new DOMMatrix(getComputedStyle($('.body', view.el)).transform).m41;   // where the tile will be once the story has moved back
   if (now) done();
-  else if (r.dropped || (!rect(tile) && !wide.matches)) {
+  else if (r.dropped || (!box && !wide.matches)) {
     const y = r.el.getBoundingClientRect().top - (innerHeight - r.el.offsetHeight);
     r.el.animate([{ transform: `translateY(${y}px)` }, { transform: 'translateY(104%)' }], { duration: still() ? 0 : 320, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' }).finished.then(done);
   } else if (r.move?.live) r.move.reverse().done.then(done);
-  else if (rect(tile)) { grow(r.el, rect(tile), { round: 18, end: wide.matches ? 36 : 36 }).reverse().done.then(done); if (!still()) finishFrom(r.el); }
-  else fade(r.el, 0).done.then(done);
-  if (view && !now) { if (!wide.matches) face('story', { story: view.s.slug }); $('a', tile)?.focus({ preventScroll: true }); }
+  else grow(r.el, box, { round: 18, end: 36, out: true }).done.then(done);
+  if (view && !now) { if (!wide.matches) face('story', { story: view.s.slug }); ((tile && $('a', tile)) || view.el).focus({ preventScroll: true }); }
 }
-const step = (by) => { if (!report) return; const i = report.i + by; if (i < 0 || i >= report.d.r.length) return; history.replaceState(null, '', `#/s/${view.s.slug}/${report.d.id.slice(0, 8)}/${i}`); sync(); };
+const step = (by) => { if (!report) return; const i = report.i + by; if (i < 0 || i >= report.d.r.length) return; go(`#/s/${view.s.slug}/${report.d.id.slice(0, 8)}/${i}`, true); };
 
 /* ---- menus and choices ---- */
 let menu = null;
@@ -114,7 +125,7 @@ function openMenu(by, html, label) {
 const item = (act, v, label, on, note = '') => `<button role="menuitemradio" aria-checked="${on}" data-act="${act}" data-v="${v}">${label}<small>${note}</small></button>`;
 const langItems = () => Object.keys(LANGS).map((k) => [k, db.stories.filter((s) => s.heads[k]).length]).filter(([, c]) => c)
   .map(([k, c]) => item('set-lang', k, `<span lang="${k}">${LANGS[k][0]}</span>`, k === state.lang, k === 'en' ? '' : `${c} of ${db.stories.length}`)).join('');
-const lookItems = () => `<h2>Light</h2>${item('theme', 'dark', 'Dark', root.dataset.theme === 'dark')}${item('theme', 'light', 'Light', root.dataset.theme === 'light')}
+const lookItems = () => `<h2>Theme</h2>${item('theme', 'dark', 'Dark', root.dataset.theme === 'dark')}${item('theme', 'light', 'Light', root.dataset.theme === 'light')}
   <h2>Glass</h2>${item('glass', 'clear', 'Clear', state.glass === 'clear')}${item('glass', 'solid', 'Solid', state.glass === 'solid')}`;
 const langLabel = () => paintLang(`<span lang="${state.lang}">${LANGS[state.lang][0]}</span>`);
 
@@ -135,9 +146,9 @@ const ACTS = {
   right: () => (report ? step(1) : follow()), follow,
   subject: (b) => { state.subject = b.dataset.v || null; refresh(); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: still() ? 'auto' : 'smooth' }); },
   clear: () => { state.query = ''; $('.find input').value = ''; refresh(); $('.find input').focus(); },
-  all: () => { state.subject = null; state.query = ''; state.tab = 'stories'; paintTabs(); renderList(); },
+  all: () => { state.subject = null; state.query = ''; state.tab = 'stories'; paintTabs(); renderList(); $('.pane', list)?.focus({ preventScroll: true }); },
   lang: (b) => openMenu(b, langItems(), 'Reading language'), look: (b) => openMenu(b, lookItems(), 'Settings'),
-  'set-lang': (b) => { state.lang = b.dataset.v; saved.set('lang', state.lang); closeMenu(); langLabel(); flip(list, '.pane', () => renderList()); if (view) { const s = view.s; view.destroy(); view = null; if (wide.matches) openStory(s); } },
+  'set-lang': (b) => { state.lang = b.dataset.v; saved.set('lang', state.lang); closeMenu(); langLabel(); flip(list, '.pane', () => renderList()); if (view) { const s = view.s; view.destroy(); view = null; if (wide.matches) openStory(s); } $$('[data-act=lang]').find((b) => b.offsetWidth)?.focus({ preventScroll: true }); },
   theme: (b) => { closeMenu(); setTheme(b.dataset.v); }, glass: (b) => { state.glass = b.dataset.v; saved.set('glass', state.glass); root.dataset.glass = state.glass; closeMenu(); },
   retry: () => { const s = view.s; view.destroy(); view = null; openStory(s); },
 };
@@ -147,12 +158,13 @@ function tab(k, by) {
   if (same && !by.hasAttribute('data-toggle')) return list.scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' });
   state.tab = same ? 'stories' : k; state.query = ''; state.subject = null;
   paintTabs(); flip(list, '.pane', () => renderList()); list.scrollTop = 0; focusLight();
-  if (k === 'search') $('.find input')?.focus();
+  if (k === 'search') $('.find input')?.focus(); else if (document.activeElement === body) by.focus({ preventScroll: true });
 }
 
 document.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]'), t = e.target.closest('[data-tab]'), st = e.target.closest('[data-step]'), link = e.target.closest('a[href^="#/"]');
-  if (menu && !e.target.closest('.menu') && !(act && menu.by === act) && !(t && menu.by === t)) closeMenu();
+  if (menu && !e.target.closest('.menu')) { e.preventDefault(); return closeMenu(); }   // a tap outside only closes
+  if (performance.now() < settleBy && e.target.closest('.story')) return e.preventDefault();
   if (act) return ACTS[act.dataset.act]?.(act);
   if (t) return tab(t.dataset.tab, t);
   if (st) return step(+st.dataset.step);
@@ -160,19 +172,23 @@ document.addEventListener('click', (e) => {
     e.preventDefault(); origin = link;
     const h = link.getAttribute('href');
     if (h === '#/') { if (wide.matches) return ACTS.all(); return list.scrollTo({ top: 0, behavior: 'smooth' }); }
-    if (h !== location.hash) go(h);
+    if (h !== location.hash) go(h, !!link.closest('.report'));
   }
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if (menu) return closeMenu(); if (report) return back(`#/s/${view.s.slug}`); if (view && !wide.matches) return back('#/'); }
-  if (menu && /Arrow(Up|Down)/.test(e.key)) { e.preventDefault(); const b = $$('button', menu.el), i = b.indexOf(document.activeElement); b[(i + (e.key === 'ArrowDown' ? 1 : -1) + b.length) % b.length].focus(); return; }
+  if (menu && e.key === 'Tab') { e.preventDefault(); return closeMenu(); }
+  if (menu && /Arrow(Up|Down)|Home|End/.test(e.key)) {
+    e.preventDefault(); const b = $$('button', menu.el), i = b.indexOf(document.activeElement);
+    return b[{ Home: 0, End: b.length - 1 }[e.key] ?? (i + (e.key === 'ArrowDown' ? 1 : -1) + b.length) % b.length].focus();
+  }
   if (e.target.matches('input')) return;
   if (report && /Arrow(Left|Right)/.test(e.key)) step(e.key === 'ArrowRight' ? 1 : -1);
   if (wide.matches && !report && /^[jk]$/.test(e.key)) {
-    const p = $$('.pane', list), i = p.findIndex((x) => x.dataset.k === view?.s.slug), q = p[i + (e.key === 'j' ? 1 : -1)]; if (q) { q.scrollIntoView({ block: 'nearest' }); origin = q; go(q.getAttribute('href')); }
+    const p = $$('.pane', list), i = p.findIndex((x) => x.dataset.k === view?.s.slug), q = p[i + (e.key === 'j' ? 1 : -1)]; if (q) { q.scrollIntoView({ block: 'nearest' }); quick = true; go(q.getAttribute('href')); }
   }
 });
-addEventListener('hashchange', sync);
+addEventListener('popstate', sync);
 wide.addEventListener('change', () => { const s = view?.s; closeReport(true); view?.destroy(); view = null; list.classList.remove('behind'); storyMove = null; renderList(); face('tabs'); if (s && parse().slug) openStory(s); sync(); });
 
 /* ---- grain, so wide soft light does not band ---- */
@@ -187,9 +203,9 @@ try {
   if (!LANGS[state.lang]) state.lang = 'en';
   if (!still()) list.classList.add('rise');
   renderList({ light }); paintTabs(); langLabel(); face('tabs');
-  light(db.stories[0].subject); followLight(document);
+  light(db.stories[0].subject, db.stories[0].at); followLight(document);
   setTimeout(() => list.classList.remove('rise'), 1700);
-  $$('#dock .part').forEach((p) => refract(p)); refract($('.tools'));
+  $$('#dock .part').forEach((p) => refract(p));
   await sync();
 } catch (err) {
   list.innerHTML = `<div class="empty glass"><h2>The stories did not load</h2><p>Check your connection, then try again.</p><button class="pill" onclick="location.reload()">Try again</button></div>`;

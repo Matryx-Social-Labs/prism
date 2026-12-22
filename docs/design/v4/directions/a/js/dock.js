@@ -12,18 +12,18 @@ dock.innerHTML = `<button class="part side l glass chrome" data-act="back" aria-
     <div class="face scrub"></div><div class="face go"></div></div>
   <button class="part side r glass chrome" data-act="right"></button>`;
 const tools = document.createElement('div');
-tools.className = 'tools glass chrome';
-tools.innerHTML = `<button class="pill" data-tab="following" data-toggle></button><button class="pill" data-act="lang" aria-haspopup="menu"></button><button class="pill sq" data-act="look" aria-haspopup="menu" aria-label="Settings">${icon.settings}</button>`;
+tools.className = 'tools';
+tools.innerHTML = `<button class="pill sq" data-tab="following" data-toggle></button><button class="pill" data-act="lang" aria-haspopup="menu"></button><button class="pill sq" data-act="look" aria-haspopup="menu" aria-label="Settings">${icon.settings}</button>`;
 const rule = document.createElement('div');
 rule.className = 'ruler glass chrome';
-document.body.append(tools, rule);
+document.body.append(tools); $('#stage').before(rule);   // tab order on a desktop: the shelf, the days, the story
 
 export function paintTabs() {
   const i = Math.max(0, TABS.findIndex(([k]) => k === state.tab));
   $$('.tabs button', dock).forEach((b, j) => (i === j ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
   $('.drop', dock).style.transform = `translateX(${i * 100}%)`;
   const f = $('[data-toggle]', tools);
-  f.innerHTML = `${icon.following}<span>Following${state.followed.size ? ` ${state.followed.size}` : ''}</span>`; f.setAttribute('aria-pressed', String(state.tab === 'following'));
+  f.innerHTML = `${icon.following}${state.followed.size ? `<span aria-hidden="true">${state.followed.size}</span>` : ''}`; f.setAttribute('aria-label', `Following, ${count(state.followed.size, 'story', 'stories')}`); f.title = 'Following'; f.setAttribute('aria-pressed', String(state.tab === 'following'));
 }
 export function paintLang(html) { $('[data-act=lang]', tools).innerHTML = html; }
 
@@ -57,7 +57,8 @@ export function mountDays(view) {
   rule.hidden = !many || !wide.matches; rule.dataset.s = view.s.subject; rule.style.setProperty('--days', days.length);
   if (!many) {
     host.removeAttribute('role'); host.removeAttribute('tabindex');
-    host.innerHTML = `<p style="width:100%;text-align:center;font-weight:600">${days.length === 1 ? day.long(days[0].k) : `${day.long(days[0].k)} to ${day.long(days[days.length - 1].k)}`}</p>`;
+    const a = days[0].k, z = days[days.length - 1].k;
+    host.innerHTML = `<p style="width:100%;text-align:center;font-weight:600">${a === z ? day.long(a) : `${a.slice(0, 7) === z.slice(0, 7) ? day.num(a) : day.long(a)} to ${day.long(z)}`}</p>`;
     return;
   }
   const go = (k) => view.seek(k);
