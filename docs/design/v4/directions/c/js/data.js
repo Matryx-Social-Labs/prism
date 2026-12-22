@@ -30,7 +30,10 @@ const I = {
   older: '<path d="M10 15.5v-11M5.5 9 10 4.5 14.5 9"/>', newer: '<path d="M10 4.5v11M5.5 11l4.5 4.5 4.5-4.5"/>',
 };
 export const icon = n => `<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
-export const photo = (url, outlet) => url ? `<img class="ph" src="${safeUrl(url)}" alt="" title="Photo: ${esc(outlet)}" decoding="async" referrerpolicy="no-referrer">` : '';
+const dead = new Set(); // photographs the publisher would not give: never asked for twice
+document.addEventListener('error', e => { if (e.target.matches?.('img.ph')) dead.add(e.target.getAttribute('src')); }, true);
+export const alive = url => !!url && !dead.has(url);
+export const photo = (url, outlet) => alive(url) ? `<img class="ph" src="${safeUrl(url)}" alt="" title="Photo: ${esc(outlet)}" decoding="async" referrerpolicy="no-referrer">` : '';
 // A photograph shows itself only once it is decoded, so it never stops the frame it arrives in. Publishers send pictures many
 // times the size of a card, and each one costs a frame as it scrolls in, so a card in the list keeps a small copy instead.
 // shortcut: the small copy is made in the reader's browser; the product needs an image service that sends the right size.

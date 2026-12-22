@@ -81,7 +81,7 @@ button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-colo
   #top { height: 88px; padding: 0 40px } .mark { font-size: 1.5rem }
   #nav { view-transition-name: none; bottom: auto; top: 18px; height: 52px; padding: 4px; border-radius: 26px } #nav > button { flex-direction: row; gap: 8px; width: 132px; height: 44px; border-radius: 22px; font-size: .9375rem } .drop { top: 4px; height: 44px; border-radius: 22px } #nav form input { height: 44px }
 }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass, .plate, .chip { background: var(--read) } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass, .plate, .chip, #hint { background: var(--read) } }
 /* A pressed pill is the strong colour in every mode: its label is white, so it may never take the pale sheet. */
 @media (prefers-reduced-transparency: reduce) { .glass:not([aria-pressed=true]), .plate, .chip { background: var(--read) !important } .glass, .plate, .chip { -webkit-backdrop-filter: none !important; backdrop-filter: none !important } }
 @media (prefers-contrast: more) { .glass:not([aria-pressed=true]), .face, .pane, .far, .plate, .chip { background: var(--read) !important } .glass, .face, .pane, .plate, .chip { box-shadow: 0 0 0 2px var(--ink) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important } :root, [style*="--h:"] { --ink2: var(--ink) !important } }
@@ -91,4 +91,5 @@ button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-colo
   .sky, .skybox, .far::after { display: none !important } .shot::before { background: none } .dot, .marks .dot, .peek { forced-color-adjust: none }
   .drop { background: Highlight; forced-color-adjust: none } #nav [aria-current=page], [aria-pressed=true].pill { color: HighlightText; forced-color-adjust: none } [aria-pressed=true].pill { background: Highlight !important }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important } }
+/* Off, not very short: a short one would put a transition on every property of every element, and sizes read after a change would be the old ones. */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation-duration: .01ms !important; scroll-behavior: auto !important } }

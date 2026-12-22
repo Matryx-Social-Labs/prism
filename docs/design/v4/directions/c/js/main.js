@@ -59,6 +59,7 @@ async function route(from) {
       else { story.standAt(at); story.openReport(rep); }
       return;
     }
+    if (report.isOpen()) report.close(); // an address of another story, pasted while a report is open
     const card = from?.querySelector('.face') || list.face(slug), wait = setTimeout(() => card?.classList.add('busy'), 120);
     const got = await load(slug).then(() => true, () => false);
     clearTimeout(wait); card?.classList.remove('busy');

@@ -1,6 +1,6 @@
 # Direction C · The story as a space
 
-T-085. This file is also the Handoff. State after the third session, 2026-12-22.
+T-085. This file is also the Handoff. State after the fourth session, 2026-12-22.
 
 ## The idea
 
@@ -24,6 +24,7 @@ Base: `http://127.0.0.1:8921/docs/design/v4/directions/c/`
 | Short story, and its report led by Hindi | `#/s/uae-sheikh-theyab-arrives-in-india-to-boost-bila-24bd67`, then `/4b10d600/0` |
 | Report led by Urdu, right to left | `#/s/microsoft-cloud-service-outage-affects-indigo-ai-f3710f/4ddd952f/0` |
 | Report led by Malayalam | `#/s/russia-ukraine-war-39b035/070003a6/6` |
+| September, a long title, report in Malayalam | `#/s/virat-kohli-eyes-another-odi-milestone-against-w-9374d9/8be8177f/0` |
 | One source, Kannada | `#/s/gokak-taluk-kannada-literature-conference-on-dec-382132` |
 
 It leads light. The theme button switches it and the choice is kept.
@@ -38,12 +39,20 @@ It leads light. The theme button switches it and the choice is kept.
   the story there. An empty Following page says how to follow and shows the three stories most outlets cover.
 - **Story, phone.** Developments are panes going back into the distance. The front one is a photograph with its
   headline and first reports on glass over it; each one behind shows its time, its first line and a small picture,
-  never a headline cut in half. Drag down to go back in time, or slide the dock at the thumb.
+  never a headline cut in half. Drag down to go back in time, or slide the dock at the thumb. On the first story of a
+  visit a small glass label on the photograph says "Drag down to go back in time" and the stack gives 24 px towards the
+  reader, once. The label leaves with the first pull. The dock alone was not enough: it shows where you are, not that
+  the panes can be pulled.
 - **Story, desktop.** Title and date on the left, the panes in the middle, the reports of the front development on
   the right. Wheel, arrow keys, dock and two buttons all travel. With one or two reports, the tile also carries what
   was said and by whom, because most developments have few reports.
 - **Report.** The row opens into a solid sheet, because it is read. The outlet, the close button and the link to
-  the publisher are glass, and the photograph and text run under them. On desktop the panes step back to make room.
+  the publisher are glass, and the photograph and text run under them. On desktop the panes shrink and move left until
+  the sheet stands clear of them, and the date gets smaller to fit under the title. In narrow or low windows the title
+  and date leave while a report is open; the sheet and the front pane carry both.
+- **A photograph that does not load.** Some publishers refuse to have their pictures shown elsewhere. A development then
+  shows the next report's photograph with that outlet's credit. If none loads, the pane or card is coloured glass with a
+  larger headline, the days beside it take its new height, and the refused address is not asked for again.
 - **Back.** The list returns to where it was, and the pane shrinks into its card.
 
 ## Colour, and what it means
@@ -86,23 +95,27 @@ Tokens are in `css/base.css`, the months in `js/time.js`. Roles, as OKLCH with `
 | Card | .945 .055 h to .865 .115 h to .815 .125 s | .43 .125 d to .36 .12 d to .35 .125 s |
 | Reading sheet | .985 .014 h | .255 .07 (d - 16) |
 
-**Contrast, measured after the last edit.** Rendered pixels behind each piece of text, worst 5 percent, ten screens at
-two widths in two themes: **40 of 40 screens have nothing below AA; the lowest text is 5.44.** Lowest per screen:
+**Contrast, measured after the last edit.** Rendered pixels behind each piece of text, worst 5 percent: **50 of 50
+screens have nothing under 4.5; the lowest text is 5.33** (the hint under the pane, 1440 light). Lowest per screen:
 
 | Screen | 390 light | 390 dark | 1440 light | 1440 dark |
 |---|---|---|---|---|
 | List | 7.36 | 7.17 | 7.41 | 5.44 |
-| List, scrolled | 6.56 | 5.48 | 7.51 | 5.47 |
-| December | 7.33 | 7.04 | 6.02 | 5.92 |
-| Urdu report | 7.42 | 7.98 | 7.42 | 6.96 |
+| List, scrolled | 7.49 | 5.48 | 7.51 | 5.47 |
+| List, no photograph loads | 6.56 | 5.59 | 7.06 | 5.51 |
+| December | 7.33 | 7.04 | 5.33 | 5.92 |
+| December, no photograph loads | 7.00 | 7.02 | 5.52 | 5.92 |
+| Urdu report | 7.42 | 7.98 | 7.24 | 6.96 |
 | October | 7.60 | 8.47 | 7.30 | 6.61 |
 | November | 6.22 | 8.46 | 6.99 | 6.70 |
-| Report | 8.80 | 10.83 | 7.04 | 8.91 |
+| Report | 8.80 | 10.83 | 7.33 | 8.91 |
 | Following, empty | 6.64 | 6.38 | 7.51 | 5.44 |
-| Statements beside a development | 7.15 | 6.96 | 7.50 | 5.50 |
-| November, solid glass | 6.22 | 8.46 | 7.34 | 6.70 |
+| September, statements beside a development | 5.84 | 8.21 | 6.45 | 6.39 |
+| November, solid glass | 6.22 | 8.46 | 7.58 | 6.70 |
 
-Not measured: the seven months the data has no days in, and text over a photograph while it is moving.
+A report at 1024 by 768: 6.68 light, 8.23 dark. With every photograph replaced by plain black in the light theme and
+plain white in the dark one, the story screens tried (four in each theme) stay at 5.13 or more. Not measured: the
+months the data has no days in, and text over a photograph while it is moving.
 
 ## Glass
 
@@ -115,7 +128,8 @@ Not measured: the seven months the data has no days in, and text over a photogra
 
 - `brightness` in the dark is what holds contrast when a white photograph passes under white text.
 - **The light in the room.** The front development's photograph is drawn at 9 by 6 pixels, stretched over the ground
-  without its colour, and blended with soft-light: the date keeps its hue and only the lightness moves. No filter runs.
+  without its colour, and blended with soft-light: the date keeps its hue and only the lightness moves. No filter runs. In the light theme that light has a floor
+  (`FLOOR` in `js/story.js`): a night photograph used to take the title on a September ground down to 4.48.
 - **The dock's lens** holds a real enlarged copy of the bars, so it needs nothing only Chromium has.
 - Without backdrop blur, or when the reader asks for less transparency or more contrast, glass becomes the solid reading
   sheet and nothing is blurred; more contrast adds a 2 px outline. Every glass surface was checked in both modes and
@@ -126,39 +140,42 @@ Not measured: the seven months the data has no days in, and text over a photogra
 
 **Smoothness of the list.** The expensive part was repainting, not the photographs. Each card carried two scroll-tied
 animations on `transform` (rising in, sinking away). Chromium cannot hand two animations of one property to the GPU, so
-it repainted the cards at every step of the scroll. They are now one animation with named ranges, and it looks the same.
-Cards also draw a 560 px copy of the publisher's photograph; that is a shortcut, and production still needs an image
-service. Repainting per 6,000 px pass, over all runs, busy and quiet:
+it repainted the cards at every step of the scroll. They are now one animation with named ranges. Cards also draw a
+560 px copy of the publisher's photograph; that is a shortcut, and production still needs an image service.
 
-| Repainting, ms | 1440 down | 1440 back | 390 down | 390 back |
+Old is commit 73605b73. **Another designer session and another project's tests were running during every figure below**,
+and one rule for reduced motion in `base.css` changed after them. Repainting per 6,000 px pass, median, ms:
+
+| | 1440 light | 1440 dark | 390 light | 390 dark |
 |---|---|---|---|---|
-| Before | 397 to 547 | 375 to 410 | 312 to 434 | 221 to 295 |
-| After | 20 to 49 | 2 to 4 | 20 to 49 | 1 to 4 |
+| Old, down and back | 545, 410 | 572, 399 | 408, 278 | 402, 298 |
+| New, down and back | 39, 2 | 39, 2 | 22, 1 | 21, 2 |
 
-**Gaps over 25 ms in the final list runs are not settled.** The machine was very busy (load 32 to 220). Two passes each way:
+At 390 the graphics process also spends about 200 ms where it spent 900. Main-thread work is the same.
 
-| | Gaps | Worst, ms |
-|---|---|---|
-| 1440 light | 0, 0, 0, 0 | 18 |
-| 1440 dark | 10, 2, 10, 5 | 267 |
-| 390 light | 1, 15, 2, 15 | 136 |
-| 390 dark | 3, 2, 1, 1 | 101 |
+**Late frames: the new list is not better, and on a crowded machine it is worse.** With the order rotated:
 
-The old and new pages were then run in turn, three pairs, down and back, with the machine busier still:
+| | Old | New | Nothing tied to the scroll |
+|---|---|---|---|
+| Machine fairly quiet | 0 in 34 passes | 9 in 58 passes, all in 4 of them | |
+| Other programs competing, 390 light, 10 passes | 1 | 18 | 3 |
+| The same, 8 passes | 3 | 13 | 2 |
+| The same, 10 passes | 2 | 43 | 7 |
+| Main thread made 6 times slower, 6 passes | 9 | 22 | 12 |
+| Browser kept to the slow cores, 8 passes | 134 | 136 | 148 |
 
-| Gaps over 25 ms | Old | New |
-|---|---|---|
-| 1440 dark | 8, 7, 2, 3, 24, 13 | 15, 12, 1, 4, 13, 19 |
-| 390 light | 1, 2, 21, 16, 1, 1 | 2, 8, 23, 15, 2, 2 |
+What is known: no thread of the page is busy when a frame is late, and the scroll-tied motion adds to it (either half
+alone 5, both 13). So the likely reason is that the GPU-driven version needs its turn on time at every frame, while the
+old one had its picture painted ahead. That is a reading of the figures, not proven. Moving only the cards near the
+window was tried and gave mixed results (26 against 43, but 50 against 22 with a slow main thread), so it was left out.
+The new list is kept because it does about a tenth of the repainting, which is what a phone pays for in heat and
+battery. **A real phone has to decide.** If it drops frames there, switch off the scroll-tied motion first.
 
-Both versions rise and fall with the load, but **the new one had more gaps in 9 of these 12 pairs**, usually by a few (116
-against 99 in all). It always ran second, so this may be the order or the load; it may also be real. At 1440 light,
-earlier and calmer, both had none. What is proven is about a tenth of the repainting; fewer visible gaps is **not**
-proven. First thing to settle, on a quiet machine and with the order swapped: `node pass.mjs 1440 dark`, and with `OLD=1`.
+An earlier count was also wrong: one long gap in each pass at 390 falls after the scroll has ended, and was no stutter.
 
-**Story and dock**, final files, both themes: median 16.7 ms, 95th percentile 16.8 at most, worst 33.4. Frames over
-20 ms, light and dark: 390 drags 0 and 0, 390 dock scrub 3 and 1, 1440 wheel 1 and 1, 1440 jump and return 0 and 0.
-All of this is Chromium on an M1 Pro. No real phone was measured.
+**Story and dock**, after the last edit, one run each, load 45 to 95: median 16.7 ms, 95th percentile 16.8 at most, worst
+33.4, no frame lost. Frames over 20 ms, light and dark: 390 drags 0 and 0, 390 dock scrub 3 and 3, 1440 wheel 1 and 1,
+1440 jump and return 0 and 0. All of this is Chromium on an M1 Pro. No real phone was measured.
 
 ## Motion
 
@@ -169,17 +186,18 @@ All of this is Chromium on an M1 Pro. No real phone was measured.
 | The photograph inside a pane | Slides up to 26 px a step behind its glass; on desktop up to 6 px with the pointer |
 | Drag | Starts after 8 px; the point under the finger stays under it (within 0.9 px over 162 px); rubber band at both ends, release carries the speed |
 | Dock lens | Held where it was touched, moves after 3 px. Spring .26 s behind the finger; the panes follow |
-| Room light | Fades to the new photograph in .7 s |
+| First visit, phone | The stack gives 24 px and settles, once per page load; the hint fades with the first pull |
+| Room light | Fades to the new photograph in .7 s, and again when the theme is switched |
 | Story opens | The card becomes the front pane, .52 s; the panes behind unfold, .55 s |
 | Navigation and dock | Phone: one becomes the other, .5 s. Desktop: the dock rises, .5 s |
-| Report opens, closes | Grows out of its row .44 s, returns .36 s; the panes step back .42 s |
+| Report opens, closes | Grows out of its row .44 s, returns .36 s; the panes shrink and move aside .42 s |
 | Date numeral | Rolls, .42 s |
-| List card | Rises as it enters, its days unfold, shrinks to 88% as it leaves, without fading: one animation, tied to the scroll, not to time |
+| List card | Rises as it enters, its days unfold, shrinks to 88% where it stands as it leaves, without fading or sliding: one animation, tied to the scroll, not to time |
 | Press | Shrinks to between .94 and .98 in 80 to 100 ms. Panes behind the front one answer hover and press too |
 
 **Reduced motion:** springs jump to the end, the shared-element moves and the scroll-tied motion are off, and the
 photographs do not slide. A screen, a theme or a new place in a story fades in 160 ms, the report in 140. Dragging and
-pulling down still follow the finger 1:1, and the loading bar stands still.
+pulling down still follow the finger 1:1, the loading bar stands still, and the hint is there without the 24 px pull.
 
 **Keyboard in a story:** arrows and Page Up/Down travel, wherever the focus is; Alt, Ctrl and Command combinations are
 left to the browser. On the dock an arrow moves one day that has reports, a page moves a week, Home is the first day
@@ -195,7 +213,7 @@ colour as an English one. Noto Nastaliq Urdu for Urdu. Two-line headlines in Ind
 
 29 stories read from the public API on 2026-12-22 and frozen in `data/` (about 3 MB, half of it the long story).
 Headlines, statements, counts, times and links are as published; tracking parameters were removed and times are
-in IST. Photographs load from the publisher with a credit and disappear if they fail. A development shows its first
+in IST. Photographs load from the publisher with a credit. A development shows its first
 photograph; Amar Ujala's come last, because that outlet sets words into its pictures.
 Nothing here depends on `docs/design/v3`.
 
@@ -258,9 +276,27 @@ Also fixed: the lens no longer covers half a month label (labels fade out under 
 see-through after moving to a newer day; a sliver of photograph showed above far panes; a pasted address of another
 report was ignored; Escape failed after a direct link; Alt+Left was swallowed; the lines above rows were curved.
 
-**Interaction checks, on the final files: 98 of 98 pass**, among them catching a move in mid-air and throwing it back,
-and three keys in one move. The new checks fail on the old files, so they test something. In WebKit at 390 and 1440,
-opening a story, three arrows, a report, close and leave complete without an error.
+**Fourth session, from looking at the frames:**
+
+- "September" was printed "Sepember". All twelve months in seven forms and every weekday are now checked.
+- From 1024 wide, an open report covered the panes and the date ran into the title, on all 29 stories. The reading
+  layout is now worked out from the room there is. All 29 stories, with and without a report, at 17 sizes from
+  768x1024 to 1920x1080: nothing covers anything. The hint lies on the photograph below 1024 on purpose.
+- A long title ran into the first pane at 1440.
+- In the scrolled list the next card's days covered the last line of the card above, at 32 of 124 places at 1440 and 37
+  of 143 at 390. Now 0 of 112 and 0 of 141. The leaving card no longer slides down.
+- A dark sliver above the lead photograph at 320, in 3 of 6 loads; now 0 of 6.
+- The handle on a report is a bar of ink with a ring of paper, so one of the two always stands out from the photograph.
+- A failed photograph left a gap in the layout; see "A photograph that does not load".
+- A phone never said how to travel; it has the hint and the pull.
+- Contrast: the September title was 4.48. Switching from dark to light inside a story kept the dark theme's light.
+- A pasted address of another story left the old report open. Reduced motion put very short transitions on every
+  property, so the date could be measured at its old size and land on the title. The favicon error is gone.
+
+**Interaction checks, after the last edit: 98 of 98, 12 of 12 new ones and 4 of 4 for the theme switch pass**, among them catching a move in mid-air and throwing it back,
+and three keys in one move. The new checks fail on the old files, so they test something. Direct links: 55 of
+55 opened. The third session also opened a story, travelled, read a report and left in WebKit at 390 and 1440 without an
+error; that was not repeated on the final files.
 
 ## What the critics said
 
@@ -276,22 +312,24 @@ held. **All twelve findings were applied in the third session.**
 
 ## Unfinished, in order
 
-1. Final screenshots were not taken: the third session's context ran out first. `.context/tmp/t085-c/final/` is empty;
-   working frames of the final look are in `s3/`. `look3.mjs` takes them.
-2. Whether the list shows fewer frame gaps than before, in dark and at 390, on a quiet machine (see Smoothness).
-3. Never tested: real Safari, a real phone, VoiceOver (names were read from Chromium's accessibility tree only).
-4. Never tested with readers: whether they learn that a month is a colour. The dots and dates are there to teach it.
-5. Not looked at again after the last changes: widths 360, 768, 1024 and 1920, and reports led by Hindi, Kannada and
-   Malayalam. The direct-link stall test and 21st.dev `check` were not run again either.
-6. On the first pass down the list about 30 frames get their main-thread part one frame late, roughly one for each new
-   card. Nothing is seen missing; the cause is not found.
-7. The hint "Drag down" is hidden under 1024 px, so a phone never says how to travel.
+1. Late frames in the list when other programs compete (see Smoothness). A real phone has to settle it.
+2. Never tested: real Safari, a real phone, VoiceOver (names were read from Chromium's accessibility tree only).
+3. Never tested with readers: whether they learn that a month is a colour, and whether the hint is enough.
+4. January to August have no days in the data, so their colours have only been seen as values, never on a real page.
+5. In an open report a thin slice of the next line shows below the "Read at" button, because the text runs under it.
+6. In windows between 1024 and about 1200 wide, the title and date are gone while a report is open.
+7. Several publishers refuse to have their photographs shown elsewhere. Production needs an image service.
 
 ## Where the scratch is
 
 `.context/tmp/t085-c/`, not in the repository. `act2.mjs <phone|flick|scrub|all|desk|keys>` and
 `act3.mjs <direct|fingers|catch|sheet|names|keys|slow|calm|dock|modes|wheel>` are the interaction checks and `all.sh` runs
-them. `pass.mjs <width> <theme>` and `cost.mjs` measure the list, `smooth.mjs` the story and dock, `contrast.mjs` the text.
+them. `pass.mjs <width> <theme>` and `cost.mjs` measure the list, `smooth.mjs` the story and dock, `contrast.mjs <0..3>` the text.
 `look3.mjs <folder> "name=width,theme,hash"` takes screenshots, `stall.mjs` is the direct-link test, `wide.mjs` other
-widths. `OLD=1` before a check runs it on the version of commit 73605b73, kept in `old/`. `s3/` holds the third session's outputs,
+widths. From the fourth
+session: `fit.mjs <WxH ...>` finds overlaps in all stories, `cover.mjs` in the scrolled list, `act4.mjs` and `flip.mjs`
+are the new interaction checks, `months.mjs` the dates, `photos.mjs` the refused photographs, `ab4.mjs` and `ab5.mjs` the
+old and new list in turn, `final.mjs <width> <theme>` the 20 frames in `final/`. `AT=<folder>` runs a check on another
+version: `old4/` is the state before the fourth session.
+`OLD=1` before a check runs it on the version of commit 73605b73, kept in `old/`. `s3/` and `s4/` hold the sessions' outputs,
 `s/` the frames, `critic-look/` and `critic-motion/` the two critics.

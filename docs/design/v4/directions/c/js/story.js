@@ -1,6 +1,6 @@
 // The story as a space. Developments stand one behind another, the newest nearest; the reader pulls the past forward.
 import { wear, ms, dayStart, dayDiff, dayMonth, dayMonthLong, dayNum, month, weekday, clock, air, addDays } from './time.js';
-import { esc, dir, lang, plural, photo, icon, following, toggleFollow, story as load } from './data.js';
+import { esc, dir, lang, plural, photo, alive, icon, following, toggleFollow, story as load } from './data.js';
 import { Spring, Velocity, project, rubber, clamp, lerp, calm } from './motion.js';
 import { dock as makeDock } from './dock.js';
 import { place, note } from './main.js';
@@ -11,6 +11,9 @@ const root = $('#story'), stage = $('#stage'), sky = $('#sky'), tiles = $('#tile
 const room = $('#room');
 const AHEAD = 6, POOL = AHEAD + 3, SPAN = 15; // SPAN: how many days of sky one screen shows
 const TURN = .385; // the part of a step over which a pane turns from its far face to its near one
+const SHEET = 32, GAP = 24, DATE = 280; // the sheet's distance from the edge and from the panes; the height under the title that is not the numeral's: dock, month, two lines, air
+const FLOOR = '#5e5e5e'; // the darkest the room's light gets in the light theme
+const TUG = .13, finger = matchMedia('(pointer: coarse)');
 const SWELL = .16, NUDGE = 20, WHEEL = 130; // how much a pane grows as it passes the reader; the least wheel that counts, and the wheel for one step, in px
 const p = new Spring(0), open = new Spring(1, .55), push = new Spring(0, .42), look = [new Spring(0, .6), new Spring(0, .6)];
 let S, meta, N = 0, g = {}, raf = 0, lastT = 0, drag = null, wheelTo = null, wheelFrom = 0, wheelIdle, settled = -1, seen = false, light = 0;
@@ -31,27 +34,35 @@ function edges(n) { // a pane is as thick as its reports: one sheet for each, up
   const out = []; for (let i = 1; i <= Math.min(7, n); i++) out.push(`0 ${(-3.4 * i).toFixed(1)}px 0 ${(-1.5 * i).toFixed(1)}px var(--e${i % 2})`);
   return out.join(',');
 }
+const nameOf = r => S.outlets[r[0]]?.name || r[0];
+const picOf = d => d.reports.find(r => alive(r[5]) && r[0] !== 'amarujala') || d.reports.find(r => alive(r[5])); // Amar Ujala sets words into its pictures, so another outlet's photograph comes first
 function fill(el, i) {
   const d = S.developments[i], n = d.reports.length, w = wide(), first = i === N - 1 && N > 1, outs = [...new Set(d.reports.map(r => S.outlets[r[0]]?.name || r[0]))];
-  const pic = d.reports.find(r => r[5] && r[0] !== 'amarujala') || d.reports.find(r => r[5]), // Amar Ujala sets words into its pictures, so another outlet's photograph comes first
-    when = `<time datetime="${d.at}"><b>${dayMonth(d.at)}</b> ${clock(d.at)}</time>`, room = n > g.rows ? g.rows : n;
-  el.i = i; wear(el, d.at); el.style.setProperty('--edges', edges(n)); el.classList.toggle('bare', !pic);
+  const pic = picOf(d), when = `<time datetime="${d.at}"><b>${dayMonth(d.at)}</b> ${clock(d.at)}</time>`, room = n > g.rows ? g.rows : n;
+  el.i = i; wear(el, d.at); el.style.setProperty('--edges', edges(n)); el.classList.toggle('bare', !pic); el.classList.toggle('one', n === 1); el.classList.toggle('newest', !i && N > 1);
   el.setAttribute('aria-label', `${dayMonth(d.at)}, ${clock(d.at)}. ${d.title}. ${plural(n, 'report')}`);
-  const credit = pic ? `<span class="cr">${esc(S.outlets[pic[0]].name)}</span>` : '';
-  el.innerHTML = `${pic ? `<span class="shot${n === 1 ? ' one' : ''}">${photo(pic[5], S.outlets[pic[0]].name)}</span>` : ''}
+  const credit = pic ? `<span class="cr">${esc(nameOf(pic))}</span>` : '';
+  el.innerHTML = `${pic ? `<span class="shot${n === 1 ? ' one' : ''}">${photo(pic[5], nameOf(pic))}</span>` : ''}
     <div class="far" aria-hidden="true"><p class="meta">${when}<span>${plural(n, 'report')}</span></p>${pic ? photo(pic[5], '') : ''}<p class="ft">${esc(d.title)}</p></div>
     <div class="near"><p class="meta"><span class="chip">${when}</span><span class="chip">${plural(n, 'report')}</span></p>
       <div class="plate">${credit}<h2 class="${d.title.length > 74 ? 'long' : ''}">${esc(d.title)}</h2>
       ${w ? `<p class="who">${outs.slice(0, outs.length > 4 ? 3 : 4).map(esc).join(', ')}${outs.length > 4 ? ` and ${plural(outs.length - 3, 'other outlet')}` : ''}</p>`
         : `<div class="rows">${d.reports.slice(0, room).map((r, k) => row(r, k, d.at, r === pic)).join('')}</div>${n > room ? `<button class="all" data-r="all">All ${n} reports</button>` : ''}`}
       ${first ? '<p class="origin">The first report of this story</p>' : ''}</div></div>`;
-  el.querySelectorAll('img').forEach(im => im.addEventListener('error', () => { if (im.closest('.shot')) { el.classList.add('bare'); im.closest('.shot').remove(); el.querySelector('.cr')?.remove(); if (el.i === settled) light_room(null); } else im.remove(); }, { once: true }));
+  el.querySelectorAll('img').forEach(im => im.addEventListener('error', () => {
+    if (!el.contains(im)) return; // the pane shows another day by now
+    const shot = im.closest('.shot'), next = (shot || im.closest('.far')) && picOf(d); // another report on the same development may have one
+    if (next) { im.src = next[5]; if (shot) { im.title = `Photo: ${nameOf(next)}`; el.querySelector('.cr').textContent = nameOf(next); } }
+    else if (shot) { el.classList.add('bare'); shot.remove(); el.querySelector('.cr').remove(); }
+    else im.remove();
+    if (shot && i === settled) light_room(next ? el : null);
+  }));
 }
 
 // The photograph of the development you are at lights the room. It is drawn very small and stretched, which blurs it for nothing.
 let lit = '';
 function light_room(el) {
-  const im = el?.querySelector('.shot img'), src = im?.src || '';
+  const im = el?.querySelector('.shot img'), src = im?.src ? im.src + dark() : ''; // each theme has its own light
   if (src === lit && src) return;
   lit = src; room.classList.remove('on');
   if (!im) return;
@@ -63,6 +74,7 @@ function light_room(el) {
     t.drawImage(im, (W - im.naturalWidth * k) / 2 * 9 / W, 0, im.naturalWidth * k * 9 / W, im.naturalHeight * k * 6 / H);
     c.globalCompositeOperation = 'source-over'; c.drawImage(tiny, -8, -8, W + 16, H + 16);
     c.globalCompositeOperation = 'saturation'; c.fillStyle = '#808080'; c.fillRect(0, 0, W, H); // the light keeps the date's own hue
+    if (!dark()) { c.globalCompositeOperation = 'lighten'; c.fillStyle = FLOOR; c.fillRect(0, 0, W, H); } // a night photograph may dim a bright room only so far: the title stands on it
     room.classList.add('on');
   }, calm.matches ? 0 : 200)).catch(() => {});
 }
@@ -71,20 +83,30 @@ function light_room(el) {
 export const shifted = () => !root.hidden && S && g.top !== title.offsetTop + title.offsetHeight;
 export function measure() {
   if (root.hidden || !S) return;
-  const W = root.clientWidth, H = root.clientHeight, w = wide(), top = title.offsetTop + title.offsetHeight;
+  const W = root.clientWidth, H = root.clientHeight, w = wide(), x = clamp(W * .283, 250, 620);
+  root.style.setProperty('--x', x + 'px'); // the title and the date stay left of the panes
+  const top = title.offsetTop + title.offsetHeight;
   if (w) {
-    const x = clamp(W * .283, 250, 620), pw = Math.min(tiles.offsetLeft + 2 - x, 860), ph = clamp(H * .43, 290, 520); // up to the reports beside it
-    g = { W, H, pw, ph, x, y: H - 116 - ph - 16, r: .9, s: .945, far: 58, n: 4, side: 12, fall: 230, rows: 0 };
+    const pw = Math.min(tiles.offsetLeft + 2 - x, 860), ph = clamp(H * .43, 290, 520); // up to the reports beside it
+    // A report being read takes the right side, and the panes step back into what is left of the room, whole. Where that would make
+    // them too small to read, the title and the date make way for them (.tight).
+    let rw = clamp(W * .32, 400, 540), from = x, tight = false;
+    const space = () => W - SHEET - rw - GAP - from;
+    if (space() < pw * .8) { tight = true; rw = clamp(W * .42, 420, 540); from = 40; }
+    const bs = Math.min(.87, space() / pw), bx = from + (tight ? (space() - pw * bs) / 2 : 0);
+    root.classList.toggle('tight', tight); root.style.setProperty('--rw', rw + 'px');
+    root.style.setProperty('--num', clamp((H - DATE - top) / .76, 44, Math.min(232, (x - 56) / .95)) + 'px'); // the numeral takes the height the title leaves
+    g = { W, H, pw, ph, x, y: H - 116 - ph - 16, r: .9, s: .945, far: 58, n: 4, side: 12, fall: 230, rows: 0, bs, bx: bx - x - pw * (1 - bs) / 2 };
   } else {
     const pw = Math.min(W - 24, 600), ph = clamp(H * .52, 290, 480);
-    g = { W, H, pw, ph, x: (W - pw) / 2, y: H - 100 - ph, r: .92, s: .95, far: top + 18, n: 3, side: 0, fall: 200, rows: ph > 425 ? 2 : 1 };
+    g = { W, H, pw, ph, x: (W - pw) / 2, y: H - 100 - ph, r: .92, s: .95, far: top + 18, n: 3, side: 0, fall: 200, rows: ph > 425 ? 2 : 1, bs: .95, bx: 0 };
   }
   const strip = () => (g.y - g.far) / ((1 - g.r ** g.n) / (1 - g.r));
-  while (g.n > 1 && strip() < 56) g.n--; // a pane behind shows its date and its whole first line, or is not shown
+  while (g.n > 1 && strip() < (w ? 66 : 56)) g.n--; // a pane behind shows its date and its whole first line, or is not shown
   g.top = top; g.e = clamp(strip(), 30, w ? 104 : 84);
-  stage.style.setProperty('--pw', g.pw + 'px'); stage.style.setProperty('--ph', g.ph + 'px'); root.style.setProperty('--px', g.x + 6 + 'px');
+  stage.style.setProperty('--pw', g.pw + 'px'); stage.style.setProperty('--ph', g.ph + 'px'); root.style.setProperty('--px', g.x + 6 + 'px'); root.style.setProperty('--py', g.y + 'px');
   pool.forEach(el => { el.i = -1; el.face = ''; });
-  paintSky(); bar.draw(); frame(true);
+  paintSky(); bar.draw(); frame(true); light_room(front());
 }
 function paintSky() { // the sky is the calendar: now at the foot, the days before it further up
   const days = S.span + SPAN, c = sky.getContext('2d'), h = Math.min(2048, days * 6);
@@ -114,8 +136,8 @@ function frame(force) {
     if (el.face !== face) { el.face = face; el.style.setProperty('--n', near); el.style.setProperty('--f', far); el.classList.toggle('nearby', near > 0); el.classList.toggle('covered', far === '1.00'); }
     if (el.firstChild.className === 'shot') el.firstChild.firstChild.style.transform = `translate3d(${(look[0].x * -12).toFixed(1)}px,${(z * -26 + look[1].x * -8).toFixed(1)}px,0) scale(1.05)`; // the photograph lies deeper than the glass
     const px = look[0].x * z * (wide() ? 7 : 0), py = look[1].x * z * (wide() ? 4 : 0);
-    s *= 1 - back * (wide() ? .13 : .05);
-    el.style.transform = `translate3d(${(g.x + z * g.side + (g.pw - g.pw * s) / 2 + px - back * (wide() ? clamp(g.x - 285, 0, 122) : 0)).toFixed(2)}px,${(y + py - back * (wide() ? 0 : 14)).toFixed(2)}px,0) scale(${s.toFixed(4)})`;
+    s *= 1 - back * (1 - g.bs);
+    el.style.transform = `translate3d(${(g.x + z * g.side + (g.pw - g.pw * s) / 2 + px + back * g.bx).toFixed(2)}px,${(y + py - back * (wide() ? 0 : 14)).toFixed(2)}px,0) scale(${s.toFixed(4)})`;
     el.style.opacity = o.toFixed(3);
     el.style.zIndex = 500 - (i - base); el.style.visibility = o > .01 ? 'visible' : 'hidden';
   }
@@ -216,7 +238,7 @@ stage.addEventListener('pointerdown', e => {
 addEventListener('pointermove', e => {
   if (drag && e.pointerId === drag.id) {
     drag.vel.add(e.clientY); const dy = e.clientY - drag.y;
-    if (!drag.on) { if (Math.abs(dy) < 8) return; drag.on = true; drag.y += Math.sign(dy) * 8; unpress(); warm(null); stage.setPointerCapture(e.pointerId); if (report.isOpen()) report.close(); }
+    if (!drag.on) { if (Math.abs(dy) < 8) return; drag.on = seen = true; root.classList.add('travelled'); drag.y += Math.sign(dy) * 8; unpress(); warm(null); stage.setPointerCapture(e.pointerId); if (report.isOpen()) report.close(); }
     let x = drag.p + (e.clientY - drag.y) / drag.per;
     if (x < 0) x = -rubber(-x, 1.1); if (x > N - 1) x = N - 1 + rubber(x - N + 1, 1.1);
     p.x = p.to = x; p.v = 0; run(); return;
@@ -279,7 +301,7 @@ export async function show(entry, at) {
   let i = 0;
   if (at?.startsWith('@')) { const t = dayStart(at.slice(1)); i = S.developments.findIndex(d => dayStart(d.at) <= t); if (i < 0) i = N - 1; }
   else if (at) { i = S.developments.findIndex(d => d.id.startsWith(at)); if (i < 0) i = 0; }
-  p.jump(i); push.jump(0); seen = false; root.classList.remove('travelled'); $('#hint').textContent = N < 2 || i ? '' : wide() ? 'Scroll to go back in time' : 'Drag down to go back in time';
+  p.jump(i); push.jump(0); seen = false; root.classList.remove('travelled'); $('#hint').textContent = N < 2 || i ? '' : `${finger.matches ? 'Drag down' : 'Scroll'} to go back in time`;
   root.classList.toggle('few', N < 2);
   bar.set({ days: entry.days, from: entry.from_day });
   open.jump(calm.matches ? 1 : 0); open.to = 1; light = dayAt(i);
@@ -288,7 +310,18 @@ export async function show(entry, at) {
 const placeOf = at => at ? S.developments.findIndex(d => d.id.startsWith(at)) : 0;
 export function moveTo(at) { const i = placeOf(at); if (i >= 0 && i !== settled) travel(i); }
 export function standAt(at) { const i = placeOf(at); if (i >= 0 && i !== settled) stand(i); }
-export const unfold = () => { open.to = 1; run(); };
+export const unfold = () => { open.to = 1; run(); tug(); };
+// On a phone the hint also shows itself, once: the stack gives a little towards the reader and settles back.
+let tugged = false;
+function tug() {
+  if (tugged || calm.matches || wide() || N < 2 || settled !== 0) return;
+  tugged = true;
+  setTimeout(() => {
+    if (drag || seen || root.hidden || report.isOpen() || !p.still) return;
+    p.set(.5); p.to = TUG; run();
+    setTimeout(() => { if (!drag && p.to === TUG) { p.set(.7); p.to = 0; run(); } }, 320);
+  }, 900);
+}
 export function fold() { open.jump(.0); frame(true); }
 export const front = () => pool.find(el => el.i === clamp(Math.round(p.x), 0, N - 1));
 export const current = () => S?.slug;

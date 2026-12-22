@@ -16,7 +16,7 @@ export const ms = t => typeof t === 'number' ? t : Date.parse(t.length === 10 ? 
 export const dayStart = t => Math.floor((ms(t) + IST) / DAY) * DAY - IST;
 export const addDays = (t, n) => ms(t) + n * DAY;
 export const dayDiff = (a, b) => Math.round((dayStart(a) - dayStart(b)) / DAY);
-const f = o => { const x = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', ...o }); return t => x.format(ms(t)).replace('Sept', 'Sep'); };
+const f = o => { const x = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', ...o }); return t => x.format(ms(t)).replace(/\bSept\b/, 'Sep'); };
 export const dayMonth = f({ day: 'numeric', month: 'short' });
 export const dayMonthLong = f({ day: 'numeric', month: 'long' });
 export const weekday = f({ weekday: 'long' });

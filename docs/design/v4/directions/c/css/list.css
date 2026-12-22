@@ -17,8 +17,10 @@
 .slab:not(.lead) .said li:nth-child(3) { display: none } .said li[dir=rtl] .o { order: 2 } .said li[dir=rtl] .t { flex: 1; line-height: 2 !important }
 .sum { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 8px; font-size: .9375rem; color: var(--ink2); font-variant-numeric: tabular-nums }
 /* The lead is the same object as a pane of the story: a photograph with a plate of glass over it. */
-.lead .face { display: flex; flex-direction: column; min-height: 462px; padding: 8px } .lead .shot { position: absolute; inset: 0; border-radius: inherit } .lead .shot .ph { position: absolute; inset: 0 0 auto; height: 68% } .shot::before { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: inherit; background: linear-gradient(transparent 34%, var(--body) 56%) } .lead .shot::before { background: linear-gradient(transparent 44%, var(--body) 67%) } .lead .shot .cr { z-index: 1; inset: 14px 14px auto auto }
+.lead .face { display: flex; flex-direction: column; min-height: 462px; padding: 8px } /* One pixel inside the card: a moving photograph can leak a row of itself over its round clip, and here that row falls on the photograph. */ .lead .shot { position: absolute; inset: 1px; border-radius: 25px } .lead .shot .ph { position: absolute; inset: 0 0 auto; height: 68% } .shot::before { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: inherit; background: linear-gradient(transparent 34%, var(--body) 56%) } .lead .shot::before { background: linear-gradient(transparent 44%, var(--body) 67%) } .lead .shot .cr { z-index: 1; inset: 14px 14px auto auto }
 .lead .copy { position: relative; display: block; margin-top: auto; padding: 12px 14px 14px } .lead .hl { font-size: 2.125rem; line-height: 1; letter-spacing: -.028em }
+/* Without a photograph the lead is its words, larger, on its own glass: no empty half and no plate over nothing. */
+.lead .face:not(:has(.shot)) { min-height: 0 } .lead .face:not(:has(.shot)) .copy { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none } .lead .face:not(:has(.shot)) .hl { margin: 10px 0 12px; font-size: 3.25rem; line-height: .94; letter-spacing: -.034em }
 .dek { display: block; margin-top: 6px; font-size: 1.125rem; line-height: 1.25 }
 .since, .tip { display: none }
 .face.busy { opacity: .72 } .face.busy::after { content: ""; position: absolute; left: 26px; right: 26px; bottom: 0; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--strong), transparent) 0 / 40% 100% no-repeat; animation: run 1s linear infinite } @media (prefers-reduced-motion: reduce) { .face.busy::after { animation: none; background: var(--strong) } } @keyframes run { from { background-position: -60% 0 } to { background-position: 160% 0 } }
@@ -30,7 +32,7 @@
    One animation a block, never two: two on the same property run on the main thread and paint the block again at every step of its scale. */
 @supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) {
   .slab { transform-origin: 50% 100%; animation: pass linear both; animation-timeline: view() }
-  @keyframes pass { entry 0% { transform: translateY(64px) scale(.92) } entry 90% { transform: none } exit 10% { transform: none } exit 100% { transform: translateY(70px) scale(.88) } }
+  @keyframes pass { entry 0% { transform: translateY(64px) scale(.92) } entry 90% { transform: none } exit 10% { transform: none } exit 100% { transform: scale(.88) } }
   .days { transform-origin: 50% 100%; animation: unfold linear both; animation-timeline: view(); animation-range: entry 60% cover 42% } @keyframes unfold { from { transform: scale(.94, .16) } }
   .lead .days { animation: unfold 1s var(--glide) .1s backwards; animation-timeline: auto }
   .lead .ph { animation: drift linear both; animation-timeline: view() } @keyframes drift { from { transform: translateY(-4%) scale(1.08) } to { transform: translateY(5%) scale(1.08) } }
@@ -46,7 +48,9 @@
   .face { grid-column: 2; grid-template-columns: 1fr 260px; gap: 0 24px; padding: 14px 14px 14px 26px; align-items: stretch } .copy { display: flex; flex-direction: column; min-width: 0; padding: 4px 0 } .hl { font-size: 1.75rem; line-height: 1.08; letter-spacing: -.022em }
   .said { margin-top: 10px; gap: 2px } .sum { margin-top: auto; padding-top: 10px }
   .face .pic { grid-column: 2; grid-row: 1; width: auto; height: auto; min-height: 148px; margin: 0; border-radius: 16px } .face .pic .ph { position: absolute; inset: 0 } .slab:not(.lead) .cr { display: block }
+  .face:not(:has(.pic)) { grid-template-columns: 1fr } .face:not(:has(.pic)) .copy { max-width: 860px }
   .lead { min-height: 500px } .lead .face { min-height: 500px; padding: 12px } .shot::before { content: none } .lead .shot .ph { height: 100%; object-position: 50% 22% } .lead .copy { width: min(600px, 72%); padding: 18px 24px 20px } .lead .hl { font-size: 3.5rem; line-height: .94; letter-spacing: -.038em; margin-top: 6px } .dek { font-size: 1.25rem; line-height: 1.2; margin-top: 10px } .lead .said { margin-top: 12px }
+  .lead:not(:has(.shot)) { min-height: 0 } .lead .face:not(:has(.shot)) .copy { width: auto; max-width: 900px; margin: 0 } .lead .face:not(:has(.shot)) .hl { margin: 14px 0 16px; font-size: 6rem; line-height: .88; letter-spacing: -.045em }
   .since { display: block; position: absolute; z-index: 1; right: calc(66% + var(--reach)); top: 50%; translate: 0 -50%; padding-right: 12px; font-size: .9375rem; line-height: 1.2; text-align: right; pointer-events: none; width: 96px } .run { display: none }
   @supports (animation-timeline: view()) { .days { transform-origin: calc(100% - 30px) 50% } @keyframes unfold { from { transform: scale(.16, .94) } } }
   .tip { display: block; position: absolute; z-index: 3; left: var(--x); bottom: 4px; translate: -50% 50%; padding: 7px 14px; border-radius: 16px; background: var(--read); color: var(--ink); font-size: .9375rem; font-weight: 600; white-space: nowrap; box-shadow: 0 10px 22px -10px var(--cast), inset 0 1.5px 0 -.25px var(--rim); pointer-events: none }

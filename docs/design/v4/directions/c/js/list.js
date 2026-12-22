@@ -1,16 +1,16 @@
 import { tint, wear, ms, dayStart, dayDiff, dayMonthLong, dayMonth, weekday, clock, air, addDays, year } from './time.js';
-import { esc, dir, lang, plural, photo, icon, following } from './data.js';
+import { esc, dir, lang, plural, photo, alive, icon, following } from './data.js';
 import { drawSlab, depthAt, reach, UNDER } from './slab.js';
 import { go } from './main.js';
 
 const root = document.getElementById('list');
-let data, query = '', only = false;
+let data, query = '', only = false, again = 0;
 const wide = () => innerWidth >= 1024;
 const dark = () => document.documentElement.dataset.theme === 'dark';
 
 const said = r => `<li lang="${r[4]}" dir="${dir(r[4])}"><span class="o" lang="en" dir="ltr">${esc(r[0])}</span><span class="t">${esc(r[1])}</span></li>`;
 function slab(s, lead) {
-  const c = s.counts, n = s.days.length, dot = `<i class="dot" aria-hidden="true"></i>`, since = n === 1 ? `One day, <span class="date0">${dot}${dayMonth(s.first)}</span>` : `${n} days, since <span class="date0">${dot}${dayMonth(s.first)}</span>`, pic = s.photos[0];
+  const c = s.counts, n = s.days.length, dot = `<i class="dot" aria-hidden="true"></i>`, since = n === 1 ? `One day, <span class="date0">${dot}${dayMonth(s.first)}</span>` : `${n} days, since <span class="date0">${dot}${dayMonth(s.first)}</span>`, pic = alive(s.photos[0]?.[0]) && s.photos[0];
   return `<article class="slab${lead ? ' lead' : ''}" style="${tint(s.first)}" data-slug="${esc(s.slug)}">
     <canvas class="days" aria-hidden="true"></canvas>
     <a class="face" href="#/s/${esc(s.slug)}">
@@ -48,7 +48,9 @@ export function render() {
     ${!none ? '' : `<div class="none"><p>${idle ? 'You follow no stories yet. Press Follow inside a story and it stays here.' : 'No story here mentions that'}</p>
       <button class="btn" data-act="${idle ? 'all' : 'clear'}">${idle ? 'See all stories' : 'Clear the search'}</button></div>
       ${idle ? `<section class="day" data-day="${dayStart(data.stories[0].last)}" style="${tint(data.stories[0].last)}"><h2><b>Covered by the most outlets</b></h2><div class="slabs">${most.map(s => slab(s)).join('')}</div></section>` : ''}`}`;
-  root.querySelectorAll('img').forEach(i => i.addEventListener('error', () => (i.closest('.pic') || i.closest('.shot'))?.remove(), { once: true }));
+  root.querySelectorAll('img').forEach(i => i.addEventListener('error', () => { // the card has its own form without a photograph; it is shorter, so its days are drawn again
+    i.closest('.pic, .shot').remove(); cancelAnimationFrame(again); again = requestAnimationFrame(paint);
+  }));
   paint();
 }
 
