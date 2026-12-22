@@ -1,11 +1,11 @@
-import { $, esc, web, icon, time, dayShort, after, count, LANGS, node, wide } from './util.js';
+import { $, esc, web, icon, time, dayShort, after, count, LANGS, node, litFrom } from './util.js';
 
 /* What was reported just before this development and just after it, each in that outlet's own words: the way on without going back. */
 function around(view, d) {
   const all = view.data.devs, k = all.indexOf(d), near = [['Just before this', all[k + 1]], ['Just after this', all[k - 1]]].filter(([, x]) => x);
   return near.map(([t, v]) => {
     const x = v.r[0], [name] = view.data.outlets[x[0]] || [x[0]], pic = x[5];
-    return `<h3 class="said-h">${t}</h3><a class="near touch glass unlit" href="#/s/${view.s.slug}/${v.id.slice(0, 8)}/0"><span><span class="who">${esc(name)} <time>${x[2] ? `${dayShort(x[2])}, ${time(x[2])}` : 'time not given'}</time></span><span class="own" lang="${x[4]}">${esc(x[1])}</span></span>${pic ? `<img src="${web(pic)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</a>`;
+    return `<h3 class="said-h">${t}</h3><a class="near touch glass unlit" style="${litFrom(x[2] || v.at)}" href="#/s/${view.s.slug}/${v.id.slice(0, 8)}/0"><span><span class="who">${esc(name)} <time>${x[2] ? `${dayShort(x[2])}, ${time(x[2])}` : 'time not given'}</time></span><span class="own" lang="${x[4]}">${esc(x[1])}</span></span>${pic ? `<img src="${web(pic)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</a>`;
   }).join('');
 }
 
@@ -27,7 +27,7 @@ function body(view, d, i) {
 
 export function buildReport(view, d, i) {
   const x = d.r[i], [name] = view.data.outlets[x[0]] || [x[0]];
-  const el = node(`<aside class="report glass" data-s="${view.s.subject}" role="dialog" aria-label="Report by ${esc(name)}" tabindex="-1"><div class="scroll" tabindex="0" aria-label="The report">${body(view, d, i)}</div>
+  const el = node(`<aside class="report glass" data-s="${view.s.subject}" style="${litFrom(x[2] || d.at)}" role="dialog" aria-label="Report by ${esc(name)}" tabindex="-1"><div class="scroll" tabindex="0" aria-label="The report">${body(view, d, i)}</div>
     <div class="leave"><button class="pill step glass touch" data-step="-1" aria-label="Previous report"${i ? '' : ' disabled'}>${icon.back}</button><button class="pill step glass touch" data-step="1" aria-label="Next report"${i < d.r.length - 1 ? '' : ' disabled'}>${icon.next}</button><a class="pill lit go touch glass" href="${web(x[3])}" target="_blank" rel="noopener">Read at ${esc(name)} ${icon.out}</a></div></aside>`);
   return { el, d, i, url: x[3], name, id: `${d.id}:${i}` };
 }
@@ -38,6 +38,7 @@ export function turn(rep, view, i, still, d = rep.d) {
   sc.replaceWith($('.scroll', next.el)); $('.leave', rep.el).replaceWith($('.leave', next.el));
   if (by) ($(`.leave [data-step="${by}"]:not([disabled])`, rep.el) || $('.scroll', rep.el)).focus({ preventScroll: true });
   rep.el.setAttribute('aria-label', next.el.getAttribute('aria-label'));
+  ['--hx', '--d'].forEach((k) => rep.el.style.setProperty(k, next.el.style.getPropertyValue(k)));
   if (!still) [...$('.scroll', rep.el).children].slice(1).forEach((e, k) => e.animate([{ opacity: 0, transform: `translateX(${dir * 26}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, delay: Math.min(k, 4) * 25, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'backwards' }));
   return { ...rep, ...next, el: rep.el };
 }

@@ -27,7 +27,6 @@
 .pane{display:block;position:relative;border-radius:var(--r-pane);overflow:clip;box-shadow:0 24px 44px -26px var(--cast)}
 .pane.lux3{box-shadow:var(--bevel),0 26px 60px -30px color-mix(in oklch,var(--mid) 80%,transparent),0 12px 30px -20px var(--cast)}
 .pane img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.pane img.gone{display:none}
 .slab{position:relative;border-radius:var(--r-slab)}
 .pane h2{font-size:1.4375rem;line-height:1.12;letter-spacing:-.022em}
 .pill [lang]:not([lang=en]){transform:translateY(.09em)}
@@ -46,12 +45,9 @@
   -webkit-backdrop-filter:var(--lift);backdrop-filter:var(--lift)}
 .pane .slab.half,.hero .slab.half{background:linear-gradient(176deg,color-mix(in oklch,var(--half) 42%,transparent),color-mix(in oklch,var(--half) 80%,transparent) 62%);-webkit-backdrop-filter:var(--half-lift);backdrop-filter:var(--half-lift)}
 .pane .slab.unlit,.hero .slab.unlit{background:var(--unlit),var(--chrome);-webkit-backdrop-filter:var(--chrome-filter);backdrop-filter:var(--chrome-filter)}
-[data-glass=solid] :is(.pane,.hero) .slab{-webkit-backdrop-filter:none;backdrop-filter:none}
-[data-glass=solid] :is(.pane,.hero) .slab.lit{background:var(--body)}
-[data-glass=solid] :is(.pane,.hero) .slab.half{background:var(--half)}
-[data-glass=solid] :is(.pane,.hero) .slab.unlit{background:var(--chrome-solid)}
-@media (prefers-reduced-transparency:reduce){:is(.pane,.hero) .slab{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-  :is(.pane,.hero) .slab.lit{background:var(--mid)!important}:is(.pane,.hero) .slab.half{background:var(--half)!important}:is(.pane,.hero) .slab.unlit{background:var(--chrome-solid)!important}}
+/* No photograph, or it did not load: the glass stands alone. */
+@media (max-width:999px){.pane.bare:is(.tall,.wide){min-height:0;padding:0}.pane.bare:is(.tall,.wide) .slab{border-radius:inherit;padding:22px 20px 18px;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .pane.bare .slab.lit{background:var(--body)}.pane.bare .slab.half{background:var(--half-body)}}
 
 .pane.field{padding:22px 20px 18px}
 .pane.field h2{font-size:1.75rem;line-height:1.06;letter-spacing:-.032em}

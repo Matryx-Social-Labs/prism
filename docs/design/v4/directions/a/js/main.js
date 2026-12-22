@@ -39,6 +39,7 @@ function openStory(s) {
   light(s.subject, s.at); markCurrent(s.slug);
   const first = !old && wide.matches && !box, me = view;
   settleBy = performance.now() + 250;   // the second half of a double tap is not a choice
+  view.ready.catch(() => me === view && mountDays(null));
   storyMove = first || quick ? { done: Promise.resolve(true), clear() {} } : grow(view.el, box, { slab: $('.hero .slab', view.el), fromSlab: slabBox });
   if (old && wide.matches && !quick && !still()) $('.body', old.el).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
   quick = false;
@@ -129,6 +130,9 @@ const lookItems = () => `<h2>Theme</h2>${item('theme', 'dark', 'Dark', root.data
   <h2>Glass</h2>${item('glass', 'clear', 'Clear', state.glass === 'clear')}${item('glass', 'solid', 'Solid', state.glass === 'solid')}`;
 const langLabel = () => paintLang(`<span lang="${state.lang}">${LANGS[state.lang][0]}</span>`);
 
+/* One fallback for every reason not to see through things. */
+const less = matchMedia('(prefers-reduced-transparency:reduce)'), blurs = CSS.supports('backdrop-filter:blur(1px)') || CSS.supports('-webkit-backdrop-filter:blur(1px)');
+function setGlass() { root.dataset.glass = less.matches || !blurs ? 'solid' : state.glass; }
 function setTheme(t) {
   const set = () => { root.dataset.theme = t; try { localStorage.setItem('a.theme', t); } catch { /* this visit only */ } if (view || room.dataset.s) light(room.dataset.s); };
   if (!document.startViewTransition || still()) return set();
@@ -149,7 +153,7 @@ const ACTS = {
   all: () => { state.subject = null; state.query = ''; state.tab = 'stories'; paintTabs(); renderList(); $('.pane', list)?.focus({ preventScroll: true }); },
   lang: (b) => openMenu(b, langItems(), 'Reading language'), look: (b) => openMenu(b, lookItems(), 'Settings'),
   'set-lang': (b) => { state.lang = b.dataset.v; saved.set('lang', state.lang); closeMenu(); langLabel(); flip(list, '.pane', () => renderList()); if (view) { const s = view.s; view.destroy(); view = null; if (wide.matches) openStory(s); } $$('[data-act=lang]').find((b) => b.offsetWidth)?.focus({ preventScroll: true }); },
-  theme: (b) => { closeMenu(); setTheme(b.dataset.v); }, glass: (b) => { state.glass = b.dataset.v; saved.set('glass', state.glass); root.dataset.glass = state.glass; closeMenu(); },
+  theme: (b) => { closeMenu(); setTheme(b.dataset.v); }, glass: (b) => { state.glass = b.dataset.v; saved.set('glass', state.glass); setGlass(); closeMenu(); },
   retry: () => { const s = view.s; view.destroy(); view = null; openStory(s); },
 };
 function tab(k, by) {
@@ -197,7 +201,7 @@ wide.addEventListener('change', () => { const s = view?.s; closeReport(true); vi
   g.putImageData(im, 0, 0); $('#grain').style.backgroundImage = `url(${c.toDataURL()})`; }
 
 /* ---- start ---- */
-root.dataset.glass = state.glass;
+setGlass(); less.addEventListener('change', setGlass);
 try {
   await loadIndex();
   if (!LANGS[state.lang]) state.lang = 'en';
@@ -208,6 +212,6 @@ try {
   $$('#dock .part').forEach((p) => refract(p));
   await sync();
 } catch (err) {
+  console.error(err); $('#dock').hidden = true; light('', Date.now());
   list.innerHTML = `<div class="empty glass"><h2>The stories did not load</h2><p>Check your connection, then try again.</p><button class="pill" onclick="location.reload()">Try again</button></div>`;
-  throw err;
 }

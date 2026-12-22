@@ -15,7 +15,7 @@ const tools = document.createElement('div');
 tools.className = 'tools';
 tools.innerHTML = `<button class="pill sq" data-tab="following" data-toggle></button><button class="pill" data-act="lang" aria-haspopup="menu"></button><button class="pill sq" data-act="look" aria-haspopup="menu" aria-label="Settings">${icon.settings}</button>`;
 const rule = document.createElement('div');
-rule.className = 'ruler glass chrome';
+rule.className = 'ruler glass chrome'; rule.hidden = true;
 document.body.append(tools); $('#stage').before(rule);   // tab order on a desktop: the shelf, the days, the story
 
 export function paintTabs() {
@@ -52,8 +52,10 @@ export function followFace(slug) {
 
 /* The days of the open story: along the dock on a phone, down the right edge on a desktop. */
 export function mountDays(view) {
-  const days = calendar(view), many = days.length > 3, host = $('.scrub', dock);
+  const host = $('.scrub', dock);
   phone?.destroy(); ruler?.destroy(); phone = ruler = null;
+  if (!view) { rule.hidden = true; host.replaceChildren(); return; }   // its reports did not load, so there are no days to move through
+  const days = calendar(view), many = days.length > 3;
   rule.hidden = !many || !wide.matches; rule.dataset.s = view.s.subject; rule.style.setProperty('--days', days.length);
   if (!many) {
     host.removeAttribute('role'); host.removeAttribute('tabindex');

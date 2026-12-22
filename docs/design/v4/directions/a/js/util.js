@@ -34,8 +34,12 @@ export function after(ms) {
   return count(d, 'day');
 }
 /* Where the light stands at an hour of the day in India: left at midnight, high at noon, right at the end of the evening. */
+const hourOf = (t) => { const m = new Date(new Date(t).getTime() + 198e5); return m.getUTCHours() + m.getUTCMinutes() / 60; };
+/* The same light, falling on one pane: --hx is where it enters along the top, --d is 0 at midnight and 1 at noon. */
+export const daylight = (t) => ((1 - Math.cos((hourOf(t) / 12) * Math.PI)) / 2).toFixed(2);
+export const litFrom = (t) => `--hx:${(6 + (hourOf(t) / 24) * 88).toFixed(0)}%;--d:${daylight(t)}`;
 export function lightAt(t) {
-  const m = new Date(new Date(t).getTime() + 198e5), h = m.getUTCHours() + m.getUTCMinutes() / 60;
+  const h = hourOf(t);
   return `translate3d(${(4 + (h / 24) * 92).toFixed(1)}vw,${(82 - Math.sin((h / 24) * Math.PI) * 66).toFixed(1)}vh,0) scale(15)`;
 }
 export const lux = (outlets) => (outlets >= 10 ? 3 : outlets >= 3 ? 2 : 1);

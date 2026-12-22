@@ -1,6 +1,9 @@
 import { saved } from './util.js';
 
 const cache = new Map();
+/* These publishers do not serve their photographs to other sites, so the page does not ask for them. */
+const REFUSES = /^https:\/\/(\w+\.ndtvimg\.com|img-mm\.manoramaonline\.com)\//;
+const usable = (j) => ({ ...j, devs: j.devs.map((d) => ({ ...d, r: d.r.map((x) => (REFUSES.test(x[5]) ? x.slice(0, 5) : x)) })) });
 export const db = { stories: [], bySlug: new Map(), read_at: null };
 export const state = {
   tab: 'stories', subject: null, query: '',
@@ -14,7 +17,7 @@ export async function loadIndex() {
 }
 export function loadStory(slug) {
   if (!cache.has(slug)) {
-    cache.set(slug, fetch(`data/${slug}.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    cache.set(slug, fetch(`data/${slug}.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(usable)
       .catch((e) => { cache.delete(slug); throw e; }));
   }
   return cache.get(slug);

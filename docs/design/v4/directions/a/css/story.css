@@ -1,18 +1,22 @@
 #stage,#panes{display:contents}
 .story{--room-tx:var(--tx);scroll-padding:104px 0 120px;position:fixed;inset:0;overflow-y:auto;overscroll-behavior:contain;background:var(--ground);scrollbar-width:none;z-index:5;will-change:clip-path}
 .story::-webkit-scrollbar{display:none}
-.story .cast{position:absolute;left:50%;top:300px;width:60px;height:60px;margin:-30px;pointer-events:none;object-fit:cover;filter:blur(7px) saturate(2.2);transform:scale(17);opacity:.5;will-change:transform;-webkit-mask:radial-gradient(closest-side,#000 30%,transparent);mask:radial-gradient(closest-side,#000 30%,transparent)}
-.story .cast.gone{display:none}
+/* The photograph being read throws its colours into the room: two small canvases that only ever fade. */
+.wash canvas{color:var(--far);position:absolute;left:50%;top:50%;width:72px;height:72px;margin:-36px;transform:scale(15);opacity:0;will-change:opacity;transition:opacity 1.2s ease}
+.wash canvas.on{opacity:.62}
+[data-theme=light] .wash canvas.on{opacity:.4}
 .story .wash{position:sticky;top:0;height:100vh;height:100dvh;margin-bottom:-100vh;margin-bottom:-100dvh;overflow:hidden;pointer-events:none;opacity:var(--sun,1);transition:opacity .7s ease;
   background:radial-gradient(110% 62% at 4% 34%,color-mix(in oklch,var(--far) 18%,transparent),transparent),radial-gradient(110% 66% at 104% 96%,color-mix(in oklch,var(--far) 24%,transparent),transparent)}
 [data-theme=light] .story .wash{background:radial-gradient(110% 62% at 4% 34%,color-mix(in oklch,var(--mid) 44%,transparent),transparent),radial-gradient(110% 66% at 104% 96%,color-mix(in oklch,var(--mid) 40%,transparent),transparent)}
-.edge{position:sticky;top:0;height:92px;margin-bottom:-92px;z-index:3;pointer-events:none;background:linear-gradient(var(--ground) 64%,transparent);opacity:0;transition:opacity .25s ease}
+.edge{position:sticky;top:0;height:92px;margin-bottom:-92px;z-index:3;pointer-events:none;background:linear-gradient(var(--rim) 60%,transparent);opacity:0;transition:opacity .25s ease}
 .past .edge{opacity:1}
 .hero{position:relative;padding:min(37vh,320px) 8px 0}
 .hero figure{position:absolute;inset:0 0 auto;height:min(76vh,620px)}
-.hero figure img{width:100%;height:100%;object-fit:cover;-webkit-mask:linear-gradient(#000 62%,transparent);mask:linear-gradient(#000 62%,transparent)}
+.hero figure img{width:100%;height:100%;object-fit:cover;-webkit-mask:linear-gradient(#000 48%,transparent 82%);mask:linear-gradient(#000 48%,transparent 82%)}
 .hero figcaption{position:absolute;right:12px;top:calc(max(12px,env(safe-area-inset-top)));font-size:.75rem;font-weight:560;padding:6px 12px;border-radius:14px}
 .hero figcaption a{position:relative}.hero figcaption a::before{content:"";position:absolute;inset:-14px -12px}
+/* The photograph did not load: its place closes up and the headline rises to the top. */
+.hero{transition:padding-top .42s var(--smooth)}.hero.bare{padding-top:76px}.hero.bare figure{display:none}
 .hero .slab{border-radius:28px;padding:20px 20px 18px;transform-origin:0 100%;box-shadow:0 30px 60px -34px color-mix(in oklch,var(--mid) 90%,transparent)}
 .hero .subject{display:flex;justify-content:space-between;gap:12px;font-weight:640;font-size:.9375rem}
 .hero .subject span{font-weight:520;color:var(--tx-2)}
@@ -44,6 +48,17 @@
 .dev{--sheets:0;isolation:auto;border-radius:26px;padding:6px;margin-bottom:calc(var(--sheets)*8px)}
 .dev:is(.lit,.half){box-shadow:var(--bevel),0 26px 50px -32px color-mix(in oklch,var(--mid) 80%,transparent)}
 .dev.half{box-shadow:inset 0 1px 0 oklch(1 0 0/.45),inset 0 0 0 5px oklch(1 0 0/.05),0 22px 40px -28px var(--cast)}
+/* Every pane is lit from where the light stands at its hour, in the colour the light has then. --beam is that light once it is inside the glass. */
+:is(.dev,.report,.quote,.near){--sun-c:color-mix(in oklch,var(--noon) calc(var(--d)*100%),var(--night));--beam:oklch(from var(--sun-c) .53 c h)}
+:is([data-s=business] :is(.dev,.quote,.near),[data-s=business].report){--beam:oklch(from var(--sun-c) .53 c calc(h - 34))}:is([data-s=civic] :is(.dev,.quote,.near),[data-s=civic].report){--beam:oklch(from var(--sun-c) .53 c calc(h - 26))}   /* yellow light inside dark glass goes to amber, not to olive */
+:is(.dev,.quote,.near)::after{background:radial-gradient(70% 190px at var(--hx) 0,var(--edge-1),transparent),linear-gradient(var(--edge-2) 60%,var(--edge-3))}
+:root :is(.dev.unlit,.quote.glass,.near.unlit){--glow:oklch(.91 .085 var(--h));background:radial-gradient(88% 210px at var(--hx) -28px,color-mix(in oklch,var(--beam) 78%,transparent),transparent),radial-gradient(90% 90% at calc(100% - var(--hx)) 108%,color-mix(in oklch,var(--mid) 24%,transparent),transparent 72%),color-mix(in oklch,var(--deep) 72%,transparent);
+  box-shadow:inset 0 1px 0 oklch(1 0 0/.2),inset 0 0 0 5px oklch(1 0 0/.035),0 22px 40px -28px var(--cast)}
+:root .dev.half{background:radial-gradient(84% 240px at var(--hx) -30px,color-mix(in oklch,var(--beam) 88%,transparent),transparent),radial-gradient(100% 110% at calc(100% - var(--hx)) 112%,color-mix(in oklch,var(--night) 52%,transparent),transparent 74%),var(--half)}
+:root .dev.lit{background:radial-gradient(90% 300px at var(--hx) -40px,color-mix(in oklch,var(--sun-c) 36%,var(--lit)),transparent),radial-gradient(110% 120% at calc(100% - var(--hx)) 112%,var(--far),transparent 66%),var(--mid)}
+[data-theme=light] :is(.dev,.report,.quote,.near){--beam:color-mix(in oklch,var(--sun-c) 56%,white)}
+[data-theme=light] :is(.dev.unlit,.quote.glass,.near.unlit){--glow:oklch(.42 .13 var(--h));background:radial-gradient(88% 210px at var(--hx) -28px,color-mix(in oklch,var(--beam) 82%,transparent),transparent),radial-gradient(90% 90% at calc(100% - var(--hx)) 108%,color-mix(in oklch,var(--mid) 26%,transparent),transparent 72%),oklch(1 0 0/.74);box-shadow:inset 0 0 0 5px oklch(1 0 0/.3),0 22px 40px -28px var(--cast)}
+[data-theme=light] .dev.half{background:radial-gradient(84% 240px at var(--hx) -30px,var(--beam),transparent),radial-gradient(100% 110% at calc(100% - var(--hx)) 112%,color-mix(in oklch,var(--night) 40%,white),transparent 74%),var(--half)}
 .dev header{padding:14px 14px 13px}
 .dev h3{font-size:1.25rem;line-height:1.17;letter-spacing:-.018em}
 .dev.big h3{font-size:1.6875rem;line-height:1.07;letter-spacing:-.034em}
@@ -56,8 +71,17 @@
 .rep::after{content:"";position:absolute;left:14px;right:14px;top:0;height:1px;background:var(--line);transition:opacity var(--quick) ease}
 .own-only .rep::after{display:none}
 .rep>a:first-child{display:block;padding:13px 54px 14px 14px;border-radius:inherit}
-.who{display:block;font-size:.875rem;font-weight:660;color:var(--glow)}
-.who time,.who .n{color:var(--tx-2);font-weight:520;margin-left:5px}
+.who{display:flex;flex-wrap:wrap;gap:0 6px;font-size:.875rem;font-weight:660;color:var(--glow)}
+.who time{white-space:nowrap}
+.who time,.who .n{color:var(--tx-2);font-weight:520}
+.words{display:block}
+/* The outlet's photograph is set into its own row, with the way out to the publisher on it as a small bead of glass. */
+.rep.pic>a:first-child{display:grid;grid-template-columns:1fr 104px;gap:14px;padding:8px 8px 8px 14px;align-items:stretch}
+.rep.pic .words{padding:6px 0 7px}
+.th{width:100%;height:100%;min-height:104px;max-height:148px;object-fit:cover;border-radius:17px;background:var(--tile);box-shadow:0 0 0 1px oklch(1 0 0/.12)}
+.rep.pic .out{top:8px;right:8px;color:oklch(.985 .008 var(--h));background:none}
+.rep.pic .out::before{content:"";position:absolute;z-index:-1;inset:6px;border-radius:12px;background:oklch(.17 .03 var(--h)/.7);box-shadow:inset 0 1px 0 oklch(1 0 0/.4),inset 0 0 0 1px oklch(1 0 0/.14);transition:background-color var(--quick) ease}
+.rep.pic .out:active::before{background:var(--mid)}.rep.pic .out svg{width:18px;height:18px}
 .rep .own{display:block;margin-top:4px;font-size:1.0625rem;line-height:1.3;font-weight:500;overflow-wrap:anywhere}
 .rep .own[lang]:not([lang=en]){font-size:1.125rem;line-height:1.4}
 .rep .own[lang=ur]{font-size:1.0625rem;line-height:2}
@@ -68,7 +92,7 @@
 .rep.open{background:var(--over)}
 .rep .out:active{background:var(--mid);color:var(--ink)}
 .report:focus{outline:none}.report .scroll:focus-visible{outline-offset:-7px;border-radius:inherit}
-@media (hover:hover) and (pointer:fine){.rep:hover{background:var(--over)}.rep:hover::after{opacity:0}.rep .out:hover{background:var(--over);color:var(--tx)}.rep:hover .out svg{transform:translate(1px,-1px)}}
+@media (hover:hover) and (pointer:fine){.rep:hover{background:var(--over)}.rep:hover::after{opacity:0}.rep .out:hover{background:var(--over);color:var(--tx)}.rep:hover .out svg{transform:translate(1px,-1px)}.rep.pic .out:hover{background:none;color:var(--ink)}.rep.pic .out:hover::before{background:var(--lit)}}
 
 /* Reports not shown yet are more sheets of the same glass under the pane. */
 .more{position:relative;display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;padding:0 14px;border-radius:20px;font-weight:640;text-align:left;background:var(--over)}
@@ -80,11 +104,13 @@
 @media (hover:hover) and (pointer:fine){.hid:hover i{transform:translateY(calc(var(--k)*2.5px))}.more:hover svg{transform:translateY(2px)}}
 .hr{display:none}
 /* Days nobody reported: said in words, and given room, so a silence is felt. */
-.quiet{color:var(--tx);display:flex;align-items:center;min-height:calc(56px + var(--gap)*5px);margin-bottom:-26px;padding:14px 14px 0;font-weight:560;font-size:.9375rem}
+.quiet{color:var(--tx);display:flex;align-items:center;min-height:calc(60px + var(--gap)*5px);margin-bottom:-26px;padding:18px 0 0;font-weight:560;font-size:.9375rem}
+.quiet span,.hr{background:oklch(.17 .03 var(--h)/.62);border-radius:14px;padding:8px 14px}   /* words that stand in the room get a little smoke behind them, since the light can pass there */
+[data-theme=light] :is(.quiet span,.hr){background:oklch(1 0 0/.62)}
 .end{color:var(--tx-2);padding:30px 14px 0;max-width:56ch}
 
 /* ---- The open report ---- */
-.report{position:fixed;z-index:40;inset:auto 0 0;height:min(92dvh,100dvh - 40px);border-radius:var(--r-room) var(--r-room) 0 0;overflow:hidden;background:radial-gradient(90% 46% at 20% 0%,color-mix(in oklch,var(--mid) 34%,transparent),transparent),radial-gradient(90% 60% at 100% 100%,color-mix(in oklch,var(--mid) 26%,transparent),transparent),var(--chrome);-webkit-backdrop-filter:blur(34px) saturate(1.9) brightness(.5);backdrop-filter:blur(34px) saturate(1.9) brightness(.5);box-shadow:0 -30px 80px -20px var(--cast);will-change:transform;touch-action:pan-y}
+.report{position:fixed;z-index:40;inset:auto 0 0;height:min(92dvh,100dvh - 40px);border-radius:var(--r-room) var(--r-room) 0 0;overflow:hidden;background:radial-gradient(100% 56% at var(--hx,20%) 0%,color-mix(in oklch,var(--beam) 74%,transparent),transparent),radial-gradient(100% 62% at calc(100% - var(--hx,20%)) 100%,color-mix(in oklch,var(--mid) 34%,transparent),transparent),var(--chrome);-webkit-backdrop-filter:blur(34px) saturate(1.9) brightness(.5);backdrop-filter:blur(34px) saturate(1.9) brightness(.5);box-shadow:0 -30px 80px -20px var(--cast);will-change:transform;touch-action:pan-y}
 [data-theme=light] .report{-webkit-backdrop-filter:blur(34px) saturate(1.8) brightness(1.14);backdrop-filter:blur(34px) saturate(1.8) brightness(1.14)}
 .report .scroll{height:100%;overflow-y:auto;overscroll-behavior:contain;padding:0 0 140px;scroll-padding:52px 0 118px;scrollbar-width:none}
 .report .grab{position:sticky;top:0;z-index:5;height:44px;margin-bottom:-44px;touch-action:none;cursor:grab}
@@ -101,7 +127,7 @@
 .report .own[lang=ur]{line-height:2;font-size:1.5rem}
 .report .place{color:var(--tx-2);padding:12px 22px 0}
 .report .said-h{font-size:1.125rem;letter-spacing:-.01em;padding:30px 22px 12px}
-.quote{margin:0 8px 8px;padding:18px 18px 16px;border-radius:22px;background:var(--unlit)}
+.quote{margin:0 8px 8px;padding:18px 18px 16px;border-radius:22px}
 .quote blockquote{font-size:1.1875rem;line-height:1.36;font-weight:520;letter-spacing:-.01em;overflow-wrap:anywhere}
 .quote blockquote[lang]:not([lang=en]){letter-spacing:0;line-height:1.5}
 .quote blockquote[lang=ur]{line-height:2.1}
@@ -122,8 +148,8 @@
   .story{--in:448px;--w:min(864px,100vw - 448px - 148px)}
   .story .body{transition:transform var(--move) var(--smooth)}
   .edge{display:none}
-  .has-report .story .body{transform:translateX(-424px)}
-  .story .cast{left:72%;top:520px;transform:scale(24)}
+  .has-report .story .body{transform:translateX(-432px)}
+  .wash canvas{left:62%;transform:scale(23)}
   .story .wash{background:radial-gradient(46% 90% at 102% 100%,color-mix(in oklch,var(--far) 34%,transparent),transparent),radial-gradient(44% 80% at 0% 20%,color-mix(in oklch,var(--far) 24%,transparent),transparent)}
   .hero .desk{display:inline-flex}
   .hero{padding:min(37vh,390px) 0 0 var(--in);width:calc(var(--in) + var(--w))}
@@ -134,16 +160,17 @@
   [data-theme=light] .hero figure img{-webkit-mask:none;mask:none}
   [data-theme=light] .hero figcaption{bottom:auto;top:calc(min(37vh,390px) - 62px);left:12px}
   .hero figcaption{top:auto;bottom:calc(100% - min(37vh,390px) + 14px);right:auto;left:calc(var(--in) - 356px)}
+  .hero.bare{padding-top:28px}
   .hero .slab{padding:22px 30px 24px;border-radius:34px}
   .hero h1{font-size:clamp(2.375rem,3.5vw,3.5rem);line-height:1;letter-spacing:-.044em;margin-top:6px}
   .hero .facts{font-size:1.0625rem;column-gap:20px;margin-top:16px}
   .hero .acts{margin-top:18px}
   .langs{margin:14px 0 0 var(--in);padding:4px 0;width:var(--w);-webkit-mask:linear-gradient(90deg,#000 calc(100% - 48px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 48px),transparent);scroll-padding:0 48px}
   .time{padding:0 0 160px var(--in);width:calc(var(--in) + var(--w))}
-  .day{display:grid;grid-template-columns:166px 1fr;padding-top:36px}
-  .date{top:28px;flex-direction:column;align-items:flex-start;gap:0;height:max-content;width:auto;padding:0;background:none!important;box-shadow:none;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-radius:0}
-  .date::after{display:none}
-  .date b{font-size:2.625rem;font-weight:420;font-stretch:112%;letter-spacing:-.06em;min-width:80px;height:80px;border-radius:27px;margin-bottom:10px;position:relative;box-shadow:inset 0 1px 0 oklch(1 0 0/.7),inset 0 0 0 1px oklch(1 0 0/.22),0 20px 40px -22px var(--mid)}
+  .day{display:grid;grid-template-columns:172px 1fr;padding-top:36px}
+  .date{top:28px;flex-direction:column;align-items:stretch;gap:0;height:max-content;width:108px;padding:6px 6px 12px;border-radius:30px}
+  .date :is(span,em){padding:0 9px}
+  .date b{font-size:2.75rem;font-weight:420;font-stretch:112%;letter-spacing:-.06em;height:80px;border-radius:24px;margin-bottom:9px;position:relative;box-shadow:inset 0 1px 0 oklch(1 0 0/.7),inset 0 0 0 1px oklch(1 0 0/.22),0 20px 40px -22px var(--mid)}
   .date b[data-lux="1"]{box-shadow:inset 0 1px 0 oklch(1 0 0/.35),inset 0 0 0 1px oklch(1 0 0/.1)}
   .devs{grid-template-columns:1fr 1fr;gap:14px}
   .dev{grid-column:1/-1;border-radius:28px;padding:7px;display:flex;flex-direction:column}
@@ -164,14 +191,21 @@
   .dev.big .reps{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:0 4px;margin-top:4px}
   .dev.big .odd>:first-child{grid-column:1/-1}.dev.big .odd>:first-child .own{font-size:1.25rem;line-height:1.26}
   .rep>a:first-child{padding:15px 56px 16px 18px}
+  .rep.pic>a:first-child{padding:9px 9px 9px 18px;grid-template-columns:1fr 112px}
+  .own-only .rep.pic>a:first-child{grid-template-columns:1fr 236px}.own-only .th{max-height:none;min-height:132px}
+  /* Side by side there is no room beside the words, so the photograph goes above them. */
+  .pair.own-only .rep.pic>a:first-child{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:4px;padding:0}
+  .pair.own-only .th{height:auto;min-height:0;aspect-ratio:2.1;border-radius:21px}
+  .pair.own-only .pic .words{padding:12px 16px 14px}
+  .pair.own-only .rep.pic .out{top:4px;right:4px}
   .rep::after{left:18px;right:18px}
   .own-only .rep{flex:1}.own-only .rep>a:first-child{height:100%}.own-only .reps{flex:1;display:flex}
   .own-only .rep .own{font-size:1.375rem;line-height:1.15}
   .big .hid{display:flex}.big .more{min-height:84px}
   .more{padding:0 18px}
-  .hr{display:block;position:absolute;right:calc(100% + 14px);top:20px;white-space:nowrap;font-size:.8125rem;font-weight:600;color:var(--room-tx)}
-  .quiet{padding-left:166px}
-  .end{padding-left:166px}
+  .hr{display:block;position:absolute;z-index:5;right:calc(100% - 13px);top:18px;white-space:nowrap;font-size:.8125rem;font-weight:600;color:var(--room-tx);padding:4px 8px;border-radius:12px;background:var(--chrome-solid);box-shadow:inset 0 0 0 1px var(--edge-2)}
+  .quiet{padding-left:172px}
+  .end{padding-left:172px}
   .report{inset:16px 16px 16px auto;width:min(548px,42vw);height:auto;border-radius:var(--r-room);box-shadow:0 40px 90px -30px var(--cast)}
   .report .grab{display:none}
   .report header{padding:22px 16px 14px 28px;touch-action:auto}
@@ -197,5 +231,6 @@
   .hero figure img{animation:sink linear both;animation-timeline:scroll(nearest);animation-range:0 640px}
   @media (max-width:999px){.pane:is(.tall,.wide)>img{inset:-8% 0 auto;height:116%;animation:behind linear both;animation-timeline:view()}}
 }}
+@media (prefers-reduced-motion:reduce){.story .wash,.wash canvas,.hero,.edge{transition:none}}
 @keyframes behind{from{transform:translate3d(0,-6.5%,0)}to{transform:translate3d(0,6.5%,0)}}
 @keyframes sink{to{transform:translate3d(0,14%,0)}}

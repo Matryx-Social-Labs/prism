@@ -3,7 +3,7 @@ import { day, count, node, esc, GLASS } from './util.js';
 /* A story's days as a control. days: [{k, n, head}] oldest first, empty days included. */
 export function scrubber(host, days, { vertical, reverse, seek }) {
   const order = reverse ? [...days].reverse() : days, max = Math.max(...days.map((d) => d.n));
-  const bars = node(`<div class="bars">${order.map((d) => `<i class="${d.n ? '' : 'none'}" style="--v:${d.n ? (0.12 + 0.88 * Math.sqrt(d.n / max)).toFixed(3) : 0}"></i>`).join('')}</div>`);
+  const bars = node(`<div class="bars">${order.map((d) => `<i class="${d.n ? `l${d.n >= 10 ? 3 : d.n >= 3 ? 2 : 1}` : 'none'}" style="--v:${d.n ? (0.12 + 0.88 * Math.sqrt(d.n / max)).toFixed(3) : 0}"></i>`).join('')}</div>`);
   const needle = node('<div class="needle"></div>'), loupe = node('<div class="loupe glass" aria-hidden="true"></div>');
   const months = vertical ? order.map((d, i) => [d, i]).filter(([d, i]) => i === 0 || d.k.slice(5, 7) !== order[i - 1].k.slice(5, 7)).filter(([, i], j, a) => j === 0 || i - a[j - 1][1] > order.length / 22) : [];
   host.replaceChildren(bars, needle, loupe, ...months.map(([d, i]) => node(`<span class="mon" style="top:calc(18px + (100% - 36px)*${((i + 0.5) / order.length).toFixed(4)})">${day.month(d.k)}</span>`)));

@@ -73,7 +73,7 @@ export function refresh() {
   focusLight();
 }
 export function images(root) {
-  $$('img', root).forEach((i) => { i.onerror = () => { i.classList.add('gone'); i.closest('.pane')?.classList.add('bare'); }; });
+  $$('img', root).forEach((i) => { i.onerror = () => { i.classList.add('gone'); i.closest('.pane,.hero')?.classList.add('bare'); i.closest('.rep')?.classList.remove('pic'); }; });
 }
 export function markCurrent(slug) {
   current = slug;
@@ -86,7 +86,7 @@ export const paneFor = (slug) => $(`.pane[data-k="${CSS.escape(slug)}"]`, list);
 /* The room takes the colour of the pane being read. */
 let raf = 0;
 export function focusLight() {
-  if (wide.matches) return;
+  if (wide.matches || list.classList.contains('behind')) return;
   raf ||= requestAnimationFrame(() => {
     raf = 0;
     const mid = innerHeight * 0.42;

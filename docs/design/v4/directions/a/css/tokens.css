@@ -1,5 +1,6 @@
 /* Direction A · Light through glass. The hue of a story is its subject; how lit its glass is, is how many outlets report it. */
 @property --room-lit{syntax:"<color>";inherits:true;initial-value:#2c6b34}
+@property --sun-c{syntax:"<color>";inherits:false;initial-value:#e06a8a}
 @property --room-ground{syntax:"<color>";inherits:true;initial-value:#0d110d}
 
 :root{
@@ -16,11 +17,20 @@
 [data-s]{--lit:oklch(.95 .14 124);--mid:oklch(.82 .18 146);--far:oklch(.72 .13 172);--deep:oklch(.33 .065 180);--dim:oklch(.46 .12 150);--h:150}
 [data-s=politics]{--lit:oklch(.88 .09 28);--mid:oklch(.73 .195 6);--far:oklch(.67 .21 350);--deep:oklch(.33 .12 346);--dim:oklch(.47 .175 6);--h:4}
 [data-s=civic]{--lit:oklch(.93 .10 84);--mid:oklch(.79 .155 56);--far:oklch(.70 .18 40);--deep:oklch(.35 .095 32);--dim:oklch(.50 .135 46);--h:50}
-[data-s=business]{--lit:oklch(.97 .11 110);--mid:oklch(.87 .165 92);--far:oklch(.79 .16 70);--deep:oklch(.36 .08 60);--dim:oklch(.47 .098 76);--h:90}
+[data-s=business]{--lit:oklch(.97 .11 110);--mid:oklch(.87 .165 92);--far:oklch(.79 .16 70);--deep:oklch(.38 .098 54);--dim:oklch(.47 .098 76);--h:90}
 [data-s=health]{--lit:oklch(.95 .075 166);--mid:oklch(.82 .12 190);--far:oklch(.72 .125 222);--deep:oklch(.34 .075 232);--dim:oklch(.47 .085 198);--h:190}
 [data-s=education]{--lit:oklch(.93 .07 205);--mid:oklch(.78 .13 234);--far:oklch(.69 .155 256);--deep:oklch(.33 .11 262);--dim:oklch(.47 .115 242);--h:234}
 [data-s=tech]{--lit:oklch(.86 .085 240);--mid:oklch(.70 .165 266);--far:oklch(.66 .19 290);--deep:oklch(.31 .145 288);--dim:oklch(.45 .19 270);--h:266}
 [data-s=entertainment]{--lit:oklch(.89 .09 335);--mid:oklch(.73 .175 314);--far:oklch(.66 .19 292);--deep:oklch(.31 .145 288);--dim:oklch(.46 .18 312);--h:312}
+/* The light itself. Within the subject's own family of hues it is warmest at noon and coolest at midnight, so a day has a colour as well as an hour. */
+[data-s]{--noon:oklch(.90 .18 126);--night:oklch(.56 .115 204);--cc:.05}
+[data-s=politics]{--noon:oklch(.80 .155 44);--night:oklch(.52 .225 316)}
+[data-s=civic]{--noon:oklch(.87 .15 86);--night:oklch(.56 .20 18);--cc:.04}
+[data-s=business]{--noon:oklch(.93 .155 98);--night:oklch(.64 .175 42);--cc:.034}
+[data-s=health]{--noon:oklch(.90 .125 158);--night:oklch(.53 .15 252)}
+[data-s=education]{--noon:oklch(.86 .115 202);--night:oklch(.50 .20 284)}
+[data-s=tech]{--noon:oklch(.80 .125 230);--night:oklch(.48 .225 308)}
+[data-s=entertainment]{--noon:oklch(.80 .165 348);--night:oklch(.48 .225 276)}
 
 :root,[data-s]{
   /* Lit glass: light enters top left, the body is the hue, the far corner is where the glass is thick. */
@@ -37,8 +47,10 @@
   --edge-1:oklch(1 0 0/.62);--edge-2:oklch(1 0 0/.09);--edge-3:oklch(1 0 0/.26);
   --ring:oklch(.99 .005 var(--h,140));
   --well:oklch(.12 .03 var(--h,140)/.5);--thumb:color-mix(in oklch,var(--mid,#6a6) 34%,oklch(.2 .04 var(--h,140)));
-  --chrome:oklch(.20 .03 var(--h,140)/.50);
-  --chrome-solid:oklch(.24 .035 var(--h,140));
+  --chrome:oklch(.22 var(--cc,.03) var(--h,140)/.50);
+  --chrome-solid:oklch(.255 calc(var(--cc,.03)*1.15) var(--h,140));
+  --sheet:color-mix(in oklch,var(--deep,#222) 72%,var(--ground));  /* unlit glass with nothing behind it */
+  --rim:color-mix(in oklch,var(--deep,#222) 46%,var(--ground));      /* where a page runs out under an edge */
   --chrome-filter:blur(22px) saturate(1.9) brightness(.62);
   /* Half-lit glass. By night it is the hue turned down; by day it is the hue let through white. */
   --half:var(--dim);--half-body:radial-gradient(120% 120% at 0% -12%,color-mix(in oklab,var(--lit) 19%,transparent),transparent 60%),radial-gradient(120% 130% at 104% 112%,var(--deep),transparent 72%),var(--dim);
@@ -65,7 +77,7 @@
   --ring:oklch(.2 .045 var(--h,140));
   --well:oklch(.3 .08 var(--h,140)/.12);--thumb:oklch(1 0 0/.92);
   --chrome:oklch(.985 .012 var(--h,140)/.66);
-  --chrome-solid:oklch(.975 .016 var(--h,140));
+  --chrome-solid:oklch(.975 .016 var(--h,140));--rim:var(--ground);--sheet:color-mix(in oklch,var(--mid,#6a6) 12%,white);
   --chrome-filter:blur(22px) saturate(2.2) contrast(.5) brightness(1.62);
   --half:color-mix(in oklch,var(--mid) 50%,white);--half-body:radial-gradient(120% 120% at 0% -12%,color-mix(in oklch,var(--lit) 62%,white),transparent 62%),radial-gradient(120% 130% at 104% 112%,color-mix(in oklch,var(--far) 58%,white),transparent 72%),var(--half);
   --half-ink:var(--ink);--half-ink-2:var(--ink-2);--half-glow:oklch(.32 .11 var(--h,140));--half-line:oklch(.17 .035 var(--h,140)/.2);--half-over:oklch(1 0 0/.42);
@@ -84,6 +96,7 @@ button{background:none;border:0;padding:0;cursor:pointer}
 a{color:inherit;text-decoration:none}
 ol,ul{list-style:none;padding:0}
 img{display:block;object-position:50% 24%}
+img.gone{display:none}
 h1,h2,h3{font-weight:620;text-wrap:balance}
 svg{display:block;flex:none}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

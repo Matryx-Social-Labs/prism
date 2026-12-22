@@ -1,9 +1,9 @@
 /* The room: one small gradient scaled up, so changing its colour repaints 60x120 px, not the screen. */
 #room{position:fixed;inset:0;overflow:hidden;background:var(--room-ground);transition:--room-ground .9s ease,background-color .9s ease}
 /* The light in the room stands where the hour being read is: left before dawn, high at noon, right at night. It moves as the reader does. */
-.sun,#room i{position:absolute;left:0;top:0;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;transform-origin:50% 50%;will-change:transform;transition:transform 1.4s var(--snap),--room-lit .9s ease}
-.sun{background:radial-gradient(closest-side,color-mix(in oklch,var(--lit) 70%,var(--mid)),color-mix(in oklch,var(--mid) 60%,var(--far)) 16%,color-mix(in oklch,var(--far) 46%,transparent) 44%,transparent);   /* falls off through the far end of the hue: gold dims to amber, not to olive */
-  opacity:.72}
+.sun,#room i{position:absolute;left:0;top:0;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;transform-origin:50% 50%;will-change:transform;transition:transform 1.4s var(--snap),--room-lit .9s ease,--sun-c 1.4s ease}
+.sun{--sun-c:color-mix(in oklch,var(--noon) calc(var(--d,.5)*100%),var(--night));
+  background:radial-gradient(closest-side,color-mix(in oklch,var(--sun-c) 72%,var(--lit)),var(--sun-c) 20%,color-mix(in oklch,var(--sun-c) 44%,transparent) 50%,transparent);opacity:.86}
 [data-theme=light] .sun{background:radial-gradient(closest-side,oklch(1 0 0/.95),color-mix(in oklch,var(--lit) 60%,transparent) 40%,transparent);opacity:.9}
 #room i{background:radial-gradient(closest-side,var(--room-lit),color-mix(in oklch,var(--far) 40%,transparent) 48%,transparent);opacity:.6}
 #room{--room-lit:var(--mid);--room-ground:var(--ground)}
@@ -30,11 +30,17 @@
 
 .chrome{background:var(--chrome);-webkit-backdrop-filter:var(--chrome-filter);backdrop-filter:var(--chrome-filter);
   box-shadow:0 18px 40px -18px var(--cast),0 2px 8px -2px var(--cast)}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.chrome{background:var(--chrome-solid)}}
-[data-glass=solid] :is(.chrome,.report,.menu,.toast){background:var(--chrome-solid)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-@media (min-width:1000px){[data-glass=solid] #list{background:var(--chrome-solid)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
-@media (prefers-reduced-transparency:reduce){:is(.chrome,.report,.menu,.toast){background:var(--chrome-solid)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
-@media (prefers-reduced-transparency:reduce) and (min-width:1000px){#list{background:var(--chrome-solid)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
+/* Solid glass: the reader's choice, the system's "reduce transparency", or a browser that cannot blur (main.js decides). Nothing shows through anything:
+   surfaces keep their colour and their light and lose what is behind them. */
+[data-glass=solid] :is(.chrome,.report,.menu,.toast,.slab){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+[data-glass=solid] :is(.chrome,.menu,.toast,#dock .chrome,.scrubbing .loupe):not([aria-pressed=true],.by){background:var(--chrome-solid)!important}
+[data-glass=solid] .by{background:oklch(.17 .03 var(--h))}
+[data-glass=solid] .report{background:radial-gradient(100% 56% at var(--hx,20%) 0%,color-mix(in oklch,var(--beam) 60%,transparent),transparent),var(--chrome-solid)}
+[data-glass=solid] :is(.pane,.hero) .slab.lit{background:var(--body)}
+[data-glass=solid] :is(.pane,.hero) .slab.half{background:var(--half-body)}
+[data-glass=solid] :is(.pane,.hero) .slab.unlit,[data-glass=solid] :is(.unlit:not(.dev,.near,.loupe),.empty,.langs .pill:not([aria-pressed=true])){background:var(--sheet)!important}
+[data-glass=solid] :is(.dev.unlit,.quote,.near){background-color:var(--sheet)!important}
+@media (min-width:1000px){[data-glass=solid] #list{background:var(--chrome-solid);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-contrast:more){:root,[data-s]{--edge-2:currentColor;--tx-2:var(--tx)}}
 
 /* Controls with no pane of their own still give when pressed. */

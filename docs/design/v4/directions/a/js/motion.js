@@ -19,6 +19,12 @@ export function grow(layer, from, { round = 30, end = 0, slab, fromSlab, out } =
   const group = [layer.animate(way([
     { clipPath: inset(box, round), transform: `translate(${pin.x}px,${pin.y}px)` },
     { clipPath: inset([0, 0, 0, 0], end), transform: 'translate(0px,0px)' }]), opts)];
+  /* A report turns into its tile, and a tile into its report, instead of one being swapped for the other at the end. In a story the headline
+     does that by itself, so what stands around the headline has to be out of its way while it travels. */
+  const show = way([{ opacity: 0, offset: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 1, offset: 1 }]).map((k) => ({ ...k, offset: out ? 1 - k.offset : k.offset }));
+  const late = way([{ opacity: 0, offset: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1, offset: 1 }]).map((k) => ({ ...k, offset: out ? (1 - k.offset) ** 3 : k.offset }));
+  if (slab) layer.querySelectorAll('.langs,.time').forEach((e) => group.push(e.animate(late, { ...opts, easing: 'linear' })));
+  if (!slab || out) group.push(layer.animate(show, { ...opts, easing: 'linear' }));
   if (slab && fromSlab) {
     const s = slab.getBoundingClientRect(), k = fromSlab.width / s.width;
     group.push(slab.animate(way([
@@ -51,13 +57,18 @@ export function flip(root, sel, change) {
   change();
   let i = 0;
   for (const e of root.querySelectorAll(sel)) {
-    const b = e.getBoundingClientRect(), a = was.get(e.dataset.k);
+    const b = e.getBoundingClientRect(), w = was.get(e.dataset.k), a = w && w.top < innerHeight && w.bottom > 0 && w;   // from off the screen it arrives; it does not cross an empty screen
     if (b.top > innerHeight || b.bottom < 0) continue;
     if (a && Math.abs(a.top - b.top) + Math.abs(a.left - b.left) < 1) continue;
     e.animate(a ? [{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)` }, { transform: 'none' }]
       : [{ opacity: 0, transform: 'translateY(14px) scale(.98)' }, { opacity: 1, transform: 'none' }],
     { duration: a ? 480 : 320, delay: a ? 0 : Math.min(i++, 6) * 35, easing: css('--smooth'), fill: 'backwards' });
   }
+}
+
+/* What a choice has changed comes up into place. */
+export function arrive(el) {
+  if (!still()) el.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: css('--smooth') });
 }
 
 /* The hidden sheets fan out from under the last one. */
