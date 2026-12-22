@@ -1,0 +1,118 @@
+/* Direction B, Daylight spectrum.
+   Hue  = the kind of thing that happened.  Depth = how many outlets reported it.
+   Every fill below is built from three numbers per kind (L, C, h) and one depth (--d). */
+:root{
+  --sans:"Schibsted Grotesk","Anek Devanagari","Anek Bangla","Anek Gujarati","Anek Gurmukhi","Anek Kannada","Anek Malayalam","Anek Odia","Anek Tamil","Anek Telugu","Noto Nastaliq Urdu",system-ui,sans-serif;
+  /* z=.8 spring, z=.65 spring, no-overshoot settle */
+  --spring:linear(0,.054,.176,.325,.475,.611,.725,.816,.885,.935,.969,.992,1.005,1.012,1.015,1.015,1.014,1.011,1.009,1.007,1);
+  --lively:linear(0,.049,.166,.318,.478,.628,.759,.865,.946,1.004,1.04,1.06,1.068,1.066,1.06,1.05,1.039,1.028,1.019,1.011,1);
+  --settle:linear(0,.054,.171,.306,.437,.554,.652,.733,.797,.847,.885,.915,.937,.953,.966,.975,.982,.987,.99,.993,1);
+  --quick:cubic-bezier(.23,1,.32,1);
+  --r-s:12px; --r-m:20px; --r-l:28px; --r-xl:36px;
+  --gut:16px; --edge-x:32px;
+  --depth0:20%; --depth1:46%; --depth2:76%; --depth3:100%;
+}
+@media (max-width:899px){:root{--edge-x:14px;--gut:12px}}
+
+/* light: bright ground, coloured glass with dark ink of its own hue */
+:root,[data-theme=light]{
+  color-scheme:light;
+  --ground:oklch(.975 .007 95);
+  --ground-2:oklch(.945 .010 95);
+  --clear:oklch(.992 .004 95);
+  --text:oklch(.235 .025 285);
+  --text-2:oklch(.43 .022 285);
+  --hair:oklch(.235 .025 285/.14);
+  --sheen:oklch(1 0 0/.88);
+  --sheen-2:oklch(1 0 0/.42);
+  --bar-tint:oklch(.99 .004 95/.62);
+  --bar-solid:oklch(.985 .006 95);
+  --shade:oklch(.235 .04 285/.10);
+  --cast:.52; --glint:.46;
+  --kL-event:.755; --kC-event:.158;
+  --kL-impact:.825; --kC-impact:.150;
+  --kL-reactions:.905; --kC-reactions:.165;
+  --kL-response:.815; --kC-response:.158;
+  --kL-diplomacy:.845; --kC-diplomacy:.112;
+  --kL-investigation:.765; --kC-investigation:.118;
+  --kL-politics:.755; --kC-politics:.125;
+  --kL-people:.800; --kC-people:.132;
+  --kL-explainer:.900; --kC-explainer:.018;
+}
+/* dark: the same glass lit from inside, light ink of its own hue */
+[data-theme=dark]{
+  color-scheme:dark;
+  --ground:oklch(.185 .018 285);
+  --ground-2:oklch(.225 .020 285);
+  --clear:oklch(.265 .016 285);
+  --text:oklch(.955 .010 95);
+  --text-2:oklch(.79 .014 285);
+  --hair:oklch(1 0 0/.16);
+  --sheen:oklch(1 0 0/.34);
+  --sheen-2:oklch(1 0 0/.10);
+  --bar-tint:oklch(.27 .018 285/.60);
+  --bar-solid:oklch(.27 .018 285);
+  --shade:oklch(0 0 0/.42);
+  --cast:.30; --glint:.13;
+  --kL-event:.470; --kC-event:.150;
+  --kL-impact:.525; --kC-impact:.122;
+  --kL-reactions:.530; --kC-reactions:.110;
+  --kL-response:.455; --kC-response:.108;
+  --kL-diplomacy:.470; --kC-diplomacy:.080;
+  --kL-investigation:.460; --kC-investigation:.115;
+  --kL-politics:.460; --kC-politics:.135;
+  --kL-people:.470; --kC-people:.135;
+  --kL-explainer:.400; --kC-explainer:.016;
+}
+[data-k=event]{--h:29;--L:var(--kL-event);--C:var(--kC-event)}
+[data-k=impact]{--h:63;--L:var(--kL-impact);--C:var(--kC-impact)}
+[data-k=reactions]{--h:99;--L:var(--kL-reactions);--C:var(--kC-reactions)}
+[data-k=response]{--h:148;--L:var(--kL-response);--C:var(--kC-response)}
+[data-k=diplomacy]{--h:197;--L:var(--kL-diplomacy);--C:var(--kC-diplomacy)}
+[data-k=investigation]{--h:248;--L:var(--kL-investigation);--C:var(--kC-investigation)}
+[data-k=politics]{--h:300;--L:var(--kL-politics);--C:var(--kC-politics)}
+[data-k=people]{--h:354;--L:var(--kL-people);--C:var(--kC-people)}
+[data-k=explainer]{--h:95;--L:var(--kL-explainer);--C:var(--kC-explainer)}
+[data-k]{
+  --d:100%;
+  --full:oklch(var(--L) var(--C) var(--h));
+  --ink:oklch(.225 .060 var(--h));
+  --ink-2:oklch(.315 .075 var(--h));
+  --deep:oklch(calc(var(--L) - .16) calc(var(--C) + .035) var(--h));
+  --solid:oklch(.285 .080 var(--h));
+  --on-solid:oklch(.965 .030 var(--h));
+}
+[data-k][data-d="0"]{--d:var(--depth0)}[data-k][data-d="1"]{--d:var(--depth1)}[data-k][data-d="2"]{--d:var(--depth2)}
+[data-theme=dark] [data-k]{
+  --ink:oklch(.970 .018 var(--h));
+  --ink-2:oklch(.890 .042 var(--h));
+  --deep:oklch(calc(var(--L) + .20) calc(var(--C) + .02) var(--h));
+  --solid:oklch(.915 .070 var(--h));
+  --on-solid:oklch(.220 .060 var(--h));
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scrollbar-gutter:stable}
+body{margin:0;background:var(--ground);color:var(--text);font:400 16px/1.45 var(--sans);font-synthesis:none;-webkit-font-smoothing:antialiased;overflow-x:clip;transition:background-color .3s}
+h1,h2,h3,h4,p,ol,ul,dl,dd,figure,blockquote{margin:0;padding:0}
+ol,ul{list-style:none}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0}
+button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+a{-webkit-tap-highlight-color:transparent}
+img{display:block}
+svg{display:block;flex:none}
+h1,h2,h3{font-weight:750;line-height:1.08;letter-spacing:-.018em;text-wrap:balance;overflow-wrap:break-word}
+.n{font-variant-numeric:lining-nums}
+/* every other script: no tracking, room for marks above and below */
+:lang(hi),:lang(mr),:lang(kn),:lang(te),:lang(gu),:lang(pa),:lang(ta),:lang(ml),:lang(bn),:lang(as),:lang(or),:lang(ur){letter-spacing:0}
+.t:is(:lang(hi),:lang(mr),:lang(kn),:lang(gu)){line-height:1.34}
+.t:is(:lang(te),:lang(ta),:lang(ml),:lang(pa)){line-height:1.36}
+.t:is(:lang(bn),:lang(as),:lang(or)){line-height:1.42}
+.t:lang(ur){line-height:2.05;direction:rtl;text-align:right;font-weight:600;font-family:"Noto Nastaliq Urdu",serif}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:fixed;left:16px;top:-60px;z-index:99;background:var(--text);color:var(--ground);padding:12px 18px;border-radius:12px}
+.skip:focus{top:16px}
+:focus-visible{outline:3px solid var(--text);outline-offset:3px}
+[data-k] :focus-visible,[data-k]:focus-visible{outline-color:var(--ink)}
+main:focus{outline:none}
