@@ -3,10 +3,11 @@
 ## Design System
 The look is being redesigned completely (D-42): colour and glass surfaces on every page, for desktop and phone.
 Nothing drawn before it binds new design work.
-- New design work follows the redesign under `docs/design/v4/` and the programme's task for it, not `DESIGN.md`
-  or `docs/design/v3/`.
+- New design work follows the redesign under `docs/design/v4/` (being written, not on `dev` yet) and the programme's
+  task for it, not `DESIGN.md` or `docs/design/v3/`.
 - Fixes to the live site follow `docs/archive/DESIGN-v2.md` and `design/tokens.json` until the new system ships, and
   add nothing decorative. `DESIGN.md` describes v3, which never went live.
+- In QA mode, flag any live-site code that doesn't match `docs/archive/DESIGN-v2.md`.
 
 What still holds, in new work and in fixes (PRODUCT.md holds the product truth):
 - No literal prism imagery: no beams, rays, fans, split lines or logo-like shapes.

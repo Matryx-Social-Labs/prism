@@ -8,7 +8,8 @@ Format: [MAJOR.MINOR.PATCH.MICRO] — dated YYYY-MM-DD.
 ### Removed — the design documents of the superseded look (D-42)
 - The look is being redesigned completely. CLAUDE.md's Design System section now says so: new design work follows
   `docs/design/v4/`, fixes to the live site follow `docs/archive/DESIGN-v2.md`, and a short list says what still holds.
-  DESIGN.md says at its top that it no longer binds new design work.
+  DESIGN.md says at its top that it no longer binds new design work, and the documents that pointed to it for new work
+  (README.md, PRODUCT.md, `docs/README.md`, `docs/FRONTEND.md`, the v3 component specs' README) say the same.
 - Deleted: `docs/design/claude-design/`, the story page's three comps with their index and audit, and
   `docs/design/v3/directions/` except six files that the CI token checks, the interaction prototype and PRODUCT.md
   still read (`d/tokens.css`, `d/layout.css`, `d/ui.js`, `shared/data.js`, `shared/lib.js`, `shared/icons.js`).
