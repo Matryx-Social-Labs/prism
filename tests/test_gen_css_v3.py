@@ -201,7 +201,7 @@ def test_the_real_file_declares_each_claimed_scope_and_name():
     t = json.loads(g.TOKENS_V3.read_text())
     claims = {
         (scope, n["$extensions"]["prism"]["css-var"])
-        for _, n, _ in g.v3_leaves(t)
+        for _, n, _ in g.token_leaves(t)
         if n.get("$extensions", {}).get("prism", {}).get("css-var")
         for scope in [
             n["$extensions"]["prism"].get("scope", "root"),
@@ -241,18 +241,18 @@ def test_an_alias_to_a_var_less_token_in_another_scope_is_its_literal():
     assert "--edge: #0B0A09;" in _block(g.render_v3_css(t), R)
 
 
-@pytest.mark.parametrize("name", ["tokens.ts", "tailwind-preset.ts"])
+@pytest.mark.parametrize("name", ["tokens.ts", "tailwind-preset.ts", "reader.ts", "reader-preset.ts"])
 def test_check_fails_when_a_generated_ts_file_is_stale(tmp_path, monkeypatch, capsys, name):
     # A copy of packages/tokens under a fake ROOT, so the real outputs are never touched.
-    for p, text in g.render_v3(json.loads(g.TOKENS_V3.read_text())).items():
+    for p, text in g.render_package().items():
         out = tmp_path / p.relative_to(g.ROOT)
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(text)
-    v3_dir = tmp_path / g.V3_DIR.relative_to(g.ROOT)
+    package_dir = tmp_path / g.PACKAGE_DIR.relative_to(g.ROOT)
     monkeypatch.setattr(g, "ROOT", tmp_path)
-    monkeypatch.setattr(g, "V3_DIR", v3_dir)
+    monkeypatch.setattr(g, "PACKAGE_DIR", package_dir)
     monkeypatch.setattr(g.sys, "argv", ["gen_css.py", "--check"])
     assert g.main() == 0
-    (v3_dir / "src" / name).write_text("// stale\n")
+    (package_dir / "src" / name).write_text("// stale\n")
     assert g.main() == 1
     assert name in capsys.readouterr().err

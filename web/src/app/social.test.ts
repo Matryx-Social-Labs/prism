@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Metadata } from "next";
 
 // The layout calls next/font at import; any face is just a variable name here.
+vi.mock("next/font/local", () => ({ default: ({ variable }: { variable: string }) => ({ variable }) }));
 vi.mock("next/font/google", async () => {
   const { readFileSync } = await import("node:fs");
   const names = readFileSync(`${process.cwd()}/src/app/layout.tsx`, "utf8").match(/import \{([^}]+)\} from "next\/font\/google"/)![1];

@@ -1,0 +1,364 @@
+{
+  "primitive": {
+    "fontFamily": {
+      "$type": "fontFamily",
+      "record": {"$value": ["Newsreader", "serif"]},
+      "reading": {"$value": ["General Sans", "sans-serif"]},
+      "ui": {"$value": ["General Sans", "sans-serif"]},
+      "mono": {"$value": ["Geist Mono", "monospace"]},
+      "hindi": {"$value": ["Noto Serif Devanagari"]},
+      "kannada": {"$value": ["Noto Serif Kannada"]},
+      "tamil": {"$value": ["Noto Serif Tamil"]},
+      "urdu": {"$value": ["Noto Nastaliq Urdu"]}
+    },
+    "z": {
+      "$type": "number",
+      "seat": {"$value": 0},
+      "lens-key": {"$value": 1},
+      "brief-layer": {"$value": 1},
+      "masthead": {"$value": 2},
+      "dock": {"$value": 5},
+      "toast": {"$value": 6},
+      "skip-link": {"$value": 9}
+    },
+    "fontSize": {
+      "$type": "dimension",
+      "headline": {"$value": {"value": 34, "unit": "px"}},
+      "reading": {"$value": {"value": 17, "unit": "px"}},
+      "metadata": {"$value": {"value": 14, "unit": "px"}},
+      "row": {"$value": {"value": 15, "unit": "px"}},
+      "quote": {"$value": {"value": 21, "unit": "px"}}
+    },
+    "lineHeight": {
+      "$type": "number",
+      "heading": {"$value": 1.12},
+      "reading": {"$value": 1.53},
+      "indic": {"$value": 1.62},
+      "urdu": {"$value": 2.15}
+    },
+    "fontWeight": {
+      "head": {"$type": "fontWeight", "$value": 500}
+    },
+    "space": {
+      "$type": "dimension",
+      "1": {"$value": {"value": 4, "unit": "px"}},
+      "2": {"$value": {"value": 8, "unit": "px"}},
+      "3": {"$value": {"value": 12, "unit": "px"}},
+      "4": {"$value": {"value": 16, "unit": "px"}},
+      "5": {"$value": {"value": 20, "unit": "px"}},
+      "6": {"$value": {"value": 28, "unit": "px"}},
+      "7": {"$value": {"value": 40, "unit": "px"}},
+      "8": {"$value": {"value": 48, "unit": "px"}},
+      "9": {"$value": {"value": 72, "unit": "px"}}
+    },
+    "radius": {
+      "$type": "dimension",
+      "panel": {"$value": {"value": 24, "unit": "px"}},
+      "image": {"$value": {"value": 14, "unit": "px"}},
+      "control": {"$value": {"value": 24, "unit": "px"}},
+      "field": {"$value": {"value": 12, "unit": "px"}}
+    },
+    "stroke": {
+      "$type": "dimension",
+      "hairline": {"$value": {"value": 1, "unit": "px"}},
+      "outline": {"$value": {"value": 1, "unit": "px"}},
+      "focus": {"$value": {"value": 2, "unit": "px"}},
+      "offset": {"$value": {"value": 2, "unit": "px"}},
+      "icon": {"$type": "number", "$value": 1.8}
+    },
+    "size": {
+      "$type": "dimension",
+      "target": {"$value": {"value": 44, "unit": "px"}},
+      "icon": {"$value": {"value": 20, "unit": "px"}},
+      "row": {"$value": {"value": 56, "unit": "px"}},
+      "rowInset": {"$value": {"value": 9, "unit": "px"}}
+    },
+    "blur": {
+      "glass": {"$type": "dimension", "$value": {"value": 18, "unit": "px"}}
+    },
+    "opacity": {
+      "glass": {"$type": "number", "$value": 0.84}
+    },
+    "layout": {
+      "$type": "dimension",
+      "medium": {"$value": {"value": 600, "unit": "px"}},
+      "expanded": {"$value": {"value": 1024, "unit": "px"}},
+      "measure": {"$value": {"value": 1120, "unit": "px"}},
+      "compactInset": {"$value": {"value": 18, "unit": "px"}},
+      "mediumInset": {"$value": {"value": 32, "unit": "px"}},
+      "expandedInset": {"$value": {"value": 56, "unit": "px"}},
+      "mediumRail": {"$type": "number", "$value": 0},
+      "expandedRail": {"$type": "number", "$value": 0.36}
+    },
+    "light": {
+      "$type": "color",
+      "bg": {"$value": "#f1f5fb"},
+      "paper": {"$value": "#ffffff"},
+      "ink": {"$value": "#101e39"},
+      "secondary": {"$value": "#45556d"},
+      "edge": {"$value": "#d4ddec"},
+      "key": {"$value": "#738099"},
+      "reader": {"$value": "#164eba"},
+      "readerTint": {"$value": "#e7ecf8"},
+      "markets": {"$value": "#086748"},
+      "marketsTint": {"$value": "#e5efec"},
+      "cyber": {"$value": "#6e33b4"},
+      "cyberTint": {"$value": "#f0eaf7"},
+      "success": {"$value": "#106443"},
+      "warning": {"$value": "#884B07"},
+      "danger": {"$value": "#B42318"}
+    },
+    "lightContrast": {
+      "$type": "color",
+      "bg": {"$value": "#ffffff"},
+      "paper": {"$value": "#ffffff"},
+      "ink": {"$value": "#000000"},
+      "secondary": {"$value": "#000000"},
+      "edge": {"$value": "#000000"},
+      "key": {"$value": "#000000"},
+      "reader": {"$value": "#00358b"},
+      "readerTint": {"$value": "#ffffff"},
+      "markets": {"$value": "#00452c"},
+      "marketsTint": {"$value": "#ffffff"},
+      "cyber": {"$value": "#460e87"},
+      "cyberTint": {"$value": "#ffffff"},
+      "success": {"$value": "#000000"},
+      "warning": {"$value": "#000000"},
+      "danger": {"$value": "#000000"}
+    },
+    "dark": {
+      "$type": "color",
+      "bg": {"$value": "#0c1220"},
+      "paper": {"$value": "#162238"},
+      "ink": {"$value": "#f5f9ff"},
+      "secondary": {"$value": "#bdcbe2"},
+      "edge": {"$value": "#384766"},
+      "key": {"$value": "#8494af"},
+      "reader": {"$value": "#a9cfff"},
+      "readerTint": {"$value": "#2c3c55"},
+      "markets": {"$value": "#79e8b8"},
+      "marketsTint": {"$value": "#253f4b"},
+      "cyber": {"$value": "#d4b4ff"},
+      "cyberTint": {"$value": "#323855"},
+      "success": {"$value": "#84e2b5"},
+      "warning": {"$value": "#ffd28d"},
+      "danger": {"$value": "#F38E86"}
+    },
+    "darkContrast": {
+      "$type": "color",
+      "bg": {"$value": "#000000"},
+      "paper": {"$value": "#000000"},
+      "ink": {"$value": "#ffffff"},
+      "secondary": {"$value": "#ffffff"},
+      "edge": {"$value": "#ffffff"},
+      "key": {"$value": "#ffffff"},
+      "reader": {"$value": "#d9e9ff"},
+      "readerTint": {"$value": "#000000"},
+      "markets": {"$value": "#bbffda"},
+      "marketsTint": {"$value": "#000000"},
+      "cyber": {"$value": "#ebd8ff"},
+      "cyberTint": {"$value": "#000000"},
+      "success": {"$value": "#ffffff"},
+      "warning": {"$value": "#ffffff"},
+      "danger": {"$value": "#ffffff"}
+    }
+  },
+  "semantic": {
+    "$type": "dimension",
+    "role": {
+      "head": {"$value": "{primitive.fontSize.headline}"},
+      "meta": {"$value": "{primitive.fontSize.metadata}"},
+      "body": {"$value": "{primitive.fontSize.reading}"},
+      "quote": {"$value": "{primitive.fontSize.quote}"},
+      "row": {"$value": "{primitive.fontSize.row}"}
+    },
+    "inset": {"$value": "{primitive.space.5}"},
+    "gap": {"$value": "{primitive.space.4}"},
+    "section": {"$value": "{primitive.space.6}"},
+    "unit": {"$value": "{primitive.space.2}"},
+    "light": {
+      "$type": "color",
+      "ground": {"$value": "{primitive.light.bg}"},
+      "raised": {"$value": "{primitive.light.paper}"},
+      "ink": {"$value": "{primitive.light.ink}"},
+      "ink-2": {"$value": "{primitive.light.secondary}"},
+      "hair": {"$value": "{primitive.light.edge}"},
+      "boundary": {"$value": "{primitive.light.key}"},
+      "glass": {
+        "opacity": {"$type": "number", "$value": "{primitive.opacity.glass}"},
+        "blur": {"$type": "dimension", "$value": "{primitive.blur.glass}"}
+      },
+      "elevation": {
+        "$type": "string",
+        "rest": {"$value": "0 5px 16px -8px rgb(15 30 61 / 0.23)"},
+        "raised": {"$value": "0 18px 32px -12px rgb(15 30 61 / 0.23)"}
+      },
+      "lens": {
+        "reader": {
+          "ink": {"$value": "{primitive.light.reader}"},
+          "surface": {"$value": "{primitive.light.readerTint}"}
+        },
+        "markets": {
+          "ink": {"$value": "{primitive.light.markets}"},
+          "surface": {"$value": "{primitive.light.marketsTint}"}
+        },
+        "cyber": {
+          "ink": {"$value": "{primitive.light.cyber}"},
+          "surface": {"$value": "{primitive.light.cyberTint}"}
+        }
+      },
+      "success": {"$value": "{primitive.light.success}"},
+      "warning": {"$value": "{primitive.light.warning}"},
+      "danger": {"$value": "{primitive.light.danger}"},
+      "action": {"$value": "{primitive.light.reader}"},
+      "focus": {"$value": "{primitive.light.reader}"}
+    },
+    "lightContrast": {
+      "$type": "color",
+      "ground": {"$value": "{primitive.lightContrast.bg}"},
+      "raised": {"$value": "{primitive.lightContrast.paper}"},
+      "ink": {"$value": "{primitive.lightContrast.ink}"},
+      "ink-2": {"$value": "{primitive.lightContrast.secondary}"},
+      "hair": {"$value": "{primitive.lightContrast.edge}"},
+      "boundary": {"$value": "{primitive.lightContrast.key}"},
+      "glass": {
+        "opacity": {"$type": "number", "$value": 1},
+        "blur": {"$type": "dimension", "$value": {"value": 0, "unit": "px"}}
+      },
+      "elevation": {
+        "$type": "string",
+        "rest": {"$value": "none"},
+        "raised": {"$value": "none"}
+      },
+      "lens": {
+        "reader": {
+          "ink": {"$value": "{primitive.lightContrast.reader}"},
+          "surface": {"$value": "{primitive.lightContrast.readerTint}"}
+        },
+        "markets": {
+          "ink": {"$value": "{primitive.lightContrast.markets}"},
+          "surface": {"$value": "{primitive.lightContrast.marketsTint}"}
+        },
+        "cyber": {
+          "ink": {"$value": "{primitive.lightContrast.cyber}"},
+          "surface": {"$value": "{primitive.lightContrast.cyberTint}"}
+        }
+      },
+      "success": {"$value": "{primitive.lightContrast.success}"},
+      "warning": {"$value": "{primitive.lightContrast.warning}"},
+      "danger": {"$value": "{primitive.lightContrast.danger}"},
+      "action": {"$value": "{primitive.lightContrast.reader}"},
+      "focus": {"$value": "{primitive.lightContrast.reader}"}
+    },
+    "dark": {
+      "$type": "color",
+      "ground": {"$value": "{primitive.dark.bg}"},
+      "raised": {"$value": "{primitive.dark.paper}"},
+      "ink": {"$value": "{primitive.dark.ink}"},
+      "ink-2": {"$value": "{primitive.dark.secondary}"},
+      "hair": {"$value": "{primitive.dark.edge}"},
+      "boundary": {"$value": "{primitive.dark.key}"},
+      "glass": {
+        "opacity": {"$type": "number", "$value": "{primitive.opacity.glass}"},
+        "blur": {"$type": "dimension", "$value": "{primitive.blur.glass}"}
+      },
+      "elevation": {
+        "$type": "string",
+        "rest": {"$value": "0 5px 16px -8px rgb(0 0 0 / 0.46)"},
+        "raised": {"$value": "0 18px 32px -12px rgb(0 0 0 / 0.46)"}
+      },
+      "lens": {
+        "reader": {
+          "ink": {"$value": "{primitive.dark.reader}"},
+          "surface": {"$value": "{primitive.dark.readerTint}"}
+        },
+        "markets": {
+          "ink": {"$value": "{primitive.dark.markets}"},
+          "surface": {"$value": "{primitive.dark.marketsTint}"}
+        },
+        "cyber": {
+          "ink": {"$value": "{primitive.dark.cyber}"},
+          "surface": {"$value": "{primitive.dark.cyberTint}"}
+        }
+      },
+      "success": {"$value": "{primitive.dark.success}"},
+      "warning": {"$value": "{primitive.dark.warning}"},
+      "danger": {"$value": "{primitive.dark.danger}"},
+      "action": {"$value": "{primitive.dark.reader}"},
+      "focus": {"$value": "{primitive.dark.reader}"}
+    },
+    "darkContrast": {
+      "$type": "color",
+      "ground": {"$value": "{primitive.darkContrast.bg}"},
+      "raised": {"$value": "{primitive.darkContrast.paper}"},
+      "ink": {"$value": "{primitive.darkContrast.ink}"},
+      "ink-2": {"$value": "{primitive.darkContrast.secondary}"},
+      "hair": {"$value": "{primitive.darkContrast.edge}"},
+      "boundary": {"$value": "{primitive.darkContrast.key}"},
+      "glass": {
+        "opacity": {"$type": "number", "$value": 1},
+        "blur": {"$type": "dimension", "$value": {"value": 0, "unit": "px"}}
+      },
+      "elevation": {
+        "$type": "string",
+        "rest": {"$value": "none"},
+        "raised": {"$value": "none"}
+      },
+      "lens": {
+        "reader": {
+          "ink": {"$value": "{primitive.darkContrast.reader}"},
+          "surface": {"$value": "{primitive.darkContrast.readerTint}"}
+        },
+        "markets": {
+          "ink": {"$value": "{primitive.darkContrast.markets}"},
+          "surface": {"$value": "{primitive.darkContrast.marketsTint}"}
+        },
+        "cyber": {
+          "ink": {"$value": "{primitive.darkContrast.cyber}"},
+          "surface": {"$value": "{primitive.darkContrast.cyberTint}"}
+        }
+      },
+      "success": {"$value": "{primitive.darkContrast.success}"},
+      "warning": {"$value": "{primitive.darkContrast.warning}"},
+      "danger": {"$value": "{primitive.darkContrast.danger}"},
+      "action": {"$value": "{primitive.darkContrast.reader}"},
+      "focus": {"$value": "{primitive.darkContrast.reader}"}
+    }
+  },
+  "component": {
+    "reading": {
+      "$type": "dimension",
+      "title": {"$value": "{semantic.role.head}"},
+      "body": {"$value": "{semantic.role.body}"},
+      "meta": {"$value": "{semantic.role.meta}"},
+      "gap": {"$value": "{semantic.gap}"},
+      "inset": {"$value": "{semantic.inset}"}
+    },
+    "panel": {
+      "$type": "dimension",
+      "corner": {"$value": "{primitive.radius.panel}"},
+      "edge": {"$value": "{primitive.stroke.outline}"}
+    },
+    "photo": {
+      "radius": {"$type": "dimension", "$value": "{primitive.radius.image}"}
+    },
+    "control": {
+      "$type": "dimension",
+      "minTarget": {"$value": "{primitive.size.target}"},
+      "radius": {"$value": "{primitive.radius.control}"},
+      "icon": {"$value": "{primitive.size.icon}"}
+    },
+    "field": {
+      "radius": {"$type": "dimension", "$value": "{primitive.radius.field}"}
+    },
+    "row": {
+      "$type": "dimension",
+      "headline": {"$value": "{semantic.role.row}"},
+      "inset": {"$value": "{primitive.size.rowInset}"},
+      "minimum": {"$value": "{primitive.size.row}"}
+    },
+    "rail": {
+      "maxWidth": {"$type": "dimension", "$value": "{primitive.layout.measure}"}
+    }
+  }
+}

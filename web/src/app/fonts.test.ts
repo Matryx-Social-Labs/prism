@@ -11,7 +11,7 @@ const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
 
 const ARABIC: [number, number][] = [[0x0600, 0x06ff], [0x0750, 0x077f], [0x0870, 0x08ff], [0xfb50, 0xfdff], [0xfe70, 0xfeff]];
 
-const fontCalls = [...layout.matchAll(/^const \w+ = (\w+)\(\{.*\}\);$/gm)];
+const fontCalls = [...layout.matchAll(/^const \w+ = (\w+)\(\{[\s\S]*?\}\);$/gm)];
 const localFaces = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]).filter((body) => /src:\s*local\(/.test(body));
 
 function ranges(body: string): [number, number][] {
@@ -24,9 +24,21 @@ function ranges(body: string): [number, number][] {
 
 describe("font fallbacks", () => {
   it("no next/font call emits its own unranged fallback face", () => {
-    // A call reformatted over several lines would slip past the one-line regex.
+    // Check that every call was inspected, including multi-weight local families.
     expect(fontCalls.length).toBe(layout.match(/= \w+\(\{/g)?.length);
     for (const [call] of fontCalls) expect(call).toContain("adjustFontFallback: false");
+  });
+
+  it("loads the bundled General Sans weights on demand for the reader", () => {
+    const call = fontCalls.find((m) => m[1] === "localFont")?.[0] ?? "";
+    expect(call).toContain('variable: "--font-general-sans"');
+    expect(call).toContain("preload: false");
+    expect(layout).toMatch(/const FONT_VARIABLES = \[.*\bgeneralSans\b/);
+    for (const weight of [400, 500, 600, 700]) {
+      const path = `../fonts/general-sans/GeneralSans-${weight}.woff2`;
+      expect(call).toContain(`path: "${path}", weight: "${weight}"`);
+      expect(readFileSync(new URL(path, import.meta.url)).toString("ascii", 0, 4)).toBe("wOF2");
+    }
   });
 
   it("each Latin face names a hand-written fallback in its own stack", () => {

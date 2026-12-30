@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import { NavMemory } from "@/components/NavMemory";
 import { RouteProgress } from "@/components/RouteProgress";
 import { UsageBeacon } from "@/components/UsageBeacon";
@@ -14,6 +15,8 @@ import "./globals.css";
 // Design System v3, built beside v2: every rule in it waits for <html data-ds="v3"> (the ?ds=v3 preview,
 // lib/prePaint.ts). After globals.css, so on a tie it wins.
 import "@prism/tokens/tokens.css";
+// Opt in on a server-rendered wrapper. The existing pre-paint theme applies before hydration.
+import "@prism/tokens/reader.css";
 
 // THREE VOICES (Design System v2, tokens/typography.css). A word in the wrong
 // voice is a bug. Every family sets a variable named --font-<family> on <html>;
@@ -60,7 +63,20 @@ const readUr = Noto_Naskh_Arabic({ subsets: ["arabic"], weight: "variable", vari
 // Provenance ONLY: times, counts, [n], outlet codes, tickers, CVE ids. Tabular.
 const mono = Geist_Mono({ subsets: ["latin"], weight: "variable", variable: "--font-geist-mono", adjustFontFallback: false, fallback: ["Geist Mono Fallback"] });
 
-const FONT_VARIABLES = [newsreader, recordHi, recordKn, recordTa, recordTe, recordBn, recordGu, recordPa, recordMl, recordOr, recordUr, readLatin, readHi, readKn, readTa, readTe, readBn, readGu, readPa, readMl, readOr, readUr, mono]
+// Reader-only. Other routes should not fetch these faces.
+const generalSans = localFont({
+  src: [
+    { path: "../fonts/general-sans/GeneralSans-400.woff2", weight: "400" },
+    { path: "../fonts/general-sans/GeneralSans-500.woff2", weight: "500" },
+    { path: "../fonts/general-sans/GeneralSans-600.woff2", weight: "600" },
+    { path: "../fonts/general-sans/GeneralSans-700.woff2", weight: "700" },
+  ],
+  variable: "--font-general-sans",
+  preload: false,
+  adjustFontFallback: false,
+});
+
+const FONT_VARIABLES = [newsreader, recordHi, recordKn, recordTa, recordTe, recordBn, recordGu, recordPa, recordMl, recordOr, recordUr, readLatin, readHi, readKn, readTa, readTe, readBn, readGu, readPa, readMl, readOr, readUr, mono, generalSans]
   .map((f) => f.variable)
   .join(" ");
 

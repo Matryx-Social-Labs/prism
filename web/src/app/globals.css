@@ -992,6 +992,39 @@ select.input { appearance: none; -webkit-appearance: none; padding-right: 40px; 
   .clip-bar-docked .clip-bar { position: static; left: auto; right: auto; bottom: auto; width: auto; transform: none; }
 }
 
+/* Reader wrappers opt in explicitly. Match the specificity of the legacy
+   themed sections above, including when a wrapper carries its own theme. */
+[data-reader], :root [data-reader], :root[data-reader] body, [data-reader] [data-theme] {
+  background-color: var(--reader-ground);
+  color: var(--reader-ink);
+  caret-color: currentColor;
+  font-family: var(--reader-font-reading);
+  font-size: var(--reader-reading-body);
+  line-height: var(--reader-line-height-reading);
+}
+:where([data-reader]) .reader-title {
+  font-family: var(--reader-font-record);
+  font-size: var(--reader-reading-title);
+  font-weight: var(--reader-font-weight-head);
+  line-height: var(--reader-line-height-heading);
+}
+:where([data-reader]) .reader-meta { font-size: var(--reader-reading-meta); }
+:where([data-reader]) .reader-glass {
+  background-color: var(--reader-glass);
+  backdrop-filter: var(--reader-glass-filter);
+}
+[data-reader] :focus-visible {
+  outline: var(--reader-stroke-focus) solid var(--reader-focus);
+  outline-offset: var(--reader-stroke-offset);
+}
+/* Match the legacy !important script floors, keeping direction with dir=auto. */
+:is([data-reader], [data-reader] *):is(:lang(hi), :lang(mr), :lang(kn), :lang(ta), :lang(te), :lang(bn), :lang(gu), :lang(pa), :lang(ml), :lang(or), :lang(as)) {
+  line-height: var(--reader-line-height-indic) !important;
+}
+:is([data-reader], [data-reader] *):is(:lang(ur), :lang(ar)) {
+  line-height: var(--reader-line-height-urdu) !important;
+}
+
 @tailwind utilities;
 
 /* ── Motion primitives (all gated on prefers-reduced-motion) ───────── */
