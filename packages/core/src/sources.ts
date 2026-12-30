@@ -1,3 +1,4 @@
+import { languagesOf, publishers } from "./coverage";
 import { clusters } from "./graphemes";
 
 /** Pure helpers on the reports: an outlet's fallback code, the [n] index, the languages not yet read. */
@@ -9,9 +10,45 @@ export function fallbackCode(name: string | null | undefined): string {
   return letters.join("").toUpperCase();
 }
 
-/** One index for [n], shared by the quotes and the report cards. */
+/** Keep the first API position for [n], even if a report is repeated. */
 export function indexSources(sources: readonly { article_id: string }[]): Map<string, number> {
-  return new Map(sources.map((s, i) => [s.article_id, i + 1]));
+  const index = new Map<string, number>();
+  sources.forEach(({ article_id }, i) => {
+    if (article_id?.trim() && !index.has(article_id)) index.set(article_id, i + 1);
+  });
+  return index;
+}
+
+/** Fields of a SourceRef used for counting and publication times. */
+export interface ReadingSource {
+  article_id: string;
+  source_slug: string;
+  publisher?: string | null;
+  language?: string | null;
+  published_at: string | null;
+}
+
+/** One row per article, before any display sorting or grouping by masthead. */
+export function reportEvidence(sources: readonly ReadingSource[] | null | undefined) {
+  const index = indexSources(sources ?? []);
+  const reports = sources?.filter((s, i) => index.get(s.article_id) === i + 1) ?? [];
+  // common/outlets.publishers_of excludes raw records and falls back to feed
+  // slugs only when no registered publisher is available.
+  const news = reports.filter((s) => s.source_slug !== "nvd" && s.source_slug !== "cisa_kev");
+  const registered = news.filter((s) => s.publisher);
+  const feeds = registered.length ? registered : news;
+  const outlets = feeds.map((s) => ({ publisher: s.publisher || s.source_slug, language: s.language ?? null }));
+  const times = reports.map((s) => s.published_at)
+    .filter((t): t is string => !!t && Number.isFinite(Date.parse(t)))
+    .sort((a, b) => Date.parse(a) - Date.parse(b));
+  return {
+    index,
+    reports: sources ? reports.length : null,
+    outlets: sources && outlets.every((s) => s.publisher) ? publishers(outlets).length : null,
+    languages: sources && feeds.every((s) => s.publisher || s.language) ? languagesOf(outlets).length : null,
+    first: times[0] ?? null,
+    latest: times.at(-1) ?? null,
+  };
 }
 
 // The most-read Indian languages, largest first: a language here with no

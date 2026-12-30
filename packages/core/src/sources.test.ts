@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { INDIAN_LANGUAGES, fallbackCode, indexSources, missingLanguages } from "./sources";
+import { INDIAN_LANGUAGES, fallbackCode, indexSources, missingLanguages, reportEvidence } from "./sources";
 
 describe("fallbackCode", () => {
   it("takes two letters of a one-word name and the initials of a longer one", () => {
@@ -34,6 +34,27 @@ describe("indexSources", () => {
   it("numbers reports from 1 by article id", () => {
     const index = indexSources([{ article_id: "a" }, { article_id: "b" }]);
     expect([...index]).toEqual([["a", 1], ["b", 2]]);
+  });
+});
+
+describe("reportEvidence", () => {
+  const source = { article_id: "a", source_slug: "x", publisher: "p", language: null, published_at: null };
+
+  it("counts each article once and keeps its original citation position across editions", () => {
+    const evidence = reportEvidence([
+      source, { ...source, publisher: "other", language: "ta" },
+      { ...source, article_id: "b", source_slug: "y", language: "hi" },
+      { ...source, article_id: "c", publisher: "q", source_slug: "z", language: "en" },
+    ]);
+    expect([...evidence.index]).toEqual([["a", 1], ["b", 3], ["c", 4]]);
+    expect(evidence).toMatchObject({ reports: 3, outlets: 2, languages: 2 });
+  });
+
+  it("uses feed slugs only without registered publishers and excludes raw feeds from outlets", () => {
+    const unknown = { ...source, publisher: null };
+    const raw = { ...source, article_id: "b", source_slug: "nvd" };
+    expect(reportEvidence([unknown, raw])).toMatchObject({ reports: 2, outlets: 1, languages: null });
+    expect(reportEvidence([source, { ...unknown, article_id: "c", source_slug: "z" }])).toMatchObject({ reports: 2, outlets: 1, languages: 1 });
   });
 });
 
