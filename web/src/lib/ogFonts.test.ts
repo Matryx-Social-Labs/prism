@@ -103,14 +103,14 @@ describe("loading a card's fonts", () => {
     stubFonts();
     const { fonts, complete } = await ogFonts("Every face arrives");
     expect(complete).toBe(true);
-    expect(fonts).toHaveLength(7);
+    expect(fonts).toHaveLength(5);
   });
 
   it("is incomplete when one family fails, and keeps the faces that loaded", async () => {
-    stubFonts("Geist Mono");
-    const { fonts, complete } = await ogFonts("The mono face is down");
+    stubFonts("Anek Latin");
+    const { fonts, complete } = await ogFonts("The label face is down");
     expect(complete).toBe(false);
-    expect(fonts.map((f) => f.name)).toEqual(["Newsreader", "Newsreader", "Newsreader", "Anek Latin", "Anek Latin"]);
+    expect(fonts.map((f) => f.name)).toEqual(["Newsreader", "Newsreader", "Newsreader"]);
   });
 
   it("does not remember a failed download: the next card asks again", async () => {
@@ -129,9 +129,9 @@ describe("loading a card's fonts", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  // 7 faces a Latin text; 73 texts put 504 faces after the first text's.
+  // 5 faces per Latin text; 101 texts put 500 faces after the first text's.
   it("forgets its oldest fonts once it holds 500", async () => {
-    const texts = Array.from({ length: 74 }, (_, i) => `Bounded ${String.fromCodePoint(0x100 + i)}`);
+    const texts = Array.from({ length: 102 }, (_, i) => `Bounded ${String.fromCodePoint(0x100 + i)}`);
     stubFonts();
     for (const text of texts) await ogFonts(text);
     const fetch = stubFonts();
@@ -146,8 +146,8 @@ describe("loading a card's fonts", () => {
     const timeout = vi.spyOn(AbortSignal, "timeout");
     const fetch = stubFonts();
     await ogFonts("Each face can time out");
-    expect(fetch.mock.calls).toHaveLength(14);
-    expect(timeout.mock.calls).toEqual(Array(7).fill([5000]));
+    expect(fetch.mock.calls).toHaveLength(10);
+    expect(timeout.mock.calls).toEqual(Array(5).fill([5000]));
     const signals = timeout.mock.results.map((r) => r.value);
     for (const signal of signals) expect(fetch.mock.calls.filter(([, init]) => init?.signal === signal)).toHaveLength(2);
     timeout.mockRestore();

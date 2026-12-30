@@ -271,7 +271,14 @@ describe("the developing story's share card", () => {
     expect(partial).toContain("9 DAYS");
     expect(partial).not.toContain("26 SEPT");
     fetchTrendingStory.mockResolvedValue({ ...verified, counts: { ...verified.counts, developments: 2 } });
+    expect(await card()).not.toContain("26 SEPT"); // no first-seen dates or canonical membership
+    const full = { ...verified, counts: { ...verified.counts, developments: 2 },
+      id: "7f9d86ff-1234-4abc-9def-0123456789ab", next_before: null, canonical_slug: verified.slug,
+      developments: verified.developments.map((d, i) => ({ ...d, id: `7f9d86ff-1234-4abc-9def-0123456789a${i}`, first_published_at: d.occurred_at })) };
+    fetchTrendingStory.mockResolvedValue(full);
     expect(await card()).toContain("26 SEPT");
+    fetchTrendingStory.mockResolvedValue({ ...full, developments: [full.developments[1], full.developments[1]] });
+    expect(await card()).not.toContain("26 SEPT");
   });
 });
 

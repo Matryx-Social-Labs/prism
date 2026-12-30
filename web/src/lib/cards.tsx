@@ -3,6 +3,8 @@ import { ImageResponse as SatoriResponse } from "next/og";
 import { ImageResponse } from "takumi-js/response";
 
 import { EVENT_ID, fetchArchiveDay, fetchEntity, fetchEvent, fetchSources, fetchStateHub, fetchTrendingStory } from "@/lib/api";
+import { verifiedMembers } from "@/lib/arc";
+import { shortDate } from "@/lib/dateline";
 import { dayRevalidate, istToday, longDay, parseDay } from "@/lib/archive";
 import { monitoredText } from "@/lib/coverage";
 import { SCHEMA_KIND } from "@/lib/entities";
@@ -37,54 +39,47 @@ const reportedBy = (t: Tally) => `Reported by ${counted(t.outlets, "outlet")} in
  */
 export async function storyCard(id: string, format: CardFormat): Promise<Built> {
   const e = await fetchEvent(id);
-  const t = tally(e.sources.map((s) => ({ publisher: s.publisher ?? s.source_name, origin: s.origin, language: s.language })));
+  if (!e.title?.trim()) return null;
+  const news = e.sources.filter((s) => s.source_slug !== "nvd" && s.source_slug !== "cisa_kev");
+  const registered = news.some((s) => s.publisher);
+  const t = tally(news.map((s) => ({ ...s, publisher: registered ? s.publisher : s.source_slug || s.source_name })));
   // The page links its story whenever the record has one; the card can name it only once it
   // loads, and does not when the story is named after this record: the same sentence twice.
   const label = e.story_slug ? ((await fetchTrendingStory(e.story_slug).catch(() => null))?.label ?? null) : null;
   const story = label && label.trim() !== e.title.trim() ? label : null;
   const byline = headlineByline(e);
-  const count = reportedBy(t);
-  const path = `/story/${id}`;
+  const count = t.outlets ? reportedBy(t) : "";
+  const path = `/story/${e.id || id}`;
   return {
-    el: <StoryCard path={path} story={story} headline={e.title} byline={byline} tally={t} count={count} record single={e.sources.length === 1} format={format} />,
+    el: <StoryCard path={path} story={story} headline={e.title} byline={byline} tally={t} count={count} format={format} />,
     text: [story ? `Story: ${story}` : "", e.title, byline, count, path],
   };
 }
 
 /**
  * A trending group: its status, subject and span, its headline, and — for a
- * VERIFIED arc only — the route of its developments; a provisional group is
+ * complete verified arc only — its first-seen date span; a provisional group is
  * related coverage, never a chronology (PRODUCT.md), so it gets no route.
  */
 export async function trendingCard(slug: string, format: CardFormat): Promise<Built> {
   const [s, set] = await Promise.all([fetchTrendingStory(slug).catch(() => null), fetchSources()]);
-  if (!s) return null;
+  if (!s?.label?.trim() || s.status === "shadow") return null;
   const verified = s.boundary_status === "verified";
   const t = tally((s.outlets ?? []).map((o) => o.outlet));
   const devs = s.counts.developments;
   const days = s.counts.days;
-  // The route glyph draws every development's date, so it needs them all: a
-  // partial page (the API sends 30, newest first) draws no route rather than a short one.
-  const dated = s.developments.map((d) => d.occurred_at).filter((x): x is string => !!x);
-  const route = verified && dated.length === devs ? dated.sort() : null;
-  const meta = [sectorGroup(s.sector)?.name ?? "", days ? `${days} ${days === 1 ? "day" : "days"}` : ""];
+  const group = verifiedMembers(s);
+  const dates = group?.members.map((d) => d.first_published_at);
+  const span = dates?.every((d): d is string => !!d)
+    ? [shortDate(dates[0]), shortDate(dates[dates.length - 1])].join(" – ") : "";
+  const meta = [sectorGroup(s.sector)?.name ?? "", days ? counted(days, "day") : "", span];
   const unit = verified ? (devs === 1 ? "development" : "developments") : devs === 1 ? "story" : "stories";
-  const counted = `${devs} ${unit} · ${monitoredText(t.outlets, set?.outlets)}`;
-  const path = `/trending/${slug}`;
+  const count = `${devs} ${unit} · ${monitoredText(s.counts.outlets ?? t.outlets, set?.outlets)}`;
+  const path = `/trending/${s.canonical_slug || slug}`;
+  const status = verified ? "Verified" : "Grouping under review";
   return {
-    el: (
-      <StoryCard
-        path={path}
-        pill={verified ? { label: "Verified", check: true } : { label: "Grouping under review", dashed: true }}
-        meta={meta}
-        headline={s.label}
-        tally={t}
-        count={counted}
-        route={route}
-        format={format}
-      />
-    ),
-    text: [s.label, ...meta, counted, path, route ? "JANFEBMARAPRMAYJUNJULAUGSEPTOCTNOVDEC" : ""],
+    el: <StoryCard path={path} status={status} meta={meta} headline={s.label} tally={t} count={count} format={format} />,
+    text: [s.label, status, ...meta, count, path],
   };
 }
 
@@ -99,16 +94,16 @@ const printedIn = (code: string) => (code !== "en" && LANG_NATIVE[code]) || lang
 export async function quoteCard(id: string, n: string, format: CardFormat): Promise<Built> {
   const e = await fetchEvent(id);
   const q = findQuote(e.claims, n, e.quote_aliases);
-  if (!q) return null;
+  if (!q?.claim.quote_text?.trim() || !q.speaker?.trim() || !q.claim.source_name?.trim()) return null;
   const cite = indexSources(e.sources).get(q.claim.article_id);
-  const meta = [q.claim.source_name, cite ? `[${cite}]` : "", q.claim.published_at ? stamp(q.claim.published_at) : "", q.claim.lang ? printedIn(q.claim.lang) : ""];
-  const path = `/story/${id}/quote/${q.id}`;
+  const meta = [q.claim.source_name, cite ? `[${cite}]` : "", q.claim.published_at && Number.isFinite(Date.parse(q.claim.published_at)) ? stamp(q.claim.published_at) : "", q.claim.lang ? printedIn(q.claim.lang).toUpperCase() : ""];
+  const path = `/story/${e.id || id}/quote/${q.id}`;
   return {
     el: (
       <QuoteCard path={path} quote={q.claim.quote_text} speaker={q.speaker} role={q.role} meta={meta} translated={q.claim.translated ?? false}
-        reported={q.claim.speech === "reported"} storyTitle={e.title} format={format} />
+        reported={q.claim.speech === "reported"} format={format} />
     ),
-    text: [q.claim.quote_text, q.speaker, q.role ?? "", ...meta, e.title, path],
+    text: [q.claim.quote_text, q.speaker, q.role ?? "", ...meta, path],
   };
 }
 
@@ -116,7 +111,7 @@ export async function quoteCard(id: string, n: string, format: CardFormat): Prom
 export async function entityCard(slug: string, format: CardFormat): Promise<Built> {
   if (stateBySlug(slug)) return stateCard(slug, format); // the actor address 308s to the state's hub
   const page = await fetchEntity(slug);
-  if (!page) return null;
+  if (!page?.entity.name?.trim()) return null;
   const quotes = page.quote_count ?? 0;
   const reported = page.reported_count ?? 0;
   const figures: Figure[] = [
@@ -161,9 +156,9 @@ export async function dayCard(date: string, format: CardFormat): Promise<Built> 
   if (!d) return null;
   const figures: Figure[] = d.read
     ? [
-        { n: d.multi_outlet ?? 0, label: d.multi_outlet === 1 ? "story from two or more outlets" : "stories from two or more outlets" },
-        ...(d.single_source !== null ? [{ n: d.single_source, label: d.single_source === 1 ? "story from one outlet" : "stories from one outlet" }] : []),
-        ...(d.languages !== null ? [{ n: d.languages, label: d.languages === 1 ? "language" : "languages" }] : []),
+        ...(d.multi_outlet != null ? [{ n: d.multi_outlet, label: d.multi_outlet === 1 ? "story from two or more outlets" : "stories from two or more outlets" }] : []),
+        ...(d.single_source != null ? [{ n: d.single_source, label: d.single_source === 1 ? "story from one outlet" : "stories from one outlet" }] : []),
+        ...(d.languages != null ? [{ n: d.languages, label: d.languages === 1 ? "language" : "languages" }] : []),
       ]
     : [];
   const line = !d.read
@@ -178,7 +173,7 @@ export async function dayCard(date: string, format: CardFormat): Promise<Built> 
   };
 }
 
-/** The brand card: the promise and one sentence, on the ink ground. */
+/** The brand card: the promise and one sentence, on Paper. */
 export async function siteCard(format: CardFormat): Promise<Built> {
   return { el: <SiteCard headline={SITE_HEADLINE} line={SITE_LINE} format={format} />, text: [SITE_HEADLINE, SITE_LINE] };
 }
@@ -194,7 +189,7 @@ const QUOTE_ID = /^[A-Za-z0-9-]{1,64}$/;
 export function cardForPath(segments: string[], format: CardFormat): Promise<Built> {
   const [first, a, b, c, ...rest] = segments;
   const none = Promise.resolve(null);
-  if (rest.length) return none;
+  if (rest.length || segments.some((segment) => !segment)) return none;
   if (first === "site" && !a) return siteCard(format);
   if (!a || (b && first !== "story")) return none;
   if (first === "story") {
@@ -257,6 +252,6 @@ export async function cardImage(build: Promise<Built>, format: CardFormat, heade
   const { fonts, complete } = await ogFonts(...card.text, CARD_TEXT);
   if (complete) return render(card.el, format, fonts, headers);
   // A face that failed to download draws the card in the wrong one: served, never cached.
-  console.error("share card: drawn without every face it asked for, not cached", card.text[0]);
+  console.error("share card: drawn without every face it asked for, not cached");
   return render(card.el, format, fonts, { ...headers, "cache-control": "no-store" });
 }
