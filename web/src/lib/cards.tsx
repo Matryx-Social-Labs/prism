@@ -12,13 +12,13 @@ import { headlineByline } from "@/lib/headline";
 import { LANG_NATIVE, langName, languageList } from "@/lib/languages";
 import {
   CARD_TEXT, type CardFormat, CollectionCard, type Figure, FORMATS, QuoteCard, SITE_HEADLINE, SITE_LINE, SiteCard,
-  StoryCard, type Tally, stamp, tally,
+  StoryCard, stamp, tally,
 } from "@/lib/ogCard";
 import { type OgFont, URDU_FAMILIES, ogFonts } from "@/lib/ogFonts";
-import { findQuote } from "@/lib/quotes";
+import { findRecordQuote } from "@/lib/quotes";
 import { stateBySlug } from "@/lib/regions";
 import { sectorGroup } from "@/lib/sectors";
-import { indexSources } from "@/lib/sources";
+import { indexSources, reportEvidence } from "@/lib/sources";
 
 // Every share card, built once for any shape: the link preview (each route's
 // opengraph-image) and Instagram's post and Story (/card/<format>/<path>, for
@@ -29,8 +29,6 @@ import { indexSources } from "@/lib/sources";
 type Built = { el: ReactElement; text: string[] } | null;
 
 const counted = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
-/** The record card's count sentence: distinct mastheads, and the languages their reports are in. */
-const reportedBy = (t: Tally) => `Reported by ${counted(t.outlets, "outlet")} in ${counted(t.languages.length, "language")}`;
 
 /**
  * A record (founder decision D-18: the labelled headline plus counts, no other
@@ -40,15 +38,21 @@ const reportedBy = (t: Tally) => `Reported by ${counted(t.outlets, "outlet")} in
 export async function storyCard(id: string, format: CardFormat): Promise<Built> {
   const e = await fetchEvent(id);
   if (!e.title?.trim()) return null;
-  const news = e.sources.filter((s) => s.source_slug !== "nvd" && s.source_slug !== "cisa_kev");
-  const registered = news.some((s) => s.publisher);
-  const t = tally(news.map((s) => ({ ...s, publisher: registered ? s.publisher : s.source_slug || s.source_name })));
+  const { index, outlets, languages } = reportEvidence(e.sources);
+  // Use the same first article positions as citations, before excluding raw
+  // feeds from the origin legend. A display name is not a masthead ID.
+  const reports = e.sources.filter((s, i) => index.get(s.article_id) === i + 1);
+  const news = reports.filter((s) => s.source_slug !== "nvd" && s.source_slug !== "cisa_kev");
+  const t = tally(outlets == null ? [] : news);
   // The page links its story whenever the record has one; the card can name it only once it
   // loads, and does not when the story is named after this record: the same sentence twice.
   const label = e.story_slug ? ((await fetchTrendingStory(e.story_slug).catch(() => null))?.label ?? null) : null;
   const story = label && label.trim() !== e.title.trim() ? label : null;
-  const byline = headlineByline(e);
-  const count = t.outlets ? reportedBy(t) : "";
+  const byline = reports.length ? headlineByline({ headline_by: e.headline_by, sources: reports }) : "";
+  const count = [
+    outlets ? `Reported by ${counted(outlets, "outlet")}` : "",
+    languages ? `${outlets ? "in" : "Reported in"} ${counted(languages, "language")}` : "",
+  ].filter(Boolean).join(" ");
   const path = `/story/${e.id || id}`;
   return {
     el: <StoryCard path={path} story={story} headline={e.title} byline={byline} tally={t} count={count} format={format} />,
@@ -93,7 +97,7 @@ const printedIn = (code: string) => (code !== "en" && LANG_NATIVE[code]) || lang
 
 export async function quoteCard(id: string, n: string, format: CardFormat): Promise<Built> {
   const e = await fetchEvent(id);
-  const q = findQuote(e.claims, n, e.quote_aliases);
+  const q = findRecordQuote(e, id, n);
   if (!q?.claim.quote_text?.trim() || !q.speaker?.trim() || !q.claim.source_name?.trim()) return null;
   const cite = indexSources(e.sources).get(q.claim.article_id);
   const meta = [q.claim.source_name, cite ? `[${cite}]` : "", q.claim.published_at && Number.isFinite(Date.parse(q.claim.published_at)) ? stamp(q.claim.published_at) : "", q.claim.lang ? printedIn(q.claim.lang).toUpperCase() : ""];

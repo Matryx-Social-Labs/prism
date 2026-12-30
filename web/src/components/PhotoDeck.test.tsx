@@ -25,6 +25,34 @@ describe("PhotoDeck", () => {
     expect(screen.getByRole("button", { name: "Photo 2: Mint" })).toHaveAttribute("aria-current", "true");
   });
 
+  it("keeps keyboard navigation on the opener as each adjacent source becomes active", () => {
+    render(<PhotoDeck frames={[...FRAMES, frame("d", "Fourth")]} />);
+    const panels = screen.getAllByRole("button", { name: /^Show photo from/ });
+    expect(panels).toHaveLength(2);
+    panels[0].focus();
+    fireEvent.keyDown(panels[0], { key: "ArrowRight" });
+    expect(screen.getByRole("button", { name: "Open photo viewer" })).toHaveFocus();
+    expect(screen.getByRole("link")).toHaveAttribute("href", FRAMES[1].url);
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+    expect(screen.getByRole("link")).toHaveAttribute("href", FRAMES[2].url);
+  });
+
+  it("retries the same credited URL in place and keeps keyboard focus", () => {
+    render(<PhotoDeck frames={FRAMES} />);
+    const opener = screen.getByRole("button", { name: "Open photo viewer" });
+    opener.focus();
+    fireEvent.error(screen.getByAltText("Photo: The Hindu"));
+    const retry = screen.getByRole("button", { name: "Retry photo" });
+    expect(retry).toHaveFocus();
+    fireEvent.click(retry);
+    const image = screen.getByAltText("Photo: The Hindu");
+    expect(image).toHaveAttribute("src", FRAMES[0].image_url);
+    fireEvent.load(image);
+    expect(screen.getByRole("button", { name: "Open photo viewer" })).toHaveFocus();
+    expect(screen.getByRole("link")).toHaveAttribute("href", FRAMES[0].url);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("reserves a failed panel with its original link and stable navigation", () => {
     render(<PhotoDeck frames={FRAMES} />);
     fireEvent.error(screen.getByAltText("Photo: The Hindu"));

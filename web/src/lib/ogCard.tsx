@@ -112,15 +112,18 @@ export type Tally = { counts: Record<Origin, number>; outlets: number; languages
  * state feeds count once), so the legend adds up to the outlet count beside
  * it; languages by how many reports carry them, most first.
  */
-export function tally(list: { publisher?: string | null; origin?: string | null; language?: string | null }[]): Tally {
+export function tally(list: { publisher?: string | null; source_slug?: string; origin?: string | null; language?: string | null }[]): Tally {
   const counts: Record<Origin, number> = { national: 0, intl: 0, regional: 0, wire: 0 };
   const seen = new Set<string>();
   const langs = new Map<string, number>();
+  // A fallback slug can identify a feed but never establish its language.
+  const registered = list.some((o) => o.publisher);
   for (const o of list) {
-    const l = o.language ?? "en";
-    langs.set(l, (langs.get(l) ?? 0) + 1);
-    if (!o.publisher || seen.has(o.publisher)) continue;
-    seen.add(o.publisher);
+    const l = o.language ?? (o.publisher ? "en" : null);
+    if (l) langs.set(l, (langs.get(l) ?? 0) + 1);
+    const key = registered ? o.publisher : o.source_slug;
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
     if (o.origin && o.origin in counts) counts[o.origin as Origin] += 1;
   }
   return { counts, outlets: seen.size, languages: [...langs].sort((a, b) => b[1] - a[1]).map(([l]) => l) };
@@ -139,7 +142,9 @@ export const stamp = (iso: string) => `${shortDate(iso)} ${istTime(iso)} IST`;
  */
 export const quoteCheckLine = (translated: boolean, reported = false) =>
   reported
-    ? "Checked against the article · its report of what was said, not a quote"
+    ? translated
+      ? "Checked against the article · reported speech, not a quote · the outlet translated these words"
+      : "Checked against the article · its report of what was said, not a quote"
     : translated ? "Checked against the article · the outlet translated these words" : "Word for word, checked against the article";
 
 /** The site card's words: the promise, and what the product is, in one sentence (the landing's subhead). */
@@ -150,7 +155,7 @@ export const SITE_ALT = `readPrism.news: ${SITE_HEADLINE} ${SITE_LINE}`;
 
 export const CARD_TEXT = [
   "Prism readprism.news Story: Verified Grouping under review Read the original reports",
-  ...Object.values(SLOT), quoteCheckLine(true), quoteCheckLine(false), quoteCheckLine(false, true), "…",
+  ...Object.values(SLOT), quoteCheckLine(true), quoteCheckLine(false), quoteCheckLine(false, true), quoteCheckLine(true, true), "…",
 ].join(" ");
 
 type PaperProps = {

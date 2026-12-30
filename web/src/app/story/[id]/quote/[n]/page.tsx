@@ -8,7 +8,7 @@ import { BackBar } from "@/components/ui";
 import { fetchEvent, unlessMissing, type EventDetail, type FeedItem, type OutletRef } from "@/lib/api";
 import { detectScript, langName, langNative, textAttrs } from "@/lib/languages";
 import { quoteLink } from "@/lib/quoteLink";
-import { findQuote, isReported, quoteProvenance, saidWords } from "@/lib/quotes";
+import { findRecordQuote, isReported, quoteProvenance, saidWords } from "@/lib/quotes";
 import { robotsUnless } from "@/lib/seo";
 import { indexSources } from "@/lib/sources";
 
@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id, n } = await params;
   const event = await unlessMissing(fetchEvent(id)); // an outage throws: a 5xx, not a 404
   if (!event) return { title: "Story not found" };
-  const q = findQuote(event.claims, n, event.quote_aliases);
+  const q = findRecordQuote(event, id, n);
   if (!q) return { title: event.title };
   const title = `${saidWords(q.claim, 90)} — ${q.speaker}`;
   const description = `${q.speaker}${q.role ? `, ${q.role}` : ""}, as reported by ${q.claim.source_name}. On Prism: ${event.title}`;
@@ -83,14 +83,10 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   const { id, n } = await params;
   const event = await unlessMissing(fetchEvent(id));
   if (!event) notFound();
-  // Merged into another record (see ../../page.tsx). A quote's address is its
-  // words, so it follows to the record that now holds them; a pre-27-Sep
-  // position named a place in ONE record's list and cannot — the record can.
+  const q = findRecordQuote(event, id, n);
   if (event.id !== id) {
-    const moved = /^\d+-\d+$/.test(n) ? null : findQuote(event.claims, n);
-    permanentRedirect(moved ? `/story/${event.id}/quote/${moved.id}` : `/story/${event.id}`);
+    permanentRedirect(q ? `/story/${event.id}/quote/${q.id}` : `/story/${event.id}`);
   }
-  const q = findQuote(event.claims, n, event.quote_aliases);
   // A withdrawn quote (the direct-speech checks, 27 Sep 2026) or an unknown
   // address: the link was shared, so it lands on the story rather than a 404.
   if (!q) redirect(`/story/${event.id}`);

@@ -62,7 +62,14 @@ describe("the card's coverage tally", () => {
     expect(t.languages).toEqual(["en", "kn"]); // most reports first
   });
 
-  it("reads a report with no language as English and one with no origin as uncounted", () => {
+  it("uses fallback slugs only for mastheads and keeps explicit languages", () => {
+    const unknown = { source_slug: "slug", language: null };
+    expect(tally([unknown])).toMatchObject({ outlets: 1, languages: [] });
+    expect(tally([unknown, { publisher: "p", language: "ta" }, { ...unknown, language: "hi" }]))
+      .toMatchObject({ outlets: 1, languages: ["ta", "hi"] });
+  });
+
+  it("reads a registered report with no language as English and one with no origin as uncounted", () => {
     const t = tally([{ publisher: "Mint", origin: null, language: null }]);
     expect(t).toEqual({ counts: { national: 0, intl: 0, regional: 0, wire: 0 }, outlets: 1, languages: ["en"] });
   });

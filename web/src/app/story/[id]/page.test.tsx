@@ -57,6 +57,14 @@ describe("/story/<id> — the merged address's metadata", () => {
     expect((meta.openGraph as { url?: string } | undefined)?.url).toBe("/story/survivor");
   });
 
+  it("never describes a survivor's positional alias as the absorbed record's quote", async () => {
+    const claim = { id: "q1", quote_text: "Unrelated", source_name: "Outlet" };
+    fetchEvent.mockResolvedValue({ ...record("survivor"), claims: [{ speaker: "Speaker", claims: [claim] }], quote_aliases: { "0-0": "q1" } });
+    expect(await quoteMetadata(params("absorbed", "0-0"))).toEqual({ title: record("survivor").title });
+    await expect(QuotePage(params("absorbed", "0-0"))).rejects.toThrow("NEXT_REDIRECT");
+    expect(permanentRedirect).toHaveBeenCalledWith("/story/survivor");
+  });
+
   it("points a merged record's quote page at the survivor's record", async () => {
     const claim = { id: "q1", quote_text: "The bridge stays shut until the audit is done.", source_name: "The Hindu" };
     fetchEvent.mockResolvedValue({ ...record("survivor"), claims: [{ speaker: "A Minister", role: null, claims: [claim] }] });

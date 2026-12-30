@@ -53,6 +53,40 @@ describe("public share data", () => {
     expect(container).toHaveTextContent("1 national");
   });
 
+  it("uses first article positions for the byline and legend, and preserves unknown counts", async () => {
+    const unknown = { article_id: "b", source_slug: "b", source_name: "Other" };
+    const registered = { ...source, language: "ta", origin: "regional" };
+    const text = async (sources: unknown[]) => {
+      fetchEvent.mockResolvedValue({ id, title: "Title", headline_by: "prism", sources });
+      const card = await cardForPath(["story", id], "og");
+      return render(card!.el).container.textContent;
+    };
+    const untagged = await text([unknown]);
+    expect(untagged).toContain("Reported by 1 outlet");
+    expect(untagged).not.toContain("language");
+    expect(await text([{ ...unknown, source_slug: "" }])).not.toMatch(/outlet|language/);
+    expect(await text([registered, unknown])).toContain("Reported by 1 outlet in 1 language");
+    expect(await text([registered, { ...unknown, language: "hi" }])).toContain("Reported by 1 outlet in 2 languages");
+    const duplicate = await text([registered, { ...source, publisher: "other" }]);
+    expect(duplicate).toContain("from 1 report");
+    expect(duplicate).toContain("1 Indian-language");
+    expect(duplicate).toContain("Reported by 1 outlet in 1 language");
+    expect(duplicate).not.toMatch(/national|2 reports/);
+  });
+
+  it.each(["og", "portrait", "story"] as const)("retains both reported and translated disclosures on %s", async (format) => {
+    const claim = { id: "q", article_id: "b", source_name: "Outlet", quote_text: "Words", speech: "reported", translated: true };
+    const second = { ...source, article_id: "b" };
+    fetchEvent.mockResolvedValue({ id, sources: [source, source, second, second], claims: [{ speaker: "Speaker", claims: [claim] }] });
+    const card = await cardForPath(["story", id, "quote", "q"], format);
+    const { container } = render(card!.el);
+    expect(container).toHaveTextContent("Outlet · [3]");
+    expect(container).toHaveTextContent("not a quote");
+    expect(container).toHaveTextContent("the outlet translated these words");
+    expect(container.textContent).not.toMatch(/“|”|word for word/i);
+    expect(container.querySelector('[style*="italic"]')).toBeNull();
+  });
+
   it("keeps the exact speaker, article and resolved quote id while distinguishing reported speech", async () => {
     const claim = { id: "q", article_id: "a", source_name: "Outlet", quote_text: "Words", speech: "reported" };
     fetchEvent.mockResolvedValue({ id, sources: [source], quote_aliases: { "0-0": "q" },

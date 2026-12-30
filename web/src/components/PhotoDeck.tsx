@@ -20,6 +20,7 @@ export function PhotoDeck({ sources, frames }: { sources?: SourceRef[]; frames?:
 function Gallery({ photos }: { photos: DeckPhoto[] }) {
   const [selection, select] = useState({ index: 0, direction: 0 });
   const [open, setOpen] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const viewer = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -41,7 +42,7 @@ function Gallery({ photos }: { photos: DeckPhoto[] }) {
     if (next !== i) select({ index: next, direction: Math.sign(index - i) });
   }
 
-  const shared = { photos, i, show, direction: selection.direction };
+  const shared = { photos, i, show, direction: selection.direction, failedSrc, setFailedSrc };
   return (
     <div data-reader="" className="min-w-0"
       onKeyDown={(event) => {
@@ -50,7 +51,12 @@ function Gallery({ photos }: { photos: DeckPhoto[] }) {
         event.preventDefault();
         const next = i + (event.key === "ArrowRight" ? 1 : -1);
         show(next);
-        const strip = (event.target as HTMLElement).closest(".photo-strip");
+        const target = event.target as HTMLElement;
+        // The chosen neighbour leaves the panel list on selection.
+        if (target.closest(".photo-panel")) opener.current?.focus({ preventScroll: true });
+        const strip = open && target.closest(".photo-open")
+          ? target.closest("figure")?.querySelector(".photo-strip")
+          : target.closest(".photo-strip");
         (strip?.children[(next + n) % n] as HTMLElement | undefined)?.focus({ preventScroll: true });
       }}>
       <Stage {...shared} opener={opener} onOpen={() => setOpen(true)} />
@@ -63,11 +69,13 @@ function Gallery({ photos }: { photos: DeckPhoto[] }) {
   );
 }
 
-function Stage({ photos, i, show, direction, opener, onOpen }: {
+function Stage({ photos, i, show, direction, opener, onOpen, failedSrc, setFailedSrc }: {
   photos: DeckPhoto[];
   i: number;
   show: (index: number) => void;
   direction: number;
+  failedSrc: string | null;
+  setFailedSrc: (src: string | null) => void;
   opener?: React.RefObject<HTMLButtonElement | null>;
   onOpen?: () => void;
 }) {
@@ -75,6 +83,7 @@ function Stage({ photos, i, show, direction, opener, onOpen }: {
   const swiped = useRef(false);
   const strip = useRef<HTMLDivElement>(null);
   const current = photos[i];
+  const failed = current.image_url === failedSrc;
   const initial = useRef(true);
   useEffect(() => { initial.current = false; }, []);
   const n = photos.length;
@@ -96,8 +105,9 @@ function Stage({ photos, i, show, direction, opener, onOpen }: {
             if (e.button !== 0 || e.isPrimary === false) return;
             swiped.current = false;
             drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
-            // Capture on the opener itself so an ordinary tap still opens it.
-            (opener?.current ?? e.currentTarget).setPointerCapture?.(e.pointerId);
+            // Keep ordinary taps on their button, including Retry in the viewer.
+            const button = (e.target as HTMLElement).closest("button");
+            (button ?? e.currentTarget).setPointerCapture?.(e.pointerId);
           }}
           onPointerCancel={() => { drag.current = null; }}
           onPointerUp={(e) => {
@@ -110,17 +120,39 @@ function Stage({ photos, i, show, direction, opener, onOpen }: {
             if (distance >= 46 && distance > Math.abs(e.clientY - start.y)) show(i + (dx < 0 ? 1 : -1));
           }}>
           <div key={current.image_url} className="photo-slide" data-direction={initial.current ? 0 : direction}>
-            <PhotoImg src={current.image_url} alt={`Photo: ${current.source_name}`} eager />
+            {failed ? <span className="photo-missing" role="status">Photo unavailable</span> : (
+              <PhotoImg src={current.image_url} alt={`Photo: ${current.source_name}`} eager onFailure={setFailedSrc} />
+            )}
           </div>
-          {onOpen && <button ref={opener} type="button" className="photo-open" aria-label="Open photo viewer" aria-haspopup="dialog"
-            onClick={(e) => { if (!e.detail || !swiped.current) onOpen(); }} />}
+          {(onOpen || failed) && (
+            <button ref={opener} type="button" className="photo-open" aria-label={failed ? "Retry photo" : "Open photo viewer"}
+              aria-haspopup={failed ? undefined : "dialog"}
+              onClick={(e) => {
+                if (e.detail && swiped.current) return;
+                if (!failed) return onOpen?.();
+                // The viewer has no opener of its own. Keep focus in the
+                // dialog when retry replaces its temporary button.
+                if (!onOpen) {
+                  const next = strip.current?.children[i] ?? e.currentTarget.closest("dialog")?.querySelector("button");
+                  if (next instanceof HTMLElement) next.focus({ preventScroll: true });
+                }
+                setFailedSrc(null);
+              }}>
+              {failed && <span>Retry</span>}
+            </button>
+          )}
         </div>
-        {onOpen && photos.map((p, j) => j !== i && (
-          <button key={p.image_url} className="photo-panel" type="button" onClick={() => { show(j); opener?.current?.focus({ preventScroll: true }); }} aria-label={`Show photo from ${p.source_name}`}>
-            <PhotoImg src={p.image_url} alt="" />
-            <OutletIcon publisher={p.publisher} domain={p.domain} code={p.code ?? fallbackCode(p.source_name)} name={p.source_name} />
-          </button>
-        ))}
+        {onOpen && [1, 2].slice(0, n - 1).map((offset) => {
+          const j = (i + offset) % n;
+          const p = photos[j];
+          return (
+            <button key={p.image_url} className="photo-panel" type="button" aria-label={`Show photo from ${p.source_name}`}
+              onClick={() => { show(j); opener?.current?.focus({ preventScroll: true }); }}>
+              <PhotoImg src={p.image_url} alt="" />
+              <OutletIcon publisher={p.publisher} domain={p.domain} code={p.code ?? fallbackCode(p.source_name)} name={p.source_name} />
+            </button>
+          );
+        })}
       </div>
       {n > 1 && (
         <div className="photo-controls">
@@ -129,7 +161,7 @@ function Stage({ photos, i, show, direction, opener, onOpen }: {
             {photos.map((p, j) => (
               <button key={p.image_url} type="button" onClick={() => show(j)}
                 aria-label={`Photo ${j + 1}: ${p.source_name}`} aria-current={i === j ? "true" : undefined}>
-                <PhotoImg src={p.image_url} alt="" />
+                {p.image_url === failedSrc ? <span className="photo-missing" /> : <PhotoImg src={p.image_url} alt="" />}
               </button>
             ))}
           </div>

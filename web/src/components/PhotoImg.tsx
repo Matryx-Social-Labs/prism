@@ -6,22 +6,32 @@ import { REPORT_IMAGES, reportUrl } from "@/lib/images";
 import { thumbUrl } from "@/lib/thumb";
 import { OutletIcon } from "./Coverage";
 
-type ImageProps = { src: string; alt: string; eager?: boolean; className?: string; fallback?: string };
+type ImageProps = {
+  src: string;
+  alt: string;
+  eager?: boolean;
+  className?: string;
+  fallback?: string;
+  onFailure?: (src: string) => void;
+};
 
 /** A fresh load boundary per URL. The frame owns geometry, including on error. */
 export function PhotoImg(props: ImageProps) {
   return <Preview key={props.src} {...props} />;
 }
 
-function Preview({ src, alt, eager, className = "", fallback }: ImageProps) {
+function Preview({ src, alt, eager, className = "", fallback, onFailure }: ImageProps) {
   const ref = useRef<HTMLImageElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   useEffect(() => {
     const image = ref.current;
     if (image?.complete) setStatus(image.naturalWidth ? "ready" : "failed");
   }, []);
+  useEffect(() => {
+    if (status === "failed" && (!fallback || fallback === src)) onFailure?.(src);
+  }, [status, src, fallback, onFailure]);
   if (status === "failed" && fallback && fallback !== src) {
-    return <Preview src={fallback} alt={alt} eager={eager} className={className} />;
+    return <Preview src={fallback} alt={alt} eager={eager} className={className} onFailure={onFailure} />;
   }
   if (status === "failed") return <span className="photo-missing">{alt && "Photo unavailable"}</span>;
   return (
