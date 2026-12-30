@@ -1,4 +1,4 @@
-import { newsTime, reportedAt } from "./dateline";
+import { newsTime } from "./dateline";
 import { reportEvidence, type ReadingSource } from "./sources";
 
 // A model's confidence is its own number, not a measurement; printed as "0.6"
@@ -14,7 +14,7 @@ export function confidenceWords(confidence: number): string {
   return "high confidence";
 }
 
-type Development = Parameters<typeof reportedAt>[0] & { id: string };
+type Development = { id: string; first_published_at?: string | null };
 
 /** The served EventDetail after redirects. A route parameter is never an identity. */
 interface ReadingEvent extends Development {
@@ -37,9 +37,10 @@ interface ReadingStory {
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const isUuid = (id: string) => typeof id === "string" && UUID.test(id);
+const publication = (stamp?: string | null) => stamp && Number.isFinite(Date.parse(stamp)) ? stamp : null;
 
 /** Resolve the current event by UUID, never by the story seed's is_current flag. */
-function verifiedStory(event: ReadingEvent, story?: ReadingStory | null) {
+function verifiedStory(event: ReadingEvent, first: string | null, story?: ReadingStory | null) {
   if (!event.story_slug || story?.boundary_status !== "verified" || !isUuid(story.id)) return null;
   const { canonical_slug, developments } = story;
   if (!canonical_slug?.trim() || (event.story_slug !== story.slug && event.story_slug !== canonical_slug)) return null;
@@ -51,10 +52,15 @@ function verifiedStory(event: ReadingEvent, story?: ReadingStory | null) {
     if (!isUuid(row?.id)) return null;
     ids.add(row.id.toLowerCase());
   }
-  if (ids.size !== developments.length || !ids.has(event.id.toLowerCase())) return null;
+  const currentId = event.id.toLowerCase();
+  if (ids.size !== developments.length || !ids.has(currentId)) return null;
 
-  // Oldest first, with the API's UUID tie-break. Undated rows stay undated.
-  const members = developments.map((d: Development) => ({ id: d.id, firstReportedAt: reportedAt(d) }));
+  // Only the open member can draw on this event's publication evidence.
+  const members = developments.map((d: Development) => ({
+    id: d.id,
+    firstReportedAt: publication(d.first_published_at) ?? (d.id.toLowerCase() === currentId ? first : null),
+  }));
+  // Oldest first, undated last, with the API's UUID tie-break.
   const time = (stamp: string | null) => stamp ? Date.parse(stamp) : Infinity;
   members.sort((a, b) => time(a.firstReportedAt) - time(b.firstReportedAt) || a.id.localeCompare(b.id));
   return { id: story.id, slug: canonical_slug, members };
@@ -67,9 +73,9 @@ export function readingContext(
 ) {
   if (!isUuid(event.id)) return null;
   const evidence = reportEvidence(event.sources);
-  const verified = verifiedStory(event, story);
-  const first = event.first_published_at ?? evidence.first;
-  const latest = event.projection?.latest_published_at ?? evidence.latest;
+  const first = publication(event.first_published_at) ?? evidence.first;
+  const latest = publication(event.projection?.latest_published_at) ?? evidence.latest;
+  const verified = verifiedStory(event, first, story);
   return {
     eventId: event.id,
     reportId: reportId && evidence.index.has(reportId) ? reportId : null,
@@ -82,7 +88,7 @@ export function readingContext(
       languages: evidence.languages,
       developments: verified?.members.length ?? null,
     },
-    firstReportedAt: reportedAt({ first_published_at: first, occurred_at: event.occurred_at }),
+    firstReportedAt: first,
     updatedAt: newsTime({ latest_published_at: latest, last_updated_at: event.last_updated_at }) ?? null,
   };
 }

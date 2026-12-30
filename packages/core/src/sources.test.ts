@@ -50,6 +50,12 @@ describe("reportEvidence", () => {
     expect(evidence).toMatchObject({ reports: 3, outlets: 2, languages: 2 });
   });
 
+  it("retains an explicit language without counting its unregistered feed as another publisher", () => {
+    const unregistered = { ...source, article_id: "b", source_slug: "y", publisher: null, language: "hi" };
+    expect(reportEvidence([{ ...source, language: "ta" }, unregistered]))
+      .toMatchObject({ reports: 2, outlets: 1, languages: 2 });
+  });
+
   it("uses feed slugs only without registered publishers and excludes raw feeds from outlets", () => {
     const unknown = { ...source, publisher: null };
     const raw = { ...source, article_id: "b", source_slug: "nvd" };

@@ -37,7 +37,10 @@ export function reportEvidence(sources: readonly ReadingSource[] | null | undefi
   const news = reports.filter((s) => s.source_slug !== "nvd" && s.source_slug !== "cisa_kev");
   const registered = news.filter((s) => s.publisher);
   const feeds = registered.length ? registered : news;
-  const outlets = feeds.map((s) => ({ publisher: s.publisher || s.source_slug, language: s.language ?? null }));
+  const outlets = feeds.map((s) => ({ publisher: s.publisher || s.source_slug }));
+  // An explicit language survives missing publisher metadata. Only registered
+  // feeds get the server's English fallback when no language is supplied.
+  const tagged = news.filter((s) => s.publisher || s.language).map((s) => ({ language: s.language ?? null }));
   const times = reports.map((s) => s.published_at)
     .filter((t): t is string => !!t && Number.isFinite(Date.parse(t)))
     .sort((a, b) => Date.parse(a) - Date.parse(b));
@@ -45,7 +48,7 @@ export function reportEvidence(sources: readonly ReadingSource[] | null | undefi
     index,
     reports: sources ? reports.length : null,
     outlets: sources && outlets.every((s) => s.publisher) ? publishers(outlets).length : null,
-    languages: sources && feeds.every((s) => s.publisher || s.language) ? languagesOf(outlets).length : null,
+    languages: sources && (registered.length || tagged.length === news.length) ? languagesOf(tagged).length : null,
     first: times[0] ?? null,
     latest: times.at(-1) ?? null,
   };

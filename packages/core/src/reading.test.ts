@@ -19,8 +19,9 @@ describe("readingContext", () => {
   const id = (n: number) => `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, "0")}`;
   const first = "2026-01-01T09:00:00+05:30";
   const later = "2026-01-01T04:00:00Z";
+  const occurrence = "2025-12-31T00:00:00Z";
   const revision = "2026-01-02T00:00:00Z";
-  const current = { id: id(1), first_published_at: first, occurred_at: revision, is_current: false };
+  const current = { id: id(1), first_published_at: first, occurred_at: occurrence, is_current: false };
   const other = { id: id(2), first_published_at: later, occurred_at: null, is_current: true };
   const sources = [
     { article_id: "a", source_slug: "x", publisher: "p", language: "hi", published_at: later },
@@ -67,12 +68,41 @@ describe("readingContext", () => {
       .toEqual(readingContext(event, { perspective: "reader", reportId: "b" }));
   });
 
-  it("prefers served publication times, then dated articles, then the legacy clocks", () => {
-    const legacy = { ...event, first_published_at: null, occurred_at: revision };
-    const served = { ...event, first_published_at: later, projection: { latest_published_at: revision } };
-    expect(readingContext(served, selection)).toMatchObject({ firstReportedAt: later, updatedAt: revision });
-    expect(readingContext(legacy, selection)).toMatchObject({ firstReportedAt: first, updatedAt: later });
-    expect(readingContext({ ...legacy, sources: [] }, selection)).toMatchObject({ firstReportedAt: revision, updatedAt: revision });
+  it("keeps each valid served publication ahead of fallback evidence", () => {
+    const latest = "2026-01-01T06:00:00Z";
+    const served = { ...event, first_published_at: later, projection: { latest_published_at: latest } };
+    const context = readingContext(served, selection);
+    expect(context).toMatchObject({ firstReportedAt: later, updatedAt: latest, revision });
+    expect(context?.story?.members[0]).toEqual({ id: current.id, firstReportedAt: first });
+    const missing = { ...story, developments: [other, { ...current, first_published_at: null }] };
+    expect(readingContext(served, { ...selection, story: missing })?.story?.members[0])
+      .toEqual({ id: current.id, firstReportedAt: later });
+  });
+
+  it.each([null, "2026-01-01T05:00:00Z"])("uses the open article time %s without substituting occurrence or revision", (published_at) => {
+    const legacy = { ...event, first_published_at: null, sources: [{ ...sources[0], published_at }] };
+    const missing = { ...story, developments: [{ ...current, first_published_at: null }, other] };
+    const context = readingContext(legacy, { ...selection, story: missing });
+    expect(context).toMatchObject({ firstReportedAt: published_at, updatedAt: published_at ?? revision, revision });
+    expect(context?.story?.members).toEqual([
+      { id: other.id, firstReportedAt: later }, { id: current.id, firstReportedAt: published_at },
+    ]);
+  });
+
+  it("uses the earliest valid article only for its own member and puts undated UUIDs last in stable order", () => {
+    const legacy = { ...event, first_published_at: "invalid" };
+    const developments = [
+      { ...other, id: id(4), first_published_at: "invalid" },
+      { ...current, first_published_at: null },
+      { ...other, first_published_at: null, occurred_at: occurrence },
+    ];
+    const context = readingContext(legacy, { ...selection, story: { ...story, developments, counts: { developments: 3 } } });
+    expect(context?.firstReportedAt).toBe(first);
+    expect(context?.story?.members).toEqual([
+      { id: current.id, firstReportedAt: first },
+      { id: other.id, firstReportedAt: null },
+      { id: id(4), firstReportedAt: null },
+    ]);
   });
 
   it("preserves an explicit zero when source detail is unavailable", () => {
