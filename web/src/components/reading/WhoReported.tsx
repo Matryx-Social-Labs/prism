@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { OutletIcon } from "@/components/Coverage";
 import { Sheet } from "@/components/story/Sheet";
 import type { StoryCounts, StoryOutlet } from "@/lib/api";
-import { ORIGINS, ORIGIN_LABEL, coverageCounts } from "@/lib/coverage";
+import { ORIGINS, ORIGIN_LABEL, coverageCounts, publishers } from "@/lib/coverage";
 import { LANG_NATIVE, langName, textAttrs } from "@/lib/languages";
 import { FIGURE_BOX, Figure, counted, plural, reach } from "./figures";
 
@@ -56,13 +56,13 @@ function Panel({ outlets, counts }: { outlets: StoryOutlet[]; counts: Figures })
           <h3 className="flex items-baseline justify-between gap-2 border-b pb-1.5" style={{ font: "var(--t-label)", borderColor: "var(--line)" }}>
             {/* lang only where the name shown is the language's own (the registry has it). */}
             <span {...textAttrs(LANG_NATIVE[g.lang] ? g.lang : undefined)}>{ownName(g.lang)}</span>
-            <span className="p-count">{plural(g.outlets.length, "outlet", "outlets")}</span>
+            <span className="p-count">{plural(publishers(g.outlets.map((o) => o.outlet)).length, "outlet", "outlets")}</span>
           </h3>
           <ul>
             {g.outlets.map(({ outlet, reports }) => (
               <li key={outlet.slug} className="flex items-center gap-2.5 border-b py-2" style={{ borderColor: "var(--line)" }}>
-                <OutletIcon domain={outlet.domain} code={outlet.code} name={outlet.name} size={24} />
-                <span className="min-w-0 flex-1" style={{ font: "var(--t-ui)" }}><bdi>{outlet.name}</bdi></span>
+                <OutletIcon publisher={outlet.publisher} domain={outlet.domain} code={outlet.code} name={outlet.name} size={24} />
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]" style={{ font: "var(--t-ui)" }}><bdi>{outlet.name}</bdi></span>
                 <span className="p-count">{plural(reports, "report", "reports")}</span>
               </li>
             ))}

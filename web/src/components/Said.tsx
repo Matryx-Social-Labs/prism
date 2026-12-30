@@ -202,7 +202,7 @@ function SpeakerCard({ sp, si, prefer, sourceIndex, outletOf, eventId }: { sp: S
               {(multilingual || c.translated) && c.lang && <LangLabel claim={c} />}
               {isReported(c) && <ReportedLabel claim={c} />}
               <span className="inline-flex items-center gap-1.5" style={{ color: "var(--ink-2)" }}>
-                <OutletIcon domain={outletOf?.(c.article_id)?.domain} code={outletOf?.(c.article_id)?.code ?? fallbackCode(c.source_name)} name={c.source_name} size={16} />
+                <OutletIcon publisher={outletOf?.(c.article_id)?.publisher} domain={outletOf?.(c.article_id)?.domain} code={outletOf?.(c.article_id)?.code ?? fallbackCode(c.source_name)} name={c.source_name} size={16} />
                 {c.source_name}
               </span>
               {c.published_at && <Ago iso={c.published_at} className="font-mono text-[11px] font-normal" />}

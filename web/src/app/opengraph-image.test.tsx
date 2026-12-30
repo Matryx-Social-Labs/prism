@@ -29,6 +29,7 @@ vi.mock("@/lib/api", async () => ({ ...(await vi.importActual<typeof import("@/l
 
 import * as siteRoute from "@/app/opengraph-image";
 import * as storyRoute from "@/app/story/[id]/opengraph-image";
+import { GET as downloadCard } from "@/app/card/[format]/[...path]/route";
 import * as quoteRoute from "@/app/story/[id]/quote/[n]/opengraph-image";
 import * as trendingRoute from "@/app/trending/[slug]/opengraph-image";
 import { cardImage, storyCard as buildStory } from "@/lib/cards";
@@ -218,6 +219,21 @@ describe("the quote card", () => {
   });
   const quoteCard = () => quoteRoute.default({ params: Promise.resolve({ id: "e1", n: "q1" }) });
 
+  it("refuses a positional quote across a merge for OG and both downloads, but follows a stable ID", async () => {
+    const old = "7f9d86ff-1234-4abc-9def-0123456789ab";
+    fetchEvent.mockResolvedValue({ ...quoted("en", "Other words"), quote_aliases: { "0-0": "q1" } });
+    const image = (id: string, n: string) => quoteRoute.default({ params: Promise.resolve({ id, n }) });
+    const fallback = await image(old, "0-0");
+    expect(await cardText(fallback)).toContain(SITE_HEADLINE);
+    expect((fallback as unknown as { init: { headers: Record<string, string> } }).init.headers["cache-control"]).toBe("no-store");
+    for (const format of ["portrait", "story"]) {
+      const params = Promise.resolve({ format, path: ["story", old, "quote", "0-0"] });
+      await expect(downloadCard(new Request("https://local.test"), { params })).rejects.toThrow(/404/);
+    }
+    expect(await cardText(image(old, "q1"))).toContain("Other words");
+    expect(await cardText(image("e1", "0-0"))).toContain("Other words");
+  });
+
   // A Tamil quote is cut to what its width holds, at a word, so the closing mark
   // prints; the line clamp cut it mid-word and dropped the mark.
   it("cuts a long quote at a word, before its closing quotation mark", async () => {
@@ -271,7 +287,14 @@ describe("the developing story's share card", () => {
     expect(partial).toContain("9 DAYS");
     expect(partial).not.toContain("26 SEPT");
     fetchTrendingStory.mockResolvedValue({ ...verified, counts: { ...verified.counts, developments: 2 } });
+    expect(await card()).not.toContain("26 SEPT"); // no first-seen dates or canonical membership
+    const full = { ...verified, counts: { ...verified.counts, developments: 2 },
+      id: "7f9d86ff-1234-4abc-9def-0123456789ab", next_before: null, canonical_slug: verified.slug,
+      developments: verified.developments.map((d, i) => ({ ...d, id: `7f9d86ff-1234-4abc-9def-0123456789a${i}`, first_published_at: d.occurred_at })) };
+    fetchTrendingStory.mockResolvedValue(full);
     expect(await card()).toContain("26 SEPT");
+    fetchTrendingStory.mockResolvedValue({ ...full, developments: [full.developments[1], full.developments[1]] });
+    expect(await card()).not.toContain("26 SEPT");
   });
 });
 

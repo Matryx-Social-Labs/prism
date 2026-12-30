@@ -1,19 +1,39 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { FeedItem } from "@/lib/api";
+import { REPORT_IMAGES, reportUrl } from "@/lib/images";
+import { thumbUrl } from "@/lib/thumb";
+import { OutletIcon } from "./Coverage";
 
-/**
- * A publisher's photograph that fades in over its sunken placeholder as it loads
- * (Design System v2 · Motion, "Photo load": 320ms fade; the credit already sits on
- * the placeholder). A photo already in the cache is shown at once. Reduced motion
- * is handled by the global CSS (.photo-fade has no transition then).
- */
-export function PhotoImg({ src, alt, eager = false, className = "", onError }: { src: string; alt: string; eager?: boolean; className?: string; onError?: () => void }) {
+type ImageProps = {
+  src: string;
+  alt: string;
+  eager?: boolean;
+  className?: string;
+  fallback?: string;
+  onFailure?: (src: string) => void;
+};
+
+/** A fresh load boundary per URL. The frame owns geometry, including on error. */
+export function PhotoImg(props: ImageProps) {
+  return <Preview key={props.src} {...props} />;
+}
+
+function Preview({ src, alt, eager, className = "", fallback, onFailure }: ImageProps) {
   const ref = useRef<HTMLImageElement>(null);
-  const [ready, setReady] = useState(false);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   useEffect(() => {
-    if (ref.current?.complete && ref.current.naturalWidth > 0) setReady(true);
-  }, [src]);
+    const image = ref.current;
+    if (image?.complete) setStatus(image.naturalWidth ? "ready" : "failed");
+  }, []);
+  useEffect(() => {
+    if (status === "failed" && (!fallback || fallback === src)) onFailure?.(src);
+  }, [status, src, fallback, onFailure]);
+  if (status === "failed" && fallback && fallback !== src) {
+    return <Preview src={fallback} alt={alt} eager={eager} className={className} onFailure={onFailure} />;
+  }
+  if (status === "failed") return <span className="photo-missing">{alt && "Photo unavailable"}</span>;
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
@@ -24,9 +44,35 @@ export function PhotoImg({ src, alt, eager = false, className = "", onError }: {
       fetchPriority={eager ? "high" : "auto"}
       decoding="async"
       referrerPolicy="no-referrer"
-      onLoad={() => setReady(true)}
-      onError={onError}
-      className={`photo-fade h-full w-full object-cover ${ready ? "is-ready" : ""} ${className}`}
+      draggable={false}
+      onLoad={() => setStatus("ready")}
+      onError={() => setStatus("failed")}
+      className={`photo-fade h-full w-full object-cover ${status === "ready" ? "is-ready" : ""} ${className}`}
     />
+  );
+}
+
+/** Feed payloads carry an outlet credit, but no original-article URL. The
+ * containing link opens the record, where every article is individually linked. */
+export function feedPhoto(item: FeedItem) {
+  return REPORT_IMAGES && item.image_outlet?.name?.trim() && reportUrl(item.image_url)
+    ? { src: item.image_url, credit: item.image_outlet } : null;
+}
+
+export function FeedPhoto({ photo, kind }: {
+  photo: NonNullable<ReturnType<typeof feedPhoto>>;
+  kind: "lead" | "row" | "rank" | "card" | "wide";
+}) {
+  const { src, credit } = photo;
+  const small = kind === "row" || kind === "rank";
+  const label = `Photo: ${credit.name}`;
+  return (
+    <figure className={`p-thumb feed-photo feed-photo--${kind}`}>
+      <PhotoImg src={small ? thumbUrl(src) : src} fallback={src} alt={label} eager={kind === "lead"} />
+      <figcaption className="p-thumb__credit" title={label}>
+        <OutletIcon publisher={credit.publisher} domain={credit.domain} code={credit.code} name={credit.name} size={20} />
+        <bdi>{credit.name}</bdi>
+      </figcaption>
+    </figure>
   );
 }

@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { Ago } from "@/components/Ago";
 import type { FeedItem } from "@/lib/api";
-import { CoverageBar, MonogramStack, OutletIcon, coverageText, languagesOf } from "@/components/Coverage";
-import { REPORT_IMAGES } from "@/lib/images";
+import { CoverageBar, MonogramStack, coverageText, languagesOf, publishers } from "@/components/Coverage";
 import { HeardOn } from "@/components/Clips";
-import { PhotoImg } from "@/components/PhotoImg";
+import { FeedPhoto, feedPhoto } from "@/components/PhotoImg";
 import { detectScript, headlineLang, langNative, textAttrs } from "@/lib/languages";
 import { regionLabel } from "@/lib/regions";
 import { sectorGroup } from "@/lib/sectors";
@@ -25,7 +24,7 @@ import { followRel } from "@/lib/seo";
  * The photograph (founder, 2026-09-20 — a picture is what makes a reader tap
  * one story rather than read every line): the report's own lead image, as a
  * CREDITED thumbnail — the outlet's icon sits on it and the alt says whose it
- * is — on the right of the row, and across the top of the lead on the phone.
+ * is — on the right of the row, and full bleed on the lead.
  * Hotlinked, never proxied; `NEXT_PUBLIC_REPORT_IMAGES=0` removes every one
  * (DESIGN.md § Images). A row without a picture keeps the same shape.
  */
@@ -66,28 +65,15 @@ export function ChartRow({
   /** Draw the coverage bar in once (a page's hero row only — Design System v2 · Motion). */
   draw?: boolean;
 }) {
-  const single = item.source_count <= 1;
+  const single = (item.outlets?.length ? publishers(item.outlets).length : item.source_count) === 1;
   const markers = lensMarkers(item);
   const outlets = item.outlets ?? [];
   const subject = rowSubject(item, pageCode);
   const when = item.latest_published_at ?? item.last_updated_at;
   const langs = languagesOf(outlets);
   const langTag = langs.length > 1 ? langs.map((l) => l.toUpperCase()).join("·") : item.headline_lang && item.headline_lang !== primaryLang ? langNative(item.headline_lang) : null;
-  const photo = REPORT_IMAGES && item.image_url ? item.image_url : null;
-  const credit = item.image_outlet ?? null;
-  // The report's own photograph, credited (Design System v2 · StoryRow): across
-  // the top of the lead, a 108×80 thumbnail at the right of any other row.
-  const thumb = photo && (
-    <figure className="p-thumb" style={lead ? { width: "100%", aspectRatio: "16/9" } : { width: 108, height: 80 }}>
-      <PhotoImg src={photo} alt={credit ? `Photo: ${credit.name}` : "Photo from a report on this story"} eager={lead} />
-      {credit && (
-        <figcaption className="p-thumb__credit" title={`Photo: ${credit.name}`}>
-          <OutletIcon domain={credit.domain} code={credit.code} name={credit.name} size={16} />
-          {lead ? credit.name : null}
-        </figcaption>
-      )}
-    </figure>
-  );
+  const photo = feedPhoto(item);
+  const thumb = photo && <FeedPhoto photo={photo} kind={lead ? "lead" : "row"} />;
   const meta: React.ReactNode[] = [];
   if (subject) meta.push(<span key="s" className="p-meta__subject">{subject}</span>);
   if (when) meta.push(<Ago key="t" iso={when} className="p-meta__prov" />);
@@ -100,11 +86,11 @@ export function ChartRow({
         href={`/story/${item.id}`}
         rel={followRel(item.indexable)}
         aria-current={lastOpened ? "true" : undefined}
-        className={`p-row ${lead ? "p-row--lead" : ""} ${single ? "p-row--single" : ""} h-full`}
+        className={`p-row editorial-row ${lead && photo ? "editorial-bleed" : ""} ${lead ? "p-row--lead" : ""} ${single ? "p-row--single" : ""} h-full`}
         style={{ padding: lead ? "18px 20px 16px" : "14px 16px 12px", gap: 10 }}
       >
         {lead && thumb}
-        <div className="flex items-start gap-3.5">
+        <div className="editorial-copy flex items-start gap-3.5">
           <div className="grid min-w-0 flex-1 gap-1.5">
             <div className="p-meta">{meta.flatMap((m, i) => (i ? [<span key={`d${i}`} className="p-meta__sep" />, m] : [m]))}</div>
             <h2 className="p-row__title" {...textAttrs(headlineLang(item.title, item.headline_lang))}>{item.title}</h2>
@@ -115,11 +101,11 @@ export function ChartRow({
         {/* The foot wraps rather than truncates: the count is the legend for the
             bar and must never be cut to "3 out…"; the lens dot drops to its own
             line on a narrow phone. */}
-        <div className="p-row__foot mt-auto">
+        <div className="p-row__foot">
           <MonogramStack outlets={outlets} size={24} />
-          <span className="inline-flex items-center gap-2.5">
+          <span className="inline-flex flex-wrap items-center gap-2.5">
             <CoverageBar outlets={outlets} fallbackCount={item.source_count} draw={draw} />
-            <span className="p-count">{single ? "1 outlet · one source so far" : coverageText(outlets, item.source_count)}</span>
+            <span className="p-count">{coverageText(outlets, item.source_count)}{single && langs.length <= 1 && " · one source so far"}</span>
           </span>
           <HeardOn shows={item.clip_shows} />
           {markers.map((m) => (

@@ -37,7 +37,7 @@ function FeedRow({ feed }: { feed: MonitoredFeed }) {
     // State is line form, in words: a feed that has not answered in the last
     // hour sits on a dashed rule and says since when.
     <li className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 py-2.5" style={{ borderBottom: `1px ${feed.reachable ? "solid" : "dashed"} var(${feed.reachable ? "--line" : "--line-strong"})` }}>
-      <OutletIcon domain={feed.domain} code={feed.code} name={feed.name} size={24} />
+      <OutletIcon publisher={feed.publisher} domain={feed.domain} code={feed.code} name={feed.name} size={24} />
       <span className="min-w-0">
         <span className="block" style={{ font: "var(--t-ui)", overflowWrap: "anywhere" }}>{feed.name}</span>
         {notes.length > 0 && <span className="block" style={{ font: "400 13px/1.4 var(--font-read)", color: "var(--ink-3)" }}>{notes.join(" · ")}</span>}

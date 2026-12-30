@@ -13,26 +13,13 @@
 
 import { SCRIPT_RANGES, detectScript } from "@/lib/languages";
 
-// Design System v2 light tokens (design/tokens.json): share cards are light,
-// except the site card, which keeps the ink ground (outside/ShareCards.html v3).
-const DESIGN = {
-  ground: "#F7F6F2",
-  surface: "#FFFFFF",
-  ink: "#111317",
-  inkMuted: "#3F434A",
-  inkFaint: "#5B6069",
-  line: "#DFDDD6",
-  lineStrong: "#8E8B82",
-  accent: "#0B57D0",
+// Paper is a public image, independent of the reader's current theme.
+export const OG_COLORS = {
+  ground: "#FFFFFF",
+  ink: "#0A152A",
+  line: "#BAC0C8",
   coverage: { national: "#1E3A6E", intl: "#1583A8", regional: "#C4470F", wire: "#767872" },
-  // The ink ground and the slot colours that hold 4.5:1 on it (dark tokens).
-  inkGround: "#111317",
-  onInk: "#F2F1ED",
-  onInkMuted: "#C3C6CC",
-  coverageOnInk: { national: "#A9B6F5", intl: "#2FA8C9", regional: "#F0914F", wire: "#767872" },
 } as const;
-
-export const OG_COLORS = DESIGN;
 
 // Script → the record voice's Noto Serif and the reading voice's Anek for it
 // (tokens/typography.css --font-record / --font-read); Urdu's are Noto Nastaliq
@@ -108,10 +95,8 @@ async function fetchFont(family: string, weight: number, text: string, italic = 
 export type OgFont = { name: string; data: ArrayBuffer; weight: 400 | 600; style: "normal" | "italic" };
 
 /**
- * Fonts for one card, the three voices of Design System v2: Newsreader for the
- * headline (and its italic for a verbatim quote), Anek Latin for the reading text,
- * Geist Mono for provenance (600 for the counts). Each other script the text
- * uses adds its record and reading faces (SCRIPTS) only when the text needs them.
+ * Newsreader for the headline and verbatim quotes, Anek Latin for the labels
+ * and provenance. Other scripts add their own record and reading faces.
  *
  * Pass EVERY string the card draws. The subset contains exactly the glyphs you
  * ask for, so anything omitted silently disappears from the render — the first
@@ -124,15 +109,13 @@ export type OgFont = { name: string; data: ArrayBuffer; weight: 400 | 600; style
  */
 export async function ogFonts(...text: string[]): Promise<{ fonts: OgFont[]; complete: boolean }> {
   const joined = text.join(" ");
-  const all = [...new Set((joined + joined.toUpperCase() + joined.toLowerCase() + "0123456789·—–’“”[]").split(""))].join("");
+  const all = [...new Set(joined + joined.toUpperCase() + joined.toLowerCase() + "0123456789·—–’“”[]")].join("");
   const wanted: [string, 400 | 600, boolean][] = [
     ["Newsreader", 600, false],
-    ["Newsreader", 400, false], // the lockup's quiet "read" and ".news"
+    ["Newsreader", 400, false], // reported speech
     ["Newsreader", 400, true],
     ["Anek Latin", 400, false],
     ["Anek Latin", 600, false],
-    ["Geist Mono", 400, false],
-    ["Geist Mono", 600, false],
     ...scriptsIn(all).flatMap(([record, read]) =>
       [[record, 600, false], [record, 400, false], [read, 400, false], [read, 600, false]] as [string, 400 | 600, boolean][]),
   ];
@@ -163,6 +146,4 @@ export function bodyStack(text: string): string {
   return stack(text, scriptsIn(text).map((s) => s[1]), "Anek Latin", "sans-serif");
 }
 
-export const OG_MONO = "Geist Mono, monospace";
-export const OG_DISPLAY = "Newsreader, serif";
 export const OG_SANS = "Anek Latin, sans-serif";

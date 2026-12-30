@@ -359,7 +359,7 @@ export function ReportsExample({ reports, outlets }: { reports: EventDetail["sou
       ))}
       {reports.length > 4 && (
         <li className="flex items-center gap-2 px-1" style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>
-          <span className="inline-flex -space-x-1">{reports.slice(4, 8).map((s) => <OutletIcon key={s.article_id} domain={s.domain} code={s.code ?? "?"} name={s.source_name} size={20} />)}</span>
+          <span className="inline-flex -space-x-1">{reports.slice(4, 8).map((s) => <OutletIcon key={s.article_id} publisher={s.publisher} domain={s.domain} code={s.code ?? "?"} name={s.source_name} size={20} />)}</span>
           and {reports.length - 4} more{outlets.length ? ` from ${publishers(outlets).length} outlets` : ""}
         </li>
       )}

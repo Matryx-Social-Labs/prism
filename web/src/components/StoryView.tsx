@@ -583,7 +583,7 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
 
           {/* The deck: under the header at every width, so the headline comes first. */}
           <div className="mt-[18px] empty:hidden">
-            <PhotoDeck sources={event.sources} />
+            <PhotoDeck key={event.id} sources={event.sources} />
           </div>
 
           {/* ── Brief: the lens switch, the lens block, the player ── */}

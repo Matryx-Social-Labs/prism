@@ -3,13 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ChartRow } from "@/components/ChartRow";
-import { CoverageBar, OutletIcon, coverageText } from "@/components/Coverage";
-import { PhotoImg } from "@/components/PhotoImg";
+import { CoverageBar, coverageText } from "@/components/Coverage";
+import { FeedPhoto, feedPhoto } from "@/components/PhotoImg";
 import { SectionHead } from "@/components/SectionHead";
 import { StatusPill } from "@/components/StatusPill";
 import { Ago } from "@/components/Ago";
 import type { FeedItem, TrendingStory } from "@/lib/api";
-import { REPORT_IMAGES } from "@/lib/images";
 import { headlineLang, textAttrs } from "@/lib/languages";
 import { followRel } from "@/lib/seo";
 import type { TodayLayout, TodaySection } from "@/lib/today";
@@ -20,8 +19,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 /** A ranked line beside the lead: number, headline, coverage; the report's photo small at the right. */
 function RankedRow({ item, n }: { item: FeedItem; n: number }) {
   const outlets = item.outlets ?? [];
-  const photo = REPORT_IMAGES && item.image_url ? item.image_url : null;
-  const credit = item.image_outlet ?? null;
+  const photo = feedPhoto(item);
   return (
     <li className="border-b" style={{ borderColor: "var(--line)" }}>
       <Link href={`/story/${item.id}`} rel={followRel(item.indexable)} className="group grid grid-cols-[18px_minmax(0,1fr)_auto] items-start gap-3 py-3.5 active:opacity-65" style={{ color: "var(--ink)" }}>
@@ -30,19 +28,10 @@ function RankedRow({ item, n }: { item: FeedItem; n: number }) {
           <span {...textAttrs(headlineLang(item.title, item.headline_lang))} className="p-headline underline-offset-4 group-hover:underline" style={{ font: "var(--t-title-s)" }}>{item.title}</span>
           <span className="flex min-w-0 flex-wrap items-center gap-2">
             <CoverageBar outlets={outlets} fallbackCount={item.source_count} width={56} />
-            <span className="p-count">{coverageText(outlets, item.source_count)}</span>
+            <span className="p-count !whitespace-normal">{coverageText(outlets, item.source_count)}</span>
           </span>
         </span>
-        {photo && (
-          <figure className="p-thumb" style={{ width: 88, height: 64 }}>
-            <PhotoImg src={photo} alt={credit ? `Photo: ${credit.name}` : "Photo from a report on this story"} />
-            {credit && (
-              <figcaption className="p-thumb__credit" title={`Photo: ${credit.name}`}>
-                <OutletIcon domain={credit.domain} code={credit.code} name={credit.name} size={14} />
-              </figcaption>
-            )}
-          </figure>
-        )}
+        {photo && <FeedPhoto photo={photo} kind="rank" />}
       </Link>
     </li>
   );

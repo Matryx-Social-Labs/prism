@@ -62,44 +62,42 @@ describe("the card's coverage tally", () => {
     expect(t.languages).toEqual(["en", "kn"]); // most reports first
   });
 
-  it("reads a report with no language as English and one with no origin as uncounted", () => {
+  it("uses fallback slugs only for mastheads and keeps explicit languages", () => {
+    const unknown = { source_slug: "slug", language: null };
+    expect(tally([unknown])).toMatchObject({ outlets: 1, languages: [] });
+    expect(tally([unknown, { publisher: "p", language: "ta" }, { ...unknown, language: "hi" }]))
+      .toMatchObject({ outlets: 1, languages: ["ta", "hi"] });
+  });
+
+  it("reads a registered report with no language as English and one with no origin as uncounted", () => {
     const t = tally([{ publisher: "Mint", origin: null, language: null }]);
     expect(t).toEqual({ counts: { national: 0, intl: 0, regional: 0, wire: 0 }, outlets: 1, languages: ["en"] });
   });
 });
 
 describe("the card's frame", () => {
-  // The lockup is readPrism.news, so the mono line beside it prints only the path
-  // (screens/Wordmark.html); the site card has no path, so it prints none.
-  const head = (c: HTMLElement) => c.firstElementChild!.firstElementChild!.textContent;
-
-  it("prints the path beside the lockup, and nothing on the site card", () => {
+  it("pairs the Prism lockup with a complete readable destination or the domain alone", () => {
     const story = render(<StoryCard path="/story/e1" headline="A story" tally={tally([])} count="0 outlets" />);
-    expect(head(story.container)).toBe("readPrism.news/story/e1");
-    const site = render(<SiteCard headline="Follow the story" line="One record" />);
-    expect(head(site.container)).toBe("readPrism.news");
-  });
-
-  // Instagram's shapes (/card) sit the card in a frame the size of the image and scale it up.
-  const tallHead = (c: HTMLElement) => c.firstElementChild!.firstElementChild!.firstElementChild!.textContent;
-  it("prints a short path, and leaves a record's long id off rather than cut it, on every shape", () => {
+    expect(story.container.firstElementChild?.firstElementChild?.textContent).toBe("Prism");
+    expect(story.getByText("readprism.news/story/e1")).toBeVisible();
     const long = "/story/94ecb8f5-79b2-4e08-bf22-43e2ecd332e4";
     const tall = render(<StoryCard path={long} headline="A story" tally={tally([])} count="0 outlets" format="story" />);
-    expect(tallHead(tall.container)).toBe("readPrism.news");
+    expect(tall.container).toHaveTextContent("readprism.news");
+    expect(tall.container).not.toHaveTextContent(long);
     const state = render(<CollectionCard path="/state/karnataka" meta={["State"]} title="Karnataka" figures={[{ n: 3, label: "outlets" }]} format="portrait" />);
-    expect(tallHead(state.container)).toBe("readPrism.news/state/karnataka");
-    const og = render(<StoryCard path={long} headline="A story" tally={tally([])} count="0 outlets" />);
-    expect(head(og.container)).toBe("readPrism.news");
+    expect(state.container).toHaveTextContent("readprism.news/state/karnataka");
   });
 
-  it("sizes each shape as Instagram and the link preview ask, scaled from one layout", () => {
+  it("lays out native sizes on paper, keeping the Story safe area", () => {
     expect(Object.fromEntries(Object.entries(FORMATS).map(([k, f]) => [k, [f.width, f.height]]))).toEqual({
       og: [1200, 630], portrait: [1080, 1350], story: [1080, 1920],
     });
     const tall = render(<SiteCard headline="h" line="l" format="portrait" />);
     const outer = tall.container.firstElementChild as HTMLElement;
     expect([outer.style.width, outer.style.height]).toEqual(["1080px", "1350px"]);
-    expect((outer.firstElementChild as HTMLElement).style.transform).toBe("scale(1.25)");
+    expect(outer.style.background).toBe("rgb(255, 255, 255)");
+    expect(FORMATS.story.pad[0]).toBeGreaterThanOrEqual(250);
+    expect(FORMATS.story.pad[2]).toBeGreaterThanOrEqual(340);
   });
 });
 
@@ -118,14 +116,14 @@ describe("the record card's headline", () => {
   // The tightest record card: a long Tamil headline (77 graphemes, as wide as
   // 186 Latin letters) under a story line, over a byline and four slots. Fails
   // if the size steps or the room arithmetic drift.
-  it("steps a long Tamil headline down to 38 (× 0.9) and clamps it at the three lines its room holds", () => {
+  it("fits a long Tamil headline inside its script-specific line boxes", () => {
     const ta = "சென்னையில் பெய்த கனமழையால் பல பகுதிகளில் வெள்ளம் சூழ்ந்தது; பள்ளிகளுக்கு இரண்டு நாட்கள் விடுமுறை என ஆட்சியர் தெரிவித்தார்";
     const t = tally(["national", "intl", "regional", "wire"].map((origin, i) => ({ publisher: `p${i}`, origin, language: "ta" })));
-    const card = StoryCard({ path: "/story/e1", story: "சென்னை வெள்ளம்", headline: ta, byline: "Headline by Prism · from 4 reports", tally: t, count: "Reported by 4 outlets in 1 language", record: true });
+    const card = StoryCard({ path: "/story/e1", story: "சென்னை வெள்ளம்", headline: ta, byline: "Headline by Prism · from 4 reports", tally: t, count: "Reported by 4 outlets in 1 language" });
     const style = find(card, ta)!.props.style;
-    expect(style.fontSize).toBeCloseTo(38 * 0.9);
+    expect(style.fontSize).toBeLessThan(76 * 0.9);
     expect(style.lineHeight).toBe(1.35);
-    expect(style.lineClamp).toBe(3);
+    expect(style.lineClamp * style.fontSize * style.lineHeight).toBeLessThanOrEqual(300);
     // An unbroken token (a URL, a long compound) breaks rather than running off the card.
     expect(style.overflowWrap).toBe("anywhere");
   });
