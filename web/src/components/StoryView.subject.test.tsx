@@ -64,15 +64,18 @@ describe("the record links its subject", () => {
 
 // Audit A5: a provisional grouping's page asks not to be indexed.
 describe("the foot link to the story's grouping", () => {
+  const id = crypto.randomUUID();
   const story = (boundary_status: "provisional" | "verified") => ({
-    slug: "s", canonical_slug: "s", label: "L", cast: [], sector: null, source_count: 3, velocity: 0, status: "active",
-    boundary_status, developments: [], timeline_cast: [], branches: null, related: [],
-    counts: { days: null, developments: 0, outlets: 3, languages: 1 },
+    id: crypto.randomUUID(), slug: "s", canonical_slug: "s", label: "L", cast: [], sector: null, source_count: 3, velocity: 0, status: "active",
+    boundary_status, indexable: boundary_status === "verified", next_before: null,
+    developments: [id, crypto.randomUUID()].map((id) => ({ id, title: id, first_published_at: "2026-01-01T00:00:00Z" })),
+    timeline_cast: [], branches: null, related: [],
+    counts: { days: null, developments: 2, outlets: 3, languages: 1 },
   });
 
   it("is nofollow while the boundary is provisional", async () => {
     fetchTrendingStory.mockResolvedValue(story("provisional"));
-    render(<StoryView event={event({ story_slug: "s" })} trail={TRAIL} />);
+    render(<StoryView event={event({ id, story_slug: "s" })} trail={TRAIL} />);
     await screen.findAllByText("Provisional grouping");
     expect(screen.getByRole("link", { name: /Open the grouping/ })).toHaveAttribute("rel", "nofollow");
   });
@@ -82,13 +85,20 @@ describe("the foot link to the story's grouping", () => {
   // nofollow a verified story's link from every record.
   it("says nothing until the status is known", () => {
     fetchTrendingStory.mockReturnValue(new Promise(() => {}));
-    render(<StoryView event={event({ story_slug: "s" })} trail={TRAIL} />);
+    render(<StoryView event={event({ id, story_slug: "s" })} trail={TRAIL} />);
     expect(screen.getByRole("link", { name: /Open the grouping/ })).not.toHaveAttribute("rel");
   });
 
-  it("is followed once the boundary is verified", async () => {
+  it("keeps a verified one-outlet story readable and nofollow", async () => {
+    fetchTrendingStory.mockResolvedValue({ ...story("verified"), indexable: false, source_count: 1 });
+    render(<StoryView event={event({ id, story_slug: "s" })} trail={TRAIL} />);
+    expect(await screen.findByRole("link", { name: /The whole story/ })).toHaveAttribute("rel", "nofollow");
+    expect(screen.getByRole("link", { name: /Open this story/ })).toHaveAttribute("rel", "nofollow");
+  });
+
+  it("is followed when the server marks the story indexable", async () => {
     fetchTrendingStory.mockResolvedValue(story("verified"));
-    render(<StoryView event={event({ story_slug: "s" })} trail={TRAIL} />);
+    render(<StoryView event={event({ id, story_slug: "s" })} trail={TRAIL} />);
     expect(await screen.findByRole("link", { name: /The whole story/ })).not.toHaveAttribute("rel");
   });
 });

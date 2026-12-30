@@ -1,78 +1,167 @@
-/**
- * The route section on a record page. The API serves every story with `branches`
- * null, so the section prints from the developments. Before 0.0.130.0 the section
- * returned nothing for it, so every live story would have vanished from its
- * records' pages; it now prints the story's developments by day, this one marked.
- */
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
-import type { StoryDevelopment, TrendingStoryDetail } from "@/lib/api";
+import { transferableAbortController } from "node:util";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import { StoryRoute, useStoryRoute } from "@/components/StoryRoute";
+import { resolveStory } from "@/lib/storyMembership";
 
-const fetchTrendingStory = vi.fn();
-vi.mock("@/lib/api", async (orig) => ({ ...(await orig<object>()), fetchTrendingStory: (...a: unknown[]) => fetchTrendingStory(...a) }));
-
-import { StoryRoute } from "@/components/StoryRoute";
-
-const dev = (id: string, title: string, at: string): StoryDevelopment => ({
-  id, title, sector: "civic", occurred_at: null, first_published_at: at, image_url: null, is_current: id === "a", why: null,
-  source_count: 3, facet: id === "a" ? "event" : "investigation",
+// Exercise the typed client, including the unfiltered, headerless page shape.
+const request = vi.fn<(request: Request) => Promise<Response>>();
+beforeEach(() => {
+  // Vitest pairs Node's Request with jsdom's incompatible AbortSignal.
+  vi.stubGlobal("AbortController", transferableAbortController().constructor);
+  vi.stubGlobal("fetch", request);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  request.mockReset();
 });
 
-const story = (over: Partial<TrendingStoryDetail> = {}): TrendingStoryDetail => ({
-  slug: "flydubai-1", canonical_slug: "flydubai-1", label: "Flydubai flight", cast: [], sector: "civic", source_count: 9,
-  velocity: 2, status: "active", boundary_status: "verified", branches: null, related: [], timeline_cast: [],
-  developments: [dev("a", "Flight lands in Saudi Arabia", "2026-09-30T09:00:00Z"), dev("b", "UAE opens probe", "2026-09-30T12:00:00Z")],
-  counts: { days: 1, developments: 2, outlets: 9, languages: 1 },
-  ...over,
-} as TrendingStoryDetail);
+const id = (n: number) => `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const row = (n: number) => ({
+  id: id(n), title: `Row ${n}`, first_published_at: new Date(n * 1000).toISOString(),
+  is_current: n === 3, facet: n === 1 ? "event" : "response", source_count: 1,
+});
+const page = (numbers: number[], next_before: string | null = null) => ({ developments: numbers.map(row), next_before });
+const full = {
+  id: id(10), slug: "s", canonical_slug: "s", status: "dormant", boundary_status: "verified",
+  indexable: false, counts: { developments: 3 }, first: row(1), latest: row(3), ...page([3, 2, 1]),
+};
+const partial = { ...full, ...page([3, 2], "c+1") };
+const reply = (body: unknown) => request.mockResolvedValueOnce(Response.json(body));
+const resolve = (current?: string) => resolveStory("s", new AbortController().signal, current);
 
-afterEach(() => fetchTrendingStory.mockReset());
+function RecordRoute({ slug = "s", current = id(1) }) {
+  const story = useStoryRoute(slug, current);
+  return story && <StoryRoute story={story} />;
+}
 
 describe("StoryRoute", () => {
-  it("prints a verified story without a branch tree as its timeline, this record marked", async () => {
-    fetchTrendingStory.mockResolvedValue(story());
-    render(<StoryRoute slug="flydubai-1" currentId="b" />);
-    expect(await screen.findByText("UAE opens probe")).toBeInTheDocument();
-    expect(screen.getByText("You are here")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Flight lands in Saudi Arabia" })).toHaveAttribute("href", "/story/a");
-    expect(screen.getByRole("link", { name: /Open this story/ })).toHaveAttribute("href", "/trending/flydubai-1");
-  });
-
-  it("keeps a provisional group as related coverage, no order claimed", async () => {
-    fetchTrendingStory.mockResolvedValue(story({ boundary_status: "provisional" }));
-    render(<StoryRoute slug="flydubai-1" currentId="b" />);
-    expect(await screen.findByRole("link", { name: /Open this grouping/ })).toBeInTheDocument();
-  });
-
-  // The API pages a story's developments, so the page can hold one row of a
-  // story with forty. Whether there is a route is the story's count, not the page's.
-  it("shows the route for a story of many developments whose page holds one", async () => {
-    fetchTrendingStory.mockResolvedValue(story({
-      developments: [dev("b", "UAE opens probe", "2026-09-30T12:00:00Z")],
-      counts: { days: 3, developments: 40, outlets: 9, languages: 1 },
-    }));
-    render(<StoryRoute slug="flydubai-1" currentId="b" />);
-    expect(await screen.findByRole("link", { name: /Open this story/ })).toBeInTheDocument();
-  });
-
-  // Its own chips count the rows they are given: on one page of a paged story
-  // they would print "All 30" and page-only counts.
-  it("offers the kinds of development only when the page holds the whole story", async () => {
-    fetchTrendingStory.mockResolvedValue(story({ counts: { days: 3, developments: 40, outlets: 9, languages: 1 } }));
-    const { unmount } = render(<StoryRoute slug="flydubai-1" currentId="b" />);
-    expect(await screen.findByText("UAE opens probe")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^All / })).toBeNull();
-    unmount();
-    fetchTrendingStory.mockResolvedValue(story());
-    render(<StoryRoute slug="flydubai-1" currentId="b" />);
-    expect(await screen.findByRole("button", { name: "All 2" })).toBeInTheDocument();
-  });
-
-  it("shows nothing for a story of one development", async () => {
-    const onLoad = vi.fn();
-    fetchTrendingStory.mockResolvedValue(story({ counts: { days: 1, developments: 1, outlets: 9, languages: 1 } }));
-    const { container } = render(<StoryRoute slug="flydubai-1" currentId="b" onLoad={onLoad} />);
-    await waitFor(() => expect(onLoad).toHaveBeenCalled());
+  it("walks the canonical slug, checks all members, then marks the survivor on the older page", async () => {
+    reply(partial);
+    reply(page([1]));
+    let finish!: (r: Response) => void;
+    request.mockReturnValueOnce(new Promise((r) => { finish = r; }));
+    const { container } = render(<RecordRoute slug="old" current={id(1).toUpperCase()} />);
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
     expect(container).toBeEmptyDOMElement();
+    expect(request.mock.calls.map(([r]) => {
+      const url = new URL(r.url);
+      return url.pathname + url.search;
+    })).toEqual([
+      "/api/v1/trending/old", "/api/v1/trending/s/developments?before=c%2B1", "/api/v1/trending/s?limit=100",
+    ]);
+    expect(request.mock.calls.every(([r]) => r.cache === "no-store")).toBe(true);
+    await act(async () => finish(Response.json(full)));
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent?.match(/Row \d/)?.[0])).toEqual(["Row 1", "Row 2", "Row 3"]);
+    expect(screen.getByText("You are here").closest("li")).toHaveTextContent("Row 1");
+    expect(screen.getByRole("link", { name: "Row 3" })).toHaveAttribute("href", `/story/${id(3)}`);
+    expect(screen.getByRole("button", { name: "All 3" })).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: /Open this story/ });
+    expect(link).toHaveAttribute("href", "/trending/s");
+    expect(link).toHaveAttribute("rel", "nofollow");
+  });
+
+  it("derives latest and selected from first report and UUID, including a story with no open record", async () => {
+    const tie = { ...row(1), first_published_at: row(2).first_published_at };
+    const detail = { ...full, first: null, latest: null, developments: [tie, row(3), row(2)] };
+    reply(detail);
+    expect(await resolve(id(2))).toMatchObject({
+      members: [{ id: id(1) }, { id: id(2) }, { id: id(3) }], latest: { id: id(3) }, selected: { id: id(2) },
+    });
+    reply(detail);
+    expect(await resolve()).toMatchObject({ selected: null, latest: { id: id(3), is_current: false } });
+  });
+
+  it("preserves publication order within a millisecond before breaking ties by UUID", async () => {
+    const developments = [1, 2, 3].map((n) => ({ ...row(n), first_published_at: `2026-01-01T00:00:00.12300${4 - n}Z` }));
+    reply({ ...full, first: null, latest: null, developments });
+    expect(await resolve(id(2))).toMatchObject({ members: [{ id: id(3) }, { id: id(2) }, { id: id(1) }], latest: { id: id(1) } });
+  });
+
+  it.each([
+    { status: "shadow" }, { boundary_status: undefined }, { id: "invalid" }, { slug: "unrelated" },
+    { canonical_slug: "" }, { counts: { developments: 1 }, ...page([1]) },
+    { counts: { developments: 2 } }, { counts: { developments: 4 } }, { next_before: undefined },
+    { next_before: "extra" }, { developments: [row(3), row(2), { ...row(1), id: "" }] },
+    { developments: [row(3), row(1), { ...row(1), id: id(1).toUpperCase() }] },
+    { developments: [row(3), { ...row(2), first_published_at: null, occurred_at: row(2).first_published_at }, row(1)] },
+    { first: row(2) }, { latest: row(2) }, { developments: [row(3), { ...row(2), title: "" }, row(1)] },
+  ])("rejects an invalid detail %# without paging", async (change) => {
+    reply({ ...full, ...change });
+    expect(await resolve(id(1))).toBeNull();
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it("requires a valid open UUID present among the members", async () => {
+    expect(await resolve("bad")).toBeNull();
+    expect(request).not.toHaveBeenCalled();
+    reply(full);
+    expect(await resolve(id(4))).toBeNull();
+  });
+
+  it.each([
+    page([]), page([2]), page([1, 2]), page([1], "another"), page([1], ""), { developments: [row(1)] },
+  ])("rejects a malformed or inconsistent continuation %#", async (more) => {
+    reply(partial);
+    reply(more);
+    expect(await resolve(id(1))).toBeNull();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects a repeated survivor across pages even when case changes and the total fits", async () => {
+    reply(partial);
+    reply({ developments: [{ ...row(2), id: id(2).toUpperCase() }], next_before: null });
+    expect(await resolve(id(3))).toBeNull();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops at a repeated cursor even with fresh IDs", async () => {
+    reply({ ...full, ...page([3], "loop") });
+    reply(page([2], "loop"));
+    expect(await resolve(id(1))).toBeNull();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    { id: id(11) }, { canonical_slug: "moved" }, { boundary_status: "provisional" },
+    { counts: { developments: 4 } }, { developments: [row(3), { ...row(2), id: id(4) }, row(1)] },
+    { developments: [row(3), { ...row(2), first_published_at: row(1).first_published_at }, row(1)] },
+  ])("discards a changed story on the closing detail %#", async (change) => {
+    reply(partial);
+    reply(page([1]));
+    reply({ ...full, ...change });
+    expect(await resolve(id(1))).toBeNull();
+    expect(request).toHaveBeenCalledTimes(3);
+  });
+
+  it("follows successive older cursors until the terminal page", async () => {
+    reply({ ...full, ...page([3], "a") });
+    reply(page([2], "b"));
+    reply(page([1]));
+    reply(full);
+    expect(await resolve(id(1))).toMatchObject({ selected: { id: id(1) } });
+    expect(request.mock.calls.slice(1, 3).map(([r]) => new URL(r.url).search)).toEqual(["?before=a", "?before=b"]);
+  });
+
+  it("bounds work for oversized groups and tiny pages with endless unique cursors", async () => {
+    reply({ ...partial, counts: { developments: 101 } });
+    expect(await resolve(id(1))).toEqual({ kind: "link", slug: "s", indexable: false });
+    expect(request).toHaveBeenCalledTimes(1);
+    reply({ ...partial, counts: { developments: 100 } });
+    for (const n of [4, 5, 6]) reply(page([n], String(n)));
+    expect(await resolve(id(1))).toBeNull();
+    expect(request).toHaveBeenCalledTimes(5);
+  });
+
+  it("aborts on unmount and never continues an abandoned walk", async () => {
+    reply(partial);
+    let finish!: (r: Response) => void;
+    request.mockReturnValueOnce(new Promise((r) => { finish = r; }));
+    const { unmount } = render(<RecordRoute />);
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    unmount();
+    expect(request.mock.calls[1][0].signal.aborted).toBe(true);
+    await act(async () => finish(Response.json(page([1]))));
+    expect(request).toHaveBeenCalledTimes(2);
   });
 });

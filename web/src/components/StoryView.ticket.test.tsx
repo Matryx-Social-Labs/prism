@@ -1,13 +1,13 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
 
-const fetchTrendingStory = vi.hoisted(() => vi.fn());
+const { fetchTrendingStory, fetchStoryDevelopments } = vi.hoisted(() => ({ fetchTrendingStory: vi.fn(), fetchStoryDevelopments: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
-  return { ...actual, fetchBrief: vi.fn(async () => null), fetchQuestions: vi.fn(async () => []), fetchTrendingStory };
+  return { ...actual, fetchBrief: vi.fn(async () => null), fetchQuestions: vi.fn(async () => []), fetchTrendingStory, fetchStoryDevelopments };
 });
 vi.mock("@/lib/lenses", () => ({
   useLenses: () => [{ slug: "reader", short: "Reader", color: "#111", bg: "#eee", tagline: "t" }],
@@ -18,9 +18,12 @@ const src = (id: string, published_at: string | null) => ({
   article_id: id, source_name: "The Hindu", source_slug: "hindu", url: "https://x.test/a", title: "A report", published_at, funding: null,
 });
 
+const current = crypto.randomUUID();
+const earlier = crypto.randomUUID();
+
 function event(over: Partial<EventDetail> = {}): EventDetail {
   return {
-    id: "e1",
+    id: current,
     title: "A story",
     summary: "A summary.",
     sector: "finance",
@@ -45,6 +48,7 @@ function event(over: Partial<EventDetail> = {}): EventDetail {
 
 beforeEach(() => {
   localStorage.clear();
+  fetchStoryDevelopments.mockReset();
   fetchTrendingStory.mockReset().mockResolvedValue(null);
 });
 
@@ -141,26 +145,32 @@ describe("the record — retired sections (D4) and Why it matters", () => {
   });
 });
 
+const story = {
+  id: crypto.randomUUID(), slug: "s", canonical_slug: "s", status: "active", indexable: true,
+  boundary_status: "verified", next_before: null, timeline_cast: [], branches: null,
+  developments: [
+    { id: current, title: "A story", first_published_at: "2026-09-04T00:00:00Z", is_current: false },
+    { id: earlier, title: "How it started", first_published_at: "2026-09-01T00:00:00Z", is_current: true },
+  ],
+  counts: { days: 4, developments: 2, outlets: 3, languages: 1 },
+};
+
 describe("the record — the route", () => {
-  const TREE = {
-    slug: "s", canonical_slug: "s", label: "L", cast: [], sector: null, source_count: 3, velocity: 0, status: "active",
-    boundary_status: "verified" as const,
-    developments: [
-      { id: "e0", title: "How it started", sector: null, occurred_at: "2026-09-01T00:00:00Z", image_url: null, is_current: false, why: null },
-      { id: "e1", title: "A story", sector: null, occurred_at: "2026-09-04T00:00:00Z", image_url: null, is_current: false, why: null },
-    ],
-    counts: { days: 4, developments: 2, outlets: 3, languages: 1 },
-    timeline_cast: [],
-    branches: { root_id: "e0", nodes: [{ id: "e0", parent_id: null, off_spine: false, depth: 0 }, { id: "e1", parent_id: "e0", off_spine: false, depth: 1 }], shape: { developments: 2, branches: 0, satellites: 0, max_depth: 1 } },
-  };
+  const paged = { ...story, next_before: "cursor", developments: story.developments.slice(0, 1) };
+
+  function expectStandalone() {
+    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
+    expect(document.querySelector('#route, a[href="#route"]')).toBeNull();
+    expect(screen.queryByText(/Verified record|Provisional grouping|How it unfolded|You are here|The whole story|developments/i)).toBeNull();
+  }
 
   it("asks the owner of the arc — /trending/{slug} — and prints its developments", async () => {
-    fetchTrendingStory.mockResolvedValue(TREE);
+    fetchTrendingStory.mockResolvedValue(story);
     render(<StoryView event={event({ story_slug: "s" })} />);
-    expect(fetchTrendingStory).toHaveBeenCalledWith("s");
+    expect(fetchTrendingStory).toHaveBeenCalledWith("s", { signal: expect.any(AbortSignal) });
     expect(await screen.findByText("Verified record")).toBeInTheDocument();
     const route = await screen.findByRole("region", { name: /how it unfolded/i });
-    expect(within(route).getByRole("link", { name: /How it started/ })).toHaveAttribute("href", "/story/e0");
+    expect(within(route).getByRole("link", { name: /How it started/ })).toHaveAttribute("href", `/story/${earlier}`);
     // Scoped to the desk column (the phone's tab row repeats it); the count is the developments.
     expect(within(screen.getByRole("complementary", { name: "On this story" })).getByRole("link", { name: /^How it unfolded/ })).toHaveAttribute("href", "#route");
   });
@@ -173,21 +183,54 @@ describe("the record — the route", () => {
     expect(screen.queryByRole("link", { name: /How it unfolded|Provisional grouping/ })).toBeNull();
   });
 
-  it("prints nothing when the owner has no tree for the story", async () => {
-    fetchTrendingStory.mockResolvedValue({ ...TREE, branches: null });
+  it("keeps both navs, badge, title and counts off until the open event and membership are confirmed", async () => {
+    let finish!: (page: unknown) => void;
+    fetchTrendingStory.mockResolvedValueOnce(paged).mockResolvedValueOnce(story);
+    fetchStoryDevelopments.mockReturnValueOnce(new Promise((r) => { finish = r; }));
+    render(<StoryView event={event({ id: earlier, story_slug: "s" })} />);
+    await waitFor(() => expect(fetchStoryDevelopments).toHaveBeenCalled());
+    expectStandalone();
+    await act(async () => finish({ developments: [story.developments[1]], next_before: null }));
+    expect(screen.getByText("Verified record")).toBeInTheDocument();
+    expect(screen.getByText("You are here").closest("li")).toHaveTextContent("How it started");
+    expect(document.querySelector("#route")).toHaveTextContent("2 developments");
+    expect(document.querySelectorAll('a[href="#route"]').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("drops a settled route on a same-slug event switch and ignores a late page after a failed switch", async () => {
+    let finish!: (page: unknown) => void;
+    fetchTrendingStory.mockResolvedValueOnce(story).mockResolvedValueOnce(paged).mockRejectedValueOnce(new Error("503"));
+    fetchStoryDevelopments.mockReturnValueOnce(new Promise((r) => { finish = r; }));
+    const { rerender } = render(<StoryView event={event({ story_slug: "s" })} />);
+    await screen.findByText("Verified record");
+    rerender(<StoryView event={event({ id: earlier, story_slug: "s" })} />);
+    expectStandalone();
+    await waitFor(() => expect(fetchStoryDevelopments).toHaveBeenCalled());
+    rerender(<StoryView event={event({ story_slug: "other" })} />);
+    expect(fetchStoryDevelopments.mock.calls[0][1].signal.aborted).toBe(true);
+    await act(async () => finish({ developments: [story.developments[1]], next_before: null }));
+    expect(fetchTrendingStory).toHaveBeenCalledTimes(3);
+    expectStandalone();
+    expect(document.querySelector('a[href^="/trending/"]')).toBeNull();
+  });
+
+  it("keeps the record readable if an older page fails even when the open record was on page one", async () => {
+    fetchTrendingStory.mockResolvedValue(paged);
+    fetchStoryDevelopments.mockRejectedValue(new Error("503"));
     render(<StoryView event={event({ story_slug: "s" })} />);
-    const route = await screen.findByRole("region", { name: /how it unfolded/i });
-    await vi.waitFor(() => expect(within(route).queryByText(/Printing the route/)).toBeNull());
-    expect(within(route).queryByLabelText("Storyline structure")).toBeNull();
+    await waitFor(() => expect(fetchStoryDevelopments).toHaveBeenCalled());
+    expectStandalone();
+    expect(screen.getByText("The reader take.")).toBeInTheDocument();
   });
 
   it("renders a provisional group as a provisional grouping without a route or chronology", async () => {
-    fetchTrendingStory.mockResolvedValue({ ...TREE, boundary_status: "provisional" });
+    fetchTrendingStory.mockResolvedValue({ ...story, boundary_status: "provisional", indexable: false });
     render(<StoryView event={event({ story_slug: "s" })} />);
     expect((await screen.findAllByText("Provisional grouping")).length).toBeGreaterThan(0);
     const coverage = await screen.findByRole("region", { name: /^provisional grouping$/i });
     expect(within(coverage).getByText("These reports may belong together. Prism has not confirmed an order of events.")).toBeInTheDocument();
-    expect(within(coverage).queryByLabelText("Storyline structure")).toBeNull();
+    expect(within(coverage).queryByRole("list")).toBeNull();
+    expect(screen.queryByText(/You are here|developments/i)).toBeNull();
     expect(within(screen.getByRole("complementary", { name: "On this story" })).getByRole("link", { name: "Provisional grouping" })).toHaveAttribute("href", "#route");
   });
 });
@@ -223,12 +266,14 @@ describe("the record — the reports", () => {
 
 
 describe("the record — the section nav reads in page order", () => {
-  it("lists The record · What changed · Who said what · Story · Why it matters · Coverage · Ask in the order the sections appear", () => {
+  it("lists The record · What changed · Who said what · Story · Why it matters · Coverage · Ask in the order the sections appear", async () => {
+    fetchTrendingStory.mockResolvedValue(story);
     render(<StoryView event={event({
       story_slug: "s",
       claims: [{ speaker: "A", languages: [], claims: [{ id: "c1", quote_text: "q", quote_start: 0, quote_end: 1, article_id: "a1", source_name: "The Hindu", url: null, published_at: null, context_before: "", context_after: "", also_in: [], translated: false, speech: "direct" }] }],
       impacts: [{ id: "i1", entity_name: "Someone", effect: "loses", direction: "negative", horizon: "weeks", confidence: 0.5, parent_impact_id: null }],
     })} />);
+    await screen.findByText("Verified record");
     const nav = screen.getByRole("complementary", { name: "On this story" });
     const hrefs = [...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"));
     expect(hrefs).toEqual(["#lens-brief", "#changed", "#said", "#route", "#so-what", "#sources", "#ask"]);
