@@ -83,7 +83,10 @@ export function ReaderSheet({ title, onClose, children, footer, initialFocus, re
   const backdrop = useRef(false);
   useLayoutEffect(() => {
     const node = dialog.current!;
-    const origin = returnTo?.current ?? document.activeElement;
+    // A disclosure may hide its initiating action as soon as the dialog opens.
+    const opener = document.activeElement;
+    const stableId = opener?.getAttribute("data-reader-return");
+    const origin = returnTo?.current ?? (stableId ? document.getElementById(stableId) : null) ?? opener;
     const alternate = fallback?.current;
     node.showModal();
     initialFocus?.current?.focus();

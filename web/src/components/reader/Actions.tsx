@@ -73,19 +73,28 @@ export function IconButton({ icon, label, type = "button", ...props }: ActionPro
 /** Only backgrounds travel. Neither target moves under the pointer. */
 export function SplitActions({ saved, onSave, onShare }: { saved: boolean; onSave: () => void; onShare: () => void }) {
   const { root, trigger, open, setOpen } = useDisclosure();
+  const moreId = useId();
   const keyboard = useRef(false);
   const save = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (open && keyboard.current) save.current?.focus();
   }, [open]);
+  // Some browsers don't focus a tapped button. Identify the actual opener
+  // without collapsing the group or moving to More for an ordinary toggle.
+  function activate(button: HTMLButtonElement, action: () => void) {
+    button.focus({ preventScroll: true });
+    action();
+  }
   return (
     <div className="reader-split" ref={root} data-open={open}>
-      <IconButton ref={save} hidden={!open} label="Save" icon="save" onClick={onSave} aria-pressed={saved} />
-      <IconButton ref={trigger} label="More" icon="more" aria-expanded={open} onClick={(e) => {
+      <IconButton ref={save} hidden={!open} label="Save" icon="save" aria-pressed={saved}
+        data-reader-return={moreId} onClick={(e) => activate(e.currentTarget, onSave)} />
+      <IconButton ref={trigger} id={moreId} label="More" icon="more" aria-expanded={open} onClick={(e) => {
         keyboard.current = e.detail === 0;
         setOpen(!open);
       }} />
-      <IconButton hidden={!open} label="Share" icon="share" onClick={onShare} />
+      <IconButton hidden={!open} label="Share" icon="share"
+        data-reader-return={moreId} onClick={(e) => activate(e.currentTarget, onShare)} />
     </div>
   );
 }

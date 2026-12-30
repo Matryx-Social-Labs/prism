@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createRef, useState } from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { ReaderSheet } from "../story/Sheet";
@@ -81,6 +83,19 @@ it("separates source destinations, hidden actions, tooltips and menu keyboard co
   expect(screen.queryByRole("menu")).toBeNull();
 });
 
+it("converts popup edge corrections to zoomed local lengths", () => {
+  render(<ActionMenu icon="more" label="More" items={[{ label: "Open", icon: "report", href: "/article" }]} />);
+  fireEvent.click(button("More"));
+  const menu = screen.getByRole("menu");
+  Object.defineProperty(menu, "currentCSSZoom", { value: 2 });
+  vi.spyOn(menu, "getBoundingClientRect").mockReturnValue(new DOMRect(window.innerWidth - 100, 0, 300, 120));
+  fireEvent.resize(window);
+  expect(menu.style.marginInlineStart).toBe("-104px");
+  menu.style.direction = "rtl";
+  fireEvent.resize(window);
+  expect(menu.style.marginInlineStart).toBe("104px");
+});
+
 it.each([true, false])("limits and cancels suggestions, commits with focus retained (chip=%s)", async (chip) => {
   const user = userEvent.setup();
   function Search() {
@@ -134,8 +149,17 @@ it("retains native selection, validity and time semantics", async () => {
 it("moves by day or week without committing unavailable dates", async () => {
   const user = userEvent.setup(), change = vi.fn();
   const days = Array.from({ length: 9 }, (_, i) => ({ day: i + 1, label: String(i), date: String(i), available: i !== 1 }));
-  render(<ReaderCalendar label="Archive" weekdays={[]} days={days} offset={0} value="0" onChange={change} />);
+  render(<div data-reader="">
+    <style>{readFileSync(join(__dirname, "../../app/reader-controls.css"), "utf8")}</style>
+    <ReaderCalendar label="Archive" weekdays={[]} days={days} offset={0} value="0" onChange={change} />
+  </div>);
   await user.tab();
+  expect(button("0")).toHaveFocus();
+  await user.keyboard("{ArrowRight}{ArrowLeft}");
+  expect(button("0")).toHaveFocus();
+  expect(button("0")).toHaveAttribute("aria-pressed", "true");
+  // The inset outline must use the contrasting paper token on the action fill.
+  expect(getComputedStyle(button("0")).outlineColor).toBe("var(--reader-raised)");
   await user.keyboard("{ArrowRight}{Enter}");
   expect(button("1")).toHaveFocus();
   expect(change).not.toHaveBeenCalled();
@@ -170,6 +194,38 @@ describe("reader sheets", () => {
   afterAll(() => {
     Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
     Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+  });
+
+  it.each(["Save", "Share"])("returns from a %s sheet to More only when a sheet opened", async (action) => {
+    const user = userEvent.setup();
+    function Group() {
+      const [open, setOpen] = useState(false);
+      const [launch, setLaunch] = useState(false);
+      function activate() {
+        if (launch) setOpen(true);
+        else setLaunch(true);
+      }
+      return <>
+        <SplitActions saved={false} onSave={activate} onShare={activate} />
+        <button>Next</button>
+        {open && <ReaderSheet title="Details" onClose={() => setOpen(false)}>Details</ReaderSheet>}
+      </>;
+    }
+    render(<Group />);
+    await user.tab();
+    await user.keyboard("{Enter}");
+    if (action === "Share") await user.keyboard("{Tab}{Tab}");
+    await user.keyboard("{Enter}");
+    expect(button(action)).toHaveFocus();
+    expect(button("More")).toHaveAttribute("aria-expanded", "true");
+    await user.keyboard("{Enter}");
+    // Simulate the browser's initial modal focus in jsdom.
+    act(() => button("Close").focus());
+    await user.click(button("Close"));
+    expect(button("More")).toHaveFocus();
+    expect(button("More")).toHaveAttribute("aria-expanded", "false");
+    await user.tab();
+    expect(button("Next")).toHaveFocus();
   });
 
   it("cancels a staged filter without mutating the committed count and supports Reset then Apply", () => {

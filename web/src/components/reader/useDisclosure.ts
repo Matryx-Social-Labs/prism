@@ -38,19 +38,25 @@ export function useDisclosure() {
     const inset = readerTokens.primitive.space[2];
     function place() {
       if (!panel) return;
+      // Rects use viewport coordinates. The panel's CSS lengths are local.
+      const zoom = panel.currentCSSZoom || 1;
+      panel.style.setProperty("--reader-popup-limit", `${(window.innerWidth - 2 * inset) / zoom}px`);
       panel.style.marginInlineStart = "";
       panel.removeAttribute("data-flip");
       const { left, right, top, bottom } = panel.getBoundingClientRect();
-      const shift = Math.max(inset - left, Math.min(0, window.innerWidth - right - inset));
+      const shift = Math.max(inset - left, Math.min(0, window.innerWidth - right - inset)) / zoom;
       panel.style.marginInlineStart = `${getComputedStyle(panel).direction === "rtl" ? -shift : shift}px`;
       if (panel.role === "tooltip" ? top < inset : bottom > window.innerHeight - inset) {
         panel.setAttribute("data-flip", "");
       }
     }
     place();
+    // WebKit can finish reflowing a zoomed trigger after the opening keydown.
+    const frame = requestAnimationFrame(place);
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
     return () => {
+      cancelAnimationFrame(frame);
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
