@@ -1,0 +1,277 @@
+/* Generated from design/tokens.reader.json by design/gen_css.py; do not edit. */
+[data-reader],
+[data-reader] [data-theme] {
+  --reader-font-record: var(--font-newsreader, "Newsreader"), var(--reader-font-scripts), serif;
+  --reader-font-reading: var(--font-general-sans, "General Sans"), var(--reader-font-scripts), sans-serif;
+  --reader-font-ui: var(--font-general-sans, "General Sans"), var(--reader-font-scripts), sans-serif;
+  --reader-font-mono: var(--font-geist-mono, "Geist Mono"), monospace;
+  --reader-font-hindi: var(--font-noto-serif-devanagari, "Noto Serif Devanagari");
+  --reader-font-kannada: var(--font-noto-serif-kannada, "Noto Serif Kannada");
+  --reader-font-tamil: var(--font-noto-serif-tamil, "Noto Serif Tamil");
+  --reader-font-urdu: var(--font-noto-nastaliq-urdu, "Noto Nastaliq Urdu");
+  --reader-z-seat: 0;
+  --reader-z-lens-key: 1;
+  --reader-z-brief-layer: 1;
+  --reader-z-masthead: 2;
+  --reader-z-dock: 5;
+  --reader-z-toast: 6;
+  --reader-z-skip-link: 9;
+  --reader-font-size-headline: 34px;
+  --reader-font-size-reading: 17px;
+  --reader-font-size-metadata: 14px;
+  --reader-font-size-row: 15px;
+  --reader-font-size-quote: 21px;
+  --reader-line-height-heading: 1.12;
+  --reader-line-height-reading: 1.53;
+  --reader-line-height-indic: 1.62;
+  --reader-line-height-urdu: 2.15;
+  --reader-font-weight-head: 500;
+  --reader-space-1: 4px;
+  --reader-space-2: 8px;
+  --reader-space-3: 12px;
+  --reader-space-4: 16px;
+  --reader-space-5: 20px;
+  --reader-space-6: 28px;
+  --reader-space-7: 40px;
+  --reader-space-8: 48px;
+  --reader-space-9: 72px;
+  --reader-radius-panel: 24px;
+  --reader-radius-image: 14px;
+  --reader-radius-control: 24px;
+  --reader-radius-field: 12px;
+  --reader-stroke-hairline: 1px;
+  --reader-stroke-outline: 1px;
+  --reader-stroke-focus: 2px;
+  --reader-stroke-offset: 2px;
+  --reader-stroke-icon: 1.8;
+  --reader-size-target: 44px;
+  --reader-size-icon: 20px;
+  --reader-size-row: 56px;
+  --reader-size-row-inset: 9px;
+  --reader-blur-glass: 18px;
+  --reader-opacity-glass: 0.84;
+  --reader-layout-medium: 600px;
+  --reader-layout-expanded: 1024px;
+  --reader-layout-measure: 1120px;
+  --reader-layout-compact-inset: 18px;
+  --reader-layout-medium-inset: 32px;
+  --reader-layout-expanded-inset: 56px;
+  --reader-layout-medium-rail: 0;
+  --reader-layout-expanded-rail: 0.36;
+  --reader-role-head: var(--reader-font-size-headline);
+  --reader-role-meta: var(--reader-font-size-metadata);
+  --reader-role-body: var(--reader-font-size-reading);
+  --reader-role-quote: var(--reader-font-size-quote);
+  --reader-role-row: var(--reader-font-size-row);
+  --reader-inset: var(--reader-space-5);
+  --reader-gap: var(--reader-space-4);
+  --reader-section: var(--reader-space-6);
+  --reader-unit: var(--reader-space-2);
+  --reader-reading-title: var(--reader-role-head);
+  --reader-reading-body: var(--reader-role-body);
+  --reader-reading-meta: var(--reader-role-meta);
+  --reader-reading-gap: var(--reader-gap);
+  --reader-reading-inset: var(--reader-inset);
+  --reader-panel-corner: var(--reader-radius-panel);
+  --reader-panel-edge: var(--reader-stroke-outline);
+  --reader-photo-radius: var(--reader-radius-image);
+  --reader-control-min-target: var(--reader-size-target);
+  --reader-control-radius: var(--reader-radius-control);
+  --reader-control-icon: var(--reader-size-icon);
+  --reader-field-radius: var(--reader-radius-field);
+  --reader-row-headline: var(--reader-role-row);
+  --reader-row-inset: var(--reader-size-row-inset);
+  --reader-row-minimum: var(--reader-size-row);
+  --reader-rail-max-width: var(--reader-layout-measure);
+  --reader-ground: var(--reader-palette-bg);
+  --reader-raised: var(--reader-palette-paper);
+  --reader-ink: var(--reader-palette-ink);
+  --reader-ink-2: var(--reader-palette-secondary);
+  --reader-hair: var(--reader-palette-edge);
+  --reader-boundary: var(--reader-palette-key);
+  --reader-lens-reader-ink: var(--reader-palette-reader);
+  --reader-lens-reader-surface: var(--reader-palette-reader-tint);
+  --reader-lens-markets-ink: var(--reader-palette-markets);
+  --reader-lens-markets-surface: var(--reader-palette-markets-tint);
+  --reader-lens-cyber-ink: var(--reader-palette-cyber);
+  --reader-lens-cyber-surface: var(--reader-palette-cyber-tint);
+  --reader-success: var(--reader-palette-success);
+  --reader-warning: var(--reader-palette-warning);
+  --reader-danger: var(--reader-palette-danger);
+  --reader-action: var(--reader-palette-reader);
+  --reader-focus: var(--reader-palette-reader);
+  --reader-font-scripts: var(--reader-font-hindi), var(--reader-font-kannada), var(--reader-font-tamil), var(--reader-font-urdu);
+  --reader-layout-inset: var(--reader-layout-compact-inset);
+  --reader-layout-rail: var(--reader-layout-medium-rail);
+  --reader-rail-width: calc(100% * var(--reader-layout-rail));
+  --reader-glass: var(--reader-raised);
+  --reader-glass-filter: none;
+  --reader-glass-opacity: 1;
+  --reader-glass-blur: 0px;
+}
+[data-reader],
+[data-reader] [data-theme] {
+  color-scheme: light;
+  --reader-palette-bg: #f1f5fb;
+  --reader-palette-paper: #ffffff;
+  --reader-palette-ink: #101e39;
+  --reader-palette-secondary: #45556d;
+  --reader-palette-edge: #d4ddec;
+  --reader-palette-key: #738099;
+  --reader-palette-reader: #164eba;
+  --reader-palette-reader-tint: #e7ecf8;
+  --reader-palette-markets: #086748;
+  --reader-palette-markets-tint: #e5efec;
+  --reader-palette-cyber: #6e33b4;
+  --reader-palette-cyber-tint: #f0eaf7;
+  --reader-palette-success: #106443;
+  --reader-palette-warning: #884B07;
+  --reader-palette-danger: #B42318;
+  --reader-elevation-rest: 0 5px 16px -8px rgb(15 30 61 / 0.23);
+  --reader-elevation-raised: 0 18px 32px -12px rgb(15 30 61 / 0.23);
+}
+:root[data-theme="dark"] [data-reader]:not([data-theme]),
+[data-reader][data-theme="dark"],
+[data-reader] [data-theme="dark"] {
+  color-scheme: dark;
+  --reader-palette-bg: #0c1220;
+  --reader-palette-paper: #162238;
+  --reader-palette-ink: #f5f9ff;
+  --reader-palette-secondary: #bdcbe2;
+  --reader-palette-edge: #384766;
+  --reader-palette-key: #8494af;
+  --reader-palette-reader: #a9cfff;
+  --reader-palette-reader-tint: #2c3c55;
+  --reader-palette-markets: #79e8b8;
+  --reader-palette-markets-tint: #253f4b;
+  --reader-palette-cyber: #d4b4ff;
+  --reader-palette-cyber-tint: #323855;
+  --reader-palette-success: #84e2b5;
+  --reader-palette-warning: #ffd28d;
+  --reader-palette-danger: #F38E86;
+  --reader-elevation-rest: 0 5px 16px -8px rgb(0 0 0 / 0.46);
+  --reader-elevation-raised: 0 18px 32px -12px rgb(0 0 0 / 0.46);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) [data-reader]:not([data-theme]),
+  :root[data-reader]:not([data-theme]) {
+    color-scheme: dark;
+    --reader-palette-bg: #0c1220;
+    --reader-palette-paper: #162238;
+    --reader-palette-ink: #f5f9ff;
+    --reader-palette-secondary: #bdcbe2;
+    --reader-palette-edge: #384766;
+    --reader-palette-key: #8494af;
+    --reader-palette-reader: #a9cfff;
+    --reader-palette-reader-tint: #2c3c55;
+    --reader-palette-markets: #79e8b8;
+    --reader-palette-markets-tint: #253f4b;
+    --reader-palette-cyber: #d4b4ff;
+    --reader-palette-cyber-tint: #323855;
+    --reader-palette-success: #84e2b5;
+    --reader-palette-warning: #ffd28d;
+    --reader-palette-danger: #F38E86;
+    --reader-elevation-rest: 0 5px 16px -8px rgb(0 0 0 / 0.46);
+    --reader-elevation-raised: 0 18px 32px -12px rgb(0 0 0 / 0.46);
+  }
+}
+@media (prefers-contrast: more) {
+  [data-reader],
+  [data-reader] [data-theme] {
+    color-scheme: light;
+    --reader-palette-bg: #ffffff;
+    --reader-palette-paper: #ffffff;
+    --reader-palette-ink: #000000;
+    --reader-palette-secondary: #000000;
+    --reader-palette-edge: #000000;
+    --reader-palette-key: #000000;
+    --reader-palette-reader: #00358b;
+    --reader-palette-reader-tint: #ffffff;
+    --reader-palette-markets: #00452c;
+    --reader-palette-markets-tint: #ffffff;
+    --reader-palette-cyber: #460e87;
+    --reader-palette-cyber-tint: #ffffff;
+    --reader-palette-success: #000000;
+    --reader-palette-warning: #000000;
+    --reader-palette-danger: #000000;
+    --reader-elevation-rest: none;
+    --reader-elevation-raised: none;
+  }
+  :root[data-theme="dark"] [data-reader]:not([data-theme]),
+  [data-reader][data-theme="dark"],
+  [data-reader] [data-theme="dark"] {
+    color-scheme: dark;
+    --reader-palette-bg: #000000;
+    --reader-palette-paper: #000000;
+    --reader-palette-ink: #ffffff;
+    --reader-palette-secondary: #ffffff;
+    --reader-palette-edge: #ffffff;
+    --reader-palette-key: #ffffff;
+    --reader-palette-reader: #d9e9ff;
+    --reader-palette-reader-tint: #000000;
+    --reader-palette-markets: #bbffda;
+    --reader-palette-markets-tint: #000000;
+    --reader-palette-cyber: #ebd8ff;
+    --reader-palette-cyber-tint: #000000;
+    --reader-palette-success: #ffffff;
+    --reader-palette-warning: #ffffff;
+    --reader-palette-danger: #ffffff;
+    --reader-elevation-rest: none;
+    --reader-elevation-raised: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) [data-reader]:not([data-theme]),
+    :root[data-reader]:not([data-theme]) {
+      color-scheme: dark;
+      --reader-palette-bg: #000000;
+      --reader-palette-paper: #000000;
+      --reader-palette-ink: #ffffff;
+      --reader-palette-secondary: #ffffff;
+      --reader-palette-edge: #ffffff;
+      --reader-palette-key: #ffffff;
+      --reader-palette-reader: #d9e9ff;
+      --reader-palette-reader-tint: #000000;
+      --reader-palette-markets: #bbffda;
+      --reader-palette-markets-tint: #000000;
+      --reader-palette-cyber: #ebd8ff;
+      --reader-palette-cyber-tint: #000000;
+      --reader-palette-success: #ffffff;
+      --reader-palette-warning: #ffffff;
+      --reader-palette-danger: #ffffff;
+      --reader-elevation-rest: none;
+      --reader-elevation-raised: none;
+    }
+  }
+}
+@supports (backdrop-filter: blur(0)) and (color: color-mix(in srgb, black, transparent)) {
+  [data-reader],
+  [data-reader] [data-theme] {
+    --reader-glass: color-mix(in srgb, var(--reader-raised) calc(100% * var(--reader-glass-opacity)), transparent);
+    --reader-glass-filter: blur(var(--reader-glass-blur));
+    --reader-glass-opacity: var(--reader-opacity-glass);
+    --reader-glass-blur: var(--reader-blur-glass);
+  }
+}
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  [data-reader],
+  [data-reader] [data-theme] {
+    --reader-glass: var(--reader-raised);
+    --reader-glass-filter: none;
+    --reader-glass-opacity: 1;
+    --reader-glass-blur: 0px;
+  }
+}
+@media (min-width: 600px) {
+  [data-reader],
+  [data-reader] [data-theme] {
+    --reader-layout-inset: var(--reader-layout-medium-inset);
+    --reader-layout-rail: var(--reader-layout-medium-rail);
+  }
+}
+@media (min-width: 1024px) {
+  [data-reader],
+  [data-reader] [data-theme] {
+    --reader-layout-inset: var(--reader-layout-expanded-inset);
+    --reader-layout-rail: var(--reader-layout-expanded-rail);
+  }
+}

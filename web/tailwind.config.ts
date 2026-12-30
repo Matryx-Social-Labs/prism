@@ -1,10 +1,12 @@
 import type { Config } from "tailwindcss";
+import reader from "@prism/tokens/reader-preset";
 import v3 from "@prism/tokens/tailwind-preset";
 
 const config: Config = {
   // Design System v3's classes (bg-ground, p-s-6, text-fs-4 …), named after its custom properties, which exist
   // only under <html data-ds="v3">: nothing is generated until a component uses one.
-  presets: [v3],
+  // Reader utilities use reader-* keys and resolve only inside [data-reader].
+  presets: [v3, reader],
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {

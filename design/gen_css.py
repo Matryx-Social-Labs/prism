@@ -1,12 +1,11 @@
-"""Write the token block of web/src/app/globals.css from design/tokens.json, and the v3 tokens package.
+"""Write the legacy globals.css token block and the v3 and reader exports of @prism/tokens.
 
     uv run python design/gen_css.py          # rewrites the block between the markers and packages/tokens
     uv run python design/gen_css.py --check  # exit 1 if any output is stale (CI)
 
-v3 (design/tokens.v3.json → packages/tokens) is at the end of this file.
+design/tokens.v3.json and design/tokens.reader.json have independent CSS, TS and Tailwind outputs.
 
-tokens.json is the single source for the web and the future React Native theme;
-nobody edits the generated block by hand.
+tokens.json remains the source for the legacy CSS block.
 
 Fonts: next/font puts one variable per family on <html> (web/src/app/layout.tsx),
 named --font-<family-slug>. The voice stacks below are declared on :root, the same
@@ -23,6 +22,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from textwrap import indent
 
 ROOT = Path(__file__).resolve().parent.parent
 TOKENS = ROOT / "design" / "tokens.json"
@@ -185,7 +185,7 @@ def main() -> int:
     if a < 0 or b < 0:
         print("markers not found in globals.css", file=sys.stderr)
         return 2
-    outputs = {CSS: css[:a] + render(t) + css[b + len(END):], **render_v3(json.loads(TOKENS_V3.read_text()))}
+    outputs = {CSS: css[:a] + render(t) + css[b + len(END):], **render_package()}
     stale = [p for p, text in outputs.items() if not p.exists() or p.read_text() != text]
     if "--check" in sys.argv:
         for p in stale:
@@ -206,7 +206,7 @@ def main() -> int:
 # the @property registrations and the base element rules.
 
 TOKENS_V3 = ROOT / "design" / "tokens.v3.json"
-V3_DIR = ROOT / "packages" / "tokens"
+PACKAGE_DIR = ROOT / "packages" / "tokens"
 LAYOUT = ROOT / "web" / "src" / "app" / "layout.tsx"
 V3 = ':root[data-ds="v3"]'
 _INDIC = ":is(" + ", ".join(f":lang({x})" for x in ("hi", "mr", "kn", "or", "as", "bn", "ta", "te", "ml", "gu", "pa")) + ")"
@@ -236,7 +236,7 @@ _PX_PER = {"px": 1, "rem": 16}  # native values: lengths in px at a 16 px root, 
 _MS_PER = {"ms": 1, "s": 1000}
 
 
-def v3_leaves(t: dict) -> list[tuple[str, dict, str | None]]:
+def token_leaves(t: dict) -> list[tuple[str, dict, str | None]]:
     """(path, node, inherited $type) for every token, in file order."""
     out: list[tuple[str, dict, str | None]] = []
 
@@ -278,9 +278,9 @@ def _family(name: str, loaded: set[str]) -> str:
     return f"var({var})"
 
 
-class _V3:
+class _Tokens:
     def __init__(self, t: dict, loaded_fonts: set[str] | None = None):
-        self.leaves = v3_leaves(t)
+        self.leaves = token_leaves(t)
         self.by_path = {p: (n, typ) for p, n, typ in self.leaves}
         self.fonts = _families(LAYOUT.read_text()) if loaded_fonts is None else loaded_fonts
 
@@ -336,7 +336,17 @@ class _V3:
             return [self.native(x) for x in v]
         return v
 
-    def declarations(self) -> dict[str, dict[str, str]]:
+    def resolved(self) -> dict:
+        tree: dict = {}
+        for path, node, _ in self.leaves:
+            *parents, leaf = path.split(".")
+            cur = tree
+            for k in parents:
+                cur = cur.setdefault(k, {})
+            cur[leaf] = self.native(node["$value"])
+        return tree
+
+    def v3_declarations(self) -> dict[str, dict[str, str]]:
         """scope → {custom property → value}. Two tokens may claim one property in one scope only with one value."""
         out: dict[str, dict[str, str]] = {}
         for path, node, typ in self.leaves:
@@ -354,7 +364,7 @@ class _V3:
 
 
 def render_v3_css(t: dict, loaded_fonts: set[str] | None = None) -> str:
-    decls = _V3(t, loaded_fonts).declarations()
+    decls = _Tokens(t, loaded_fonts).v3_declarations()
     blocks = []
     for scope, (wrap, sels, extra) in V3_SCOPES.items():  # table order is cascade order: D's order
         if scope not in decls:
@@ -367,14 +377,7 @@ def render_v3_css(t: dict, loaded_fonts: set[str] | None = None) -> str:
 
 
 def render_v3_ts(t: dict) -> str:
-    v3 = _V3(t, loaded_fonts=set())
-    tree: dict = {}
-    for path, node, _ in v3.leaves:
-        *parents, leaf = path.split(".")
-        cur = tree
-        for k in parents:
-            cur = cur.setdefault(k, {})
-        cur[leaf] = v3.native(node["$value"])
+    tree = _Tokens(t, loaded_fonts=set()).resolved()
     return ("// Design System v3 tokens, resolved — generated from design/tokens.v3.json by design/gen_css.py; do not edit.\n"
             "// Lengths are px at a 16 px root, times are ms. Dark is semantic.dark, light is semantic.light.\n"
             f"export const tokens = {json.dumps(tree, indent=2, ensure_ascii=False)} as const;\n\n"
@@ -390,7 +393,7 @@ _TW_BY_TYPE = {"color": "colors", "duration": "transitionDuration", "cubicBezier
 
 def render_v3_preset(t: dict) -> str:
     extend: dict[str, dict[str, str]] = {}
-    for path, node, typ in v3_leaves(t):
+    for path, node, typ in token_leaves(t):
         var = _prism(node).get("css-var")
         key = next((k for g, k in _TW_BY_GROUP.items() if path.startswith(g)), _TW_BY_TYPE.get(typ or ""))
         if var and key:
@@ -402,9 +405,174 @@ def render_v3_preset(t: dict) -> str:
             f"const preset = {{ theme: {{ extend: {json.dumps(extend, indent=2)} }} }};\n\nexport default preset;\n")
 
 
-def render_v3(t: dict) -> dict[Path, str]:
-    return {V3_DIR / "tokens.css": render_v3_css(t), V3_DIR / "src" / "tokens.ts": render_v3_ts(t),
-            V3_DIR / "src" / "tailwind-preset.ts": render_v3_preset(t)}
+# Reader: one variable name per role across all four palettes. All references resolve
+# again on a nested theme boundary, including the references to the active palette.
+TOKENS_READER = ROOT / "design" / "tokens.reader.json"
+_READER_HEADER = "Generated from design/tokens.reader.json by design/gen_css.py; do not edit."
+_MODES = ("light", "dark", "lightContrast", "darkContrast")
+_READER = "[data-reader],\n[data-reader] [data-theme]"
+_DARK = """:root[data-theme="dark"] [data-reader]:not([data-theme]),
+[data-reader][data-theme="dark"],
+[data-reader] [data-theme="dark"]"""
+_SYSTEM = """:root:not([data-theme]) [data-reader]:not([data-theme]),
+:root[data-reader]:not([data-theme])"""
+
+
+def _reader_var(path: str) -> str:
+    layer, group, *rest = path.split(".")
+    if group in _MODES:
+        parts = ["palette", *rest] if layer == "primitive" else rest
+    else:
+        parts = ["font" if group == "fontFamily" else group, *rest]
+    return "--reader-" + re.sub(r"([A-Z])", r"-\1", "-".join(parts)).lower()
+
+
+def _reader_value(tokens: _Tokens, node: dict, typ: str | None) -> str:
+    value = node["$value"]
+    if alias := _alias(value):
+        tokens.target(alias)
+        return f"var({_reader_var(alias)})"
+    if typ != "fontFamily":
+        return tokens.css(value, typ)
+    # next/font renames the faces. Keep their actual names for standalone CSS,
+    # and put the script faces before the generic fallback even in mixed text.
+    stack = []
+    for family in value:
+        if family in GENERIC:
+            if family in ("serif", "sans-serif"):
+                stack.append("var(--reader-font-scripts)")
+            stack.append(family)
+        else:
+            _family(family, tokens.fonts)
+            stack.append(f'var({slug(family)}, "{family}")')
+    return ", ".join(stack)
+
+
+def _rule(selector: str, values: dict[str, str]) -> str:
+    return selector + " {\n" + "".join(f"  {k}: {v};\n" for k, v in values.items()) + "}"
+
+
+def _wrap(query: str, block: str) -> str:
+    return query + " {\n" + indent(block, "  ") + "\n}"
+
+
+def render_reader_css(tokens: _Tokens) -> str:
+    common: dict[str, str] = {}
+    # Start opaque. Only enhance the background, never the foreground or children.
+    solid = {"--reader-glass": "var(--reader-raised)", "--reader-glass-filter": "none"}
+    frosted = {
+        "--reader-glass": "color-mix(in srgb, var(--reader-raised) calc(100% * var(--reader-glass-opacity)), transparent)",
+        "--reader-glass-filter": "blur(var(--reader-glass-blur))",
+    }
+    modes: dict[str, dict[str, str]] = {k: {} for k in _MODES}
+    for path, node, typ in tokens.leaves:
+        _, group, *rest = path.split(".")
+        dest = modes.get(group, common)
+        # Glass changes with transparency/contrast, independently of light/dark.
+        # Keep it out of the more specific explicit and system theme selectors.
+        if group in modes and rest[0] == "glass":
+            dest = solid if group.endswith("Contrast") else frosted
+        name = _reader_var(path)
+        value = _reader_value(tokens, node, typ)
+        if dest.setdefault(name, value) != value:
+            raise ValueError(f"conflicting reader property {name} at {path}")
+
+    # A reference such as ink → palette-ink is identical across modes. Emit it
+    # only once, on the same element as the changing palette.
+    for name, value in list(modes["light"].items()):
+        if all(m[name] == value for m in modes.values()):
+            common[name] = value
+            for m in modes.values():
+                del m[name]
+
+    def palette(suffix: str) -> str:
+        light = {"color-scheme": "light", **modes["light" + suffix]}
+        dark = {"color-scheme": "dark", **modes["dark" + suffix]}
+        return "\n".join([
+            _rule(_READER, light),
+            _rule(_DARK, dark),
+            _wrap("@media (prefers-color-scheme: dark)", _rule(_SYSTEM, dark)),
+        ])
+
+    common["--reader-font-scripts"] = ", ".join(
+        f"var(--reader-font-{lang})" for lang in ("hindi", "kannada", "tamil", "urdu")
+    )
+    common["--reader-layout-inset"] = "var(--reader-layout-compact-inset)"
+    common["--reader-layout-rail"] = "var(--reader-layout-medium-rail)"
+    common["--reader-rail-width"] = "calc(100% * var(--reader-layout-rail))"
+
+    blocks = [
+        f"/* {_READER_HEADER} */", _rule(_READER, {**common, **solid}), palette(""),
+        _wrap("@media (prefers-contrast: more)", palette("Contrast")),
+        _wrap("@supports (backdrop-filter: blur(0)) and (color: color-mix(in srgb, black, transparent))",
+              _rule(_READER, frosted)),
+        _wrap("@media (prefers-contrast: more), (prefers-reduced-transparency: reduce)", _rule(_READER, solid)),
+    ]
+    for size in ("medium", "expanded"):
+        width = common[f"--reader-layout-{size}"]
+        values = {"--reader-layout-inset": f"var(--reader-layout-{size}-inset)",
+                  "--reader-layout-rail": f"var(--reader-layout-{size}-rail)"}
+        blocks.append(_wrap(f"@media (min-width: {width})", _rule(_READER, values)))
+    return "\n".join(blocks) + "\n"
+
+
+def render_reader_ts(tokens: _Tokens) -> str:
+    return (f"// {_READER_HEADER}\n"
+            "// Resolved lengths in px, line heights and rail shares as ratios.\n"
+            f"export const readerTokens = {json.dumps(tokens.resolved(), indent=2)} as const;\n\n"
+            "export type ReaderTokens = typeof readerTokens;\n")
+
+
+_READER_TW = {
+    "fontFamily": "fontFamily", "fontSize": "fontSize", "fontWeight": "fontWeight",
+    "lineHeight": "lineHeight", "z": "zIndex", "radius": "borderRadius", "role": "fontSize",
+    "stroke.focus": "outlineWidth", "stroke.offset": "outlineOffset", "stroke.icon": "strokeWidth",
+    "stroke": "borderWidth", "blur": "backdropBlur", "opacity": "opacity",
+    "layout.measure": "maxWidth", "rail.maxWidth": "maxWidth",
+    "reading.title": "fontSize", "reading.body": "fontSize", "reading.meta": "fontSize",
+    "row.headline": "fontSize", "panel.corner": "borderRadius", "panel.edge": "borderWidth",
+    "photo.radius": "borderRadius", "control.radius": "borderRadius", "field.radius": "borderRadius",
+}
+
+
+def render_reader_preset(tokens: _Tokens) -> str:
+    extend: dict[str, dict[str, str]] = {}
+    for path, node, typ in tokens.leaves:
+        _, group, *rest = path.split(".")
+        if group in _MODES and group != "light":
+            continue  # one Tailwind utility per active variable
+        var = _reader_var(path)
+        if path in ("primitive.layout.medium", "primitive.layout.expanded"):
+            # Media queries require literals, never var().
+            extend.setdefault("screens", {})["reader-" + rest[0]] = tokens.css(node["$value"], typ)
+            continue
+        if group == "layout" and rest[0].endswith("Rail"):
+            continue  # unitless fractions, exposed as the responsive rail-width below
+        if typ == "color":
+            key = "colors"
+        elif group == "light":
+            key = "boxShadow" if rest[0] == "elevation" else {"blur": "backdropBlur", "opacity": "opacity"}[rest[1]]
+        else:
+            key = _READER_TW.get(path.split(".", 1)[1], _READER_TW.get(group, "spacing"))
+        extend.setdefault(key, {})[var[2:]] = f"var({var})"
+    extend["spacing"]["reader-layout-inset"] = "var(--reader-layout-inset)"
+    extend["width"] = {"reader-rail": "var(--reader-rail-width)"}
+    extend["colors"]["reader-glass"] = "var(--reader-glass)"
+    return (f"// {_READER_HEADER}\n"
+            f"const preset = {{ theme: {{ extend: {json.dumps(extend, indent=2)} }} }};\n\nexport default preset;\n")
+
+
+def render_package() -> dict[Path, str]:
+    v3 = json.loads(TOKENS_V3.read_text())
+    reader = _Tokens(json.loads(TOKENS_READER.read_text()))
+    return {
+        PACKAGE_DIR / "tokens.css": render_v3_css(v3),
+        PACKAGE_DIR / "src" / "tokens.ts": render_v3_ts(v3),
+        PACKAGE_DIR / "src" / "tailwind-preset.ts": render_v3_preset(v3),
+        PACKAGE_DIR / "reader.css": render_reader_css(reader),
+        PACKAGE_DIR / "src" / "reader.ts": render_reader_ts(reader),
+        PACKAGE_DIR / "src" / "reader-preset.ts": render_reader_preset(reader),
+    }
 
 
 if __name__ == "__main__":
