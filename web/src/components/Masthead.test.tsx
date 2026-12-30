@@ -1,14 +1,21 @@
-import { act, render } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Masthead, ReaderTitle } from "@/components/Masthead";
 
 vi.mock("@/components/ThemeToggle", () => ({ ThemeToggle: () => null }));
 
-/**
- * The full lockup is wider than the old "Prism", so the phone dateline steps down
- * by the masthead's width instead of clipping to "MON 28 SE…" (screens/Wordmark.html,
- * spec · Phone dateline). globals.css picks the rung; this pins what each rung holds.
- */
+it("keeps the reader wordmark and focused Today link mounted as the masthead folds", () => {
+  render(<Masthead dateline="Today" />);
+  const brand = screen.getByRole("link", { name: "Prism · Today" });
+  expect(brand).toHaveAttribute("href", "/feed");
+  expect(brand).toHaveTextContent(/^Prism$/);
+  expect(brand.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  brand.focus();
+  act(() => window.scrollTo(0, 100));
+  expect(brand).toHaveFocus();
+  expect(brand.closest("header")).toHaveAttribute("data-folded", "true");
+});
+
 describe("Masthead dateline ladder", () => {
   const rungs = (c: HTMLElement) => ["l", "m", "s"].map((k) => c.querySelector(`.p-dateline__${k}`)?.textContent);
 

@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { Brand } from "@/components/Brand";
+import Link from "next/link";
+import { PrismMark } from "@/components/PrismMark";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const ReaderTitle = createContext("");
@@ -33,7 +34,10 @@ export function Masthead({ dateline, datelineM, datelineS, right }: {
   return (
     <header className="p-masthead reader-mast" data-folded={folded}>
       <div>
-        <Brand href="/feed" size={22} />
+        <Link href="/feed" className="reader-brand" aria-label="Prism · Today">
+          <PrismMark size={32} />
+          <span>Prism</span>
+        </Link>
         <span className="reader-title" aria-hidden>{title}</span>
         <span className="reader-date">
           <span className="p-dateline__l">{dateline}</span>

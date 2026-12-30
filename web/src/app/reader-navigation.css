@@ -78,6 +78,18 @@ main[data-reader] :is(a, button, input, select, textarea, [tabindex], [id]) {
   border-bottom: var(--reader-stroke-hairline) solid var(--reader-hair);
 }
 .reader-mast a, .reader-mast button { min-width: var(--reader-control-min-target); min-height: var(--reader-control-min-target); }
+.reader-brand {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: var(--reader-ink);
+  font: 600 clamp(23px, 3vw, 29px)/1 var(--reader-font-ui);
+  letter-spacing: -.05em;
+  text-decoration: none;
+}
+.reader-brand svg { width: 1.1em; height: 1.1em; }
 .reader-date {
   flex: 1;
   color: var(--reader-ink-2);
@@ -91,7 +103,7 @@ main[data-reader] :is(a, button, input, select, textarea, [tabindex], [id]) {
 .reader-mast[data-folded=true] > div { height: 51px; }
 .reader-mast[data-folded=true] .reader-title { display: block; }
 @container (max-width: 500px) {
-  .reader-mast[data-folded=true] a > span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  .reader-mast[data-folded=true] .reader-brand span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
   .reader-mast[data-folded=true] .reader-date { visibility: hidden; }
 }
 @container (max-width: 359px) {
@@ -146,6 +158,8 @@ main[data-reader] :is(a, button, input, select, textarea, [tabindex], [id]) {
 
 .reading-options {
   display: grid;
+  /* Keep WebKit's intrinsic search input width out of the compact track. */
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: clamp(26px, 5vw, 70px);
   max-width: var(--reader-rail-max-width);
@@ -155,6 +169,7 @@ main[data-reader] :is(a, button, input, select, textarea, [tabindex], [id]) {
   font: 400 var(--reader-role-body)/1.6 var(--reader-font-reading);
   overflow-wrap: anywhere;
 }
+.reading-options > *, .reading-options form { min-inline-size: 0; }
 .reading-options h1 {
   margin-block: var(--reader-space-4);
   font: 500 clamp(2.44rem, 4.2vw, 3.625rem)/var(--reader-line-height-heading) var(--reader-font-record);
@@ -182,7 +197,7 @@ main[data-reader] :is(a, button, input, select, textarea, [tabindex], [id]) {
   background: var(--reader-raised);
 }
 .reading-options form:focus-within { outline: var(--reader-stroke-focus) solid var(--reader-focus); }
-.reading-options input { min-width: 0; flex: 1; outline: none; background: transparent; color: var(--reader-ink); }
+.reading-options input { min-inline-size: 0; flex: 1; outline: none; background: transparent; color: var(--reader-ink); }
 .reading-options input::placeholder { color: var(--reader-ink-2); }
 .reading-options form button { display: grid; place-items: center; width: var(--reader-size-target); height: var(--reader-size-target); }
 .reading-options aside h2 { font-weight: 600; margin-bottom: var(--reader-space-2); }
