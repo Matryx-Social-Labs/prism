@@ -4,8 +4,7 @@ import { NavMemory } from "@/components/NavMemory";
 import { RouteProgress } from "@/components/RouteProgress";
 import { UsageBeacon } from "@/components/UsageBeacon";
 import { Anek_Bangla, Anek_Devanagari, Anek_Gujarati, Anek_Gurmukhi, Anek_Kannada, Anek_Latin, Anek_Malayalam, Anek_Odia, Anek_Tamil, Anek_Telugu, Geist_Mono, Newsreader, Noto_Naskh_Arabic, Noto_Nastaliq_Urdu, Noto_Serif_Bengali, Noto_Serif_Devanagari, Noto_Serif_Gujarati, Noto_Serif_Gurmukhi, Noto_Serif_Kannada, Noto_Serif_Malayalam, Noto_Serif_Oriya, Noto_Serif_Tamil, Noto_Serif_Telugu } from "next/font/google";
-import { BottomTabBar } from "@/components/BottomTabBar";
-import { SiteHeader } from "@/components/SiteHeader";
+import { ReaderMain, SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { jsonLd, siteGraph } from "@/lib/seo";
 import { FEED_TITLE } from "@/lib/atom";
@@ -17,6 +16,7 @@ import "./globals.css";
 import "@prism/tokens/tokens.css";
 // Opt in on a server-rendered wrapper. The existing pre-paint theme applies before hydration.
 import "@prism/tokens/reader.css";
+import "./reader-navigation.css";
 
 // THREE VOICES (Design System v2, tokens/typography.css). A word in the wrong
 // voice is a bug. Every family sets a variable named --font-<family> on <html>;
@@ -131,8 +131,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <NavMemory />
         <RouteProgress />
         <SiteHeader />
-        <main id="main-content" tabIndex={-1} className="w-full flex-1 outline-none">{children}</main>
-        <BottomTabBar />
+        <ReaderMain>{children}</ReaderMain>
         <SiteFooter />
       </body>
     </html>

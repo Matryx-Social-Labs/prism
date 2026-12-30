@@ -1,5 +1,6 @@
 "use client";
 
+import { useScrollRestore } from "@/lib/useScrollRestore";
 import { useEffect, useRef, useState } from "react";
 
 import { FacetChips, StoryTimeline } from "@/components/StoryTimeline";
@@ -36,6 +37,7 @@ export function Developments({ slug, developments, nextBefore, facets, total, ca
   cast: string[];
   mode: "timeline" | "related";
 }) {
+  useScrollRestore(`trending:${slug}:scrollY`, developments.length > 0);
   const first: View = { facet: null, rows: developments, cursor: nextBefore };
   const [view, setView] = useState<View>(first);
   const [loading, setLoading] = useState(false);

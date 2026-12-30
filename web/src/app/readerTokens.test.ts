@@ -12,9 +12,10 @@ const sheet = postcss.parse(readFileSync(createRequire(import.meta.url).resolve(
 const { primitive, semantic, component } = readerTokens;
 
 describe("reader foundations", () => {
-  it("ships the stylesheet without opting any current page into the reader", () => {
+  it("ships the reader stylesheet and delegates opt-in to the scoped main", () => {
     const layout = readFileSync(new URL("./layout.tsx", import.meta.url), "utf8");
     expect(layout).toContain('import "@prism/tokens/reader.css"');
+    expect(layout).toContain("<ReaderMain>{children}</ReaderMain>");
     expect(layout).not.toMatch(/<\w+[^>]*\bdata-reader\b/);
     sheet.walkRules((rule) => {
       for (const selector of rule.selectors) expect(selector).toContain("[data-reader]");

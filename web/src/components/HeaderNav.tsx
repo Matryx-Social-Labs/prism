@@ -5,7 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { SearchIcon } from "@/components/icons";
-import { topIfHere } from "@/lib/nav";
+import { BottomTabBar } from "@/components/BottomTabBar";
+import { destinations, readerDestination, topIfHere } from "@/lib/nav";
 import { usePlan, useSession } from "@/lib/session";
 
 // Destinations, in the reader's words. /trending stays the URL; "Stories" is
@@ -14,14 +15,12 @@ import { usePlan, useSession } from "@/lib/session";
 const LINK_44 = "group focus-visible:outline-none";
 const RING = "group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-[var(--focus-ring)]";
 
-const NAV = [
-  { href: "/feed", label: "Today" },
-  { href: "/trending", label: "Stories" },
-  { href: "/pulse", label: "Pulse" },
-  { href: "/watchlist", label: "Watchlist" },
-];
-
 export function HeaderNav() {
+  const pathname = usePathname();
+  return readerDestination(pathname) ? <BottomTabBar /> : <SiteLinks />;
+}
+
+function SiteLinks() {
   const pathname = usePathname();
   const router = useRouter();
   const session = useSession();
@@ -44,23 +43,20 @@ export function HeaderNav() {
 
   const landing = pathname === "/" || pathname === "/about";
   const heroInView = useHeroInView(pathname === "/");
-  const active = (href: string) =>
-    href === "/feed"
-      ? ["/feed", "/sector"].some((p) => pathname === p || pathname.startsWith(`${p}/`))
-      : pathname === href || pathname.startsWith(`${href}/`);
+  const parent = pathname === "/account" ? "/you" : pathname;
 
   return (
-    <nav className="flex min-w-0 flex-1 items-center gap-3 sm:gap-5" aria-label="Primary">
+    <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-5">
       {!landing && (
-        <div className="hidden items-center gap-0.5 lg:flex">
-          {NAV.map((n) => {
-            const on = active(n.href);
+        <nav aria-label="Primary" className="hidden items-center gap-0.5 lg:flex">
+          {destinations.map((n) => {
+            const on = parent === n.href || parent.startsWith(n.href + "/");
             return (
               <Link
                 key={n.href}
                 href={n.href}
-                className="rounded-[var(--r-md)] px-3 py-2.5 text-[14.5px] font-semibold leading-none no-underline transition-colors"
-                style={{ color: on ? "var(--ink)" : "var(--ink-2)", boxShadow: on ? "inset 0 -2px 0 var(--accent)" : "none" }}
+                className="inline-flex min-h-11 items-center rounded-full px-3 text-[14.5px] font-semibold leading-none no-underline"
+                style={{ color: on ? "var(--paper)" : "var(--ink-2)", background: on ? "var(--ink)" : undefined }}
                 aria-current={on ? "page" : undefined}
                 onClick={(e) => topIfHere(e, pathname, n.href)}
               >
@@ -68,7 +64,7 @@ export function HeaderNav() {
               </Link>
             );
           })}
-        </div>
+        </nav>
       )}
       <span className="flex-1" />
 
@@ -91,7 +87,7 @@ export function HeaderNav() {
             ref={searchRef}
             name="q"
             type="search"
-            placeholder="Search stories, people, places"
+            placeholder="Search"
             aria-label="Search"
             // The ring is on the form's box (focus-within), which is the field's visible shape.
             className="w-full min-w-0 bg-transparent text-[14.5px] outline-none placeholder:text-[var(--ink-3)]"
@@ -125,7 +121,7 @@ export function HeaderNav() {
           <Link href="/signin" className={`${LINK_44} inline-flex min-h-11 items-center no-underline`}><span className={`btn btn-secondary btn-sm ${RING}`}>Sign in</span></Link>
         )}
       </div>
-    </nav>
+    </div>
   );
 }
 

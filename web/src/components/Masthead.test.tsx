@@ -1,6 +1,6 @@
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { Masthead } from "@/components/Masthead";
+import { Masthead, ReaderTitle } from "@/components/Masthead";
 
 vi.mock("@/components/ThemeToggle", () => ({ ThemeToggle: () => null }));
 
@@ -23,4 +23,14 @@ describe("Masthead dateline ladder", () => {
     const { container: c2 } = render(<Masthead dateline="Stories · 14:32 IST" datelineM="14:32 IST" />);
     expect(rungs(c2)).toEqual(["Stories · 14:32 IST", "14:32 IST", "14:32 IST"]);
   });
+});
+
+it("collapses after the threshold and only reverses after deliberate movement", () => {
+  const { container } = render(<ReaderTitle.Provider value="Today"><Masthead dateline="Date" /></ReaderTitle.Provider>);
+  expect(container.querySelector(".reader-title")).toHaveTextContent("Today");
+  const header = container.querySelector("header");
+  for (const [y, folded] of [[38, false], [55, true], [51, true], [49, false], [100, true], [0, false]] as const) {
+    act(() => window.scrollTo(0, y));
+    expect(header).toHaveAttribute("data-folded", String(folded));
+  }
 });

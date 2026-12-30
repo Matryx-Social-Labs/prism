@@ -393,3 +393,47 @@ describe("useScrollRestore — traversal held per URL", () => {
     expect(window.scrollY).toBe(300);
   });
 });
+
+describe("the selected row on a traversal", () => {
+  it("keeps the page and bounded timeline independent, accounts for insertions and stops on input", () => {
+    const pane = document.createElement("div");
+    const row = document.createElement("a");
+    row.href = "/story/selected";
+    row.onclick = e => e.preventDefault();
+    pane.append(row);
+    document.body.append(pane);
+    const ref = { current: pane };
+    let offset = 400;
+    vi.spyOn(pane, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 200, 300, 320));
+    vi.spyOn(row, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 200 + offset - pane.scrollTop, 300, 44));
+    try {
+      history.replaceState({ router: true }, "");
+      const { unmount } = renderHook(() => useScrollRestore(KEY, true, ref));
+      pane.scrollTop = 300;
+      scrollTo(700);
+      row.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }));
+      expect(history.state.prismPlace).toBeUndefined();
+      row.click();
+      expect(history.state.router).toBe(true);
+      unmount();
+      pane.scrollTop = 0;
+      scrollTo(0);
+      offset += 80;
+      back();
+      renderHook(() => useScrollRestore(KEY, true, ref));
+      expect(row).toHaveFocus();
+      expect(row).toHaveAttribute("data-restored-row");
+      expect(pane.scrollTop).toBe(380);
+      expect(window.scrollY).toBe(700);
+      offset += 60;
+      growDocument();
+      expect(pane.scrollTop).toBe(440);
+      window.dispatchEvent(new Event("wheel"));
+      pane.scrollTop = 32;
+      growDocument();
+      expect(pane.scrollTop).toBe(32);
+    } finally {
+      pane.remove();
+    }
+  });
+});

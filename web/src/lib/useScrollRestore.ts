@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { arrivedByTraversal } from "@/lib/nav";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { arrivedByTraversal, navigationLink, rememberEntry } from "@/lib/nav";
 
 // Restore window scroll on return-navigation to a list page. Save while the reader
 // scrolls (guarded against the spurious 0 the router writes when they tap into a
@@ -45,7 +45,59 @@ function writeY(key: string, y: number) {
   }
 }
 
-export function useScrollRestore(key: string, ready: boolean) {
+type Place = {
+  key: string;
+  y: number;
+  href?: string;
+  occurrence?: number;
+  top?: number;
+  inner?: number;
+};
+
+// The clicked row's offset is relative to its own scrollport. On return,
+// insertions above it move that scrollport, not the surrounding page.
+function matchingLinks(root: HTMLElement | null, path: string) {
+  return Array.from(root?.querySelectorAll<HTMLAnchorElement>("a[href]") ?? []).filter(link =>
+    link.pathname === path && link.origin === location.origin);
+}
+
+function snapshot(key: string, pane: HTMLElement | null, row?: HTMLAnchorElement): Place {
+  return {
+    key, y: window.scrollY, href: row?.pathname, inner: pane?.scrollTop,
+    occurrence: row && matchingLinks(pane ?? document.querySelector("main"), row.pathname).indexOf(row),
+    top: row && row.getBoundingClientRect().top - (pane?.getBoundingClientRect().top ?? 0),
+  };
+}
+
+/** For a bounded timeline pass a ref to its scrolling element. Signal ready
+ *  once the selected list is populated, using a distinct key for each list. */
+export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObject<HTMLElement | null>) {
+  const restored = useRef(false);
+  const [resume, setResume] = useState(0);
+  useEffect(() => {
+    // BFCache thaws the old document without mounting the hook again.
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted && history.state?.prismPlace?.key === key) {
+        restored.current = false;
+        setResume(n => n + 1);
+      }
+    };
+    const capture = (event: MouseEvent) => {
+      const link = navigationLink(event);
+      if (!link || !ready) return;
+      const pane = paneRef?.current ?? null;
+      const row = (pane ?? document.querySelector("main"))?.contains(link) &&
+        /^\/(story|trending)\/[^/]+$/.test(link.pathname) ? link : undefined;
+      rememberEntry({ prismPlace: snapshot(key, pane, row) });
+    };
+    document.addEventListener("click", capture, true);
+    window.addEventListener("pageshow", onShow);
+    return () => {
+      document.removeEventListener("click", capture, true);
+      window.removeEventListener("pageshow", onShow);
+    };
+  }, [key, ready, paneRef]);
+
   // While restoring, scrollTo may clamp to a still-short page; that intermediate
   // position must not overwrite the saved target.
   const restoring = useRef(false);
@@ -84,7 +136,6 @@ export function useScrollRestore(key: string, ready: boolean) {
     };
   }, [key]);
 
-  const restored = useRef(false);
   // Next does not remount a client component when only a dynamic segment
   // changes, so /sector/a -> /sector/b keeps these refs. Without re-arming on
   // the key, sector B never restores its own offset (and, inside the settle
@@ -95,20 +146,46 @@ export function useScrollRestore(key: string, ready: boolean) {
     restored.current = false;
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (restored.current || !ready) return;
     restored.current = true;
     if (!arrivedByTraversal()) return;
-    const y = readY(key);
-    if (y <= 0) return;
+    const saved: Place | undefined = history.state?.prismPlace;
+    const place = saved?.key === key ? saved : { key, y: readY(key) };
+    if (!Number.isFinite(place.y) || (place.y <= 0 && !place.href && !place.inner)) return;
 
-    restoring.current = true;
+    const pane = paneRef?.current ?? null;
+    const root = pane ?? document.querySelector("main");
+    let selected: HTMLAnchorElement | undefined;
     let settled = false;
+    restoring.current = true;
     const assert = () => {
+      if (settled) return;
+      let y = place.y;
+      let inner = place.inner ?? 0;
+      if (root && place.href && place.top !== undefined) {
+        if (!selected?.isConnected) {
+          const rows = matchingLinks(root, place.href);
+          selected = rows[place.occurrence ?? 0] ?? rows[0];
+          if (selected) {
+            selected.dataset.restoredRow = "";
+            selected.focus({ preventScroll: true });
+          }
+        }
+        if (selected) {
+          const delta = selected.getBoundingClientRect().top - (pane?.getBoundingClientRect().top ?? 0) - place.top;
+          if (pane) inner = pane.scrollTop + delta;
+          else y = window.scrollY + delta;
+        }
+      }
+      if (pane && Math.abs(pane.scrollTop - inner) > 1) pane.scrollTop = inner;
       if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
     };
     const teardown = () => {
       restoring.current = false;
+      cancelAnimationFrame(frame);
+      window.removeEventListener("popstate", stop);
+      window.removeEventListener("pagehide", stop);
       observer.disconnect();
       clearTimeout(timer);
       for (const ev of STOP_EVENTS) window.removeEventListener(ev, stop);
@@ -122,12 +199,24 @@ export function useScrollRestore(key: string, ready: boolean) {
     const observer = new ResizeObserver(assert);
     const timer = setTimeout(stop, SETTLE_MS);
     for (const ev of STOP_EVENTS) window.addEventListener(ev, stop, { passive: true });
+    window.addEventListener("popstate", stop);
+    window.addEventListener("pagehide", stop);
+    if (pane) {
+      observer.observe(pane);
+      if (pane.firstElementChild) observer.observe(pane.firstElementChild);
+    }
     observer.observe(document.documentElement);
     observer.observe(document.body);
+    // Next and Safari can reset scroll/focus at the end of a traversal.
+    const frame = requestAnimationFrame(() => {
+      assert();
+      if (selected && document.activeElement === document.body) selected.focus({ preventScroll: true });
+    });
     assert();
 
     return () => {
       teardown();
+      selected?.removeAttribute("data-restored-row");
       // Torn down before the restore settled — StrictMode's double-mount does
       // exactly this, so re-arm and let the remount finish the restore.
       // But `ready` ALSO flips true->false when the reader changes a filter
@@ -136,5 +225,5 @@ export function useScrollRestore(key: string, ready: boolean) {
       // the two apart: still true => remount/unmount, false => the list changed.
       if (!settled && readyRef.current) restored.current = false;
     };
-  }, [key, ready]);
+  }, [key, ready, paneRef, resume]);
 }

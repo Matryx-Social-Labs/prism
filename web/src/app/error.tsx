@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { SystemPage } from "@/components/ui";
+import { RouteFailure } from "@/components/reader/ReadingOptions";
 import { reportError } from "@/lib/reportError";
 
 // A page that threw while rendering. The digest is Next's reference for the
@@ -11,5 +11,5 @@ export default function RouteError({ error, reset }: { error: Error & { digest?:
   useEffect(() => {
     if (!error.digest) reportError(error);
   }, [error]);
-  return <SystemPage kind="error" reference={error.digest} onRetry={reset} />;
+  return <RouteFailure kind="error" reference={error.digest} onRetry={reset} />;
 }

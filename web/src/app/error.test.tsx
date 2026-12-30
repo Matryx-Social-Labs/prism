@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { reportError } from "@/lib/reportError";
+import NotFound from "./not-found";
 import RouteError from "./error";
 
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ refresh }) }));
 vi.mock("@/lib/reportError", () => ({ reportError: vi.fn() }));
 beforeEach(() => vi.clearAllMocks());
 
@@ -19,4 +22,24 @@ describe("the route error boundary", () => {
     expect(reportError).not.toHaveBeenCalled();
     expect(screen.getByText(/abc123/)).toBeInTheDocument();
   });
+});
+
+it.each([undefined, "digest"])("retries with a fresh payload only for server failures (%s)", (digest) => {
+  const reset = vi.fn();
+  render(<RouteError error={Object.assign(new Error("private"), { digest })} reset={reset} />);
+  expect(screen.getByRole("alert")).not.toHaveTextContent("private");
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(reset).toHaveBeenCalledOnce();
+  expect(refresh).toHaveBeenCalledTimes(digest ? 1 : 0);
+});
+
+it("offers search and reading options on missing links without calling them outages", () => {
+  render(<NotFound />);
+  expect(screen.getByRole("status")).toHaveTextContent("Page not found");
+  expect(screen.getByRole("search")).toHaveAttribute("action", "/search");
+  expect(screen.getByRole("searchbox")).toHaveAttribute("name", "q");
+  expect(screen.getByRole("link", { name: "Browse the archive" })).toHaveAttribute("href", "/archive");
+  expect(screen.getByRole("link", { name: "Read Today" })).toHaveAttribute("href", "/feed");
+  expect(screen.getByRole("link", { name: "Report a problem" })).toHaveAttribute("href", "/grievance");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });

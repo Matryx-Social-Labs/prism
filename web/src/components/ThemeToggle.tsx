@@ -14,7 +14,13 @@ export function ThemeToggle() {
 
   // Re-read when a theme setting (You, the footer's Appearance row) changes it: they fire "prism-theme".
   useEffect(() => {
-    const read = () => setMode((localStorage.getItem("prism.theme") as Mode) ?? null);
+    const read = () => {
+      try {
+        setMode((localStorage.getItem("prism.theme") as Mode) ?? null);
+      } catch {
+        setMode(document.documentElement.dataset.theme === "dark" ? "dark" : null);
+      }
+    };
     read();
     window.addEventListener("prism-theme", read);
     return () => window.removeEventListener("prism-theme", read);
@@ -24,7 +30,7 @@ export function ThemeToggle() {
     const effectiveDark = mode ? mode === "dark" : systemPrefersDark();
     const next: Mode = effectiveDark ? "light" : "dark";
     setMode(next);
-    localStorage.setItem("prism.theme", next);
+    try { localStorage.setItem("prism.theme", next); } catch { /* apply for this document */ }
     document.documentElement.dataset.theme = next;
     window.dispatchEvent(new Event("prism-theme")); // the footer's Appearance row follows
   }

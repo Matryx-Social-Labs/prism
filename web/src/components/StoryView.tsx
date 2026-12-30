@@ -494,14 +494,13 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
       >
         <Link
           href="/feed"
-          scroll={false}
           className="inline-flex h-11 w-11 items-center justify-center"
           style={{ color: "var(--ink)" }}
           aria-label="Back to today"
           onClick={(e) => {
             // Came here from inside Prism: real back, so the list they left is
             // the one they return to, at the place they left it.
-            if (cameFromInside()) {
+            if (!e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0 && cameFromInside()) {
               e.preventDefault();
               router.back();
             }

@@ -105,7 +105,7 @@ describe("HeaderNav — Today on Today", () => {
 
 describe("HeaderNav — search field focus", () => {
   it("draws the standard focus ring on the field's box when the input has focus", () => {
-    mockPathname.mockReturnValue("/feed");
+    mockPathname.mockReturnValue("/story/id");
     render(<HeaderNav />);
     const box = screen.getByRole("search");
     expect(box).toHaveClass(
@@ -116,3 +116,17 @@ describe("HeaderNav — search field focus", () => {
     );
   });
 });
+
+it.each(["/trending", "/search", "/feed", "/watchlist", "/you", "/trending/slug", "/account"])(
+  "uses the five reader destinations at %s", (path) => {
+    mockPathname.mockReturnValue(path);
+    render(<HeaderNav />);
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    expect([...nav.querySelectorAll("a")].map(a => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Today", "/feed"], ["Stories", "/trending"], ["Search", "/search"], ["Following", "/watchlist"], ["You", "/you"],
+    ]);
+    const current = nav.querySelectorAll("[aria-current=page]");
+    expect(current).toHaveLength(1);
+    expect(current[0]).toHaveAttribute("href", path === "/account" ? "/you" : path.split("/").slice(0, 2).join("/"));
+  },
+);

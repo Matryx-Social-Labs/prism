@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { BottomTabBar } from "@/components/BottomTabBar";
-import { SiteHeader } from "@/components/SiteHeader";
+import { ReaderMain, SiteHeader } from "@/components/SiteHeader";
 
 const mockPathname = vi.fn<() => string>();
 vi.mock("next/navigation", () => ({ usePathname: () => mockPathname() }));
@@ -85,12 +85,12 @@ describe("BottomTabBar — active tab", () => {
   });
 
   // Pulse left the bar (five tabs is the ceiling); a markets reader reaches it
-  // from Watchlist, so the Watchlist tab stays lit there.
-  it("keeps Watchlist active on Pulse", () => {
+  // from Following, so the Following tab stays lit there.
+  it("keeps Following active on Pulse", () => {
     for (const path of ["/watchlist", "/pulse"]) {
       at(path);
       const { unmount } = render(<BottomTabBar />);
-      expect(screen.getByRole("link", { name: /watchlist/i })).toHaveAttribute("aria-current", "page");
+      expect(screen.getByRole("link", { name: /following/i })).toHaveAttribute("aria-current", "page");
       expect(screen.getByRole("link", { name: /you/i })).not.toHaveAttribute("aria-current");
       unmount();
     }
@@ -99,7 +99,7 @@ describe("BottomTabBar — active tab", () => {
   // The flow boards draw a back bar and no tab bar on a detail page: a story
   // arc returns to Stories, the account to You.
   it("leaves a page with a back bar to its back bar", () => {
-    for (const path of ["/trending/kerala-power-crisis", "/account"]) {
+    for (const path of ["/trending/kerala-power-crisis", "/account", "/feed/2026-09-27"]) {
       at(path);
       const { container, unmount } = render(<BottomTabBar />);
       expect(container).toBeEmptyDOMElement();
@@ -115,8 +115,8 @@ describe("SiteHeader — the double-header fix", () => {
   it("hides the brand header on mobile for app routes that carry their own", () => {
     at("/feed");
     const { container } = render(<SiteHeader />);
-    // `hidden lg:block` — gone on phones, still there on desktop.
-    expect(container.querySelector("header")?.className).toContain("hidden");
+    expect(container.querySelector("header")).toBeNull();
+    expect(screen.getByRole("navigation")).toHaveTextContent("header nav");
   });
 
   it("hides it on a story detail route too", () => {
@@ -169,5 +169,27 @@ describe("BottomTabBar — Today on Today", () => {
     window.scrollTo(0, 900);
     fireEvent.click(screen.getByRole("link", { name: /stories/i }));
     expect(window.scrollY).toBe(900);
+  });
+});
+
+describe("reader opt-in", () => {
+  it.each(["/admin", "/admin/people", "/label", "/label/learn", "/signin", "/about", "/account", "/story/id"])(
+    "does not style %s as a list or insert a dock", (path) => {
+      at(path);
+      const { container } = render(<><SiteHeader /><ReaderMain>Content</ReaderMain><BottomTabBar /></>);
+      expect(container.querySelector("[data-reader]")).toBeNull();
+      if (path.startsWith("/admin") || path.startsWith("/label")) {
+        expect(container.querySelector("header, nav")).toBeNull();
+      }
+    },
+  );
+
+  it("gives the feed a focusable, scoped skip target", () => {
+    at("/feed");
+    render(<ReaderMain>Content</ReaderMain>);
+    const main = screen.getByRole("main");
+    expect(main).toHaveAttribute("id", "main-content");
+    expect(main).toHaveAttribute("tabindex", "-1");
+    expect(main).toHaveAttribute("data-reader", "today");
   });
 });
