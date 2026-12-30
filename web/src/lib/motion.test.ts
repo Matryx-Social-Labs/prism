@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { flipDuration } from "@/lib/motion";
+import { describe, expect, it, vi } from "vitest";
+import { flipDuration, revealReaderRows } from "@/lib/motion";
 
 describe("the flip's clock", () => {
   // REGRESSION: the scan line ran 500ms whatever the block's height, so a
@@ -10,4 +10,18 @@ describe("the flip's clock", () => {
     expect(flipDuration(720)).toBe(800); // 0.9px per ms
     expect(flipDuration(2000)).toBe(1100); // ceiling: never a slow crawl
   });
+});
+
+it.each([true, false])("focuses the first appended headline and cancels only new rows (reduced=%s)", (matches) => {
+  vi.stubGlobal("matchMedia", () => ({ matches }));
+  const first = document.createElement("button");
+  const focus = vi.spyOn(first, "focus");
+  const cancel = vi.fn(), animate = vi.fn(() => ({ cancel }));
+  const rows = [0, 1].map(() => Object.assign(document.createElement("div"), { animate }));
+  const stop = revealReaderRows(first, rows);
+  expect(focus).toHaveBeenCalledOnce();
+  expect(animate).toHaveBeenCalledTimes(matches ? 0 : 2);
+  if (!matches) expect(animate).toHaveBeenLastCalledWith(expect.any(Array), expect.objectContaining({ duration: 200, delay: 40 }));
+  stop();
+  expect(cancel).toHaveBeenCalledTimes(matches ? 0 : 2);
 });

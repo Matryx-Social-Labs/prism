@@ -32,3 +32,17 @@ export function RowListSkeleton({ n = 6, label = "Loading" }: { n?: number; labe
     </div>
   );
 }
+
+/** Reserve the compact photo and text slots without announcing each bar. */
+export function ReaderSkeleton({ label, rows, photo = true }: { label: string; rows: number; photo?: boolean }) {
+  return (
+    <div role="status" aria-label={label}>
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} aria-hidden className="reader-skeleton">
+          {photo && <span />}
+          <div><span /><span /></div>
+        </div>
+      ))}
+    </div>
+  );
+}

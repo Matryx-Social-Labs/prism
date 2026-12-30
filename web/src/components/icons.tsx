@@ -1,20 +1,33 @@
-// The stroke icons: one set, currentColor, the only icon family (DESIGN.md).
+// The currentColor renderer for legacy and reader drawings.
 // Text glyphs (↗ ▲ ▼ ↳ ▾) render in whatever face the fallback stack finds and
 // read as costume; these read as the same ink at every size. The paths live in
 // @prism/icons, so the app draws the same set; each export here keeps its name.
 import { icons, type IconDef, type IconName } from "@prism/icons/icons";
+import { readerIcons, type ReaderIconName } from "@prism/icons/reader";
+import { readerTokens } from "@prism/tokens/reader";
 
 type P = { size?: number; className?: string };
 
-const icon = (name: IconName) => {
-  const { size: preset, strokeWidth, nodes, filled }: IconDef = icons[name];
-  const Icon = ({ size = preset, className }: P) => (
+function Glyph({ drawing, size, className }: P & { drawing: Omit<IconDef, "size"> }) {
+  const { strokeWidth, nodes, filled } = drawing;
+  return (
     <svg
       width={size} height={size} viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke={filled ? "none" : "currentColor"}
       strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={className}
     >
       {nodes.map(([Tag, attrs], i) => <Tag key={i} {...attrs} />)}
     </svg>
+  );
+}
+
+/** Decorative. The action or adjacent text supplies the accessible name. */
+export function ReaderIcon({ name, size = readerTokens.component.control.icon, className }: P & { name: ReaderIconName }) {
+  return <Glyph drawing={readerIcons[name]} size={size} className={className} />;
+}
+
+const icon = (name: IconName) => {
+  const Icon = ({ size = icons[name].size, className }: P) => (
+    <Glyph drawing={icons[name]} size={size} className={className} />
   );
   return Icon;
 };

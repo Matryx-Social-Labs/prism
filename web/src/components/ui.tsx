@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { Brand } from "@/components/Brand";
 import { ArrowLeft, Check } from "@/components/icons";
 
@@ -51,16 +51,30 @@ type TextFieldProps = {
   error?: React.ReactNode;
   value: string;
   onChange: (value: string) => void;
+  /** Opt in to inline native validity on blur and submit. */
+  validationMessage?: string;
   multiline?: boolean;
   rows?: number;
   /** Something inside the field's right edge: a key hint, a clear button. */
   trailing?: React.ReactNode;
-} & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">;
+} & Omit<React.ComponentProps<"input">, "value" | "onChange">;
 
 /** A labelled input (16px, so iOS never zooms). The error replaces the hint and marks the field invalid. */
-export function TextField({ label, hint, error, value, onChange, multiline, rows = 4, trailing, id, maxLength, ...rest }: TextFieldProps) {
+export function TextField({ label, hint, error: externalError, validationMessage, value, onChange, multiline, rows = 4, trailing, id, maxLength, ...rest }: TextFieldProps) {
   const auto = useId();
   const fid = id ?? auto;
+  const [invalid, setInvalid] = useState(false);
+  const error = externalError || (invalid && validationMessage);
+  function check(target: EventTarget, correcting = false) {
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+      if (!correcting || target.validity.valid) setInvalid(!target.validity.valid);
+    }
+  }
+  const validity = validationMessage ? {
+    onBlurCapture: (e: React.FocusEvent) => check(e.target),
+    onInvalidCapture: (e: React.FormEvent) => check(e.target),
+    onInputCapture: (e: React.FormEvent) => check(e.target, true),
+  } : {};
   const described = hint || error ? `${fid}-d` : undefined;
   const common = {
     id: fid,
@@ -71,18 +85,18 @@ export function TextField({ label, hint, error, value, onChange, multiline, rows
     "aria-describedby": described,
   } as const;
   return (
-    <div className="p-field">
+    <div className="p-field" {...validity}>
       <label className="p-field__label" htmlFor={fid}>{label}</label>
       <div className="relative">
         {multiline ? (
-          <textarea {...common} rows={rows} placeholder={rest.placeholder} name={rest.name} required={rest.required} disabled={rest.disabled} onChange={(e) => onChange(e.target.value)} />
+          <textarea {...common} minLength={validationMessage ? rest.minLength : undefined} rows={rows} placeholder={rest.placeholder} name={rest.name} required={rest.required} disabled={rest.disabled} onChange={(e) => onChange(e.target.value)} />
         ) : (
           <input {...rest} {...common} onChange={(e) => onChange(e.target.value)} style={trailing ? { paddingRight: 48 } : undefined} />
         )}
         {trailing && <div className="absolute inset-y-0.5 right-1.5 flex items-center">{trailing}</div>}
       </div>
       {maxLength && multiline && <p className="p-count text-right">{value.length} / {maxLength}</p>}
-      {error ? <p id={described} className="p-field__error">{error}</p> : hint ? <p id={described} className="p-field__hint">{hint}</p> : null}
+      {error ? <p id={described} role={validationMessage ? "alert" : undefined} className="p-field__error">{error}</p> : hint ? <p id={described} className="p-field__hint">{hint}</p> : null}
     </div>
   );
 }
