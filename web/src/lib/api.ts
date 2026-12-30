@@ -384,10 +384,15 @@ export interface TrendingStoryDetail {
 
 export type RelatedStory = Schema<"RelatedStoryOut">;
 
-export async function fetchTrendingStory(slug: string): Promise<TrendingStoryDetail | null> {
+// Cancellable membership walks bypass the browser cache on both endpoints.
+// The direct story page retains its normal Next revalidation window.
+export async function fetchTrendingStory(
+  slug: string,
+  opts: { signal?: AbortSignal; limit?: number } = {},
+): Promise<TrendingStoryDetail | null> {
   const { data, response } = await api.GET("/api/v1/trending/{slug}", {
-    params: { path: { slug } },
-    next: { revalidate: 120 },
+    params: { path: { slug }, query: { limit: opts.limit } },
+    ...(opts.signal ? { signal: opts.signal, cache: "no-store" } : { next: { revalidate: 120 } }),
   });
   if (response.status === 404) return null;
   if (!response.ok || !data) throw new Error(`trending story failed: ${response.status}`);
@@ -406,11 +411,11 @@ export interface StoryDevelopmentsPage {
  *  Any failure throws, a 404 included: the reader is told the page did not load. */
 export async function fetchStoryDevelopments(
   slug: string,
-  opts: { before?: string; facet?: string } = {},
+  opts: { before?: string; facet?: string; signal?: AbortSignal } = {},
 ): Promise<StoryDevelopmentsPage> {
   const { data, response } = await api.GET("/api/v1/trending/{slug}/developments", {
     params: { path: { slug }, query: { before: opts.before || undefined, facet: opts.facet || undefined } },
-    next: { revalidate: 120 },
+    ...(opts.signal ? { signal: opts.signal, cache: "no-store" } : { next: { revalidate: 120 } }),
   });
   if (!response.ok || !data) throw new Error(`${slug} developments failed: ${response.status}`);
   // T-032-c: the schema marks next_before optional; the story page's cursor is string | null.

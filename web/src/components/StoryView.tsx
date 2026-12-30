@@ -5,7 +5,7 @@ import Link from "next/link";
 import { track } from "@/lib/analytics";
 import { cameFromInside } from "@/lib/nav";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchBrief, fetchQuestions, type BriefResult, type CyberLens, type EventDetail, type FinanceLens, type OutletRef, type TrendingStoryDetail } from "@/lib/api";
+import { fetchBrief, fetchQuestions, type BriefResult, type CyberLens, type EventDetail, type FinanceLens, type OutletRef } from "@/lib/api";
 import { headlineByline } from "@/lib/headline";
 import { useStateNames } from "@/lib/useStateName";
 import { useRouter } from "next/navigation";
@@ -29,7 +29,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { ReportProblem } from "@/components/ReportProblem";
 import { ArrivalNote, ReaderQuestion } from "@/components/story/ReaderPrompts";
 import { RecordHistory } from "@/components/RecordHistory";
-import { StoryRoute } from "@/components/StoryRoute";
+import { StoryRoute, useStoryRoute } from "@/components/StoryRoute";
 import { RelatedRoutes } from "@/components/RelatedRoutes";
 import { FollowUps } from "@/components/FollowUps";
 import { Said } from "@/components/Said";
@@ -244,10 +244,12 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
     myRegion && coverageEntries.length > 0 && !coveredOrigins.includes(myRegion)
       ? `No ${regionName(myRegion)} outlet has covered this yet.`
       : null;
-  // Loaded by StoryRoute from the story owner. Missing/older payloads fail
-  // closed: they are related coverage, never verified chronology.
-  const [routeStory, setRouteStory] = useState<TrendingStoryDetail | null>(null);
-  const boundaryVerified = routeStory?.boundary_status === "verified";
+  const route = useStoryRoute(event.story_slug, event.id);
+  const routeStory = route?.kind === "verified" ? route : null;
+  const routeTitle = routeStory ? "How it unfolded" : route?.kind === "provisional" ? "Provisional grouping" : null;
+  const developments = routeStory?.members.length;
+  // While the status is unknown, the server-rendered link makes no claim.
+  const routeSlug = route === undefined ? event.story_slug : route?.slug;
 
   const sourceCount = event.sources.length;
   const firstReported = firstReportedAt(event);
@@ -265,7 +267,6 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
   // Gated here, not inside the component: a section head with nothing under it
   // would advertise the kill switch.
   const xposts = X_POSTS ? (event.x_posts ?? []) : [];
-  const developments = boundaryVerified ? (routeStory?.counts.developments ?? 0) : 0;
   const navItems: NavItem[] = [
     { id: "lens-brief", label: "Summary" },
     ...(reports.length > 1 ? [{ id: "changed", label: "Latest reports", count: reports.length }] : []),
@@ -274,7 +275,7 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
     ...(quoteCount > 0 ? [{ id: "said", label: "Who said what", count: quoteCount }] : []),
     ...(clips.length > 0 ? [{ id: "heard", label: "From podcasts", count: clips.length }] : []),
     ...(xposts.length > 0 ? [{ id: "on-x", label: "Posts on X", count: xposts.length }] : []),
-    ...(event.story_slug ? [{ id: "route", label: boundaryVerified ? "How it unfolded" : "Provisional grouping", count: developments > 1 ? developments : undefined }] : []),
+    ...(routeTitle ? [{ id: "route", label: routeTitle, count: developments }] : []),
     ...(event.impacts.length > 0 ? [{ id: "so-what", label: "Why it matters", count: event.impacts.length }] : []),
     { id: "sources", label: "Who reported it", count: outletCount },
     { id: "ask", label: "Ask" },
@@ -363,7 +364,7 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
     ...(quoteCount > reportedCount
       ? [{ n: quoteCount - reportedCount, label: plural(quoteCount - reportedCount, "quote", "quotes"), to: "said" }]
       : quoteCount > 0 ? [{ n: reportedCount, label: "reported", to: "said" }] : []),
-    ...(developments > 1 ? [{ n: developments, label: "developments", to: "route" }] : []),
+    ...(developments ? [{ n: developments, label: "developments", to: "route" }] : []),
   ];
   const reportWord = plural(sourceCount, "report", "reports");
   // By masthead, as the header counts: The Times of India and its Delhi desk are one outlet.
@@ -523,8 +524,8 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
             <SubjectTrail steps={place} className="mb-2.5 hidden lg:block" />
             <div className="meta-line p-meta flex-wrap normal-case">
               {single && <StatusPill status="single" label="One source so far" />}
-              {routeStory && event.story_slug && (
-                <StatusPill status={boundaryVerified ? "verified" : "provisional"} title={boundaryVerified ? "Story boundary verified; developments below are in sequence." : "Grouping provisional; related reporting is shown without implying chronology."} />
+              {routeTitle && (
+                <StatusPill status={routeStory ? "verified" : "provisional"} title={routeStory ? "Story boundary verified. Developments below are in sequence." : "Prism has not confirmed an order of events."} />
               )}
               {(event.corrections?.length ?? 0) > 0 && (
                 <a href="#history"><StatusPill status="corrected" label={`Corrected ${shortDate(event.corrections![0].created_at)}`} /></a>
@@ -646,17 +647,17 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
           )}
 
           {/* ── How it unfolded: the story this event belongs to ── */}
-          {event.story_slug && (
+          {route && routeTitle && (
             <section id="route" className={sec} aria-labelledby="route-title">
               <Head
                 id="route-title"
-                title={boundaryVerified ? "How it unfolded" : "Provisional grouping"}
-                sub={developments > 1 ? `${developments} developments` : undefined}
-                hint={boundaryVerified
-                  ? "Every development in this story, counted: what came first, what followed, what branched off."
+                title={routeTitle}
+                sub={developments ? `${developments} developments` : undefined}
+                hint={routeStory
+                  ? "Developments are shown in the order they were first reported."
                   : "These reports may belong together. Prism has not confirmed an order of events."}
               />
-              <div className="mt-3"><StoryRoute slug={event.story_slug} currentId={event.id} onLoad={setRouteStory} /></div>
+              <div className="mt-3"><StoryRoute story={route} /></div>
             </section>
           )}
 
@@ -701,10 +702,10 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
           <FollowUps followUps={event.follow_ups} className={sec} />
 
           {/* ── Related stories: different stories that touch this one ── */}
-          {(routeStory?.related?.length ?? 0) > 0 && (
+          {routeStory && (routeStory.related?.length ?? 0) > 0 && (
             <section className={sec} aria-labelledby="related-title">
               <Head id="related-title" title="Related stories" hint="Different stories that touch this one, by the people and organisations they share or a causal note across the boundary. Not part of this story." />
-              <div className="mt-2"><RelatedRoutes related={routeStory!.related} indexable={boundaryVerified} /></div>
+              <div className="mt-2"><RelatedRoutes related={routeStory.related} /></div>
             </section>
           )}
 
@@ -731,8 +732,8 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
 
           <p className="flex flex-wrap justify-between gap-4 pb-6 pt-7 text-[14.5px] font-semibold">
             <Link href="/feed" style={{ color: "var(--accent)" }}><BackArrow /> Today</Link>
-            {event.story_slug && (
-              <Link href={`/trending/${event.story_slug}`} rel={routeStory ? followRel(boundaryVerified) : undefined} style={{ color: "var(--accent)" }}>{boundaryVerified ? "The whole story" : "Open the grouping"} <ForwardArrow /></Link>
+            {routeSlug && (
+              <Link href={`/trending/${routeSlug}`} rel={followRel(route?.indexable)} style={{ color: "var(--accent)" }}>{routeStory ? "The whole story" : "Open the grouping"} <ForwardArrow /></Link>
             )}
           </p>
         </article>

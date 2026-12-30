@@ -25,3 +25,63 @@ export function isStale(s: { last_updated_at: string | null }, now = Date.now())
 export function arcHref(s: { slug: string }): string {
   return `/trending/${s.slug}`;
 }
+
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+export function canonicalUuid(id: unknown): string | null {
+  return typeof id === "string" && UUID.test(id) ? id.toLowerCase() : null;
+}
+
+// Story slugs have ASCII prefixes, unlike the Unicode names of entities.
+export function isStorySlug(slug: unknown): slug is string {
+  return typeof slug === "string" && /^[a-z0-9_-]+$/i.test(slug);
+}
+
+type Development = { id: string; first_published_at?: string | null };
+
+export interface ReadingStory<T extends Development = Development> {
+  id: string;
+  slug: string;
+  canonical_slug: string;
+  status?: string;
+  boundary_status?: string;
+  counts: { developments: number };
+  next_before: string | null;
+  developments: readonly T[];
+}
+
+export const publication = (stamp?: string | null) =>
+  typeof stamp === "string" && Number.isFinite(Date.parse(stamp)) ? stamp : null;
+
+// Postgres can distinguish two reports in the same millisecond. Date.parse
+// drops the last three digits of the API's microsecond timestamps.
+function reportTime(stamp: string | null): number {
+  if (!stamp) return Infinity;
+  const micros = stamp.match(/\.\d{3}(\d{1,3})/)?.[1] ?? "";
+  return Date.parse(stamp) * 1000 + Number(micros.padEnd(3, "0"));
+}
+
+/** Unfiltered, terminal membership, oldest first. A story selection needs no
+ * open record. Record entry must supply the served event UUID, never the seed. */
+export function verifiedMembers<T extends Development>(story: ReadingStory<T>, openId?: string, openFirst?: string | null) {
+  const id = canonicalUuid(story.id);
+  const current = canonicalUuid(openId);
+  if (!id || (openId !== undefined && !current) || story.status === "shadow" || story.boundary_status !== "verified") return null;
+  const { canonical_slug: slug, developments } = story;
+  if (!isStorySlug(slug) || story.next_before !== null || !Array.isArray(developments)) return null;
+  if (developments.length < 2 || developments.length !== story.counts?.developments) return null;
+
+  const ids = new Set<string>();
+  const members: (Omit<T, "id" | "first_published_at"> & { id: string; first_published_at: string | null })[] = [];
+  for (const row of developments) {
+    const memberId = canonicalUuid(row?.id);
+    if (!memberId || ids.has(memberId)) return null;
+    ids.add(memberId);
+    const first = publication(row.first_published_at) ?? (memberId === current ? publication(openFirst) : null);
+    members.push({ ...row, id: memberId, first_published_at: first });
+  }
+  if (current && !ids.has(current)) return null;
+  // Ordinal order on normalized UUIDs matches PostgreSQL in every locale.
+  members.sort((a, b) =>
+    reportTime(a.first_published_at) - reportTime(b.first_published_at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return { id, slug, members };
+}
