@@ -1,5 +1,6 @@
 "use client";
 
+import { useId, useLayoutEffect, useRef, type RefObject } from "react";
 import { Close } from "@/components/icons";
 
 /**
@@ -60,5 +61,65 @@ export function Sheet({
         {footer && <div className="border-t px-5 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-3" style={{ borderColor: "var(--line)" }}>{footer}</div>}
       </section>
     </>
+  );
+}
+
+type FocusTarget = RefObject<HTMLElement | null>;
+
+/** Mount while open. Keep the dialog in the reader subtree for theme and direction.
+ * showModal makes the background inert. Close before unmount so the UA can restore focus.
+ */
+export function ReaderSheet({ title, onClose, children, footer, initialFocus, returnTo, fallback }: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+  initialFocus?: FocusTarget;
+  returnTo?: FocusTarget;
+  fallback?: FocusTarget;
+}) {
+  const id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const backdrop = useRef(false);
+  useLayoutEffect(() => {
+    const node = dialog.current!;
+    const origin = returnTo?.current ?? document.activeElement;
+    const alternate = fallback?.current;
+    node.showModal();
+    initialFocus?.current?.focus();
+    return () => {
+      node.close();
+      if (origin instanceof HTMLElement && origin.isConnected) origin.focus({ preventScroll: true });
+      if (document.activeElement !== origin || origin === document.body) alternate?.focus({ preventScroll: true });
+    };
+  }, [initialFocus, returnTo, fallback]);
+
+  return (
+    <dialog className="reader-sheet" aria-labelledby={id} ref={dialog}
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onPointerDown={(event) => { backdrop.current = event.target === event.currentTarget; }}
+      onClick={(event) => { if (backdrop.current && event.target === event.currentTarget) onClose(); }}
+      onKeyDown={(event) => {
+        // Keep Tab in the dialog even in browsers that include browser chrome.
+        if (event.key !== "Tab" || event.defaultPrevented) return;
+        const stops = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+          "button, input, select, textarea, a[href], [tabindex], [contenteditable=true]",
+        )).filter((el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.getClientRects().length &&
+          getComputedStyle(el).visibility !== "hidden" && !el.closest("[inert]"));
+        const first = stops[0], last = stops.at(-1);
+        if (event.target === (event.shiftKey ? first : last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first)?.focus();
+        }
+      }}>
+      <div className="reader-sheet-body">
+        <header>
+          <h2 id={id}>{title}</h2>
+          <button type="button" aria-label="Close" className="reader-icon-button" onClick={onClose}><Close size={20} /></button>
+        </header>
+        {children}
+        {footer && <footer>{footer}</footer>}
+      </div>
+    </dialog>
   );
 }
