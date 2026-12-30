@@ -94,3 +94,11 @@ describe("RouteProgress", () => {
     expect(line()).toBeNull();
   });
 });
+
+it.each(["popstate", "pagehide"])("cancels pending feedback on %s", (type) => {
+  render(page("/story/a"));
+  tap();
+  act(() => { window.dispatchEvent(new Event(type)); });
+  wait(200);
+  expect(line()).toBeNull();
+});

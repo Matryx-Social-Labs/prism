@@ -393,3 +393,150 @@ describe("useScrollRestore — traversal held per URL", () => {
     expect(window.scrollY).toBe(300);
   });
 });
+
+describe("the selected row on a traversal", () => {
+  it("keeps the page and bounded timeline independent, accounts for insertions and stops on input", () => {
+    const pane = document.createElement("div");
+    const row = document.createElement("a");
+    row.href = "/story/selected";
+    row.onclick = e => e.preventDefault();
+    pane.append(row);
+    document.body.append(pane);
+    const ref = { current: pane };
+    let offset = 400;
+    vi.spyOn(pane, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 200, 300, 320));
+    vi.spyOn(row, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 200 + offset - pane.scrollTop, 300, 44));
+    try {
+      history.replaceState({ router: true }, "");
+      const { unmount } = renderHook(() => useScrollRestore(KEY, true, ref));
+      pane.scrollTop = 300;
+      scrollTo(700);
+      row.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }));
+      expect(history.state.prismPlace).toBeUndefined();
+      row.click();
+      expect(history.state.router).toBe(true);
+      unmount();
+      pane.scrollTop = 0;
+      scrollTo(0);
+      offset += 80;
+      back();
+      renderHook(() => useScrollRestore(KEY, true, ref));
+      expect(row).toHaveFocus();
+      expect(row).toHaveAttribute("data-restored-row");
+      expect(pane.scrollTop).toBe(380);
+      expect(window.scrollY).toBe(700);
+      offset += 60;
+      growDocument();
+      expect(pane.scrollTop).toBe(440);
+      window.dispatchEvent(new Event("wheel"));
+      pane.scrollTop = 32;
+      growDocument();
+      expect(pane.scrollTop).toBe(32);
+    } finally {
+      pane.remove();
+    }
+  });
+});
+
+it.each([0, 110])("replaces an old row with the reader's new Y=%i on later traversals", async y => {
+  vi.useFakeTimers();
+  const main = document.createElement("main");
+  const row = document.createElement("a");
+  row.href = "/story/selected";
+  main.append(row);
+  document.body.append(main);
+  try {
+    history.replaceState({ router: true, prismPlace: { key: KEY, y: 600, href: row.pathname, top: 80 } }, "");
+    vi.spyOn(row, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 680 - window.scrollY, 160, 44));
+    back();
+    const first = renderHook(() => useScrollRestore(KEY, true));
+    expect(row).toHaveFocus();
+    expect(window.scrollY).toBe(600);
+    window.dispatchEvent(new Event("wheel"));
+    scrollTo(y);
+    await act(async () => vi.advanceTimersByTimeAsync(300));
+    expect(history.state.prismPlace).toMatchObject({ key: KEY, y });
+    expect(history.state.prismPlace.href).toBeUndefined();
+    expect(history.state.router).toBe(true);
+    expect(row).not.toHaveAttribute("data-restored-row");
+    first.unmount();
+    row.blur();
+    scrollTo(0);
+    sessionStorage.setItem(KEY, "999"); // a different visit to the same list
+    back();
+    renderHook(() => useScrollRestore(KEY, true));
+    expect(window.scrollY).toBe(y);
+    expect(row).not.toHaveFocus();
+  } finally {
+    main.remove();
+    vi.useRealTimers();
+  }
+});
+
+it("does not let a delayed position update erase a newly opened row", async () => {
+  vi.useFakeTimers();
+  const main = document.createElement("main");
+  const link = document.createElement("a");
+  link.href = "/story/new";
+  link.onclick = event => event.preventDefault();
+  main.append(link);
+  document.body.append(main);
+  try {
+    history.replaceState({ prismPlace: { key: KEY, y: 500 } }, "");
+    back();
+    renderHook(() => useScrollRestore(KEY, true));
+    window.dispatchEvent(new Event("touchstart"));
+    scrollTo(120);
+    expect(history.state.prismPlace.y).toBe(120);
+    scrollTo(150);
+    link.click();
+    scrollTo(0);
+    await act(async () => vi.advanceTimersByTimeAsync(500));
+    expect(history.state.prismPlace).toMatchObject({ y: 150, href: link.pathname });
+  } finally {
+    main.remove();
+    vi.useRealTimers();
+  }
+});
+
+it("keeps the last frame for the outgoing entry when traversal beats the idle save", async () => {
+  vi.useFakeTimers();
+  try {
+    history.replaceState({ list: 1, prismPlace: { key: KEY, y: 1450 } }, "", "/feed");
+    back();
+    const first = renderHook(() => useScrollRestore(KEY, true));
+    const replace = vi.spyOn(history, "replaceState");
+    window.dispatchEvent(new Event("wheel"));
+    for (let i = 1; i <= 20; i++) {
+      scrollTo(1450 - i * 65);
+      await act(async () => vi.advanceTimersByTimeAsync(16));
+    }
+    await act(async () => vi.advanceTimersByTimeAsync(75));
+    expect(window.scrollY).toBe(150);
+    expect(replace).toHaveBeenCalledOnce();
+    const outgoing = history.state;
+
+    // popstate sees the destination. Even another visit to the same list
+    // must retain its own position, independent of the shared session key.
+    const other = { list: 2, prismPlace: { key: KEY, y: 900 } };
+    history.pushState(other, "", "/feed");
+    back();
+    first.unmount();
+    const second = renderHook(() => useScrollRestore(KEY, true));
+    await act(async () => vi.advanceTimersByTimeAsync(250));
+    expect(window.scrollY).toBe(900);
+    expect(history.state).toEqual(other);
+    expect(replace).toHaveBeenCalledOnce();
+    second.unmount();
+
+    sessionStorage.setItem(KEY, "900");
+    history.pushState(outgoing, "", "/feed");
+    back();
+    renderHook(() => useScrollRestore(KEY, true));
+    expect(window.scrollY).toBe(150);
+    expect(history.state).toMatchObject({ list: 1, prismPlace: { key: KEY, y: 150 } });
+    expect(replace).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});

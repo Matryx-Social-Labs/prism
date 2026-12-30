@@ -1,28 +1,35 @@
-// Did the reader arrive here from inside Prism? `document.referrer` cannot
-// say (it is frozen at the document's first load, and a single-page app never
-// reloads), so the layout notes the previous path on every client navigation.
-// The story page's back bar reads it: a previous path means real `back()` —
-// the list they left, at the place they left it — otherwise /feed.
-const KEY = "prism.nav.prev.v1";
-
+// A referrer or a tab-wide "last path" can belong to a different visit.
+// Mark only entries reached by a client navigation in this document. Keep
+// the router's state intact so Back and Forward still use the App Router.
+let currentPath: string | undefined;
 export function notePath(pathname: string): void {
-  // A traversal nobody took (the list never became ready) ends with the page it landed on.
-  if (traversedTo !== null && traversedTo !== here()) traversedTo = null;
+  const previous = currentPath;
+  currentPath = pathname;
+  if (arrivedByTraversal() || !previous || previous === pathname) return;
+  if (pathname.startsWith("/story/")) rememberEntry({ prismInternal: true });
+  if (previous === "/trending" && pathname.startsWith("/trending/")) {
+    rememberEntry({ prismStories: true });
+  }
+}
+
+export function rememberEntry(fields: Record<string, unknown>) {
   try {
-    const cur = window.sessionStorage.getItem(`${KEY}:cur`);
-    if (cur === pathname) return;
-    if (cur) window.sessionStorage.setItem(KEY, cur);
-    window.sessionStorage.setItem(`${KEY}:cur`, pathname);
+    history.replaceState({ ...history.state, ...fields }, "");
   } catch {
-    /* blocked storage: the back bar falls back to /feed */
+    // Sandboxed browsers and Safari rate limits must not block navigation.
   }
 }
 
 export function cameFromInside(): boolean {
-  try {
-    return !!window.sessionStorage.getItem(KEY) && window.history.length > 1;
-  } catch {
-    return false;
+  return history.length > 1 && history.state?.prismInternal === true;
+}
+
+// Next calls onNavigate only for a local, same-tab navigation. A shared
+// arc still links to Stories, even if earlier tabs visited other lists.
+export function backToStories(event: { preventDefault(): void }) {
+  if (history.state?.prismStories && history.length > 1) {
+    event.preventDefault();
+    history.back();
   }
 }
 
@@ -38,6 +45,9 @@ let traversedTo: string | null = null;
 if (typeof window !== "undefined") {
   const entry = window.performance?.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined;
   if (entry?.type === "back_forward") traversedTo = here();
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) traversedTo = here();
+  });
   window.addEventListener("popstate", () => {
     traversedTo = here();
   });
@@ -57,7 +67,31 @@ export function withModifier(e: Modifiers): boolean {
   return e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
 }
 
+/** Observe only ordinary local navigations. Leave clicks and history to Next. */
+export function navigationLink(event: MouseEvent) {
+  if (event.defaultPrevented || event.button !== 0 || withModifier(event)) return;
+  const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+  if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== "_self") ||
+      link.hasAttribute("download") || link.hasAttribute("data-no-progress")) return;
+  if (link.origin === location.origin && link.pathname + link.search !== here()) return link;
+}
+
 /** A plain tap on the link to the page already shown: Next scrolls to the top only after the server round trip. */
 export function topIfHere(e: Modifiers, pathname: string | null, href: string): void {
   if (pathname === href && !withModifier(e)) window.scrollTo(0, 0);
+}
+
+export const destinations = [
+  { href: "/feed", label: "Today", icon: "today", routes: ["/feed", "/sector"] },
+  { href: "/trending", label: "Stories", icon: "stories", routes: ["/trending"] },
+  { href: "/search", label: "Search", icon: "search", routes: ["/search"] },
+  { href: "/watchlist", label: "Following", icon: "following", routes: ["/watchlist", "/pulse"] },
+  { href: "/you", label: "You", icon: "you", routes: ["/you", "/interests"] },
+] as const;
+
+export function readerDestination(pathname: string | null) {
+  // Dated editions and individual arcs have their own Back bar.
+  return destinations.find(({ routes }) => routes.some((route) =>
+    pathname === route || (route !== "/feed" && route !== "/trending" && pathname?.startsWith(route + "/"))
+  ));
 }

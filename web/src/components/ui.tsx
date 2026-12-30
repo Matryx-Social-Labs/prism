@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useId, useState } from "react";
+import { backToStories } from "@/lib/nav";
 import { Brand } from "@/components/Brand";
 import { ArrowLeft, Check } from "@/components/icons";
 
@@ -221,7 +222,7 @@ export function BackBar({ label, href, onBack, right }: { label: string; href?: 
   const back = { className: "inline-flex h-11 w-11 items-center justify-center", style: { color: "var(--ink)" }, "aria-label": `Back to ${label}` };
   return (
     <header className="glass sticky top-0 z-30 flex h-[var(--masthead)] items-center gap-2 border-b px-2" style={{ borderColor: "var(--line)" }}>
-      {href ? <Link href={href} {...back}><ArrowLeft size={18} /></Link> : <button type="button" onClick={onBack} {...back}><ArrowLeft size={18} /></button>}
+      {href ? <Link href={href} onNavigate={href === "/trending" ? backToStories : undefined} {...back}><ArrowLeft size={18} /></Link> : <button type="button" onClick={onBack} {...back}><ArrowLeft size={18} /></button>}
       <CentredBrand />
       <span className="flex-1" />
       {right}

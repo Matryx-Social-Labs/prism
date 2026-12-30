@@ -1,14 +1,23 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
-import { notePath } from "@/lib/nav";
+import { useLayoutEffect, useRef } from "react";
+import { arrivedByTraversal, notePath, readerDestination } from "@/lib/nav";
+import { watchRecordEntry } from "@/lib/recordEntry";
 
-/** Notes each client navigation so a back bar can tell "came from inside" (lib/nav.ts). */
 export function NavMemory() {
   const pathname = usePathname();
-  useEffect(() => {
-    if (pathname) notePath(pathname);
+  const watcher = useRef<ReturnType<typeof watchRecordEntry> | null>(null);
+  useLayoutEffect(() => {
+    watcher.current = watchRecordEntry();
+    return () => watcher.current?.dispose();
+  }, []);
+  useLayoutEffect(() => {
+    notePath(pathname);
+    watcher.current?.commit(pathname);
+    const main = document.getElementById("main-content");
+    const list = readerDestination(pathname) || pathname.startsWith("/trending/");
+    main?.toggleAttribute("data-list-return", !!list && arrivedByTraversal());
   }, [pathname]);
   return null;
 }

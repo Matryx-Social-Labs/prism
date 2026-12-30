@@ -1,11 +1,10 @@
 "use client";
 
-// The desktop top bar (DESIGN.md § Layout): brand · Today · Stories · Pulse ·
-// Watchlist · a visible search field · theme · Sign in or the avatar. On the
-// phone it is hidden on app routes — the masthead and the bottom tab bar are the
-// chrome there — and shown on the landing, onboarding and auth, where a phone
-// reader still needs the brand and a way in.
+// Reader routes own the adaptive navigation. Detail pages keep their
+// compact Back bar and the site links at desktop widths.
 import { usePathname } from "next/navigation";
+import { readerDestination } from "@/lib/nav";
+import { ReaderTitle } from "@/components/Masthead";
 import { Brand } from "@/components/Brand";
 import { HeaderNav } from "@/components/HeaderNav";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -38,6 +37,7 @@ export const hasPhoneBar = (pathname: string) => !under(pathname, [...APP_ROUTES
 export function SiteHeader() {
   const pathname = usePathname();
   if (under(pathname, OWN_CHROME)) return null;
+  if (readerDestination(pathname)) return <HeaderNav />;
   if (under(pathname, BARE_ROUTES)) {
     return (
       <header className="glass sticky top-0 z-40 h-[var(--masthead)] border-b lg:h-[var(--topbar)]" style={{ borderColor: "var(--line)" }}>
@@ -62,5 +62,17 @@ export function SiteHeader() {
         <HeaderNav />
       </div>
     </header>
+  );
+}
+
+/** Opt in only the reader's content, keeping the shell out of auth and tools. */
+export function ReaderMain({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const destination = readerDestination(pathname);
+  return (
+    <main id="main-content" tabIndex={-1} className="w-full flex-1 outline-none"
+      data-reader={destination?.icon} data-record={/^\/story\/[^/]+$/.test(pathname) ? "" : undefined}>
+      <ReaderTitle.Provider value={destination?.label ?? ""}>{children}</ReaderTitle.Provider>
+    </main>
   );
 }

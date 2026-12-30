@@ -57,9 +57,10 @@ const stored = () => `${window.localStorage.getItem(KEY)}|${window.localStorage.
  *  Resolves true when it changed this browser's profile or scope. */
 export async function syncProfileOnce(): Promise<boolean> {
   const session = loadSession();
-  const synced = window.localStorage.getItem(SYNCED);
-  if (!session || synced === session.userId) return false;
+  if (!session) return false;
   try {
+    const synced = window.localStorage.getItem(SYNCED);
+    if (synced === session.userId) return false;
     const { data: server, response } = await api.GET("/api/v1/me/profile", { credentials: "include" });
     if (!response.ok || !server) {
       if (response.status !== 401) reportError(new Error(`profile sync ${response.status}`));

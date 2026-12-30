@@ -156,3 +156,21 @@ describe("You — identity, following, account", () => {
     await waitFor(() => expect(window.location.href).toBe("/feed"));
   });
 });
+
+it("keeps the draft and offers another save after a denied profile write", async () => {
+  render(<YouPage />);
+  await settled();
+  await userEvent.selectOptions(stateSelect(), "IN-KA");
+  vi.stubGlobal("localStorage", {
+    getItem: () => null,
+    setItem: () => { throw new DOMException("denied", "SecurityError"); },
+  });
+  await save();
+  expect(screen.getByRole("alert")).toHaveTextContent("couldn’t save your profile");
+  expect(screen.queryByText(/Saved ·/)).not.toBeInTheDocument();
+  expect(stateSelect()).toHaveValue("IN-KA");
+  vi.unstubAllGlobals();
+  await save();
+  expect(saved().state).toBe("IN-KA");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});

@@ -40,6 +40,7 @@ export default function YouPage() {
   const [picks, setPicks] = useState<Picks>({});
   const [languages, setLanguages] = useState<string[]>(["en"]);
   const [editing, setEditing] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [toast, setToast] = useState(false);
   const [follows, setFollows] = useState<WatchItem[]>([]);
   const [recent, setRecent] = useState<WatchEvent[]>([]);
@@ -78,7 +79,14 @@ export default function YouPage() {
   const save = () => {
     // English only for now (founder, 2026-09-16): the profile keeps whatever
     // language order it already had, and defaults to English.
-    saveProfile({ lens, region: "IN", state: state || null, interests: picksToInterests(picks), languages: loadProfile()?.languages ?? ["en"] });
+    try {
+      saveProfile({ lens, region: "IN", state: state || null, interests: picksToInterests(picks), languages: loadProfile()?.languages ?? ["en"] });
+    } catch {
+      setToast(false);
+      setSaveFailed(true);
+      return;
+    }
+    setSaveFailed(false);
     setEditing(false);
     setToast(true);
   };
@@ -134,6 +142,7 @@ export default function YouPage() {
               </p>
             </div>
           )}
+          {saveFailed && <p role="alert">This browser couldn’t save your profile. Your changes are still here.</p>}
           <button type="submit" className="p-btn p-btn--primary p-btn--block">Save my profile</button>
         </form>
       )}

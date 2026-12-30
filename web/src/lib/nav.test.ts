@@ -2,9 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { arrivedByTraversal, cameFromInside, notePath } from "@/lib/nav";
 
 describe("nav memory", () => {
-  afterEach(() => window.sessionStorage.clear());
+  afterEach(() => {
+    history.replaceState(null, "", "/");
+    window.sessionStorage.clear();
+  });
 
   it("a first load has no previous path: not from inside", () => {
+    sessionStorage.setItem("prism.nav.prev.v1", "/feed");
     notePath("/story/abc");
     expect(cameFromInside()).toBe(false);
   });
@@ -98,4 +102,30 @@ describe("history traversal", () => {
     const fresh = await import("@/lib/nav");
     expect(fresh.arrivedByTraversal()).toBe(false);
   });
+});
+
+it("recognizes a persisted pageshow even when no client popstate fires", () => {
+  window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  expect(arrivedByTraversal()).toBe(true);
+  history.replaceState(null, "", "/other");
+  notePath("/other");
+  history.replaceState(null, "", "/");
+});
+
+it("returns to the actual Stories entry but leaves shared arcs to their link", async () => {
+  const { backToStories, notePath } = await import("./nav");
+  const back = vi.spyOn(history, "back").mockImplementation(() => {});
+  const event = { preventDefault: vi.fn() };
+  history.replaceState(null, "", "/trending/arc");
+  backToStories(event);
+  expect(event.preventDefault).not.toHaveBeenCalled();
+  expect(back).not.toHaveBeenCalled();
+  history.replaceState({}, "", "/trending");
+  notePath("/trending");
+  history.pushState({}, "", "/trending/arc");
+  notePath("/trending/arc");
+  backToStories(event);
+  expect(event.preventDefault).toHaveBeenCalledOnce();
+  expect(back).toHaveBeenCalledOnce();
+  history.replaceState(null, "", "/");
 });

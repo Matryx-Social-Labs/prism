@@ -12,10 +12,39 @@ const CHOICES: { value: Choice; label: string }[] = [
 // .p-seg keys its pressed look on aria-selected (tabs); a setting is a radio group.
 const ON = { background: "var(--surface)", color: "var(--ink)", boxShadow: "var(--shadow-1), 0 0 0 1px var(--line)" } as const;
 
-const stored = (): Choice => {
-  const t = localStorage.getItem(KEY);
-  return t === "light" || t === "dark" ? t : "system";
-};
+// The document remains the source of theme changes even if a webview
+// denies persistence, or reads still work but a write hits quota.
+function applied(): Choice {
+  const theme = document.documentElement.dataset.theme;
+  return theme === "light" || theme === "dark" ? theme : "system";
+}
+
+export function useThemeChoice() {
+  const [choice, setChoice] = useState<Choice>("system");
+  useEffect(() => {
+    const read = () => setChoice(applied());
+    // Pre-paint applies the saved preference. Later mounts must reflect the
+    // current document, even if persisting its last change failed.
+    read();
+    window.addEventListener("prism-theme", read);
+    return () => window.removeEventListener("prism-theme", read);
+  }, []);
+
+  function pick(next: Choice) {
+    const root = document.documentElement;
+    if (next === "system") delete root.dataset.theme;
+    else root.dataset.theme = next;
+    try {
+      if (next === "system") localStorage.removeItem(KEY);
+      else localStorage.setItem(KEY, next);
+    } catch {
+      // The current document still reflects the reader's choice.
+    }
+    window.dispatchEvent(new Event("prism-theme"));
+  }
+
+  return { choice, pick };
+}
 
 /**
  * Theme as a setting (Design System v2 · You): System follows the device, which
@@ -37,27 +66,7 @@ export function ThemeChoice() {
  * Fires "prism-theme" and re-reads on it, so this and the header's toggle never disagree.
  */
 export function ThemeSeg({ labelledBy }: { labelledBy: string }) {
-  const [choice, setChoice] = useState<Choice>("system");
-  useEffect(() => {
-    const read = () => setChoice(stored());
-    read();
-    window.addEventListener("prism-theme", read);
-    return () => window.removeEventListener("prism-theme", read);
-  }, []);
-
-  function pick(next: Choice) {
-    setChoice(next);
-    const root = document.documentElement;
-    if (next === "system") {
-      localStorage.removeItem(KEY);
-      delete root.dataset.theme;
-    } else {
-      localStorage.setItem(KEY, next);
-      root.dataset.theme = next;
-    }
-    window.dispatchEvent(new Event("prism-theme"));
-  }
-
+  const { choice, pick } = useThemeChoice();
   return (
     <div className="p-seg" role="radiogroup" aria-labelledby={labelledBy}>
       {CHOICES.map((c) => (

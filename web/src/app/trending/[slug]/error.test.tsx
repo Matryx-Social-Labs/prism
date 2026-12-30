@@ -3,6 +3,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import StoryError from "@/app/trending/[slug]/error";
 import { reportError } from "@/lib/reportError";
 
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ refresh }) }));
 vi.mock("@/lib/reportError", () => ({ reportError: vi.fn() }));
 
 it("says the story could not load, retries, and offers every story", () => {
@@ -18,7 +20,8 @@ it("announces the failure, and prints the reference after the message", () => {
   render(<StoryError error={Object.assign(new Error("boom"), { digest: "ref-123" })} reset={() => {}} />);
   const alert = screen.getByRole("alert");
   expect(alert).toHaveTextContent("This story could not load.");
-  const heading = screen.getByRole("heading");
+  const heading = screen.getByRole("heading", { level: 1 });
+  expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Reading options");
   expect(heading.compareDocumentPosition(screen.getByText(/ref-123/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 

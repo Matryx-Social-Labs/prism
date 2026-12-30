@@ -1,8 +1,10 @@
 "use client";
 
 import "./globals.css";
+import "@prism/tokens/reader.css";
+import "./reader-navigation.css";
 import { useEffect } from "react";
-import { SystemPage } from "@/components/ui";
+import { ReadingOptions } from "@/components/reader/ReadingOptions";
 import { reportError } from "@/lib/reportError";
 
 // The root layout itself failed, so this page brings its own <html>. The
@@ -15,7 +17,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
   return (
     <html lang="en-IN">
       <body>
-        <SystemPage kind="error" reference={error.digest} onRetry={reset} />
+        <main><ReadingOptions kind="error" reference={error.digest} onRetry={error.digest ? () => window.location.reload() : reset} /></main>
       </body>
     </html>
   );

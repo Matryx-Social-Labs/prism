@@ -90,3 +90,11 @@ describe("Watchlist — a chart of the reader's signals", () => {
     expect(screen.getByRole("button", { name: "Follow" })).toBeInTheDocument();
   });
 });
+
+it("renders signed-out Following without a second, unguarded storage read", async () => {
+  useSession.mockReturnValue(null);
+  vi.stubGlobal("localStorage", { getItem: () => { throw new DOMException("denied", "SecurityError"); } });
+  render(<WatchlistPage />);
+  expect(await screen.findByRole("link", { name: "Sign in to follow" })).toHaveAttribute("href", "/signin?next=/watchlist");
+  expect(getWatchlist).not.toHaveBeenCalled();
+});
