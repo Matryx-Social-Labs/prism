@@ -625,16 +625,9 @@ class EventDetail(BaseModel):
     available_lenses: list[str]
     coverage: CoverageOut | None
     entities: list[EntityOut]
-    # No story timeline here. GET /trending/{slug} owns the arc and builds it from
-    # the story's FROZEN member_event_ids; this route would have built the same arc
-    # from a second member set, so the two could disagree about which developments
-    # exist. One owner, no divergence. thread/related went with it — the timeline
-    # superseded them and nothing ever read them.
-    #
-    # What the ticket DOES carry is the way to that owner: the slug of the
-    # canonical story this event belongs to, so the story page can fetch the
-    # route from /trending/{slug} — the same arc the share page shows. None when
-    # no story holds the event.
+    # GET /trending/{slug} owns the paged developments. Link there only for
+    # a member of an anchored, non-shadow story with at least two story_events
+    # rows. Additional reports on this event do not create developments.
     story_slug: str | None = None
     # "Earlier / Later in this story": follow-ups on the verifier's word, until
     # the story layer itself is verified (common/stories.STORY_BOUNDARY_STATUS).

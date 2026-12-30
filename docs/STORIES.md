@@ -4,7 +4,7 @@ How a record joins a persistent story, how stories are refreshed, merged and ser
 
 ## 1. What a story is
 
-A record (table `events`) is one happening as reported by several outlets. A story groups the records that belong to one continuing story over days: an attack, the investigation after it, the responses, the reactions. Each record sits in exactly one story, with a facet that says what kind of development it is (event, investigation, response, diplomacy, people, reactions, politics, impact, explainer: `correlation/verify.py::FACETS`).
+A record (`events`) represents one happening. One qualifying article from one outlet can stand alone. Further reports of the same happening add evidence to that record. A new development has its own event ID. A story groups these developments. Each record can belong to at most one story, with a facet describing its role (`correlation/verify.py::FACETS`).
 
 A reader meets a story as a row on `/trending`, as the page `/trending/<slug>` with its developments and photos, and as a link from a record's page when the story holds two or more records.
 
@@ -84,32 +84,34 @@ The four columns it wrote on `events` (`breaking_at`, `breaking_outlets`, `break
 
 | Table.column | Written by | Read by |
 |---|---|---|
-| `story_events (event_id PK, story_id, noul, facet, created_at)` | `_found`, `_join`, `absorb`; `correlation/merge.py` hands a merged record's place to the survivor | `_candidates`, `_story_block`, `story_merge.py`, `tools/stories_live.py`, record page (`api/routes/events.py`), the story page's facets (`api/routes/trending.py`, `correlation/threads.py`), story-wide Ask (`agent/rag.py`) |
+| `story_events (event_id PK, story_id, noul, facet, created_at)` | `_found`, `_join`, `absorb`; `correlation/merge.py` hands a merged record's place to the survivor | `_candidates`, `_story_block`, `story_merge.py`, `tools/stories_live.py`, record links, trending list and detail, facets, search, related stories, story-wide Ask (`agent/rag.py`) |
 | `story_verdicts (event_id, story_id, noul, facet, distance, model, created_at)` | `assign_story` | merge pass (`_PAIRS`); replay evidence |
 | `stories.anchor_event_id` | `_found`, `create_running_story` | refresh, merge pass, `common/stories.py::boundary_status` |
 | `stories.scope` | `create_running_story` | `join_floor`, listing order, merge pass |
-| `stories.member_event_ids` (JSONB) | `_found`, `_join`, `absorb`, `tools/stories_live.py`, `correlation/merge.py` | `/trending`, `/trending/{slug}`, search, related stories, `podcasts/match.py`, `xposts/match.py` |
+| `stories.member_event_ids` (JSONB) | `_found`, `_join`, `absorb`, `tools/stories_live.py`, `correlation/merge.py` | refresh candidate filter, `podcasts/match.py`, `xposts/match.py` |
 | `stories.source_count`, `velocity`, `status` | `refresh_stories` | `/trending` |
 | `stories.label`, `cast`, `hero_event_id`, `sector`, `regions` | `_found`, `refresh_stories` | `/trending` |
 | `stories.merged_into` | `absorb` | slug redirect |
 | `stories.pinned_until` | `/api/v1/admin/stories/{slug}/pin` | `/trending` order |
 | `events.breaking_*` | nothing since T-021 (section 6) | nothing |
 
-**Membership is kept in two places.** The `story_events` table and the JSONB `stories.member_event_ids` are both written (`_found`, `_join`, `absorb`). Serving reads the member list from the JSONB column (`/trending`, `/trending/{slug}` and its `/developments` pages, search, related stories, podcast and X matching). `story_events` is read by the record page, the merge pass, the assignment code, story-wide Ask and, since v0.0.138.0, the story page for each development's facet: the facet counts (`api/queries/stories.py::_facet_counts`) and the facet filter on `/developments` (`correlation/threads.py::_timeline_page`). So a story whose two stores disagree can show facet counts that do not match its list. In production the JSONB probe caused the 2026-10-16 outage (0.0.133.1). In `shadow`, the JSONB list is kept empty by design so that a shadow story is not found by search or the record page.
+**Reader membership** comes from `story_events`. The event ID is the primary key. A record merge transfers the absorbed record's place to the survivor if needed and removes the absorbed ID. The query alias `member_event_ids` in `api/queries/stories.py` is built from these rows. The stored JSON column supplies no fallback. For story counts and pages, `story_members` also includes the hero once if absent.
 
-**`stories` holds two populations.** Judge-built stories have `anchor_event_id` set; stories grouped before the judge (until 2026-10-02) have it NULL and are no longer written. Nothing else tells them apart (audit S3). Code that serves both branches on it: `boundary_status` returns `verified` for a story with an anchor, and the record page falls back to an anchorless story only for a record with no `story_events` row.
-
-Status values in use: `active` (listed), `dormant` (not listed, still resolvable), `shadow` (never served).
+**Story resolution** follows merges to the canonical slug. A missing, anchorless or shadow destination returns 404. A story with an anchor has a verified boundary, even if only one member remains.
 
 ## 8. Serving
 
 API (`api/routes/`):
-- `GET /api/v1/trending` (`trending.py::trending`): stories with `status = 'active'`, or pinned and not shadow, and not merged. Order: pinned, then running, then `velocity`, `source_count`, `last_updated_at`. Filters `state`, `sector`, `subject`; `limit` up to 50.
-- `GET /api/v1/trending/{slug}` (`trending.py::trending_story`): follows `merged_into`, then returns the story's header (whole-story counts of days, developments, outlets and languages from `story_counts`; facets; the latest and first records; outlets; up to 8 photos; related stories) and one page of developments, newest first (30 by default), read from the story's `member_event_ids`.
+- `GET /api/v1/trending` lists unmerged, anchored stories that are active or have a current pin. A dormant story can still resolve without being listed. Shadow stories never appear. Pins lead, followed by running stories, then velocity, stored source count and last update. Filters include `state`, `sector` and `subject`. The default limit is 20, with a maximum of 50.
+- `GET /api/v1/trending/{slug}` returns `canonical_slug`, whole-story counts, facets, latest and first records, outlets, photos, related stories and a page of developments (30 by default). The order is newest first by first publication time, falling back to first seen, with event ID breaking ties.
 - `GET /api/v1/trending/{slug}/developments` (`trending.py::trending_story_developments`): further pages of the same story by a `before` cursor, optionally one facet (since v0.0.138.0).
-- `GET /api/v1/events/{id}` (`events.py`): the record's story slug, only when the story holds two or more records.
+- `GET /api/v1/events/{id}` redirects a merged record to its survivor (308). A record gets a `story_slug` only when it belongs to an anchored, non-shadow story with at least two distinct `story_events` rows. Otherwise it remains readable on its own. Listing and indexing are separate decisions.
 - Search (`search.py`) groups matches by story; story-wide Ask (`agent/rag.py::retrieve_grounding`, `story_wide=True`) reads the story's records from `story_events`.
 - `/api/v1/admin/stories` (`admin_stories.py`): listing, search, pin and unpin (1 to 30 days, audited).
+
+**Counts and paging.** The list and detail use a stored summary when available, otherwise they count live. `counts.developments` counts distinct records across the story. `counts.outlets` counts distinct registered news publishers. The `outlets` list groups reports by publisher and language, so one publisher can occupy several rows. When no mastheads are counted, `source_count` falls back to the stored count. A story asks to be indexed only with a verified boundary, at least two developments and a served source count of at least two.
+
+**Reading from a record.** Open the feed item's event ID to get `story_slug` and `available_lenses`. For a complete chronology, require a verified boundary and follow unfiltered `next_before` cursors to the end. Require at least two distinct event IDs, including the open record's canonical ID. Their count must match `counts.developments`. If membership is incomplete or uncertain, keep the record readable on its own.
 
 Web (`web/src/app/`): `/trending` (list), `/trending/[slug]` (the story page), `/story/[id]` (a record page, despite the name, with a link to its story), and the sitemap, which lists every story whose page asks to be indexed (`GET /api/v1/sitemap/stories`). The rule is stated once, `common/stories.py::story_indexable`, applied to rows by `api/queries/stories.py::indexable_stories`; the list and the story payload carry it as `indexable`, and the page's robots, the sitemap and IndexNow read that. A merged slug answers a permanent redirect (308) to its canonical story.
 
@@ -137,11 +139,11 @@ All default to `off` in `common/config.py`. The programme's backend audit (2026-
 ## 10. Known limits and what is planned
 
 Planned work is not built.
-- **Two membership stores** (audit S4; programme decision A7): the target is one store, `story_events`. Serving moves first (T-031, API contract II: stories, search, entities typed), then podcasts and X matching; the JSON column is dropped a release later after a backup (T-028).
+- **Two membership stores** remain for compatibility. Reader queries use `story_events`. Podcast and X matching still read the JSON column.
 - **The earlier grouping's tables remain** (audit S3): nothing reads or writes them, and T-028 drops them after a backup. No `make` target scores the live story layer.
 - **The assignment lock is held across the judge call** (audit row 8). T-010 moves judges outside the lock; T-011 gives stories their own loop, stored centroids (today the centre is averaged from every member's gist per call) and a cheaper projection.
 - **Refresh relabels one story at a time** (audit row 11); covered by T-011.
-- **Story page**: since v0.0.138.0 (T-007) it opens on where the story stands and its latest development, one page of developments at a time. Search and related stories still count from the stored member list (T-008, T-031). T-052 is story page v2: catch up in 30 seconds, then the timeline.
+- **Story page**: since v0.0.138.0 (T-007) it opens on where the story stands and its latest development, one page of developments at a time. T-052 is story page v2: catch up in 30 seconds, then the timeline.
 - **IndexNow announces a story when its page asks to be indexed** (T-009-b): judge-built, two or more developments, two or more outlets (`common/stories.py::story_indexable`, the rule the page's robots and the sitemap apply), counted as the page counts them, in the run after the story gains a record or absorbs another story (since T-009-c: the same candidates as the stories sitemap, listed or not, since a story is stamped before the refresh pass lists it; and the absorbed story's old address once). The module constant `STORY_BOUNDARY_STATUS` is now only what `boundary_status` returns for an anchorless story; the API serves `route` and `branches` as null.
 - **Splits remain possible.** The merge pass folds splinters after the fact, and a record the judge cannot read founds its own story first.
 

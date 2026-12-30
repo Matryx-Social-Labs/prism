@@ -93,6 +93,62 @@ async def test_an_anchored_story_is_served_from_story_events_not_its_json(world)
         assert (await event_story_slug(s, r[1]))["slug"] == slug
 
 
+async def test_a_second_development_links_the_record_but_a_second_report_does_not(world):  # noqa: F811
+    async with session_scope() as s:
+        feed = await world.source(s, "p", "en")
+        sid = await world.story_row(s)
+        first = await world.record(s, T0, story=sid, facet="event")
+        await world.report(s, first, feed, T0)
+        slug = await world.attach(s, sid, [first], source_count=1)
+
+    response = await _get(f"/api/v1/events/{first}")
+    assert response.status_code == 200
+    single = response.json()
+    assert len(single["sources"]) == 1
+    assert single["story_slug"] is None
+
+    async with session_scope() as s:
+        await world.report(s, first, feed, T0 + timedelta(minutes=5))
+    record = (await _get(f"/api/v1/events/{first}")).json()
+    assert len(record["sources"]) == 2
+    assert len({r["article_id"] for r in record["sources"]}) == 2
+    assert {r["source_slug"] for r in record["sources"]} == {feed}
+    assert record["story_slug"] is None
+
+    # The same outlet covers a new event. Only story_events gains a member.
+    async with session_scope() as s:
+        later = T0 + timedelta(hours=1)
+        second = await world.record(s, later, story=sid, facet="event")
+        await world.report(s, second, feed, later)
+
+    for event in (first, second):
+        assert (await _get(f"/api/v1/events/{event}")).json()["story_slug"] == slug
+    page = (await _get(f"/api/v1/trending/{slug}")).json()
+    assert page["boundary_status"] == "verified"
+    assert [d["id"] for d in page["developments"]] == [str(second), str(first)]
+    assert page["counts"]["developments"] == 2
+    assert page["counts"]["outlets"] == 1
+    assert page["indexable"] is False
+
+
+@pytest.mark.parametrize("survivors", [1, 2])
+async def test_the_record_link_counts_surviving_members_even_when_unlisted(world, survivors):  # noqa: F811
+    # After a merge the copy redirects and has no story_events row. Leave it in the old JSON.
+    slug, records = await _story(world, joined=survivors, listed=list(range(survivors + 1)), anchored=True)
+    survivor, copy = records[0], records[survivors]
+    async with session_scope() as s:
+        await s.execute(text("UPDATE events SET merged_into = :winner WHERE id = :copy"),
+                        {"winner": str(survivor), "copy": str(copy)})
+        await s.execute(text("UPDATE stories SET status = 'dormant', pinned_until = NULL WHERE slug = :slug"),
+                        {"slug": slug})
+
+    moved = await _get(f"/api/v1/events/{copy}")
+    assert moved.status_code == 308
+    assert moved.headers["location"] == f"/api/v1/events/{survivor}"
+    record = (await _get(moved.headers["location"])).json()
+    assert record["story_slug"] == (slug if survivors >= 2 else None)
+
+
 async def test_an_anchorless_story_holds_nothing_and_its_page_answers_404(world):  # noqa: F811
     # Retired from serving, not backfilled (T-028 phase 3): stories grouped before the judge,
     # all dormant in production. Their JSON is never read again.
@@ -133,12 +189,15 @@ async def test_a_merged_story_whose_chain_ends_at_an_anchorless_one_answers_404(
 
 async def test_a_shadow_story_and_one_merged_into_it_answer_404(world):  # noqa: F811
     # A shadow story is never served, also not at the end of a merge chain.
-    shadow, _ = await _story(world, joined=2, listed=[0, 1], anchored=True)
+    shadow, records = await _story(world, joined=2, listed=[0, 1], anchored=True)
     loser, _ = await _story(world, joined=0, listed=[2, 3], anchored=True)
     async with session_scope() as s:
         await s.execute(text("UPDATE stories SET status = 'shadow', pinned_until = NULL WHERE slug = :w"), {"w": shadow})
         await s.execute(text("UPDATE stories SET merged_into = (SELECT id FROM stories WHERE slug = :w), status = 'dormant' "
                              "WHERE slug = :l"), {"w": shadow, "l": loser})
+    record = await _get(f"/api/v1/events/{records[0]}")
+    assert record.status_code == 200
+    assert record.json()["story_slug"] is None
     assert (await _get(f"/api/v1/trending/{shadow}")).status_code == 404
     assert (await _get(f"/api/v1/trending/{loser}")).status_code == 404
 
