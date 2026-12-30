@@ -89,11 +89,13 @@ describe("the foot link to the story's grouping", () => {
     expect(screen.getByRole("link", { name: /Open the grouping/ })).not.toHaveAttribute("rel");
   });
 
-  it("keeps a verified one-outlet story readable and nofollow", async () => {
-    fetchTrendingStory.mockResolvedValue({ ...story("verified"), indexable: false, source_count: 1 });
+  it("applies nofollow to the one-outlet story alone when related targets have unknown indexability", async () => {
+    const related = [{ slug: "other", label: "Other story", shared_cast: [], developments: 2, velocity: 0 }];
+    fetchTrendingStory.mockResolvedValue({ ...story("verified"), indexable: false, source_count: 1, related });
     render(<StoryView event={event({ id, story_slug: "s" })} trail={TRAIL} />);
     expect(await screen.findByRole("link", { name: /The whole story/ })).toHaveAttribute("rel", "nofollow");
     expect(screen.getByRole("link", { name: /Open this story/ })).toHaveAttribute("rel", "nofollow");
+    expect(screen.getByRole("link", { name: "Other story" })).not.toHaveAttribute("rel");
   });
 
   it("is followed when the server marks the story indexable", async () => {

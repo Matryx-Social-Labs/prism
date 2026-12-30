@@ -72,6 +72,27 @@ describe("StoryRoute", () => {
     expect(await resolve()).toMatchObject({ selected: null, latest: { id: id(3), is_current: false } });
   });
 
+  it("matches the server's UUID order at both ends and inside a story regardless of locale", async () => {
+    const a = row(2);
+    const b = { ...row(3), id: id(3).replace(/^aa/, "b2"), first_published_at: a.first_published_at };
+    // Danish collates 'aa' after 'b'. Exercise that default even on English CI.
+    const danish = new Intl.Collator("da-DK");
+    const compare = vi.spyOn(String.prototype, "localeCompare").mockImplementation(function (this: string, other) {
+      return danish.compare(this, other);
+    });
+    try {
+      for (const ordered of [[a, b], [row(1), a, b, row(4)]]) {
+        const first = ordered[0], latest = ordered.at(-1)!;
+        reply({ ...full, first, latest, counts: { developments: ordered.length }, developments: [...ordered].reverse() });
+        expect(await resolve(a.id)).toMatchObject({
+          members: ordered.map(({ id }) => ({ id })), selected: { id: a.id }, latest: { id: latest.id },
+        });
+      }
+    } finally {
+      compare.mockRestore();
+    }
+  });
+
   it("preserves publication order within a millisecond before breaking ties by UUID", async () => {
     const developments = [1, 2, 3].map((n) => ({ ...row(n), first_published_at: `2026-01-01T00:00:00.12300${4 - n}Z` }));
     reply({ ...full, first: null, latest: null, developments });

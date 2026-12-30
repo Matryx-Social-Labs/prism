@@ -80,6 +80,8 @@ export function verifiedMembers<T extends Development>(story: ReadingStory<T>, o
     members.push({ ...row, id: memberId, first_published_at: first });
   }
   if (current && !ids.has(current)) return null;
-  members.sort((a, b) => reportTime(a.first_published_at) - reportTime(b.first_published_at) || a.id.localeCompare(b.id));
+  // Ordinal order on normalized UUIDs matches PostgreSQL in every locale.
+  members.sort((a, b) =>
+    reportTime(a.first_published_at) - reportTime(b.first_published_at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return { id, slug, members };
 }

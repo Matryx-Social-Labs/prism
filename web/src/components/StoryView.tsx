@@ -705,7 +705,7 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
           {routeStory && (routeStory.related?.length ?? 0) > 0 && (
             <section className={sec} aria-labelledby="related-title">
               <Head id="related-title" title="Related stories" hint="Different stories that touch this one, by the people and organisations they share or a causal note across the boundary. Not part of this story." />
-              <div className="mt-2"><RelatedRoutes related={routeStory.related} indexable={routeStory.indexable} /></div>
+              <div className="mt-2"><RelatedRoutes related={routeStory.related} /></div>
             </section>
           )}
 
