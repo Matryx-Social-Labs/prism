@@ -23,6 +23,7 @@ const item = (over: Partial<FeedItem> = {}): FeedItem =>
     title: "A story on the chart",
     headline_lang: "en",
     available_languages: [],
+    available_lenses: ["reader"],
     summary: null,
     sector: "politics",
     subsector: null,
@@ -303,12 +304,15 @@ describe("FrontPage — has a professional read", () => {
   it("keeps only the rows that earn a lens, counts them against the loaded window, and says so when none do", async () => {
     const user = userEvent.setup();
     // On a subject page, where the list and the scope pills are (Today is the desk, TodayDesk).
-    fetchFeed.mockResolvedValue([item({ id: "m", title: "Ticker story", tickers: ["INFY"], source_count: 1 }), item({ id: "p", title: "Plain story", source_count: 1 })]);
+    fetchFeed.mockResolvedValue([
+      item({ id: "m", title: "Markets", available_lenses: ["markets", "reader"], source_count: 1 }),
+      item({ id: "p", title: "Plain story", tickers: ["X"], source_count: 1 }),
+    ]);
     render(<FrontPage sector="politics" />);
     await screen.findByRole("heading", { name: "Plain story" });
     await user.click(screen.getByRole("button", { name: "Has a closer reading" }));
     expect(screen.queryByRole("heading", { name: "Plain story" })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Ticker story" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Markets" })).toBeInTheDocument();
     expect(screen.getByText("1 of 2 stories · latest first")).toBeInTheDocument();
 
     fetchFeed.mockResolvedValue([item({ id: "p", title: "Plain story", source_count: 1 })]);
@@ -316,6 +320,18 @@ describe("FrontPage — has a professional read", () => {
     expect(await screen.findByText("No stories with a closer reading in Politics today")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Show every story" }));
     expect(screen.getByRole("heading", { name: "Plain story" })).toBeInTheDocument();
+  });
+
+  it("keeps an older feed visible when a selected filter loses its offer data", async () => {
+    const user = userEvent.setup();
+    fetchFeed.mockResolvedValueOnce([item({ available_lenses: ["cyber", "reader"] })]);
+    render(<FrontPage sector="politics" />);
+    await user.click(await screen.findByRole("button", { name: "Has a closer reading" }));
+    fetchFeed.mockResolvedValue([item({ title: "Older", available_lenses: undefined, kev_listed: true })]);
+    await user.click(screen.getByRole("button", { name: "World" }));
+    expect(await screen.findByRole("heading", { name: "Older" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Has a closer reading" })).toBeNull();
+    expect(screen.queryByText("Cyber reading")).toBeNull();
   });
 });
 

@@ -66,7 +66,7 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
   const [ready, setReady] = useState(false);
   const [scope, setScope] = useState<Scope>("all");
   const [tab, setTab] = useState<Tab>("today");
-  const [lensOnly, setLensOnly] = useState(false);
+  const [filterByLens, setFilterByLens] = useState(false);
   const [items, setItems] = useState<FeedItem[] | null>(initial);
   const seeded = useRef(initial !== null);
   const [developing, setDeveloping] = useState<TrendingStory[]>([]);
@@ -145,6 +145,9 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
 
   // The scope is a server-side slice (see /feed `scope`); the page IS the slice.
   const scoped = useMemo(() => items ?? [], [items]);
+  // A cached page from before offers were exposed cannot answer the filter.
+  const hasLensData = scoped.some((item) => item.available_lenses != null);
+  const lensOnly = hasLensData && filterByLens;
   const shown = useMemo(() => (lensOnly ? scoped.filter((i) => lensMarkers(i).length > 0) : scoped), [scoped, lensOnly]);
 
   const counts = useMemo(() => {
@@ -202,8 +205,8 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
   ];
   const pick = (s: Scope) => { setScope(s); saveScope(s); };
 
-  const lensToggle = (
-    <button type="button" onClick={() => setLensOnly((v) => !v)} aria-pressed={lensOnly} className="p-chip min-h-8 justify-self-start px-3 text-[13px]">
+  const lensToggle = hasLensData && (
+    <button type="button" onClick={() => setFilterByLens((v) => !v)} aria-pressed={lensOnly} className="p-chip min-h-8 justify-self-start px-3 text-[13px]">
                   <i aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: lensOnly ? "var(--paper)" : "var(--lens-markets)" }} />
                   Has a closer reading
                 </button>
@@ -221,7 +224,7 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
   ) : lensOnly && shown.length === 0 && scoped.length > 0 ? (
     <EmptyState
       title={`No stories with a closer reading ${group ? `in ${group.name} ` : ""}today`}
-      action={<button type="button" className="p-btn p-btn--text" onClick={() => setLensOnly(false)}>Show every story</button>}
+      action={<button type="button" className="p-btn p-btn--text" onClick={() => setFilterByLens(false)}>Show every story</button>}
     />
   ) : desk && layout?.lead ? (
     <div

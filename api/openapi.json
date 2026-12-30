@@ -2923,6 +2923,20 @@
             "title": "Available Languages",
             "type": "array"
           },
+          "available_lenses": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available Lenses"
+          },
           "catalyst": {
             "anyOf": [
               {
@@ -3111,6 +3125,17 @@
           "source_count": {
             "title": "Source Count",
             "type": "integer"
+          },
+          "story_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Story Slug"
           },
           "subject_path": {
             "anyOf": [

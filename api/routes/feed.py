@@ -3,13 +3,14 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.queries.records import attach_clip_shows, feed_window, with_photos
+from api.queries.records import attach_clip_shows, event_story_slugs, feed_window, with_photos
 from api.schemas import FeedItem, FeedResponse
 from api.serialization import build_feed_item
 from common import outlets
 from common.db import get_db
 from common.lenses import get_lens
 from common.taxonomy import TAXONOMY
+from correlation.briefs import available_lenses
 
 router = APIRouter()
 
@@ -78,6 +79,7 @@ async def get_feed(
     rows = await feed_window(db, sectors, state, scope)
 
     items: list[FeedItem] = []
+    projections = {}
     for row in rows:
         # Subsector narrowing: an interest like sports:cricket drops other
         # subsectors of that sector (unclassified subsectors stay visible
@@ -87,7 +89,9 @@ async def get_feed(
             continue
         # is_regional reflects the state when the reader gave one (India-first
         # tiering), else the country region.
-        items.append(build_feed_item(row, active_lens, state or region, langs, reg))
+        item = build_feed_item(row, active_lens, state or region, langs, reg)
+        items.append(item)
+        projections[item.id] = row["projection"]
 
     if sort == "top":
         items.sort(key=lambda i: i.score, reverse=True)
@@ -98,5 +102,10 @@ async def get_feed(
     if state and scope is None:
         items.sort(key=lambda i: not i.is_regional)
     page = await with_photos(db, items[:limit], reg)
+    # Reuse the window's projections, but resolve offers and story links only for the page.
+    slugs = await event_story_slugs(db, [item.id for item in page])
+    for item in page:
+        item.available_lenses = available_lenses(projections[item.id], item.sector)
+        item.story_slug = slugs.get(item.id)
     await attach_clip_shows(db, page)
     return FeedResponse(items=page, lens=active_lens.slug)

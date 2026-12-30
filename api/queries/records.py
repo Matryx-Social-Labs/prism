@@ -467,33 +467,33 @@ async def event_entities(db: AsyncSession, event_id: uuid.UUID):
     ).mappings().all()
 
 
+# Detail and feed link to the same surviving story, including dormant ones.
+# story_events has one row at most per event. Count only the first two verified
+# members: a story of one is the record itself. /trending/{slug} owns the timeline.
+_EVENT_STORY = f"""
+    FROM story_events se JOIN stories st ON st.id = se.story_id
+    WHERE st.status <> 'shadow' AND st.merged_into IS NULL
+      AND (SELECT count(*) FROM (SELECT FROM {story_members_sql("a.id = st.id")} m LIMIT 2) two) >= 2
+"""
+
+
 async def event_story_slug(db: AsyncSession, event_id: uuid.UUID):
-    # No story_timeline() call here: the arc belongs to /trending/{slug}, which
-    # builds it from the story's story_events rows. Serving it from here as well
-    # meant two member sets for one story. Dropping it also takes a Redis lookup
-    # and a timeline assembly off the most-viewed route.
-    #
-    # The story page still needs to FIND that owner: the judge-built story whose story_events
-    # holds this record (a primary-key lookup), and only when it holds two or more records: a
-    # story of one is the record itself, and its page would print an empty "verified" section.
-    # A record no judge-built story holds has no story (T-028 phase 3 retired the anchorless
-    # groupings and their frozen member_event_ids): one row, slug NULL. story_events' primary key
-    # is event_id, so the subquery meets one row at most.
     return (
         await db.execute(
-            text(
-                f"""
-                SELECT (
-                    SELECT st.slug
-                    FROM story_events se JOIN stories st ON st.id = se.story_id
-                    WHERE se.event_id = :eid AND st.status <> 'shadow'
-                      AND (SELECT count(*) FROM (SELECT FROM {story_members_sql("a.id = st.id")} m LIMIT 2) two) >= 2
-                ) AS slug
-                """
-            ),
+            text(f"SELECT (SELECT st.slug {_EVENT_STORY} AND se.event_id = :eid) AS slug"),
             {"eid": str(event_id)},
         )
     ).mappings().first()
+
+
+async def event_story_slugs(db: AsyncSession, ids: list[str]) -> dict[str, str]:
+    if not ids:
+        return {}
+    rows = await db.execute(
+        text(f"SELECT se.event_id, st.slug {_EVENT_STORY} AND se.event_id = ANY(CAST(:ids AS uuid[]))"),
+        {"ids": ids},
+    )
+    return {str(event_id): slug for event_id, slug in rows.all()}
 
 
 async def event_projection(db: AsyncSession, event_id: uuid.UUID):

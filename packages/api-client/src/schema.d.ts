@@ -2453,6 +2453,8 @@ export interface components {
              * @default []
              */
             available_languages: string[];
+            /** Available Lenses */
+            available_lenses?: string[] | null;
             /** Catalyst */
             catalyst: string | null;
             /**
@@ -2506,6 +2508,8 @@ export interface components {
             sector: string | null;
             /** Source Count */
             source_count: number;
+            /** Story Slug */
+            story_slug?: string | null;
             /** Subject Path */
             subject_path?: string | null;
             /** Subsector */

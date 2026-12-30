@@ -109,23 +109,22 @@ describe("ChartRow — the coverage bar is the row's weight", () => {
   });
 });
 
-describe("ChartRow — a lens dot says a professional reading exists", () => {
-  it("shows a markets read when the pipeline found a ticker or a catalyst", () => {
-    expect(lensMarkers(item({ tickers: ["RELIANCE"] })).map((m) => m.key)).toEqual(["markets"]);
-    expect(lensMarkers(item({ catalyst: "earnings" })).map((m) => m.key)).toEqual(["markets"]);
-  });
-
-  it("shows a cyber read when there is a CVE, a KEV listing or a CVSS score", () => {
-    expect(lensMarkers(item({ cve_ids: ["CVE-2026-1"] })).map((m) => m.key)).toEqual(["cyber"]);
-    expect(lensMarkers(item({ kev_listed: true })).map((m) => m.key)).toEqual(["cyber"]);
-    expect(lensMarkers(item({ cvss_score: 9.8 })).map((m) => m.key)).toEqual(["cyber"]);
+describe("ChartRow — offered readings", () => {
+  it("never infers an offer from legacy fields or links an unproven story", () => {
+    const legacy = item({ tickers: ["X"], catalyst: "x", cve_ids: ["x"], kev_listed: true, cvss_score: 9 });
+    row(legacy);
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/story/e1");
+    expect(screen.queryByText(/Markets reading|Cyber reading/)).toBeNull();
+    expect(lensMarkers({ ...legacy, available_lenses: null, story_slug: null })).toEqual([]);
+    expect(lensMarkers({ ...legacy, available_lenses: ["reader"] })).toEqual([]);
+    expect(lensMarkers({ ...legacy, available_lenses: ["cyber"] }).map((m) => m.key)).toEqual(["cyber"]);
   });
 
   it("names the read in words, never colour alone", () => {
-    row(item({ tickers: ["TCS"], cve_ids: ["CVE-2026-2"] }));
+    row(item({ available_lenses: ["cyber", "markets", "reader"], story_slug: "s" }));
     expect(screen.getByText("Markets reading")).toBeInTheDocument();
     expect(screen.getByText("Cyber reading")).toBeInTheDocument();
-    expect(lensMarkers(item())).toEqual([]);
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/story/e1");
   });
 });
 
