@@ -50,6 +50,10 @@ class FeedItem(BaseModel):
     title: str
     headline_lang: str | None = None  # language of `title`; frontend tags non-primary
     available_languages: list[str] = []  # languages this story is covered in
+    # Only the feed page supplies these. Offered keys say nothing about access,
+    # and a story link alone does not establish a chronology.
+    available_lenses: list[str] | None = None
+    story_slug: str | None = None
     summary: str | None
     sector: str | None
     subsector: str | None

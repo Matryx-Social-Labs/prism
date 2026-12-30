@@ -32,11 +32,11 @@ import { followRel } from "@/lib/seo";
 
 export type LensMarker = { key: "markets" | "cyber"; className: string; label: string };
 
-/** A paid read exists when the pipeline extracted the facts that lens renders. */
+/** Only the server's offered keys can establish a reading on a feed row. */
 export function lensMarkers(it: FeedItem): LensMarker[] {
   const out: LensMarker[] = [];
-  if (it.tickers?.length || it.catalyst) out.push({ key: "markets", className: "l-markets", label: "Markets reading" });
-  if (it.cve_ids?.length || it.kev_listed || it.cvss_score != null) out.push({ key: "cyber", className: "l-cyber", label: "Cyber reading" });
+  if (it.available_lenses?.includes("markets")) out.push({ key: "markets", className: "l-markets", label: "Markets reading" });
+  if (it.available_lenses?.includes("cyber")) out.push({ key: "cyber", className: "l-cyber", label: "Cyber reading" });
   return out;
 }
 

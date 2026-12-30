@@ -14,6 +14,7 @@ test_personalization.py is the right home for them.
 
 import contextlib
 import datetime as dt
+import json
 import uuid
 
 import pytest
@@ -65,6 +66,7 @@ class _FakeSession:
         self.params: dict = {}
         self.queries: list[dict] = []
         self.photo_queries: list[dict] = []
+        self.story_queries: list[dict] = []
 
     async def execute(self, _stmt, params=None):
         if "FROM sources" in str(_stmt):  # the outlet registry: no outlets in this corpus
@@ -73,6 +75,9 @@ class _FakeSession:
             return _Rows([])
         if "event_memberships" in str(_stmt):  # the page's photographs: none in this corpus
             self.photo_queries.append(params)
+            return _Rows([])
+        if "FROM story_events" in str(_stmt):
+            self.story_queries.append(params)
             return _Rows([])
         self.params = params or {}
         self.queries.append(self.params)
@@ -393,11 +398,103 @@ async def test_a_repeated_sector_is_one_window_not_two():
     assert titles == ["Poll result"]
 
 
-async def test_an_empty_page_asks_for_no_photographs():
+async def test_an_empty_page_asks_for_no_photographs_or_stories():
     with _corpus([]) as db:
         items = await _feed(limit=30)
     assert items == []
     assert db.photo_queries == [], "with_photos queried for a page of nothing"
+    assert db.story_queries == []
+
+
+@pytest.mark.parametrize("limit", [1, 100])
+async def test_discovery_only_enriches_the_ranked_page(limit, monkeypatch):
+    from unittest.mock import Mock
+
+    from api.routes import feed
+    from correlation.briefs import available_lenses
+
+    offered = Mock(wraps=available_lenses)
+    monkeypatch.setattr(feed, "available_lenses", offered)
+    rows = [_row(str(i), "sports", age_min=i) for i in range(105)]
+    # An older regional event moves to the front before slicing.
+    rows[-1]["regions"] = ["IN-KA"]
+    rows[-1]["projection"]["role_interests"] = ["markets"]
+    with _corpus(rows) as db:
+        items = await _feed(limit=limit, state="IN-KA")
+    page = [str(r["id"]) for r in [rows[-1], *rows[:limit - 1]]]
+    assert [i["id"] for i in items] == page
+    assert db.story_queries == [{"ids": page}]
+    assert offered.call_count == limit
+    assert items[0]["available_lenses"] == ["markets", "reader"]
+    assert all(i["available_lenses"] == ["reader"] for i in items[1:])
+    assert all(i["story_slug"] is None for i in items)
+
+
+@pytest.mark.parametrize(("status", "anchored", "merged", "members", "linked"), [
+    ("active", True, False, 2, True),
+    ("dormant", True, False, 2, True),
+    ("dormant", True, True, 2, False),  # stale rows left on the absorbed story
+    ("shadow", True, False, 2, False),
+    ("active", False, False, 2, False),
+    ("active", True, False, 1, False),
+])
+async def test_public_feed_matches_detail_for_offers_and_surviving_stories(
+    status, anchored, merged, members, linked, monkeypatch,
+):
+    if not await _db_reachable():
+        pytest.skip("no database")
+    from sqlalchemy import text
+
+    from common.config import get_settings
+    from common.db import get_session_factory
+
+    monkeypatch.setattr(get_settings(), "prism_podcasts_serve", False)
+    monkeypatch.setattr(get_settings(), "prism_x_serve", False)
+    sid, first, second, standalone = uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    region, slug, private = f"XT-{sid.hex}", sid.hex, uuid.uuid4().hex
+    projection = {"lens_briefs": {"cyber": private, "health": private}, "lens_points": {"cyber": [private]}}
+    # Both anonymous routes read the same uncommitted rows. Closing the session rolls them back.
+    async with get_session_factory()() as db:
+        monkeypatch.setitem(app.dependency_overrides, get_db, lambda: db)
+        await db.execute(text("""
+            INSERT INTO events (id, title, sector, regions, projection) VALUES
+              (:first, '', 'business', ARRAY[:region], CAST(:projection AS jsonb)),
+              (:second, '', 'sports', ARRAY[:region], '{}'),
+              (:standalone, '', 'sports', ARRAY[:region], '{}')
+        """), {"first": first, "second": second, "standalone": standalone,
+               "region": region, "projection": json.dumps(projection)})
+        await db.execute(text("""
+            INSERT INTO stories (id, slug, label, "cast", status, anchor_event_id, merged_into)
+            VALUES (:sid, :slug, '', '[]', :status, :anchor, :merged)
+        """), {"sid": sid, "slug": slug, "status": status, "anchor": first if anchored else None,
+               "merged": uuid.uuid4() if merged else None})
+        await db.execute(text("INSERT INTO story_events (story_id, event_id) VALUES (:sid, :eid)"),
+                         [{"sid": sid, "eid": eid} for eid in (first, second)[:members]])
+        with _captured_sql() as sent:
+            items = await _feed(state=region, scope="region")
+        assert sum("FROM story_events" in sql for sql, _ in sent) == 1
+        assert not any("event_clips" in sql or "event_x_posts" in sql for sql, _ in sent)
+        assert private not in json.dumps(items)
+        assert {i["id"] for i in items} == {str(first), str(second), str(standalone)}
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as client:
+            for item in items:
+                detail = (await client.get(f"/api/v1/events/{item['id']}")).raise_for_status().json()
+                expected = ["cyber", "markets", "reader"] if item["id"] == str(first) else ["reader"]
+                assert item["available_lenses"] == detail["available_lenses"] == expected
+                expected_slug = slug if linked and item["id"] != str(standalone) else None
+                assert item["story_slug"] == detail["story_slug"] == expected_slug
+                assert item["clip_shows"] == []
+                assert not {"projection", "lens_briefs", "lens_points", "unlocked_lenses"} & item.keys()
+
+
+async def test_shared_feed_item_defaults_to_unknown_discovery_metadata():
+    from api.serialization import build_feed_item
+    from common.lenses import get_lens
+
+    # Search, hubs, entities and subjects build the same row without feed enrichment.
+    row = build_feed_item(_row("", "business"), get_lens("reader"), None)
+    assert row.available_lenses is None and row.story_slug is None
+    assert {"available_lenses", "story_slug"}.isdisjoint(row.model_fields_set)
 
 
 async def test_an_event_with_no_sector_is_still_on_the_default_feed():
