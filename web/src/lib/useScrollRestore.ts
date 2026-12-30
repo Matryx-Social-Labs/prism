@@ -52,7 +52,26 @@ type Place = {
   occurrence?: number;
   top?: number;
   inner?: number;
+  movement?: string;
 };
+
+// A traversal can interrupt the idle save. By popstate, history.state
+// already belongs to the destination. Keep the last frame under the token
+// written to the departing entry, even when session storage is unavailable.
+// Bound abandoned entries (e.g. a Forward branch discarded by a new link).
+const moving = new Map<string, Place>();
+
+function entryPlace(key: string): Place {
+  const saved: Place | undefined = history.state?.prismPlace;
+  if (saved?.key !== key) return { key, y: readY(key) };
+  if (!saved.movement) return saved;
+  const latest = moving.get(saved.movement);
+  if (!latest || latest.key !== key) return saved;
+  // This is the original entry again. Finish the interrupted write here.
+  rememberEntry({ prismPlace: latest });
+  moving.delete(saved.movement);
+  return latest;
+}
 
 // The clicked row's offset is relative to its own scrollport. On return,
 // insertions above it move that scrollport, not the surrounding page.
@@ -86,25 +105,30 @@ export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObjec
       tracking = false;
       clearTimeout(idle);
     };
-    const savePosition = () => {
-      if (!tracking || restoring.current || !arrivedByTraversal()) return;
-      const saved: Place | undefined = history.state?.prismPlace;
-      if (saved?.key !== key || (saved.y === window.scrollY && saved.inner === pane?.scrollTop)) return;
-      // A deliberate reposition supersedes the link and its focus target.
-      rememberEntry({ prismPlace: snapshot(key, pane) });
-      document.querySelector("[data-restored-row]")?.removeAttribute("data-restored-row");
+    let movement: string | undefined;
+    const flush = () => {
+      if (!movement || !tracking || history.state?.prismPlace?.movement !== movement) return;
+      const latest = moving.get(movement);
+      if (latest) rememberEntry({ prismPlace: latest });
+      moving.delete(movement);
+      movement = undefined;
     };
     const moved = () => {
-      if (!tracking || restoring.current) return;
-      // Retire the old row on the first movement, then store the final
-      // position without rewriting history on every frame. As below, wait
-      // out a zero that could be Next scrolling the outgoing page to top.
-      if (idle === undefined && window.scrollY > 0) savePosition();
+      if (!tracking || restoring.current || !arrivedByTraversal()) return;
+      const position: Place = { key, y: window.scrollY, inner: pane?.scrollTop };
+      if (!movement) {
+        const saved: Place | undefined = history.state?.prismPlace;
+        if (saved?.key !== key || (saved.y === position.y && saved.inner === position.inner)) return;
+        // Retire the row on the first movement, including Home. Do not
+        // rewrite history on each frame (Safari rate limits replaceState).
+        movement = crypto.randomUUID();
+        rememberEntry({ prismPlace: { ...position, movement } });
+        document.querySelector("[data-restored-row]")?.removeAttribute("data-restored-row");
+        if (moving.size >= 32) moving.delete(moving.keys().next().value!);
+      }
+      moving.set(movement, position);
       clearTimeout(idle);
-      idle = setTimeout(() => {
-        idle = undefined;
-        savePosition();
-      }, 200);
+      idle = setTimeout(flush, 200);
     };
     // BFCache thaws the old document without mounting the hook again.
     const onShow = (event: PageTransitionEvent) => {
@@ -117,6 +141,7 @@ export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObjec
       const link = navigationLink(event);
       if (!link || !ready) return;
       stopTracking();
+      if (movement) moving.delete(movement);
       const row = (pane ?? document.querySelector("main"))?.contains(link) &&
         /^\/(story|trending)\/[^/]+$/.test(link.pathname) ? link : undefined;
       rememberEntry({ prismPlace: snapshot(key, pane, row) });
@@ -125,6 +150,7 @@ export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObjec
     window.addEventListener("pageshow", onShow);
     window.addEventListener("popstate", stopTracking);
     if (returned) {
+      window.addEventListener("pagehide", flush);
       window.addEventListener("scroll", moved, { passive: true });
       pane?.addEventListener("scroll", moved, { passive: true });
     }
@@ -133,6 +159,7 @@ export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObjec
       document.removeEventListener("click", capture, true);
       window.removeEventListener("pageshow", onShow);
       window.removeEventListener("popstate", stopTracking);
+      window.removeEventListener("pagehide", flush);
       window.removeEventListener("scroll", moved);
       pane?.removeEventListener("scroll", moved);
     };
@@ -187,8 +214,7 @@ export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObjec
     if (restored.current || !ready) return;
     restored.current = true;
     if (!arrivedByTraversal()) return;
-    const saved: Place | undefined = history.state?.prismPlace;
-    const place = saved?.key === key ? saved : { key, y: readY(key) };
+    const place = entryPlace(key);
     if (!Number.isFinite(place.y) || (place.y <= 0 && !place.href && !place.inner)) return;
 
     const pane = paneRef?.current ?? null;

@@ -498,3 +498,45 @@ it("does not let a delayed position update erase a newly opened row", async () =
     vi.useRealTimers();
   }
 });
+
+it("keeps the last frame for the outgoing entry when traversal beats the idle save", async () => {
+  vi.useFakeTimers();
+  try {
+    history.replaceState({ list: 1, prismPlace: { key: KEY, y: 1450 } }, "", "/feed");
+    back();
+    const first = renderHook(() => useScrollRestore(KEY, true));
+    const replace = vi.spyOn(history, "replaceState");
+    window.dispatchEvent(new Event("wheel"));
+    for (let i = 1; i <= 20; i++) {
+      scrollTo(1450 - i * 65);
+      await act(async () => vi.advanceTimersByTimeAsync(16));
+    }
+    await act(async () => vi.advanceTimersByTimeAsync(75));
+    expect(window.scrollY).toBe(150);
+    expect(replace).toHaveBeenCalledOnce();
+    const outgoing = history.state;
+
+    // popstate sees the destination. Even another visit to the same list
+    // must retain its own position, independent of the shared session key.
+    const other = { list: 2, prismPlace: { key: KEY, y: 900 } };
+    history.pushState(other, "", "/feed");
+    back();
+    first.unmount();
+    const second = renderHook(() => useScrollRestore(KEY, true));
+    await act(async () => vi.advanceTimersByTimeAsync(250));
+    expect(window.scrollY).toBe(900);
+    expect(history.state).toEqual(other);
+    expect(replace).toHaveBeenCalledOnce();
+    second.unmount();
+
+    sessionStorage.setItem(KEY, "900");
+    history.pushState(outgoing, "", "/feed");
+    back();
+    renderHook(() => useScrollRestore(KEY, true));
+    expect(window.scrollY).toBe(150);
+    expect(history.state).toMatchObject({ list: 1, prismPlace: { key: KEY, y: 150 } });
+    expect(replace).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});

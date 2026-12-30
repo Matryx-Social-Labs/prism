@@ -23,12 +23,9 @@ export function useThemeChoice() {
   const [choice, setChoice] = useState<Choice>("system");
   useEffect(() => {
     const read = () => setChoice(applied());
-    try {
-      const theme = localStorage.getItem(KEY);
-      setChoice(theme === "light" || theme === "dark" ? theme : "system");
-    } catch {
-      read();
-    }
+    // Pre-paint applies the saved preference. Later mounts must reflect the
+    // current document, even if persisting its last change failed.
+    read();
     window.addEventListener("prism-theme", read);
     return () => window.removeEventListener("prism-theme", read);
   }, []);

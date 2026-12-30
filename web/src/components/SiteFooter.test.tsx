@@ -73,3 +73,29 @@ it("keeps theme controls in sync for the document when storage is blocked", () =
     vi.unstubAllGlobals();
   }
 });
+
+it("follows the applied theme on remount after quota prevented persistence", () => {
+  const storage = {
+    getItem: () => "light",
+    setItem: vi.fn(() => { throw new DOMException("full", "QuotaExceededError"); }),
+  };
+  vi.stubGlobal("localStorage", storage);
+  try {
+    document.documentElement.dataset.theme = "light";
+    mockPathname.mockReturnValue("/feed");
+    const first = render(<ThemeToggle />);
+    fireEvent.click(screen.getByRole("button", { name: "Use dark theme" }));
+    expect(storage.setItem).toHaveBeenCalledWith("prism.theme", "dark");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    first.unmount();
+
+    mockPathname.mockReturnValue("/you");
+    render(<><ThemeToggle /><SiteFooter /></>);
+    expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Use light theme" }));
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(screen.getByRole("radio", { name: "Light" })).toBeChecked();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
