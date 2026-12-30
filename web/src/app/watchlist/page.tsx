@@ -65,7 +65,8 @@ function WatchlistInner() {
   // storage has been read, so a signed-in reader never sees the gate flash.
   const [signedOut, setSignedOut] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => setSignedOut(!localStorage.getItem("prism.session.v1")), 0);
+    // useSession already treats unavailable storage as signed out.
+    const t = setTimeout(() => setSignedOut(!session), 0);
     return () => clearTimeout(t);
   }, [session]);
 

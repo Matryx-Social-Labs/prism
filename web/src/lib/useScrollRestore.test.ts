@@ -437,3 +437,64 @@ describe("the selected row on a traversal", () => {
     }
   });
 });
+
+it.each([0, 110])("replaces an old row with the reader's new Y=%i on later traversals", async y => {
+  vi.useFakeTimers();
+  const main = document.createElement("main");
+  const row = document.createElement("a");
+  row.href = "/story/selected";
+  main.append(row);
+  document.body.append(main);
+  try {
+    history.replaceState({ router: true, prismPlace: { key: KEY, y: 600, href: row.pathname, top: 80 } }, "");
+    vi.spyOn(row, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 680 - window.scrollY, 160, 44));
+    back();
+    const first = renderHook(() => useScrollRestore(KEY, true));
+    expect(row).toHaveFocus();
+    expect(window.scrollY).toBe(600);
+    window.dispatchEvent(new Event("wheel"));
+    scrollTo(y);
+    await act(async () => vi.advanceTimersByTimeAsync(300));
+    expect(history.state.prismPlace).toMatchObject({ key: KEY, y });
+    expect(history.state.prismPlace.href).toBeUndefined();
+    expect(history.state.router).toBe(true);
+    expect(row).not.toHaveAttribute("data-restored-row");
+    first.unmount();
+    row.blur();
+    scrollTo(0);
+    sessionStorage.setItem(KEY, "999"); // a different visit to the same list
+    back();
+    renderHook(() => useScrollRestore(KEY, true));
+    expect(window.scrollY).toBe(y);
+    expect(row).not.toHaveFocus();
+  } finally {
+    main.remove();
+    vi.useRealTimers();
+  }
+});
+
+it("does not let a delayed position update erase a newly opened row", async () => {
+  vi.useFakeTimers();
+  const main = document.createElement("main");
+  const link = document.createElement("a");
+  link.href = "/story/new";
+  link.onclick = event => event.preventDefault();
+  main.append(link);
+  document.body.append(main);
+  try {
+    history.replaceState({ prismPlace: { key: KEY, y: 500 } }, "");
+    back();
+    renderHook(() => useScrollRestore(KEY, true));
+    window.dispatchEvent(new Event("touchstart"));
+    scrollTo(120);
+    expect(history.state.prismPlace.y).toBe(120);
+    scrollTo(150);
+    link.click();
+    scrollTo(0);
+    await act(async () => vi.advanceTimersByTimeAsync(500));
+    expect(history.state.prismPlace).toMatchObject({ y: 150, href: link.pathname });
+  } finally {
+    main.remove();
+    vi.useRealTimers();
+  }
+});

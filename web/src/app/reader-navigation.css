@@ -209,9 +209,7 @@ main:has(> .reading-options) { background: var(--paper); }
   .reading-options aside { border-inline-start: var(--reader-stroke-hairline) solid var(--reader-hair); padding-inline-start: var(--reader-section); }
 }
 
-/* Leave the browser's normal root crossfade intact, with one duration.
-   No individually named layers, masks, image transforms or Back entrance. */
-:root[data-open-record]::view-transition-group(root) { animation-duration: 180ms; }
+/* The record enters as a single page. A return does not replay list arrival. */
 main[data-record] .photo-fade, main[data-list-return] .photo-fade { transition: none; }
 main[data-list-return] :is(.p-print > *, .p-covbar--draw > i) { animation: none; }
 main [data-restored-row] { box-shadow: inset 3px 0 var(--reader-action, var(--accent)); }

@@ -1,68 +1,27 @@
 import { navigationLink } from "./nav";
 
-// Observe Next's navigation, never dispatch a second push or hold up the link.
-// Resolve the browser's root snapshot on the matching commit. A slow request
-// must release the old page promptly, then fade the composed result at commit.
+// A native view transition suppresses hit testing while its update waits for
+// Next. Keep the outgoing page live. Animate only the composed destination,
+// from NavMemory's layout effect before its first paint.
 export function watchRecordEntry() {
-  let pending: { path: string; finish: () => void; cancel: () => void } | undefined;
-  const cancel = () => pending?.cancel();
+  let pending: string | undefined;
+  let fade: Animation | undefined;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  const cancel = () => {
+    pending = undefined;
+    fade?.cancel();
+    fade = undefined;
+  };
   const click = (event: MouseEvent) => {
     cancel();
     const link = navigationLink(event);
-    if (!link || !event.detail || !/^\/(feed|sector|trending)(\/|$)/.test(location.pathname) ||
-        !/^\/story\/[^/]+$/.test(link.pathname) || !link.closest("main") ||
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    const root = document.documentElement;
-    let view: ViewTransition | undefined;
-    let fade: Animation | undefined;
-    let release: () => void;
-    const committed = new Promise<void>((resolve) => { release = resolve; });
-    const clear = () => {
-      if (pending !== entry) return;
-      clearTimeout(expiry);
-      clearTimeout(timeout);
-      pending = undefined;
-      delete root.dataset.openRecord;
-    };
-    const entry = {
-      path: link.pathname,
-      cancel() {
-        clear();
-        view?.skipTransition();
-        fade?.cancel();
-        release();
-      },
-      finish() {
-        clearTimeout(timeout);
-        release();
-        if (!view) {
-          fade = root.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
-          if (fade) fade.finished.then(clear, clear);
-          else clear();
-        }
-      },
-    };
-    pending = entry;
-    const expiry = setTimeout(cancel, 10000);
-    const timeout = setTimeout(() => {
-      const old = view;
-      view = undefined;
-      old?.skipTransition();
-      delete root.dataset.openRecord;
-      release();
-    }, 350);
-    if (!document.startViewTransition) return;
-    root.dataset.openRecord = "";
-    try {
-      const transition = document.startViewTransition(() => committed);
-      view = transition;
-      const done = () => { if (transition === view) clear(); };
-      transition.finished.then(done, done);
-    } catch {
-      delete root.dataset.openRecord;
+    if (!link || !event.detail || reduced.matches || !link.closest("main")) return;
+    if (/^\/(feed|sector|trending)(\/|$)/.test(location.pathname) && /^\/story\/[^/]+$/.test(link.pathname)) {
+      pending = link.pathname;
     }
   };
+
   document.addEventListener("click", click, true);
   window.addEventListener("popstate", cancel);
   window.addEventListener("pagehide", cancel);
@@ -70,8 +29,17 @@ export function watchRecordEntry() {
   window.addEventListener("pointerdown", cancel, true);
   return {
     commit(path: string) {
-      if (pending?.path === path) pending.finish();
-      else cancel();
+      const entering = pending === path;
+      cancel();
+      if (!entering || reduced.matches) return;
+      const animation = document.documentElement.animate?.(
+        [{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" },
+      );
+      if (!animation) return;
+      fade = animation;
+      const clear = () => { if (fade === animation) fade = undefined; };
+      // cancel() rejects finished. Settle only the animation we started.
+      animation.finished.then(clear, clear);
     },
     dispose() {
       cancel();

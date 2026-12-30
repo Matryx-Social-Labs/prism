@@ -73,8 +73,39 @@ function snapshot(key: string, pane: HTMLElement | null, row?: HTMLAnchorElement
  *  once the selected list is populated, using a distinct key for each list. */
 export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObject<HTMLElement | null>) {
   const restored = useRef(false);
+  const restoring = useRef(false);
   const [resume, setResume] = useState(0);
   useEffect(() => {
+    // Only update an entry we have returned to. A newly captured link owns
+    // its snapshot until the next traversal, including while Next is loading.
+    const pane = paneRef?.current ?? null;
+    const returned = ready && arrivedByTraversal() && history.state?.prismPlace?.key === key;
+    let tracking = returned;
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const stopTracking = () => {
+      tracking = false;
+      clearTimeout(idle);
+    };
+    const savePosition = () => {
+      if (!tracking || restoring.current || !arrivedByTraversal()) return;
+      const saved: Place | undefined = history.state?.prismPlace;
+      if (saved?.key !== key || (saved.y === window.scrollY && saved.inner === pane?.scrollTop)) return;
+      // A deliberate reposition supersedes the link and its focus target.
+      rememberEntry({ prismPlace: snapshot(key, pane) });
+      document.querySelector("[data-restored-row]")?.removeAttribute("data-restored-row");
+    };
+    const moved = () => {
+      if (!tracking || restoring.current) return;
+      // Retire the old row on the first movement, then store the final
+      // position without rewriting history on every frame. As below, wait
+      // out a zero that could be Next scrolling the outgoing page to top.
+      if (idle === undefined && window.scrollY > 0) savePosition();
+      clearTimeout(idle);
+      idle = setTimeout(() => {
+        idle = undefined;
+        savePosition();
+      }, 200);
+    };
     // BFCache thaws the old document without mounting the hook again.
     const onShow = (event: PageTransitionEvent) => {
       if (event.persisted && history.state?.prismPlace?.key === key) {
@@ -85,22 +116,28 @@ export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObjec
     const capture = (event: MouseEvent) => {
       const link = navigationLink(event);
       if (!link || !ready) return;
-      const pane = paneRef?.current ?? null;
+      stopTracking();
       const row = (pane ?? document.querySelector("main"))?.contains(link) &&
         /^\/(story|trending)\/[^/]+$/.test(link.pathname) ? link : undefined;
       rememberEntry({ prismPlace: snapshot(key, pane, row) });
     };
     document.addEventListener("click", capture, true);
     window.addEventListener("pageshow", onShow);
+    window.addEventListener("popstate", stopTracking);
+    if (returned) {
+      window.addEventListener("scroll", moved, { passive: true });
+      pane?.addEventListener("scroll", moved, { passive: true });
+    }
     return () => {
+      stopTracking();
       document.removeEventListener("click", capture, true);
       window.removeEventListener("pageshow", onShow);
+      window.removeEventListener("popstate", stopTracking);
+      window.removeEventListener("scroll", moved);
+      pane?.removeEventListener("scroll", moved);
     };
-  }, [key, ready, paneRef]);
+  }, [key, ready, paneRef, resume]);
 
-  // While restoring, scrollTo may clamp to a still-short page; that intermediate
-  // position must not overwrite the saved target.
-  const restoring = useRef(false);
   // Latest `ready`, readable from the effect cleanup (which closes over the OLD
   // value). Refs update during render, before cleanup runs — so this tells the
   // cleanup WHY it fired. See the re-arm note below.

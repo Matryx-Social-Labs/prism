@@ -230,3 +230,12 @@ describe("syncProfileOnce", () => {
     expect(loadProfile()).toBeNull();
   });
 });
+
+it("skips profile sync without requesting or saving anything if storage is denied", async () => {
+  const deny = () => { throw new DOMException("denied", "SecurityError"); };
+  vi.stubGlobal("localStorage", { getItem: deny, setItem: deny });
+  expect(loadProfile()).toBeNull();
+  await expect(syncProfileOnce()).resolves.toBe(false);
+  expect(fetchSpy).not.toHaveBeenCalled();
+  expect(reportError).not.toHaveBeenCalled();
+});
