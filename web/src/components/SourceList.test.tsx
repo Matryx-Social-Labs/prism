@@ -69,3 +69,12 @@ describe("ReportImages — the same picture under two urls is one tile", () => {
     expect(tiles.map((a) => a.getAttribute("aria-label")?.split(":")[0])).toEqual(["BBC Tamil", "The Hindu", "Mint"]);
   });
 });
+
+it("keeps original article links, edition languages and citation numbers for a single publisher", async () => {
+  const { SourceList } = await import("./SourceList");
+  const sources = [src("a"), src("b", { language: "kn" })];
+  render(<SourceList sources={sources} sourceIndex={indexSources(sources)} compact />);
+  expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(sources.map((s) => s.url));
+  expect(screen.getByText("Kannada")).toBeVisible();
+  expect(screen.getByText("[2]")).toBeVisible();
+});

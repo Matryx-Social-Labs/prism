@@ -139,6 +139,13 @@ describe("ChartRow — the photograph, credited (founder, 2026-09-20)", () => {
     expect(container.querySelector("figure [title='Photo: The Hindu']")).toBeInTheDocument();
   });
 
+  it("keeps an uncredited photo off the lead and counts a multilingual masthead once", () => {
+    const { container } = row(item({ image_url: "https://img.test/a", image_outlet: null,
+      outlets: [outlet("a", "national"), outlet("b", "national", "kn", "a")] }), { lead: true });
+    expect(container.querySelector("figure")).toBeNull();
+    expect(screen.getByText("1 outlet · 2 languages")).toBeInTheDocument();
+  });
+
   it("a row without a picture keeps its shape: no figure, no empty box", () => {
     const { container } = row(item({ image_url: null }));
     expect(container.querySelector("figure")).toBeNull();

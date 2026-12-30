@@ -77,8 +77,8 @@ function StoryRail({ s, developments }: { s: TrendingStoryDetail; developments: 
         <ol>
           {mastheads.slice(0, 12).map(({ outlet, reports }) => (
             <li key={outlet.slug} className="flex items-center gap-2.5 border-b py-2" style={{ borderColor: "var(--line)" }}>
-              <OutletIcon domain={outlet.domain} code={outlet.code} name={outlet.name} size={24} />
-              <span className="min-w-0 flex-1 truncate" style={{ font: "var(--t-ui)" }}><bdi>{outlet.name}</bdi></span>
+              <OutletIcon publisher={outlet.publisher} domain={outlet.domain} code={outlet.code} name={outlet.name} size={24} />
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]" style={{ font: "var(--t-ui)" }}><bdi>{outlet.name}</bdi></span>
               <span className="p-count">{plural(reports, "report", "reports")}</span>
             </li>
           ))}
@@ -104,7 +104,7 @@ export function StoryArc({ s }: { s: TrendingStoryDetail }) {
   const verified = s.boundary_status === "verified";
   // No development is "here" on the story's own page: that mark belongs to a record.
   const developments = s.developments.map(notHere);
-  const photos = s.photos ?? [];
+  const photos = framesFromStory(s.photos ?? []);
   const list = (mode: "timeline" | "related") => (
     // Keyed on the newest row: a revalidated page with a new latest starts the list over.
     <Developments key={s.developments[0]?.id ?? "none"} slug={s.canonical_slug} developments={developments} nextBefore={s.next_before} facets={s.facets ?? []}
@@ -135,7 +135,7 @@ export function StoryArc({ s }: { s: TrendingStoryDetail }) {
           {photos.length > 0 && (
             <section aria-labelledby="photos-title">
               <SectionHead id="photos-title" title="From the reports" sub={plural(photos.length, "photograph", "photographs")} />
-              <div className="mt-3"><PhotoDeck frames={framesFromStory(photos)} /></div>
+              <div className="mt-3"><PhotoDeck key={s.id} frames={photos} /></div>
             </section>
           )}
           {(s.related?.length ?? 0) > 0 && (

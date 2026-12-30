@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { OutletRef } from "@/lib/api";
 import { ORIGINS, ORIGIN_LABEL, coverageCounts, coverageText, languageNames, languagesOf, publishers, type Origin } from "@/lib/coverage";
+import publisherDomains from "@/lib/publisherDomains.json";
+import { fallbackCode } from "@/lib/sources";
 import { clusters } from "@/lib/graphemes";
 
 export { ORIGINS, ORIGIN_LABEL, coverageCounts, coverageText, languageNames, languagesOf, publishers, type Origin };
@@ -58,7 +60,7 @@ export function CoverageLegend({ outlets, withCounts = true }: { outlets: Outlet
   );
 }
 
-/** Outlet monograms, distinct mastheads, at most `limit` then "+N". */
+/** Outlet marks, distinct mastheads, at most `limit` then "+N". */
 export function MonogramStack({ outlets, limit = 3, size = 26 }: { outlets: OutletRef[]; limit?: number; size?: number }) {
   const list = publishers(outlets);
   if (!list.length) return null;
@@ -67,7 +69,7 @@ export function MonogramStack({ outlets, limit = 3, size = 26 }: { outlets: Outl
   return (
     <span className="monogram-stack" aria-label={list.map((o) => o.name).join(", ")} role="img">
       {shown.map((o) => (
-        <OutletIcon key={o.publisher} domain={o.domain} code={o.code} name={o.name} size={size} />
+        <OutletIcon key={o.publisher} publisher={o.publisher} domain={o.domain} code={o.code} name={o.name} size={size} />
       ))}
       {more > 0 && (
         <span className="monogram" style={{ width: size, height: size, fontFamily: "var(--font-mono)", fontWeight: 500 }} aria-hidden>
@@ -91,17 +93,29 @@ export function faviconUrl(domain: string, size = 64): string {
   return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=${size}`;
 }
 
-/**
- * The outlet's icon in a monogram-sized disc; the monogram is the fallback when
- * there is no domain or the icon does not load, so a row never shows a hole.
- */
-export function OutletIcon({ domain, code, name, size = 26 }: { domain?: string | null; code: string; name: string; size?: number }) {
+// common/outlets.py also returns *feed* hosts for unlisted publishers.
+// Only an explicit publisher/site pair can identify the masthead here.
+type Identity = { publisher?: string | null; domain?: string | null; code: string; name: string; size?: number };
+
+export function OutletIcon({ publisher, domain, code, name, size = 26 }: Identity) {
+  const site = publisher && Object.hasOwn(publisherDomains, publisher)
+    ? publisherDomains[publisher as keyof typeof publisherDomains] : null;
+  const initials = code?.trim() || fallbackCode(name);
+  if (!site || site !== domain) return <Monogram code={initials} name={name} size={size} />;
+  return <SiteIcon key={site} domain={site} code={initials} name={name} size={size} />;
+}
+
+function SiteIcon({ domain, code, name, size }: Required<Omit<Identity, "publisher" | "domain">> & { domain: string }) {
+  const ref = useRef<HTMLImageElement>(null);
   const [failed, setFailed] = useState(false);
-  if (!domain || failed) return <Monogram code={code} name={name} size={size} />;
+  useEffect(() => {
+    if (ref.current?.complete && !ref.current.naturalWidth) setFailed(true);
+  }, []);
+  if (failed) return <Monogram code={code} name={name} size={size} />;
   return (
-    <span className="monogram overflow-hidden" style={{ width: size, height: size, background: "var(--surface)" }} title={name} aria-hidden>
+    <span className="monogram outlet-mark" style={{ width: size, height: size }} title={name} aria-hidden>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={faviconUrl(domain)} alt="" width={Math.round(size * 0.62)} height={Math.round(size * 0.62)} loading="lazy" decoding="async" onError={() => setFailed(true)} style={{ borderRadius: 3 }} />
+      <img ref={ref} src={faviconUrl(domain)} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async" onError={() => setFailed(true)} />
     </span>
   );
 }

@@ -9,20 +9,23 @@ import { useEffect, useRef, useState } from "react";
  */
 export function Reveal({ children, className = "", delay = 0 }: { children: React.ReactNode; className?: string; delay?: number }) {
   const ref = useRef<HTMLDivElement | null>(null);
-  const [on, setOn] = useState(false);
+  const [pending, setPending] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     if (typeof IntersectionObserver === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setOn(true);
+      setPending(false);
       return;
     }
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setOn(true); io.disconnect(); } }, { rootMargin: "0px 0px -8% 0px" });
+    // Server-rendered and already visible blocks never disappear on hydration.
+    if (el.getBoundingClientRect().top < window.innerHeight) return;
+    setPending(true);
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setPending(false); io.disconnect(); } }, { rootMargin: "0px 0px -8% 0px" });
     io.observe(el);
     return () => io.disconnect();
   }, []);
   return (
-    <div ref={ref} className={`sc-reveal ${on ? "is-in" : ""} ${className}`} style={delay ? { transitionDelay: `${delay}ms` } : undefined}>
+    <div ref={ref} className={`sc-reveal ${pending ? "" : "is-in"} ${className}`} style={delay ? { transitionDelay: `${delay}ms` } : undefined}>
       {children}
     </div>
   );

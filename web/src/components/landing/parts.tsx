@@ -58,7 +58,7 @@ export function ChangeTimeline({ event, shown = 3 }: { event: EventDetail; shown
           <li key={r.article_id} className="grid grid-cols-[20px_minmax(0,1fr)] gap-3 pb-3.5">
             <span className="relative flex justify-center">
               {i < reports.length - 1 && <span aria-hidden className="absolute -bottom-3.5 top-[18px] w-px" style={{ background: "var(--line-strong)" }} />}
-              <span className="relative"><OutletIcon domain={r.domain} code={r.code ?? fallbackCode(r.source_name)} name={r.source_name} size={20} /></span>
+              <span className="relative"><OutletIcon publisher={r.publisher} domain={r.domain} code={r.code ?? fallbackCode(r.source_name)} name={r.source_name} size={20} /></span>
             </span>
             <div className="grid min-w-0 gap-0.5">
               <div className="flex flex-wrap items-baseline gap-x-2">

@@ -21,8 +21,9 @@ export { hamming } from "@/lib/images";
  * as Prism's own image. A kill switch, because the right to even this much is
  * not settled in India (DESIGN.md § Images; legal note 2026-09-18).
  */
-import { NEAR_DUPLICATE_BITS, REPORT_IMAGES, hamming } from "@/lib/images";
-import { textAttrs } from "@/lib/languages";
+import { uniquePhotos } from "@/lib/photos";
+import { REPORT_IMAGES, reportUrl } from "@/lib/images";
+import { langName, textAttrs } from "@/lib/languages";
 export { REPORT_IMAGES } from "@/lib/images";
 
 const FUNDING_LABEL: Record<string, string> = {
@@ -37,13 +38,15 @@ const FUNDING_LABEL: Record<string, string> = {
  */
 export function ReportCard({ source, n, compact = false }: { source: SourceRef; n?: number; compact?: boolean }) {
   const s = source;
+  const url = reportUrl(s.url) ? s.url : null;
   const origin = s.origin ? ORIGIN_LABEL[s.origin as Origin] : null;
   const funding = s.funding ? FUNDING_LABEL[s.funding] : null;
   const inner = (
     <span className="grid min-w-0 flex-1 gap-1.5">
-      <span className="flex min-w-0 items-center gap-2">
-        <OutletIcon domain={s.domain} code={s.code ?? fallbackCode(s.source_name)} name={s.source_name} size={20} />
-        <span className="min-w-0 truncate text-[13px] font-semibold leading-[1.2]" style={{ color: "var(--ink)" }}>{s.source_name}</span>
+      <span className="flex min-w-0 flex-wrap items-center gap-2">
+        <OutletIcon publisher={s.publisher} domain={s.domain} code={s.code ?? fallbackCode(s.source_name)} name={s.source_name} size={20} />
+        <span className="min-w-0 [overflow-wrap:anywhere] text-[13px] font-semibold leading-[1.2]" style={{ color: "var(--ink)" }}><bdi>{s.source_name}</bdi></span>
+        {(s.language || s.publisher) && <span className="p-meta__prov">{langName(s.language ?? "en")}</span>}
         {s.published_at && (
           <Ago iso={s.published_at} className="p-count shrink-0" />
         )}
@@ -55,7 +58,7 @@ export function ReportCard({ source, n, compact = false }: { source: SourceRef; 
         style={{ font: compact ? "500 14px/1.35 var(--font-read)" : "var(--t-title-s)", color: "var(--ink)", overflowWrap: "anywhere" }}
       >
         {s.title}
-        {s.url && <ArrowUpRight size={13} className="ml-1 inline align-[-1px]" />}
+        {url && <ArrowUpRight size={13} className="ml-1 inline align-[-1px]" />}
       </span>
       {!compact && (origin || funding) && (
         <span className="text-[12px]" style={{ color: "var(--ink-3)" }}>
@@ -67,15 +70,15 @@ export function ReportCard({ source, n, compact = false }: { source: SourceRef; 
   );
   // The outlet's own photo, credited by the outlet's name beside it, so it
   // never reads as ours; the alt says whose it is.
-  const thumb = REPORT_IMAGES && s.image_url && !compact ? (
-    <span className="p-thumb h-[72px] w-24 shrink-0" onErrorCapture={(e) => { (e.currentTarget as HTMLElement).style.display = "none"; }}>
+  const thumb = REPORT_IMAGES && url && s.source_name?.trim() && reportUrl(s.image_url) && !compact ? (
+    <span className="p-thumb h-[72px] w-24 shrink-0">
       <PhotoImg src={s.image_url} alt={`Photo from ${s.source_name}`} />
     </span>
   ) : null;
   const cls = `p-row ${thumb ? "!flex-row items-start gap-3" : "gap-1.5"} ${compact ? "px-3 py-2.5" : "px-4 py-3.5"}`;
   const body = <>{inner}{thumb}</>;
-  return s.url ? (
-    <a href={s.url} target="_blank" rel="noopener noreferrer" className={cls} aria-label={`${s.source_name}: ${s.title}`}>
+  return url ? (
+    <a href={url} target="_blank" rel="noopener noreferrer" className={cls} aria-label={`${s.source_name}: ${s.title}`}>
       {body}
     </a>
   ) : (
@@ -119,25 +122,7 @@ export function SourceList({
 export function ReportImages({ sources, limit = 8 }: { sources: SourceRef[]; limit?: number }) {
   const rail = useRef<HTMLUListElement>(null);
   if (!REPORT_IMAGES) return null;
-  const seen = new Set<string>();
-  const hashes: string[] = [];
-  // Same URL, or the same picture under another URL (BBC uploads one photo per
-  // language edition): a perceptual hash within a few bits is the same photo.
-  const all = sources.filter((s) => {
-    if (!s.image_url || !s.url || seen.has(s.image_url)) return false;
-    seen.add(s.image_url);
-    if (s.image_phash) {
-      if (hashes.some((h) => hamming(h, s.image_phash!) <= NEAR_DUPLICATE_BITS)) return false;
-      hashes.push(s.image_phash);
-    }
-    return true;
-  });
-  // One photo per publisher first, then the rest: BBC's Tamil, Telugu and
-  // Bengali editions each upload the same picture under a new id, and three
-  // of them in a row read as a repeat before any other outlet gets a tile.
-  const firstOf = new Set<string>();
-  const lead = all.filter((s) => { const k = s.publisher ?? s.source_name; return firstOf.has(k) ? false : (firstOf.add(k), true); });
-  const withImage = [...lead, ...all.filter((s) => !lead.includes(s))].slice(0, limit);
+  const withImage = uniquePhotos(sources, limit);
   if (withImage.length === 0) return null;
   const step = (dir: 1 | -1) => rail.current?.scrollBy({ left: dir * (TILE_W + 10), behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   return (
@@ -161,12 +146,11 @@ export function ReportImages({ sources, limit = 8 }: { sources: SourceRef[]; lim
         {withImage.map((s) => (
           <li key={s.article_id} className="flex-none snap-start" style={{ width: TILE_W }}>
             <a href={s.url!} target="_blank" rel="noopener noreferrer" className="group relative block aspect-[4/3] overflow-hidden rounded-[var(--r-md)] border" style={{ borderColor: "var(--line)", background: "var(--sunken)" }} aria-label={`${s.source_name}: ${s.title}`}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={s.image_url!} alt={`Photo from ${s.source_name}`} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" onError={(e) => { ((e.currentTarget as HTMLImageElement).closest("li") as HTMLElement).style.display = "none"; }} />
+              <PhotoImg src={s.image_url!} alt={`Photo from ${s.source_name}`} />
               {/* The credit, on the image itself. The tile is the link; no badge. */}
               <span className="absolute inset-x-0 bottom-0 flex items-center gap-1.5 px-2.5 pb-2 pt-8 text-[12px] font-semibold text-white" style={{ background: "linear-gradient(to top, rgba(0,0,0,.78) 0%, rgba(0,0,0,.5) 55%, rgba(0,0,0,0) 100%)", textShadow: "0 1px 2px rgba(0,0,0,.5)" }}>
-                <OutletIcon domain={s.domain} code={s.code ?? fallbackCode(s.source_name)} name={s.source_name} size={20} />
-                <span className="truncate">Photo: {s.source_name}</span>
+                <OutletIcon publisher={s.publisher} domain={s.domain} code={s.code ?? fallbackCode(s.source_name)} name={s.source_name} size={20} />
+                <span className="[overflow-wrap:anywhere]">Photo: {s.source_name}</span>
                 {s.published_at && <Ago iso={s.published_at} className="ml-auto shrink-0 whitespace-nowrap font-mono text-[10.5px] font-normal opacity-90" />}
               </span>
             </a>

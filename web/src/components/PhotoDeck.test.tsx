@@ -25,10 +25,23 @@ describe("PhotoDeck", () => {
     expect(screen.getByRole("button", { name: "Photo 2: Mint" })).toHaveAttribute("aria-current", "true");
   });
 
-  it("drops a photo that fails to load rather than showing a hole", () => {
+  it("reserves a failed panel with its original link and stable navigation", () => {
     render(<PhotoDeck frames={FRAMES} />);
     fireEvent.error(screen.getByAltText("Photo: The Hindu"));
-    expect(screen.getByRole("group", { name: "Photo 1 of 2: Mint" })).toBeInTheDocument();
+    expect(screen.getByText("Photo unavailable")).toBeInTheDocument();
+    expect(screen.getByRole("link")).toHaveAttribute("href", FRAMES[0].url);
+    fireEvent.click(screen.getByRole("button", { name: "Next photo" }));
+    expect(screen.getByRole("group", { name: "Photo 2 of 3: Mint" })).toBeInTheDocument();
     expect(screen.queryByAltText("Photo: The Hindu")).toBeNull();
+  });
+
+  it("requires a named source and both URLs and excludes duplicate images", () => {
+    const { container } = render(<PhotoDeck frames={[
+      { ...FRAMES[0], source_name: " " }, { ...FRAMES[1], url: "javascript:void(0)" },
+      { ...FRAMES[2], image_url: "data:,x" },
+    ]} />);
+    expect(container).toBeEmptyDOMElement();
+    render(<PhotoDeck frames={[FRAMES[0], { ...FRAMES[1], image_url: FRAMES[0].image_url }]} />);
+    expect(screen.getByRole("group", { name: "Photo 1 of 1: The Hindu" })).toBeInTheDocument();
   });
 });

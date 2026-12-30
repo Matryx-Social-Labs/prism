@@ -27,7 +27,7 @@ export function ChangeTimeline({ reports, sourceIndex }: { reports: SourceRef[];
             <li key={r.article_id ?? i} className="grid grid-cols-[20px_minmax(0,1fr)] gap-3 pb-3.5">
               <span className="relative flex justify-center">
                 {i < list.length - 1 && <span aria-hidden className="absolute bottom-[-14px] top-[22px] w-px" style={{ background: "var(--line-strong)" }} />}
-                <span className="relative"><OutletIcon domain={r.domain} code={r.code ?? fallbackCode(r.source_name)} name={r.source_name} size={20} /></span>
+                <span className="relative"><OutletIcon publisher={r.publisher} domain={r.domain} code={r.code ?? fallbackCode(r.source_name)} name={r.source_name} size={20} /></span>
               </span>
               <div className="grid min-w-0 gap-0.5">
                 <div className="flex flex-wrap items-baseline gap-x-2">

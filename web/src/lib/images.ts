@@ -12,3 +12,14 @@ export function hamming(a: string, b: string): number {
   while (x) { n += Number(x & 1n); x >>= 1n; }
   return n;
 }
+
+/** Only an absolute publisher URL, never a guessed asset or an executable link. */
+export function reportUrl(value?: string | null): value is string {
+  if (!value || !/^https?:\/\//i.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
