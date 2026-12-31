@@ -985,16 +985,6 @@ select.input { appearance: none; -webkit-appearance: none; padding-right: 40px; 
 .clip-word-said { color: var(--ink-3); }
 .clip-progress { position: relative; height: 2px; background: var(--line); overflow: hidden; }
 .clip-progress > span { position: absolute; inset: 0 auto 0 0; background: var(--ink); transition: width 200ms linear; }
-.clip-bar {
-  position: fixed; left: 16px; right: 16px; bottom: calc(var(--tabbar) + 76px); z-index: 45;
-  display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 8px;
-  background: var(--elevated); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-2);
-}
-@media (min-width: 1024px) {
-  .clip-bar { left: 50%; right: auto; bottom: 24px; width: min(640px, calc(100vw - 48px)); transform: translateX(-50%); }
-  .clip-bar-docked .clip-bar { position: static; left: auto; right: auto; bottom: auto; width: auto; transform: none; }
-}
-
 /* Reader wrappers opt in explicitly. Match the specificity of the legacy
    themed sections above, including when a wrapper carries its own theme. */
 [data-reader], :root [data-reader], :root[data-reader] body, [data-reader] [data-theme] {

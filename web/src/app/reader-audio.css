@@ -1,0 +1,149 @@
+/* The record and adaptive navigation already include this inset in their foot. */
+html:has(.audio-dock) {
+  --reader-player-height: 84px;
+  scroll-padding-bottom: calc(var(--reader-player-height) + env(safe-area-inset-bottom));
+}
+.record-page:has(.ask-inline:focus-within) {
+  padding-bottom: calc(env(safe-area-inset-bottom) + max(var(--reader-player-height, 0px), var(--audio-keyboard, 0px), env(keyboard-inset-height, 0px)));
+}
+html:has(.audio-dock [role=alert]) { --reader-player-height: 132px; }
+body:has(.audio-dock) > footer { padding-bottom: var(--reader-player-height); }
+.audio-controls, :root [data-reader].audio-controls {
+  color: var(--reader-ink);
+  font: 500 var(--reader-role-meta)/1.4 var(--reader-font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.audio-controls :is(button, a, input, select), .clip-links > :is(button, a) {
+  min-height: var(--reader-size-target);
+  min-width: var(--reader-size-target);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--reader-space-1);
+  border-radius: var(--reader-control-radius);
+}
+.audio-controls button { flex: none; }
+.audio-controls :is(button, select):enabled:hover { background: var(--reader-lens-reader-surface); color: var(--reader-action); }
+.audio-controls :is(:disabled, [aria-disabled=true]) { opacity: .5; }
+.audio-controls select {
+  appearance: none;
+  height: var(--reader-size-target);
+  background: var(--reader-ground);
+  color: inherit;
+  padding-inline: var(--reader-unit);
+  text-align: center;
+  font-size: 16px;
+  cursor: pointer;
+}
+.audio-reading, .audio-composer, .audio-queue > div, .audio-queue li, :root [data-reader].audio-dock {
+  display: flex;
+  align-items: center;
+  gap: var(--reader-space-1);
+}
+.audio-reading {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: var(--reader-unit);
+  padding: var(--reader-unit);
+  min-height: var(--reader-space-9);
+  border-radius: var(--reader-field-radius);
+  background: var(--reader-raised);
+}
+.audio-reading button:first-child { width: 6rem; }
+.audio-reading span { flex: 1 0 6rem; text-align: center; color: var(--reader-ink-2); }
+.audio-reading button:first-child, .audio-controls .audio-toggle { color: var(--reader-raised); background: var(--reader-ink); }
+
+:root [data-reader].audio-dock {
+  --dock-bottom: calc(env(safe-area-inset-bottom) + var(--reader-unit));
+  position: fixed;
+  z-index: 25;
+  inset-inline: max(env(safe-area-inset-left), env(safe-area-inset-right), var(--reader-unit));
+  bottom: max(var(--dock-bottom), var(--audio-keyboard), env(keyboard-inset-height, 0px));
+  margin-inline: auto;
+  max-width: 34rem;
+  padding: var(--reader-unit);
+  background: var(--reader-raised);
+  border: var(--reader-panel-edge) solid var(--reader-hair);
+  border-radius: var(--reader-panel-corner);
+  box-shadow: var(--reader-elevation-raised);
+}
+.audio-dock a {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  border-radius: var(--reader-field-radius);
+  margin-inline-start: var(--reader-space-1);
+}
+.audio-dock a span { color: var(--reader-ink-2); font-size: 12px; white-space: nowrap; }
+.audio-controls progress { appearance: none; background: var(--reader-hair); border: none; height: 3px; }
+.audio-controls progress::-webkit-progress-bar { background: var(--reader-hair); }
+.audio-controls progress::-webkit-progress-value { background: var(--reader-action); }
+.audio-controls progress::-moz-progress-bar { background: var(--reader-action); }
+.audio-dock > progress { position: absolute; bottom: 2px; inset-inline: 6%; width: 88%; }
+.audio-dock [role=alert] {
+  position: absolute;
+  bottom: 100%;
+  inset-inline: var(--reader-unit);
+  background: var(--reader-raised);
+  border-radius: var(--reader-field-radius);
+  padding: var(--reader-unit);
+}
+.audio-queue > div { justify-content: space-between; }
+.audio-queue input { width: 100%; accent-color: var(--reader-action); }
+.audio-queue li button:first-child {
+  display: block;
+  flex: 1;
+  min-height: var(--reader-size-row);
+  border-radius: var(--reader-field-radius);
+  text-align: start;
+  padding: var(--reader-unit);
+}
+.audio-queue strong { display: block; }
+.audio-queue [aria-current] { background: var(--reader-lens-reader-surface); color: var(--reader-action); }
+
+:root [data-reader].audio-composer {
+  flex: 1 0 auto;
+  min-width: 0;
+  gap: var(--reader-unit);
+  padding-inline-end: var(--reader-unit);
+  background: transparent;
+}
+.audio-composer progress { flex: 1; min-width: 0; width: 0; }
+/* The Sections menu can cover inline controls. Keep the dock below it. */
+body:not(:has(#record-sections:not([hidden]))):has(.audio-reading button[data-in-view], .ask-inline:focus-within button[data-in-view]) .audio-dock {
+  display: none;
+}
+.ask-inline:not(:focus-within) > .audio-composer { visibility: hidden; }
+body:has([role=dialog][aria-modal=true], dialog[open]) .audio-dock { display: none; }
+main[data-record] .ask-sheet {
+  bottom: max(var(--audio-keyboard, 0px), env(keyboard-inset-height, 0px));
+  max-height: calc(var(--audio-height, 100dvh) - env(safe-area-inset-top) - 4px);
+  padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right));
+}
+@media (max-width: 1023px) {
+  main[data-record] .ask-sheet:not(:has(.audio-composer)) {
+    max-height: min(88vh, calc(var(--audio-height, 100dvh) - env(safe-area-inset-top) - 4px));
+  }
+}
+:root .ask-sheet [data-reader].audio-composer { margin-inline: 1rem; flex-grow: 0; }
+.ask-sheet:has(.audio-composer) :is(button, input), .ask-inline:has(.audio-composer) button { min-height: 44px; min-width: 44px; }
+@media (max-width: 599px) {
+  body:has(.reader-nav:not([data-keyboard])) [data-reader].audio-dock { --dock-bottom: calc(86px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 1024px) {
+  body:has(.reader-nav) [data-reader].audio-dock { inset-inline-start: calc(230px + env(safe-area-inset-left)); }
+}
+@media (max-width: 359px) {
+  .audio-dock a span { font-size: 11px; }
+  .audio-dock .audio-next { display: none; }
+}
+:is(.ask-inline, .ask-sheet):has(.audio-composer) :focus {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+/* WebKit can leave a restored control outside :focus-visible. */
+:is(.audio-controls, .reader-sheet:has(.audio-queue), #heard) :is(button, select, input, a):focus {
+  outline: var(--reader-stroke-focus) solid var(--reader-focus);
+  outline-offset: var(--reader-stroke-offset);
+}

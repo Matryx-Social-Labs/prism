@@ -1,5 +1,6 @@
 "use client";
 
+import { ComposerAudio } from "./ReaderAudio";
 import { useState } from "react";
 import { useAsk } from "@/components/AskContext";
 
@@ -18,7 +19,8 @@ export function AskBar({ suggestions, sourceCount }: { suggestions: string[]; so
     setQ("");
   };
   return (
-    <div className="grid gap-2.5">
+    <div className="ask-inline grid gap-2.5">
+      <ComposerAudio inline />
       <form
         className="flex gap-2"
         onSubmit={(e) => {
