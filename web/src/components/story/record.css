@@ -30,7 +30,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   z-index: 30;
   background: var(--reader-raised);
   border-bottom: 1px solid var(--reader-hair);
-  padding: calc(var(--record-top) + var(--reader-unit)) var(--reader-unit) var(--reader-unit);
+  padding: calc(var(--record-top) + var(--reader-unit)) var(--reader-unit) 7px;
 }
 .record-mast .record-wrap, .record-brand, .record-back, .record-menu aside a {
   display: flex;
@@ -40,7 +40,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 }
 .record-back { justify-content: center; width: var(--reader-size-target); }
 .record-brand { white-space: nowrap; margin-inline-end: auto; font: 700 23px/1 var(--reader-font-ui); letter-spacing: -.04em; }
-.record-mast .reader-chip { color: var(--reader-action); background: var(--reader-lens-reader-surface); }
+.record-page .record-mast .reader-chip { color: var(--reader-action); background: var(--lens-soft); }
 .record-page .record-mast button.p-btn, .record-menu .reader-icon-button {
   background: var(--reader-ground);
   color: var(--reader-ink);
@@ -69,7 +69,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 }
 .record-menu aside a:is([aria-current], :hover) {
   color: var(--reader-action);
-  background: var(--reader-lens-reader-surface);
+  background: var(--lens-soft);
 }
 .record-menu aside span { font-family: var(--reader-font-mono); }
 .record-site {
@@ -91,18 +91,27 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 }
 .record-site a:hover { background: var(--reader-ground); border-radius: var(--reader-control-radius); }
 
-/* The text has its own measure, even when the only art is a failed frame. */
+/* The copy and the art share a ground. Keep the complete original clear
+   of type and controls: report images have no crop or layer metadata. */
 .record-hero {
+  container: opening / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  padding-block: var(--reader-section) var(--reader-gap);
+  isolation: isolate;
+  background: var(--reader-ground);
 }
 .record-copy {
+  min-width: 0;
   width: min(940px, 100% - 2 * var(--reader-gap));
   margin-inline: auto;
+  padding-block: 14px var(--reader-gap);
+  z-index: 1;
 }
-.record-copy .meta-line, .record-counts, .record-counts button, .record-provenance {
+.record-copy:has(+ .record-art) {
+  padding-bottom: var(--reader-space-1);
+}
+.record-copy .meta-line, .record-counts, .record-counts :is(button, a), .record-provenance {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -112,24 +121,53 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   letter-spacing: normal;
   text-transform: none;
 }
-.record-copy .p-meta__prov { font: inherit; letter-spacing: normal; }
-.record-copy .record-subject { color: var(--reader-action); font-weight: 600; }
+.record-copy .meta-line { gap: 0 var(--reader-space-3); }
+.record-copy :is(nav a, .record-subject, summary) {
+  align-items: center;
+  min-width: var(--reader-size-target);
+  min-height: var(--reader-size-target);
+}
+.record-copy nav a, .record-date summary { display: flex; }
+.record-copy .record-subject, .record-copy nav li:last-child a {
+  color: var(--reader-action);
+  font-weight: 600;
+}
+@media (min-width: 1024px) {
+  .record-copy nav { float: left; margin-inline-end: var(--reader-space-3); }
+  .record-copy h1 { clear: both; }
+}
+.record-date summary { gap: var(--reader-space-1); cursor: pointer; list-style: none; }
+.record-date summary::-webkit-details-marker { display: none; }
+.record-date[open] svg { transform: rotate(180deg); }
 .record-copy h1 {
-  margin-block: var(--reader-gap) var(--reader-unit);
-  font: var(--reader-font-weight-head) clamp(var(--reader-role-head), 8.6vw, 48px)/var(--reader-line-height-heading) var(--reader-font-record);
-  letter-spacing: -.035em;
+  margin-block: 3px var(--reader-space-3);
+  font: var(--reader-font-weight-head) clamp(36px, 7.2cqw, 48px)/1.06 var(--reader-font-record);
+  letter-spacing: -.042em;
   text-wrap: pretty;
 }
-.record-copy h1:not(:lang(en)) { letter-spacing: normal; }
-.record-byline { font-size: var(--reader-role-meta); color: var(--reader-ink-2); }
+.record-copy h1:not(:lang(en)) { letter-spacing: normal; line-height: var(--reader-line-height-indic); }
+.record-copy h1:lang(ur), .record-dek:lang(ur) { line-height: var(--reader-line-height-urdu); }
+.record-byline { font: 500 13px/1.4 var(--reader-font-ui); color: var(--reader-ink-2); }
 .record-dek {
-  max-width: 60ch;
-  margin-block: var(--reader-gap) var(--reader-unit);
-  font: 400 clamp(var(--reader-role-body), 1.33vw, 20px)/1.48 var(--reader-font-reading);
+  max-width: 52ch;
+  margin-top: var(--reader-unit);
+  font: 400 clamp(var(--reader-role-body), 1.33cqw, 20px)/1.44 var(--reader-font-reading);
   text-wrap: pretty;
 }
-.record-counts { margin-top: var(--reader-unit); }
-.record-counts button {
+.record-dek:lang(en) { letter-spacing: -.01em; }
+/* Lift only an active card above the reading surface. The wrapper has to
+   include the whole touch target, not just its inline text baseline. */
+.record-hero:has(.record-dek [role="tooltip"]) { position: relative; z-index: 2; }
+.record-dek span:has(> .p-ent) { display: inline-block; max-width: 100%; }
+.record-dek :is(.p-ent, [role="tooltip"] a, [role="tooltip"] button) {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--reader-size-target);
+  min-height: var(--reader-size-target);
+}
+.record-counts { margin-top: var(--reader-unit); row-gap: 0; }
+.record-counts :is(button, a) {
+  min-width: var(--reader-size-target);
   min-height: var(--reader-size-target);
   gap: var(--reader-unit);
   color: var(--reader-ink);
@@ -137,89 +175,186 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 }
 .record-provenance { font-size: 13px; }
 .record-provenance summary { text-transform: none; font: 500 var(--reader-role-meta)/1.4 var(--reader-font-ui); letter-spacing: normal; }
-.record-provenance :is(a, button), .record-counts button:hover, .record-subject:hover {
+.record-provenance :is(a, button), .record-counts :is(button, a):hover, .record-subject:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-/* No safe-crop or layer metadata. Keep even text graphics whole, with a
-   separate caption and article target. The explicit viewer owns its frame. */
-.record-hero > [data-reader] { min-width: 0; }
-.record-hero .report-gallery:not(.photo-viewer) {
-  overflow: clip;
+.record-art { min-width: 0; }
+.record-art > figure {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding-bottom: var(--reader-gap);
+  background: radial-gradient(ellipse 50% 50%, var(--reader-hair), transparent);
 }
-.record-hero .report-gallery:not(.photo-viewer) .photo-panels {
-  height: min(60cqw, 500px);
+.record-photo-frame {
+  position: relative;
+  --frame-height: min(56.25cqw, 330px);
+  height: var(--frame-height);
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
 }
-.record-hero .report-gallery:not(.photo-viewer) .photo-stage {
-  background: linear-gradient(120deg, var(--reader-ground), var(--reader-lens-reader-surface));
-  border-radius: 0;
-  overflow: visible;
+/* Keep the loading target full-size, then contain the entire original. */
+.record-photo-frame img {
+  max-height: var(--frame-height);
+  object-fit: contain;
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--reader-hair) 65%, transparent);
 }
-/* Fade the seam only. Neither the headline nor the controls cover the photograph. */
-.record-hero .report-gallery:not(.photo-viewer) .photo-stage::before {
-  content: "";
+.record-photo-frame img.is-ready { width: auto; height: auto; }
+/* Clip the wash to the outside of the frame. Only small edge bands are
+   filtered. One pixel of underlap avoids fractional seams behind the original. */
+.record-wash {
   position: absolute;
   inset: 0;
-  z-index: 1;
   pointer-events: none;
-  background: linear-gradient(var(--wash, to bottom), color-mix(in srgb, var(--reader-ground) 60%, transparent), transparent 12%);
+  z-index: -1;
+  clip-path: polygon(0 -70px, 100% -70px, 100% 1px, 0 1px,
+    0 calc(100% - 1px), 100% calc(100% - 1px), 100% calc(100% + 100px), 0 calc(100% + 100px));
 }
-.record-hero .photo-credit { min-width: 0; }
-.record-hero .photo-credit .monogram { flex: none; }
-.record-hero .report-gallery:not(.photo-viewer) .photo-controls {
-  grid-row: 3;
-  margin-inline: var(--reader-gap);
+.record-wash canvas { display: block; width: 100%; height: 100%; }
+.record-wash > span {
+  position: absolute;
+  filter: blur(16px);
+  left: -16px;
+  width: calc(100% + 32px);
+  max-width: none;
+  height: 110px;
 }
-/* The original-report link covers the whole credit. Keep the original
-   headline as its accessible name and show it in full in the viewer. */
-.record-hero .report-gallery:not(.photo-viewer) figcaption {
+.record-wash .wash-left { display: none; }
+.record-wash .wash-top { top: -70px; opacity: .65; }
+.wash-top canvas { mask-image: linear-gradient(transparent, rgb(0 0 0 / 20%) 45%, black 65%); }
+.record-wash .wash-bottom { top: calc(100% - 28px); }
+.wash-bottom canvas { mask-image: linear-gradient(black 24%, transparent 90%); }
+.record-photo-frame:has(.record-wash:not([hidden])) img { box-shadow: none; }
+@container opening (width > 750px) {
+  .record-wash {
+    clip-path: polygon(-145px 0, 1px 0, 1px calc(100% - 1px), 100% calc(100% - 1px),
+      100% calc(100% + 100px), -145px calc(100% + 100px));
+  }
+  .record-wash .wash-top { display: none; }
+  .record-wash .wash-left {
+    display: block;
+    inset: -18px auto auto -130px;
+    width: 158px;
+    height: calc(100% + 100px);
+  }
+  .wash-left canvas {
+    mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 22%) 56%, black 81%),
+      linear-gradient(black calc(100% - 94px), transparent);
+    mask-composite: intersect;
+  }
+  .record-wash .wash-bottom {
+    left: -64px;
+    width: calc(100% + 80px);
+  }
+  .wash-bottom canvas {
+    mask-image: linear-gradient(black 24%, transparent 90%), linear-gradient(to right, transparent, black 94px);
+    mask-composite: intersect;
+  }
+}
+@media (forced-colors: active), (prefers-contrast: more) {
+  .record-wash { display: none; }
+}
+.record-photo-frame button {
   position: relative;
+  z-index: 2;
+  min-height: var(--reader-size-target);
+  color: var(--reader-action);
+}
+.record-photo-frame button span { display: block; color: var(--reader-ink-2); }
+
+.record-art > figure > figcaption, .record-photo-link, .record-photos {
   display: flex;
   align-items: center;
-  gap: var(--reader-unit);
-  justify-self: start;
-  margin-inline: var(--reader-gap) calc(var(--reader-size-target) + var(--reader-section));
-  font-size: 13px;
+  gap: 6px;
+}
+.record-art > figure > figcaption {
+  margin-inline: var(--reader-gap);
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.record-photo-link, .record-photos {
+  min-height: var(--reader-size-target);
+  min-width: var(--reader-size-target);
+  justify-content: center;
+  font: 500 13px/1.3 var(--reader-font-ui);
+  color: var(--reader-ink);
   border-radius: var(--reader-control-radius);
   background: var(--reader-raised);
-  padding-inline: var(--reader-unit) var(--reader-gap);
-  min-width: 0;
+  padding-inline: var(--reader-space-3);
+  box-shadow: var(--reader-elevation-raised);
+  z-index: 1;
 }
-.record-hero .report-gallery:not(.photo-viewer) figcaption a::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
+.record-photo-link { position: relative; z-index: 2; padding: 6px var(--reader-space-3) 6px var(--reader-unit); }
+.record-photo-link :is(svg, .monogram) { flex: none; }
+.record-photo-link:hover { text-decoration: underline; }
+.record-photos { margin-inline-start: auto; }
+/* The label forwards only an actual photo hit to the viewer button. */
+.record-photo-frame label { display: contents; cursor: zoom-in; }
+.record-art > figure:focus-visible .record-photo-frame,
+.record-hero :is(button, a, summary):focus-visible {
+  outline: var(--reader-stroke-focus) solid var(--reader-focus);
+  outline-offset: var(--reader-stroke-offset);
 }
-.record-hero .report-gallery:not(.photo-viewer) figcaption a span {
-  position: absolute;
-  clip-path: inset(50%);
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
+.record-art .reader-sheet:has(.photo-viewer) { width: 100%; height: 100dvh; }
+.record-art .reader-sheet:has(.photo-viewer)::backdrop { background: transparent; }
+.record-art .photo-viewer { gap: var(--reader-space-3); }
+.record-art .photo-viewer .photo-credit { font-size: 13px; }
+.record-art .photo-viewer .photo-strip { gap: 5px; }
+.record-art .photo-viewer .photo-strip button:focus-visible { outline-offset: -4px; }
+.record-art .photo-viewer .photo-credit .monogram { flex: none; }
+
+@container opening (750px < width <= 1000px) {
+  .record-counts .monogram-stack { display: none; }
+  .record-counts { column-gap: var(--reader-unit); }
 }
-.record-hero figcaption:has(a:focus-visible) { outline: 2px solid var(--reader-focus); }
-.record-hero .report-gallery:not(:has(.photo-controls)) .photo-credit span:last-child { display: none; }
-.record-hero .photo-open:not(:has(span))::after {
-  content: "⛶";
-  position: absolute;
-  /* Align with the full gallery even when neighbouring source panels
-     reduce the selected frame's width. */
-  inset: calc(100% + var(--reader-unit)) auto auto calc(100cqw - var(--reader-gap) - var(--reader-size-target));
-  width: var(--reader-size-target);
-  height: var(--reader-size-target);
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--reader-ink);
-  background: var(--reader-raised);
+@container opening (width <= 480px) {
+  .record-counts { gap: 0 var(--reader-unit); }
+  .record-counts :is(button, a) { font-size: 13px; gap: 4px; }
+  .record-counts button svg { flex: none; }
+  .record-counts .route-jump { gap: 4px; }
 }
-.record-hero .report-gallery:not(.photo-viewer):has(.photo-stage .photo-missing) .photo-panels {
-  height: 108px;
+@container opening (width <= 360px) {
+  .record-copy h1 { font-size: 33px; }
+  .record-copy .meta-line { font-size: 13px; }
+  .record-photo-link, .record-photos { font-size: 12px; }
+  .record-counts :is(button, a) { font-size: 12.5px; }
+  .record-counts .route-jump svg { display: none; }
+  .record-photos { padding-inline: var(--reader-unit); }
+  .record-photo-link { padding-inline: 6px; gap: 4px; }
+}
+@container opening (width > 750px) {
+  .record-copy, .record-copy:has(+ .record-art) { padding-block: clamp(24px, 3cqw, 46px) 38px; }
+  .record-copy h1 { font-size: clamp(38px, 4.2cqw, 59px); line-height: 1.035; margin-block: 10px var(--reader-gap); text-wrap: balance; }
+  .record-dek { line-height: 1.48; }
+  .record-copy:has(+ .record-art) {
+    grid-area: 1 / 1;
+    width: auto;
+    margin-inline: var(--record-gutter) calc(50% + var(--reader-space-3));
+  }
+  .record-art {
+    grid-area: 1 / 1;
+    margin-inline-start: calc(50% + var(--reader-space-3));
+    align-self: start;
+  }
+  .record-art > figure { padding-bottom: 38px; }
+  .record-photo-frame { --frame-height: min((50cqw - var(--reader-space-3)) * .5625, 470px); }
+  .record-photos { margin-inline-start: 0; }
+  .record-art > figure > figcaption {
+    justify-content: flex-end;
+    margin-inline-end: max(var(--reader-gap), 100cqw / 2 - var(--record-width) / 2);
+    gap: var(--reader-space-3);
+  }
 }
 
+/* The reading surface covers the tail of the exterior wash. */
+.record-hero + .record-body { position: relative; }
 /* Reading and the adjacent evidence use the same DOM order on a phone. */
+@media (max-width: 599px) { .record-hero + .record-body { padding-top: 22px; } }
 .record-body {
   margin-inline: auto;
   max-width: var(--record-width);
@@ -552,8 +687,6 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 }
 @media (max-width: 360px) {
   .route-day { padding-inline: 10px; font-size: 13px; }
-  .record-counts .route-jump svg { display: none; }
-  .record-counts button.route-jump { font-size: 12.5px; }
 }
 @media (min-width: 751px) {
   .route-head h2 { font-size: 29px; }
@@ -595,10 +728,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   }
   .record-mast .p-btn svg { display: none; }
   .record-counts .monogram-stack { display: none; }
-  .record-counts, .record-counts button { font-size: 13px; gap: 6px; }
-  .record-counts button.route-jump { gap: 4px; }
   .record-mast .reader-chip { flex: none; white-space: nowrap; }
-  .record-hero .photo-credit { gap: var(--reader-space-1); }
 }
 @media (max-width: 359px) {
   .record-mast .reader-chip svg { display: none; }
@@ -606,30 +736,24 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   .record-brand { font-size: 18px; gap: 4px; }
   .record-mast .record-wrap { gap: 0; }
   .record-mast .record-back { flex: none; }
-  .record-hero .report-gallery:not(.photo-viewer) figcaption { font-size: 12px; }
 }
-@container record-bar (width < 302px) {
+/* Reserve a full target for each action when text outgrows the mast. */
+@container record-bar (width < 302px) or (width < 17em) {
   .record-brand { min-width: var(--reader-size-target); justify-content: center; }
   .record-brand span { display: none; }
   .record-menu #record-sections { max-width: 96cqw; }
 }
+@container record-bar (width < 17em) {
+  .record-mast .reader-chip .reader-label { display: none; }
+  .record-mast .reader-chip svg { display: block; }
+  .record-page .record-mast button.p-btn { flex: 0 1 auto; width: auto; padding-inline: var(--reader-unit); }
+}
 @media (min-width: 600px) {
-  .record-copy { padding-inline: var(--reader-unit); }
   .record-body { padding: 36px var(--reader-section); }
+  .record-mast { padding: calc(var(--record-top) + 10px) var(--record-gutter) 9px; }
+  .record-page:has(~ .ask-conversation) .record-mast { padding-inline: var(--reader-unit); }
 }
 @media (min-width: 820px) {
-  .record-hero { padding-block: clamp(44px, 4vw, 78px) clamp(32px, 3vw, 50px); }
-  .record-hero:has(.photo-stage img) {
-    --wash: to right;
-    padding-block: 0 var(--reader-section);
-    padding-inline-start: var(--record-gutter);
-    grid-template-columns: minmax(0, min(46%, 526px)) minmax(0, 1fr);
-    column-gap: var(--reader-section);
-  }
-  .record-hero:has(.photo-stage img) .record-copy { width: 100%; padding: var(--reader-section) 0; }
-  .record-copy h1 { font-size: clamp(40px, 4.25vw, 64px); line-height: 1.03; }
-  .record-hero > [data-reader] { max-width: 920px; }
-  .record-hero:not(:has(.photo-stage img)) > [data-reader] { width: min(940px, 100%); margin: auto; }
   .record-body { padding-inline: clamp(28px, 3.3vw, 48px); }
   .record-overview {
     grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
@@ -644,7 +768,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   .record-overview > section:nth-child(3) { grid-column: 1 / -1; }
 }
 @media (min-width: 1024px) {
-  .record-mast { padding-block: calc(var(--record-top) + 12px) 12px; }
+  .record-mast { padding-block: calc(var(--record-top) + 12px) 13px; }
   .record-brand { font-size: 27px; }
   .record-brand svg { width: 28px; height: 28px; }
 }
