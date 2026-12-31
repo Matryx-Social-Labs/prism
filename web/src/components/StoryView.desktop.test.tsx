@@ -4,6 +4,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
+import { resizeObservers } from "../../vitest.setup";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/story/e1", useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/api", async () => {
@@ -95,7 +96,7 @@ describe("the desktop story page", () => {
     expect(more).toHaveFocus();
   });
 
-  it("leaves a pointer target still and recenters the current section on keyboard exit", async () => {
+  it("keeps pointer targets still and recenters on both keyboard and pointer exits to More", async () => {
     render(<StoryView event={EVENT} />);
     const article = screen.getByRole("progressbar").closest("article")!;
     article.getBoundingClientRect = () => new DOMRect(0, -300, 800, innerHeight + 600);
@@ -126,6 +127,41 @@ describe("the desktop story page", () => {
     expect(more).toHaveFocus();
     expect(brief).toHaveAttribute("aria-current", "true");
     expect(nav.scrollLeft).toBe(20);
+    coverage.focus();
+    expect(nav.scrollLeft).toBe(220);
+    keyboard = false;
+    more.focus();
+    expect(more).toHaveFocus();
+    expect(nav.scrollLeft).toBe(20);
+  });
+
+  it.each(["settled", "wheel", "keyboard", "session"])("corrects just one shift above an explicit jump (%s)", reason => {
+    render(<StoryView event={EVENT} />);
+    const about = document.getElementById("record-about")!;
+    const scroll = vi.fn();
+    about.scrollIntoView = scroll;
+    let top = 500;
+    about.getBoundingClientRect = () => new DOMRect(0, top, 320, 80);
+    fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
+    fireEvent.click(screen.getByRole("link", { name: "About this record" }));
+    expect(about.querySelector("summary")).toHaveFocus();
+    expect(scroll).toHaveBeenCalledOnce();
+    const reflow = () => act(() => {
+      for (const observer of resizeObservers) {
+        if (!observer.disconnected) observer.cb([], {} as ResizeObserver);
+      }
+    });
+    reflow();
+    expect(scroll).toHaveBeenCalledOnce();
+    if (reason === "wheel") fireEvent.wheel(window);
+    if (reason === "keyboard") fireEvent.keyDown(window, { key: "ArrowUp" });
+    if (reason === "session") window.dispatchEvent(new Event("prism-session"));
+    top += 179;
+    reflow();
+    top += 40;
+    reflow();
+    expect(scroll).toHaveBeenCalledTimes(reason === "settled" ? 2 : 1);
+    if (reason === "settled") expect(scroll).toHaveBeenLastCalledWith({ block: "start", behavior: "instant" });
   });
 
   it("replaces the site mast only while the event is mounted and retains navigation in overflow", () => {

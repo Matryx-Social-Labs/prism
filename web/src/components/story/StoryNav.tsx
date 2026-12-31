@@ -14,6 +14,14 @@ export interface NavItem {
 
 /** Where a section's head lands under the sticky chrome when jumped to. */
 const SPY_LINE = 160;
+const SECTION_JUMP = "prism-section-jump";
+const INPUT = ["keydown", "pointerdown", "touchstart", "wheel"];
+
+function stopOnInput(stop: (event: Event) => void, signal: AbortSignal) {
+  for (const type of [...INPUT, "hashchange", "popstate", "pagehide", "prism-session", "storage"]) {
+    window.addEventListener(type, stop, { signal, passive: true, capture: true });
+  }
+}
 
 function reduced(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -26,7 +34,9 @@ export function jumpTo(id: string, heading = false, instant = false): void {
   const focus = heading ? target.querySelector<HTMLElement>("h2, summary") ?? target : target;
   if (focus === target || focus.tagName === "H2") focus.tabIndex = -1;
   focus.focus({ preventScroll: true });
-  target.scrollIntoView({ behavior: instant || reduced() || target.closest(".p-reduce") ? "instant" : "smooth", block: "start" });
+  const behavior = instant || reduced() || target.closest(".p-reduce") ? "instant" : "smooth";
+  target.dispatchEvent(new CustomEvent(SECTION_JUMP, { bubbles: true, detail: behavior }));
+  target.scrollIntoView({ behavior, block: "start" });
 }
 
 // Native fragment placement can precede verification. Track the original
@@ -45,9 +55,7 @@ export function useSectionEntry(eventId: string) {
       controller.abort();
       cancelAnimationFrame(frame);
     };
-    for (const type of ["keydown", "pointerdown", "touchstart", "wheel", "hashchange", "popstate", "pagehide", "prism-session", "storage"]) {
-      window.addEventListener(type, stop, { signal: controller.signal, passive: true, capture: true });
-    }
+    stopOnInput(stop, controller.signal);
     pending.current = items => {
       pending.current = null;
       const item = items.find(item => "#" + item.id === hash);
@@ -95,6 +103,40 @@ export function useRecordNavigation(items: NavItem[]) {
     const article = bar.closest("article")!;
     const hero = article.querySelector("#record-top");
     const targets = key.split(" ").map(id => article.querySelector<HTMLElement>(`#${id}`)).filter(el => el !== null);
+    // An explicit jump can reveal content above its destination. Correct
+    // one actual displacement, never a scroll or an ordinary focus change.
+    let jump: { target: HTMLElement; top: number; controller: AbortController } | undefined;
+    let scrolling = false;
+    const cancel = () => {
+      jump?.controller.abort();
+      jump = undefined;
+    };
+    const settle = () => {
+      if (!jump || scrolling) return;
+      const { target, top } = jump;
+      if (Math.abs(target.getBoundingClientRect().top + window.scrollY - top) <= 1) return;
+      cancel();
+      if (target.isConnected && target.contains(document.activeElement)) {
+        target.scrollIntoView({ behavior: "instant", block: "start" });
+      }
+    };
+    const anchor = (event: Event) => {
+      cancel();
+      const target = event.target;
+      const focus = document.activeElement;
+      if (!(target instanceof HTMLElement) || !targets.includes(target) || !focus || !target.contains(focus)) return;
+      const controller = new AbortController();
+      jump = { target, top: target.getBoundingClientRect().top + window.scrollY, controller };
+      focus.addEventListener("blur", cancel, { signal: controller.signal });
+      window.addEventListener("resize", cancel, { signal: controller.signal });
+      const smooth = event instanceof CustomEvent && event.detail === "smooth";
+      stopOnInput(input => {
+        cancel();
+        // A native smooth scroll can otherwise continue after a wheel or
+        // touch takes over. Stop it at the live offset before default input.
+        if (smooth && scrolling && INPUT.includes(input.type)) window.scrollTo({ top: window.scrollY, behavior: "instant" });
+      }, controller.signal);
+    };
     let chosen: HTMLElement | undefined;
     let raf = 0;
     let percent = -1;
@@ -132,15 +174,27 @@ export function useRecordNavigation(items: NavItem[]) {
       }
     };
     const schedule = () => { if (!raf) raf = requestAnimationFrame(read); };
+    // A final native smooth-scroll frame in WebKit can overwrite an
+    // adjustment made mid-scroll. ResizeObserver handles stationary jumps.
+    const supportsScrollEnd = "onscrollend" in document;
+    const onScroll = () => {
+      scrolling = supportsScrollEnd;
+      schedule();
+    };
+    const onEnd = () => {
+      scrolling = false;
+      settle();
+    };
     const onFocus = (event: FocusEvent) => {
       const el = event.target;
       if (!(el instanceof HTMLElement)) return;
-      // A tap can focus the link between pointerup and click. Moving it
-      // then changes the hit target. Only follow keyboard focus here.
+      // A tap can transfer focus to the link (or main in WebKit) before
+      // click. Keep it stationary, but recenter on leaving for More.
       const rail = strip.current?.querySelector("nav");
-      if (rail && mast.dataset.folded === "true" && el.matches(":focus-visible") &&
-          (rail.contains(el) || (event.relatedTarget instanceof Node && rail.contains(event.relatedTarget)))) {
-        centerLink(rail);
+      if (rail && mast.dataset.folded === "true") {
+        const fromRail = event.relatedTarget instanceof Node && rail.contains(event.relatedTarget);
+        const follow = rail.contains(el) ? el.matches(":focus-visible") : fromRail && !el.contains(rail);
+        if (follow) centerLink(rail);
       }
       const target = targets.find(section => section === el || section.contains(el));
       if (target) {
@@ -149,18 +203,26 @@ export function useRecordNavigation(items: NavItem[]) {
         read();
       }
     };
-    const observer = new ResizeObserver(schedule);
+    const observer = new ResizeObserver(() => {
+      settle();
+      schedule();
+    });
+    article.addEventListener(SECTION_JUMP, anchor);
     observer.observe(article);
     if (hero) observer.observe(hero);
     document.addEventListener("focusin", onFocus);
-    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
+    document.addEventListener("scrollend", onEnd);
     window.addEventListener("resize", schedule);
     read();
     return () => {
+      cancel();
+      article.removeEventListener(SECTION_JUMP, anchor);
       cancelAnimationFrame(raf);
       observer.disconnect();
       document.removeEventListener("focusin", onFocus);
-      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("scrollend", onEnd);
       window.removeEventListener("resize", schedule);
     };
   }, [key]);
