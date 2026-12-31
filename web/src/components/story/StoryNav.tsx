@@ -156,8 +156,11 @@ export function useRecordNavigation(items: NavItem[]) {
           current = target;
         }
       }
-      // At the foot, several destinations can share one scroll position.
-      if (fraction === 1) current = chosen && chosen.getBoundingClientRect().bottom > 0 ? chosen : targets[targets.length - 1];
+      // Without a trailing Ask section, About can land at the last scroll
+      // pixel while the measured article still extends a fraction past it.
+      if (fraction === 1 || (range > 0 && box.bottom - window.innerHeight < 1)) {
+        current = chosen && chosen.getBoundingClientRect().bottom > 0 ? chosen : targets[targets.length - 1];
+      }
       setActive(current?.id);
       const fold = box.height > 0 && inReading;
       // One landmark changes host between More and the persistent strip.

@@ -111,7 +111,11 @@ function usePassagePosition(visible: boolean) {
       bar.removeAttribute("data-flow");
       transport?.removeAttribute("data-flow");
       const height = bar.offsetHeight;
-      if (!height) return;
+      if (!height) {
+        // More reserves the normal bottom dock and supplies its own Ask action.
+        if (transport) position(transport, 0);
+        return;
+      }
       const floor = mast.getBoundingClientRect().bottom + 1;
       // offsetTop stays at the CSS position even when translated.
       const home = bar.offsetTop;
@@ -152,12 +156,7 @@ function usePassagePosition(visible: boolean) {
       const pair = !!player && narration;
       const fit = (boxes: DOMRect[]) => compactSlots(boxes, floor, limit, width, height, pair);
       const preferred = [...blocked, ...visibleBoxes(labels)];
-      let slots = fit(preferred) ?? fit(blocked);
-      if (!slots) {
-        // A taller mast can leave a spare strip below its last action.
-        const lower = Math.max(0, ...Array.from(mast.children, el => el.getBoundingClientRect().bottom)) + 1;
-        if (lower + height < floor) slots = compactSlots([], lower, Math.min(limit, floor - 1), width, height, pair);
-      }
+      const slots = fit(preferred) ?? fit(blocked);
       if (slots) {
         position(bar, slots.passage.top - home, slots.passage);
         if (player && slots.dock) position(player, slots.dock.bottom - dockBottom, slots.dock);
@@ -452,7 +451,6 @@ const styles = `
 .ask-inline[data-compact] .ask-resume { display: inline; font: 600 var(--reader-role-meta)/1 var(--reader-font-ui); }
 :root [data-reader]:is(.ask-inline,.audio-dock)[data-compact] {
   right: auto;
-  z-index: 31;
   width: calc(2 * var(--reader-size-target));
   box-shadow: inset 0 0 0 var(--reader-panel-edge) var(--reader-hair), var(--reader-elevation-raised);
   padding: 0;
@@ -466,11 +464,13 @@ const styles = `
 .audio-dock[data-compact] .audio-composer span { position: absolute; clip-path: inset(50%); }
 .audio-dock[data-compact] .audio-composer progress { position: absolute; bottom: 2px; left: 10%; width: 80%; }
 .ask-inline, body:has(.ask-inline) .audio-dock { transition-property: none; }
-body:has(dialog[open], [role=dialog][aria-modal=true]) .ask-inline { display: none; }
+body:has(dialog[open], [role=dialog][aria-modal=true], #record-sections:not([hidden])) .ask-inline { display: none; }
 .record-page:has(~ .ask-inline) { margin-bottom: 4rem; }
 .record-page:has(~ .ask-inline) :focus { scroll-margin-bottom: calc(4rem + var(--reader-player-height, 0px)); }
 .record-mast #ask { font-weight: 600; border: 0; }
 .record-mast #ask [data-orb] > svg { display: block; }
+/* Keep the shortcut's trailing edge outside WebKit's overlay scrollbar. */
+#record-sections > a[href="#ask"] { margin-inline-end: var(--reader-unit); }
 @container record-bar (width < 355px) {
   .record-mast #ask { padding-inline: 0; width: var(--reader-size-target); flex: none; }
   .record-mast #ask .reader-label { display: none; }

@@ -572,6 +572,16 @@ describe("returning to a record", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     expect(document.querySelector("#record-sections aside [aria-current]")).toHaveAttribute("href", "#sources");
   });
+
+  it("keeps About current at the rounded final scroll pixel without an Ask section", () => {
+    render(<StoryView event={event()} />);
+    const article = document.querySelector(".record-page")!;
+    article.getBoundingClientRect = () => new DOMRect(0, -500, 390, innerHeight + 500.4);
+    const about = document.getElementById("record-about")!;
+    about.getBoundingClientRect = () => new DOMRect(0, innerHeight - 90, 390, 90);
+    act(() => about.querySelector("summary")!.focus());
+    expect(document.querySelector(".record-mast aside [aria-current]")).toHaveAttribute("href", "#record-about");
+  });
 });
 
 describe("the record — the reports", () => {
