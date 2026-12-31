@@ -200,6 +200,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   // Where the record sits, root first (lib/sectors.subjectTrail; the page passes it labelled).
   const place = trail ?? subjectTrail(event.subject_path, null, event.sector);
   const subject = place.at(-1);
+  const reportOpener = useRef<HTMLElement>(null);
   const [allSources, setAllSources] = useState(false);
   const [directory, setDirectory] = useState(false);
   const [revisedNotes, setRevisedNotes] = useState<RecordCorrection[]>();
@@ -232,7 +233,13 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   const [askRequest, setAskRequest] = useState<(AskOpen & { nonce: number }) | null>(null);
   const openAsk = useCallback((o: AskOpen) => {
     setExpanded(undefined);
+    // Originals can be stacked over the directory or a quote inspection.
+    // Dismiss their native top layers before focusing the conversation.
     setAllSources(false);
+    setDirectory(false);
+    if (o.via === "selection") {
+      reportOpener.current?.closest("#said dialog[open]")?.dispatchEvent(new Event("cancel", { cancelable: true }));
+    }
     setAskRequest(last => ({ ...o, nonce: (last?.nonce ?? 0) + 1 }));
     setAskOpen(true);
   }, []);
@@ -339,7 +346,6 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   // By masthead, as the header counts: The Times of India and its Delhi desk are one outlet.
   const reportMap = useMemo(() => new Map(sources.map(s => [s.article_id, s])), [sources]);
   const outletOf = (id: string) => reportMap.get(id);
-  const reportOpener = useRef<HTMLElement>(null);
   function openReportSheet(from: HTMLElement) {
     reportOpener.current = from;
     setAllSources(true);

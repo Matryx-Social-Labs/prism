@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Composer } from "@/components/AskBar";
 import { AskContext } from "@/components/AskContext";
+import { OriginalReports } from "./story/ReportEvidence";
 import { SelectionAsk } from "@/components/SelectionAsk";
 import { Said } from "@/components/Said";
 import { EntityMark } from "@/components/EntityText";
@@ -96,18 +97,20 @@ describe("Ask entry points", () => {
   it("offers selection in report inspection only for the actual headline", async () => {
     const open = vi.fn();
     const title = "The bridge was inspected in March.";
+    const first = { title, article_id: "a1", source_name: "First", url: "https://example.org/one" };
+    const second = { title, article_id: "a2", source_name: "Second", url: "https://example.org/two" };
     render(<AskContext.Provider value={open}>
       <dialog open>
         <header><button>Close</button></header>
         <span className="p-row__title">Headline unavailable</span>
-        <span className="p-row__title">{title}</span>
+        <OriginalReports sources={[second, first] as never} index={new Map([["a1", 1], ["a2", 3]])} />
       </dialog>
-      <SelectionAsk sources={[{ title }]} />
+      <SelectionAsk sources={[first, first, second] as never} />
     </AskContext.Provider>);
     const dialog = screen.getByRole("dialog");
     const choose = async (text: string) => {
       const range = document.createRange();
-      range.selectNodeContents(screen.getByText(text));
+      range.selectNodeContents(screen.getAllByText(text)[0]);
       range.getBoundingClientRect = () => new DOMRect(20, 175, 130, 30);
       const selection = document.getSelection()!;
       selection.removeAllRanges();
@@ -118,12 +121,17 @@ describe("Ask entry points", () => {
     vi.spyOn(dialog, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 100, 320, 420));
     await choose("Headline unavailable");
     expect(screen.queryByText("Ask about this")).toBeNull();
+    const row = screen.getByRole("link", { name: /Second/ });
+    row.setAttribute("href", first.url);
+    await choose(title);
+    expect(screen.queryByText("Ask about this")).toBeNull();
+    row.setAttribute("href", second.url);
     await choose(title);
     const chip = screen.getByText("Ask about this");
     expect(dialog).toContainElement(chip);
     expect(parseFloat(chip.style.top) + 44).toBeLessThan(100);
     fireEvent.click(chip);
-    expect(open).toHaveBeenCalledWith({ via: "selection", prefill: `About this line: “${title}” — ` });
+    expect(open).toHaveBeenCalledWith({ via: "selection", prefill: `About this line from Second: “${title}” — ` });
   });
 
   it("selecting a line of the brief offers to ask about it, quoted into the question", async () => {

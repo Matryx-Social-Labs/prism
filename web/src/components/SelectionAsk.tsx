@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAsk } from "@/components/AskContext";
+import { reportUrl } from "@/lib/images";
 import type { SourceRef } from "@/lib/api";
 import { Speech } from "@/components/icons";
 
 const MIN_CHARS = 8;
 const MAX_CHARS = 240;
 
-function capture(inReading: boolean, sources?: Pick<SourceRef, "title">[]) {
+function capture(inReading: boolean, sources?: SourceRef[]) {
   const selection = document.getSelection();
   if (!selection?.rangeCount || selection.isCollapsed) return null;
   const node = selection.anchorNode instanceof Element ? selection.anchorNode : selection.anchorNode?.parentElement;
@@ -17,15 +18,21 @@ function capture(inReading: boolean, sources?: Pick<SourceRef, "title">[]) {
   const scope = node?.closest(inReading ? "dialog[open] .brief-prose" :
     sheet ? ".p-row__title" : ".p-row__title, [data-askable]");
   if (!scope?.contains(selection.focusNode)) return null;
-  // A report may be inline or in inspection. Exclude outlet chrome, missing
-  // headline placeholders and unrelated rows with the same title class.
+  let outlet: string | undefined;
   if (scope.matches(".p-row__title")) {
-    const headline = scope.textContent?.trim();
-    if (!headline || scope.closest("#said dialog") || !sources?.some(s => s.title?.trim() === headline)) return null;
+    // The printed [n] is the original API position even in Latest order.
+    // Identical titles and duplicate editions must never pick the first match.
+    const row = scope.closest(".record-originals .p-row, .record-languages .p-row");
+    const number = row?.querySelector("span.p-count")?.textContent?.match(/^\[(\d+)\]$/);
+    const report = number && sources?.[Number(number[1]) - 1];
+    if (!report?.article_id || !report.title?.trim() || report.title.trim() !== scope.textContent?.trim() ||
+      row?.getAttribute("href") !== (reportUrl(report.url) ? report.url : null)) return null;
+    outlet = report.source_name?.trim();
   }
   const text = selection.toString().replace(/\s+/g, " ").trim();
   if (text.length < MIN_CHARS) return null;
-  return { selection, sheet, text: Array.from(text).slice(0, MAX_CHARS).join("") };
+  const excerpt = Array.from(text).slice(0, MAX_CHARS).join("");
+  return { selection, sheet, text: `About this line${outlet ? " from " + outlet : ""}: “${excerpt}” — ` };
 }
 
 // Select a line of the brief or a quote and a small "Ask about this" chip
@@ -33,7 +40,7 @@ function capture(inReading: boolean, sources?: Pick<SourceRef, "title">[]) {
 // question, so "is this number confirmed elsewhere?" needs no retyping. Only
 // text inside the same brief, quote section or report counts. Chrome is not a
 // question. Fixed to the viewport, so it follows the selection on scroll.
-export function SelectionAsk({ inReading = false, sources }: { inReading?: boolean; sources?: Pick<SourceRef, "title">[] }) {
+export function SelectionAsk({ inReading = false, sources }: { inReading?: boolean; sources?: SourceRef[] }) {
   const action = useRef<HTMLButtonElement>(null);
   const ask = useAsk();
   const [hit, setHit] = useState<{ text: string; x: number; y: number; sheet?: HTMLDialogElement | null } | null>(null);
@@ -45,19 +52,21 @@ export function SelectionAsk({ inReading = false, sources }: { inReading?: boole
       const passage = capture(inReading, sources);
       const r = passage?.selection.getRangeAt(0).getBoundingClientRect();
       const sheet = passage?.sheet;
-      const top = sheet?.getBoundingClientRect().top ?? 0;
+      const bounds = sheet?.getBoundingClientRect();
+      const top = bounds?.top ?? 0;
       if (!passage || !r || r.bottom < top || r.top > window.innerHeight) {
         // Clearing or scrolling past a focused action must not strand
         // keyboard focus on the inert document behind the reading.
         if (action.current === document.activeElement) {
-          action.current?.closest("dialog")?.querySelector<HTMLButtonElement>("header button")?.focus({ preventScroll: true });
+          action.current?.closest("dialog")?.querySelector<HTMLButtonElement>('header button[aria-label="Close"]')?.focus({ preventScroll: true });
         }
         return setHit(null);
       }
-      // Use the reserved space above the native sheet. The first line can
-      // sit directly under its heading, with no gap for a floating action.
-      const y = sheet ? top - 52 : r.top > 110 ? r.top - 52 : r.bottom + 8;
-      setHit({ text: passage.text, sheet, x: sheet ? window.innerWidth / 2 : r.left + r.width / 2,
+      // Stay in the backdrop above the reading or beside a desktop drawer.
+      // The first line can sit directly under the heading.
+      const side = bounds && bounds.left >= 200 && sheet?.hasAttribute("data-resizable");
+      const y = side ? r.top : sheet ? top - 52 : r.top > 110 ? r.top - 52 : r.bottom + 8;
+      setHit({ text: passage.text, sheet, x: side ? bounds.left / 2 : sheet ? window.innerWidth / 2 : r.left + r.width / 2,
         y: Math.max(4, Math.min(y, window.innerHeight - 48)) });
     };
     const schedule = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(read); };
@@ -119,7 +128,7 @@ export function SelectionAsk({ inReading = false, sources }: { inReading?: boole
       onClick={event => {
         // A keyboard activation can precede the next selectionchange frame.
         const text = event.detail === 0 ? capture(inReading, sources)?.text : hit.text;
-        if (text) ask({ prefill: `About this line: “${text}” — `, via: "selection" });
+        if (text) ask({ prefill: text, via: "selection" });
         setHit(null);
         document.getSelection()?.removeAllRanges();
       }}
