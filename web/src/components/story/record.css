@@ -381,3 +381,18 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   #lens-brief:has(.reading-pair) { max-width: none; }
   .record-overview:has(.reading-pair) > section:nth-child(2) { border-inline-start: 0; padding-inline-start: 0; }
 }
+
+.record-speakers {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(88%, 26rem);
+  align-items: start;
+  gap: var(--reader-gap);
+  overflow-x: auto;
+  scroll-snap-type: inline proximity;
+  padding: 3px;
+}
+.record-speakers > article { scroll-snap-align: start; }
+.record-speakers:has(> article:only-child) { grid-template-columns: minmax(0, 1fr); }
+
+#said { --t-quote: italic 400 21px/1.34 var(--font-record); }

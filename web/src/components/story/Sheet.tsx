@@ -106,7 +106,7 @@ export function ReaderSheet({ title, onClose, children, footer, initialFocus, re
         // Keep Tab in the dialog even in browsers that include browser chrome.
         if (event.key !== "Tab" || event.defaultPrevented) return;
         const stops = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
-          "button, input, select, textarea, a[href], [tabindex], [contenteditable=true]",
+          "button, input, select, textarea, summary, a[href], [tabindex], [contenteditable=true]",
         )).filter((el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.getClientRects().length &&
           getComputedStyle(el).visibility !== "hidden" && !el.closest("[inert]"));
         const first = stops[0], last = stops.at(-1);

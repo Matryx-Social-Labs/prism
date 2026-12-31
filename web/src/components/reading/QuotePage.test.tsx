@@ -128,6 +128,14 @@ describe("/story/[id]/quote/[n] — the quote's own page", () => {
     expect(screen.queryByText("Word for word, checked against the article.")).not.toBeInTheDocument();
   });
 
+  it("keeps both evidence labels and omits an unavailable original", async () => {
+    fetchEvent.mockResolvedValue(event(claim({ speech: "reported", translated: true, lang: null, url: "javascript:void(0)" })));
+    await open();
+    expect(screen.getByText("reported")).toBeVisible();
+    expect(screen.getByText("translation")).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Open at the line" })).toBeNull();
+  });
+
   it("sends a link to a withdrawn or unknown quote to its story, never a 404", async () => {
     fetchEvent.mockResolvedValue({ ...event(claim({ id: "a1b2c3d4e5f6" })), quote_aliases: { "1-0": "a1b2c3d4e5f6" } });
     await expect(open("0-0")).rejects.toThrow(/^NEXT_REDIRECT \/story\/e1$/);

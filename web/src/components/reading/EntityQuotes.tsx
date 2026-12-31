@@ -3,6 +3,7 @@ import { ArrowUpRight } from "@/components/icons";
 import { LangLabel, ReportedLabel, Words } from "@/components/Said";
 import { SectionHead } from "@/components/SectionHead";
 import type { EntityPage } from "@/lib/api";
+import { reportUrl } from "@/lib/images";
 import { quoteLink } from "@/lib/quoteLink";
 import { isReported, quoteProvenance, saidTally } from "@/lib/quotes";
 
@@ -38,11 +39,11 @@ export function EntityQuotes({ page }: { page: EntityPage }) {
             <Words claim={q} font="var(--t-quote)" color="var(--ink)" />
             <p className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12.5px] font-medium leading-[1.3]" style={{ color: "var(--ink-3)" }}>
               <span className="p-mono" style={{ fontSize: 12 }}>{quoteProvenance(q, q.source_index)}</span>
-              {(multilingual || q.translated) && q.lang && <LangLabel claim={q} />}
+              {(multilingual || q.translated) && <LangLabel claim={q} />}
               {isReported(q) && <ReportedLabel claim={q} />}
             </p>
             <p className="flex flex-wrap items-center gap-x-4 text-[13px] font-semibold">
-              {q.url && (
+              {reportUrl(q.url) && (
                 <a href={quoteLink(q.url, q.quote_text)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center gap-1 lg:min-h-[32px]" style={{ color: "var(--accent)" }}>
                   {isReported(q) ? "Open at the line" : "Open at the quote"} <ArrowUpRight size={13} />
                 </a>
