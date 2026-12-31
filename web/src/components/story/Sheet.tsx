@@ -122,7 +122,7 @@ export function ReaderSheet({ title, onClose, children, footer, initialFocus, re
       <div className="reader-sheet-body">
         <header>
           <h2 id={id}>{title}</h2>
-          {expandable && <button type="button" className="reader-action evidence-resize" aria-pressed={expanded}
+          {expandable && <button type="button" className="reader-action evidence-resize" aria-label="Expand sheet" aria-pressed={expanded}
             onPointerDown={e => {
               if (e.button !== 0 || !e.isPrimary) return;
               dragged.current = false;
@@ -141,7 +141,7 @@ export function ReaderSheet({ title, onClose, children, footer, initialFocus, re
             onClick={e => {
               if (!dragged.current || e.detail === 0) setExpanded(!expanded);
               dragged.current = false;
-            }}>Expand sheet</button>}
+            }}>{expanded ? "Reduce" : "Expand"}</button>}
           <button type="button" aria-label="Close" className="reader-icon-button" onClick={onClose}><Close size={20} /></button>
         </header>
         {children}

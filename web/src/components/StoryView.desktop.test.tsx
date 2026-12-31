@@ -119,7 +119,7 @@ describe("the desktop story page", () => {
 
   it("reaches the reports themselves on desktop, not just the heading", () => {
     render(<StoryView event={EVENT} />);
-    const report = screen.getByRole("link", { name: "The Hindu" });
+    const report = screen.getByRole("link", { name: /^The Hindu ·.*Open original/ });
     expect(report).toHaveAttribute("href", "https://x.test/a");
     expect(hiddenOnDesktop(report)).toBe(false);
   });
@@ -159,7 +159,7 @@ describe("the two-column width (1024–1279px)", () => {
   // A single source list remains reachable on both sides of the breakpoint.
   it.each(["lg", "xl"])("still shows the reports at %s", (bp) => {
     render(<StoryView event={EVENT} />);
-    const copies = screen.getAllByRole("link", { name: "The Hindu" }).map((e) => e.closest("a, li") as HTMLElement);
+    const copies = screen.getAllByRole("link", { name: /^The Hindu ·.*Open original/ }).map((e) => e.closest("a, li") as HTMLElement);
     expect(copies.some((c) => visibleAt(c, bp)), `no copy of the reports is visible at ${bp}`).toBe(true);
   });
 });

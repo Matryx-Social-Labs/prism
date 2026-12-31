@@ -244,17 +244,22 @@ it("keeps the current record's optional posts separate from its reports and cita
 it("filters each masthead to matching editions before choosing a safe original", () => {
   const editions = Array.from({ length: 6 }, (_, i) => SRC(String(i), String(i), String(i), `Outlet ${i}`, String(i)));
   const first = { ...editions[0], source_name: "Hindi edition" };
-  const tamil = { ...first, article_id: "ta", language: "ta", url: first.url + "/ta" };
+  const tamil = { ...first, source_name: "Delhi edition", article_id: "ta", language: "ta", url: first.url + "/ta" };
   const missing = { ...first, article_id: "hi", language: "hi", url: null };
   render(<StoryView event={{ ...BASE, sources: [{ ...first, article_id: "unsafe", url: null }, first, tamil, missing, ...editions.slice(1)] } as unknown as EventDetail} />);
   const coverage = within(screen.getByRole("region", { name: "Coverage" }));
   expect(coverage.getAllByRole("link")[0]).toHaveAttribute("href", first.url);
   fireEvent.click(coverage.getByRole("button", { name: /View all 6 outlets/ }));
-  const directory = within(screen.getByRole("dialog", { name: "All outlets" }));
+  const directory = within(screen.getByRole("dialog", { name: "Coverage" }));
   const input = directory.getByRole("searchbox");
   const search = (value: string) => fireEvent.change(input, { target: { value } });
   search("Tamil");
   expect(directory.getByRole("link")).toHaveAttribute("href", tamil.url);
+  search("Hindi edition தமிழ்");
+  expect(directory.getByRole("link")).toHaveAttribute("href", tamil.url);
+  expect(directory.queryByText(tamil.title)).toBeNull();
+  search("Hindi edition Hindi");
+  expect(directory.queryByRole("link")).toBeNull();
   search("Hindi");
   expect(directory.queryByRole("link")).toBeNull();
   expect(directory.getByText("Original link unavailable")).toBeVisible();

@@ -16,10 +16,19 @@ export const REASON_WORDS: Record<RecordCorrection["reason"], string> = {
 /** The most versions the API serves for one record (api/routes/corrections.py, LIMIT 50). */
 const VERSIONS_SERVED = 50;
 
-export const correctionNotes = (notes?: RecordCorrection[]) =>
-  notes?.filter(note => note.note?.trim() && Number.isFinite(Date.parse(note.created_at))) ?? [];
+/** The public log has no correction ID. Only identical entries can be coalesced. */
+export function correctionNotes(current?: RecordCorrection[] | null, historical?: RecordCorrection[] | null, eventId?: string) {
+  const seen = new Set<string>();
+  return [...(current ?? []), ...(historical ?? [])].filter(entry => {
+    if (!entry.note?.trim() || (eventId && entry.event_id && entry.event_id !== eventId)) return false;
+    const key = JSON.stringify([entry.created_at, entry.reason, entry.note]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 
-export function RecordHistory({ eventId, corrections, current, onVersions, children, feedback }: {
+export function RecordHistory({ eventId, corrections: notes = [], current, onVersions, children, feedback }: {
   children?: React.ReactNode;
   feedback?: React.ReactNode;
   eventId: string;
@@ -52,23 +61,22 @@ export function RecordHistory({ eventId, corrections, current, onVersions, child
       setLoading(false);
     }
   };
-  const notes = correctionNotes(corrections);
   const earlier = versions?.[selected];
   const date = (iso: string) => Number.isFinite(Date.parse(iso)) ? istStamp(iso) : "time unknown";
   return (
     <>
       {notes.map((note, index) => <section key={note.created_at + index} id={index === 0 ? "history" : undefined} className="record-correction">
         <h2>Correction</h2>
-        <time dateTime={note.created_at}>{shortDate(note.created_at)}</time>
+        <div className="reader-meta">
+          {Number.isFinite(Date.parse(note.created_at)) && <><time dateTime={note.created_at}>{shortDate(note.created_at)}</time> · </>}
+          {REASON_WORDS[note.reason] ?? note.reason}
+        </div>
         <p>{note.note}</p>
       </section>)}
       <div className="record-context" id="record-about">
         <details id={notes.length ? undefined : "history"}><summary><InfoIcon size={16} />About this record</summary>
           <div className="record-feedback grid gap-4">
             {children}
-            {corrections?.filter(note => note.note?.trim() && !Number.isFinite(Date.parse(note.created_at))).map((note, i) =>
-              <p key={i}>{note.note}</p>)}
-            {notes.map((note, index) => <p key={index} className="reader-meta">{shortDate(note.created_at)} · {REASON_WORDS[note.reason] ?? note.reason}</p>)}
             <button type="button" onClick={toggle} aria-expanded={expanded} aria-disabled={loading} className="p-btn justify-self-start">
               {loading ? "Loading earlier versions…" : failed ? "Retry earlier versions" : expanded ? "Hide earlier readings" : "Compare earlier readings"}
             </button>

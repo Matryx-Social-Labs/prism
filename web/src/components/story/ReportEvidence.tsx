@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useId, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { reportUrl } from "@/lib/images";
 import { ReportCard, SourceList } from "@/components/SourceList";
 import { ReaderButton } from "@/components/reader/Actions";
@@ -58,7 +58,7 @@ function InlineReport({ report, claim, number, openSheet, children }: {
   );
 }
 
-function groupOutlets(sources: SourceRef[]) {
+export function groupOutlets(sources: SourceRef[]) {
   const groups = new Map<string, SourceRef[]>();
   for (const source of sources) {
     const key = source.publisher || source.source_slug;
@@ -70,26 +70,25 @@ function groupOutlets(sources: SourceRef[]) {
   return Array.from(groups.values());
 }
 
-function Publisher({ report, detail = false, headline = false }: { report: SourceRef; detail?: boolean; headline?: boolean }) {
+function Publisher({ report, detail = false }: { report: SourceRef; detail?: boolean }) {
   const name = report.source_name?.trim() || "Outlet unavailable";
   const language = report.language || (report.publisher ? "en" : null);
   const url = reportUrl(report.url) ? report.url : null;
   const content = <>
     <OutletIcon publisher={report.publisher} domain={report.domain} code={report.code ?? ""} name={name} size={34} />
     <span><bdi>{name}</bdi>{language && (detail || language !== "en") && <small>{langName(language)}</small>}
-      {headline && report.title && <small>{report.title}</small>}
       {!url && <small>Original link unavailable</small>}</span>
     {url && <ReaderIcon name="open-original" size={16} />}
   </>;
   return url ? <a className="record-publisher" href={url} target="_blank" rel="noopener noreferrer"
+    aria-label={[name, language && langName(language), "Open original in a new tab"].filter(Boolean).join(" · ")}
     title={report.title ?? undefined}>{content}</a> : <span className="record-publisher">{content}</span>;
 }
 
 const lead = (group: SourceRef[]) => group.find(report => reportUrl(report.url)) ?? group[0];
 const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}\p{M}]/gu, "");
 
-export function OutletReports({ sources, open }: { sources: SourceRef[]; open: (from: HTMLElement) => void }) {
-  const groups = useMemo(() => groupOutlets(sources), [sources]);
+export function OutletReports({ groups, open }: { groups: SourceRef[][]; open: (from: HTMLElement) => void }) {
   if (!groups.length) return null;
   return <section id="sources" aria-label="Coverage">
     {groups.length === 1 ? <span className="reader-meta">Reported by</span> :
@@ -102,22 +101,54 @@ export function OutletReports({ sources, open }: { sources: SourceRef[]; open: (
   </section>;
 }
 
-export function OutletDirectory({ sources }: { sources: SourceRef[] }) {
+const languageCodes = new Map(Object.keys(LANG_NAME).flatMap(code =>
+  [code, langName(code), langNative(code)].map(label => [normalize(label), code] as const)));
+
+export function OutletDirectory({ groups }: { groups: SourceRef[][] }) {
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const key = normalize(query);
-  const groups = useMemo(() => groupOutlets(sources), [sources]);
-  const exactLanguage = Object.keys(LANG_NAME).find(code =>
-    [code, langName(code), langNative(code)].some(label => normalize(label) === key));
-  const matches = groups.flatMap(group => {
-    const selected = key ? group.filter(report => {
-      const language = report.language || (report.publisher ? "en" : "");
-      if (exactLanguage) return language === exactLanguage;
-      return [report.source_name, report.code, language, langName(language), langNative(language),
-        report.source_name + " " + langName(language)].some(value => value && normalize(value).includes(key));
-    }) : group;
-    return selected.length ? [lead(selected)] : [];
-  }).sort((a, b) => (a.source_name ?? "").localeCompare(b.source_name ?? ""));
+  const results = useRef<HTMLDivElement>(null);
+  const directory = useMemo(() => groups.map(group => {
+    const primary = lead(group);
+    return {
+      primary,
+      masthead: [primary.source_name, primary.publisher].map(value => normalize(value ?? "")),
+      editions: group.map(report => ({
+        report, names: [report.source_name, report.code].map(value => normalize(value ?? "")),
+        language: report.language || (report.publisher ? "en" : null),
+      })),
+    };
+  }).sort((a, b) => (a.primary.source_name ?? "").localeCompare(b.primary.source_name ?? "")), [groups]);
+
+  const words = query.trim().split(/\s+/u);
+  const suffix = normalize(words.at(-1) ?? "");
+  const language = languageCodes.get(suffix);
+  const wholeName = normalize(query);
+  const prefix = normalize(words.slice(0, -1).join(" "));
+  const partialLanguages = new Set<string>();
+  if (suffix && !language) {
+    for (const [label, code] of languageCodes) {
+      if (label.startsWith(suffix)) partialLanguages.add(code);
+    }
+  }
+  const matches = directory.flatMap(({ primary, masthead, editions }) => {
+    if (!wholeName) return [primary];
+    const nameMatches = (key: string, names: string[]) =>
+      masthead.some(label => label.includes(key)) || names.some(label => label.includes(key));
+    let unavailable: SourceRef | undefined;
+    for (const edition of editions) {
+      const languageMatch = edition.language && (language ? edition.language === language : partialLanguages.has(edition.language));
+      const matchesQuery = (languageMatch && nameMatches(prefix, edition.names))
+        || (!language && nameMatches(wholeName, edition.names));
+      if (!matchesQuery) continue;
+      if (reportUrl(edition.report.url)) return [edition.report];
+      unavailable ??= edition.report;
+    }
+    return unavailable ? [unavailable] : [];
+  });
+  useLayoutEffect(() => {
+    if (results.current) results.current.scrollTop = 0;
+  }, [query]);
   return <div className="record-directory">
     <div className="directory-tools"><input ref={input} type="search" aria-label="Search by outlet or language"
       placeholder="Search by outlet or language" value={query} onChange={e => setQuery(e.target.value)} />
@@ -125,7 +156,9 @@ export function OutletDirectory({ sources }: { sources: SourceRef[] }) {
     <div className="directory-meta reader-meta"><span role="status">{matches.length ? `${matches.length} ${matches.length === 1 ? "outlet" : "outlets"}` : "No matching outlets"}</span>
       {matches.some(report => reportUrl(report.url)) && <span>Opens in a new tab</span>}
     </div>
-    {matches.map(report => <Publisher key={report.article_id} report={report} detail headline />)}
+    <div ref={results} className="directory-results">
+      {matches.map(report => <Publisher key={report.article_id} report={report} detail />)}
+    </div>
   </div>;
 }
 

@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 const fetchVersions = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api", async () => ({ ...(await vi.importActual<typeof import("@/lib/api")>("@/lib/api")), fetchVersions }));
 
-import { RecordHistory } from "@/components/RecordHistory";
+import { RecordHistory, correctionNotes } from "@/components/RecordHistory";
 
 afterEach(() => fetchVersions.mockReset());
 
@@ -14,7 +14,7 @@ describe("RecordHistory — corrections always, versions on request", () => {
     render(<RecordHistory current={{ title: "Current headline" }} onVersions={vi.fn()} eventId="e1" corrections={[{ created_at: "2026-09-24T06:00:00Z", reason: "prism_error", note: "The headline named the wrong district." }]} />);
     expect(screen.getByRole("heading", { name: "Correction" })).toBeVisible();
     expect(document.querySelector("#history time")).toHaveAttribute("dateTime", "2026-09-24T06:00:00Z");
-    expect(screen.getByText("Prism corrected its own error.", { exact: false })).not.toBeVisible();
+    expect(screen.getByText("Prism corrected its own error.", { exact: false })).toBeVisible();
     expect(screen.getByText("The headline named the wrong district.")).toBeInTheDocument();
     expect(fetchVersions).not.toHaveBeenCalled();
   });
@@ -72,12 +72,12 @@ describe("RecordHistory — corrections always, versions on request", () => {
   });
 });
 
-it("renders only supplied dated notes and preserves the canonical fragment without notes", () => {
+it("renders each supplied nonblank note and preserves the canonical fragment without notes", () => {
   const props = { current: { title: "Current headline" }, eventId: "e1", onVersions: vi.fn() };
   const { rerender } = render(<RecordHistory {...props} />);
   const note = { created_at: "2026-09-24T06:00:00Z", reason: "prism_error" as const, note: "Current headline" };
   for (const corrections of [undefined, [], [{ ...note, note: " " }], [note], [note, { ...note, note: "Old headline" }]]) {
-    rerender(<RecordHistory {...props} corrections={corrections} />);
+    rerender(<RecordHistory {...props} corrections={correctionNotes(corrections)} />);
     const expected = corrections?.filter(c => c.note.trim()).map(c => c.note) ?? [];
     expect(Array.from(document.querySelectorAll(".record-correction p"), p => p.textContent)).toEqual(expected);
     expect(screen.queryAllByRole("heading", { name: "Correction" })).toHaveLength(expected.length);
@@ -85,4 +85,21 @@ it("renders only supplied dated notes and preserves the canonical fragment witho
     expect(document.getElementById("history")).toBeInTheDocument();
     expect(screen.queryByText(/no corrections|correction information is unavailable/i)).toBeNull();
   }
+});
+
+it("keeps distinct corrections through partial or overlapping history, including tied and unusable dates", () => {
+  const first = { created_at: "2026-09-24T06:00:00Z", reason: "prism_error" as const, note: "First note" };
+  const tied = { ...first, reason: "source_correction" as const };
+  const undated = { ...first, created_at: "invalid", note: "Undated note" };
+  const current = [first, undated];
+  expect(correctionNotes(current, [])).toEqual(current);
+  expect(correctionNotes(current, [undated])).toEqual(current);
+  const notes = correctionNotes(current, [first, tied, undated]);
+  expect(notes).toEqual([...current, tied]);
+  render(<RecordHistory current={{ title: "Current headline" }} eventId="e1" corrections={notes} onVersions={vi.fn()} />);
+  const sections = document.querySelectorAll<HTMLElement>(".record-correction");
+  expect(sections[0]).toHaveTextContent("Prism corrected its own error.");
+  expect(sections[1]).toHaveTextContent(undated.note);
+  expect(sections[1].querySelector("time")).toBeNull();
+  expect(sections[2]).toHaveTextContent("The outlet corrected its report.");
 });

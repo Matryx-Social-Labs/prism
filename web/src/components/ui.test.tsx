@@ -1,3 +1,5 @@
+import { useState } from "react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { BackBar, StepIndicator, SystemPage, TextField } from "@/components/ui";
@@ -20,6 +22,24 @@ describe("SystemPage", () => {
 });
 
 describe("TextField", () => {
+  it.each([false, true])("retains controlled edits after invalid blur (multiline %s)", async multiline => {
+    const user = userEvent.setup();
+    function Controlled() {
+      const [value, setValue] = useState("");
+      return <TextField label="Text" required multiline={multiline} value={value} onChange={setValue} validationMessage="Required" />;
+    }
+    render(<Controlled />);
+    const field = screen.getByRole("textbox");
+    await user.click(field);
+    await user.tab();
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    await user.click(field);
+    await user.paste("Corrected value");
+    await user.type(field, " plus typing");
+    expect(field).toHaveValue("Corrected value plus typing");
+    expect(field).not.toHaveAttribute("aria-invalid");
+  });
+
   it("an error replaces the hint and marks the field invalid", () => {
     render(<TextField label="Email" hint="We send a link" error="That address is missing its ending" value="r@x" onChange={() => {}} />);
     const input = screen.getByLabelText("Email");

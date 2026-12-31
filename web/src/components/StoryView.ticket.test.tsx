@@ -4,13 +4,13 @@ import { StoryRoute } from "@/components/StoryRoute";
 import { resolveStory } from "@/lib/storyMembership";
 import { StoryView } from "@/components/StoryView";
 import { arrivedByTraversal } from "@/lib/nav";
-import type { EventDetail } from "@/lib/api";
+import { fetchVersions, type EventDetail } from "@/lib/api";
 
 const { fetchTrendingStory, fetchStoryDevelopments } = vi.hoisted(() => ({ fetchTrendingStory: vi.fn(), fetchStoryDevelopments: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/story/e1", useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
-  return { ...actual, fetchBrief: vi.fn(async () => null), fetchQuestions: vi.fn(async () => []), fetchTrendingStory, fetchStoryDevelopments };
+  return { ...actual, fetchVersions: vi.fn(), fetchBrief: vi.fn(async () => null), fetchQuestions: vi.fn(async () => []), fetchTrendingStory, fetchStoryDevelopments };
 });
 vi.mock("@/lib/lenses", () => ({
   useLenses: () => [{ slug: "reader", short: "Reader", color: "#111", bg: "#eee", tagline: "t" }],
@@ -87,6 +87,26 @@ describe("the record — the header", () => {
     render(<StoryView event={event({ corrections: [{ created_at: "2026-09-24T06:00:00Z", reason: "prism_error", note: "The headline named the wrong district." }] })} />);
     expect(screen.getByText("Corrected 24 Sept")).toBeInTheDocument();
     expect(screen.getByText("The headline named the wrong district.")).toBeInTheDocument();
+  });
+
+  it("retains current corrections across a failed refresh, a retry and a partial overlapping log", async () => {
+    const first = { note: "Current note", reason: "prism_error" as const, created_at: "" };
+    const next = { ...first, note: "Another note", created_at: event().last_updated_at };
+    const tied = { ...next, note: "Outlet note", reason: "source_correction" as const };
+    vi.mocked(fetchVersions).mockRejectedValueOnce(new Error("Unavailable")).mockResolvedValueOnce({
+      versions: [], corrections: [next, tied, { ...first, note: "Other record", event_id: earlier }],
+    });
+    render(<StoryView event={event({ corrections: [first, next] })} />);
+    expect(screen.getByRole("link", { name: "Corrected", exact: true })).toHaveAttribute("href", "#history");
+    fireEvent.click(screen.getByText("About this record", { selector: "summary" }));
+    fireEvent.click(screen.getByRole("button", { name: "Compare earlier readings" }));
+    const retry = await screen.findByRole("button", { name: "Retry earlier versions" });
+    expect(document.querySelectorAll(".record-correction")).toHaveLength(2);
+    fireEvent.click(retry);
+    await screen.findByText(tied.note);
+    expect(Array.from(document.querySelectorAll(".record-correction p"), p => p.textContent)).toEqual([first.note, next.note, tied.note]);
+    expect(document.querySelector("#history time")).toBeNull();
+    expect(screen.queryByText("Other record")).toBeNull();
   });
 
   it("ends with the structured ways to report a problem, addressed to this record", () => {

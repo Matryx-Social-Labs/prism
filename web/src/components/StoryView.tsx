@@ -34,7 +34,7 @@ import { Said } from "@/components/Said";
 import { Clips, PODCAST_CLIPS } from "@/components/Clips";
 import { visibleXPosts, XPosts } from "@/components/XPosts";
 import { SectionHead as Head } from "@/components/SectionHead";
-import { OriginalReports, OutletDirectory, OutletReports, RecordReports, ReportLanguages } from "@/components/story/ReportEvidence";
+import { groupOutlets, OriginalReports, OutletDirectory, OutletReports, RecordReports, ReportLanguages } from "@/components/story/ReportEvidence";
 import { ReaderSheet } from "@/components/story/Sheet";
 import { PhotoDeck } from "@/components/PhotoDeck";
 import { ReadingKey } from "@/components/ReadingKey";
@@ -204,9 +204,9 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   const [allSources, setAllSources] = useState(false);
   const [directory, setDirectory] = useState(false);
   const [revisedNotes, setRevisedNotes] = useState<RecordCorrection[]>();
-  const corrections = revisedNotes ?? event.corrections;
-  const notes = correctionNotes(corrections);
-  const hasCoverage = feeds.some(s => s.publisher || s.source_slug);
+  const notes = useMemo(() => correctionNotes(event.corrections, revisedNotes, event.id), [event.corrections, revisedNotes, event.id]);
+  const groups = useMemo(() => groupOutlets(feeds), [feeds]);
+  const hasCoverage = groups.length > 0;
   const clips = PODCAST_CLIPS ? event.clips ?? [] : [];
   // Gated here, not inside the component: a section head with nothing under it
   // would advertise the kill switch.
@@ -483,7 +483,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
                   click.preventDefault();
                   jumpTo("history");
                 }}>
-                  <StatusPill status="corrected" label={`Corrected ${shortDate(notes[0].created_at)}`} />
+                  <StatusPill status="corrected" label={Number.isFinite(Date.parse(notes[0].created_at)) ? `Corrected ${shortDate(notes[0].created_at)}` : "Corrected"} />
                 </a>
               )}
             </div>
@@ -539,11 +539,11 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
               } : undefined} />
             )}
 
-            <OutletReports sources={feeds} open={from => { reportOpener.current = from; setDirectory(true); }} />
+            <OutletReports groups={groups} open={from => { reportOpener.current = from; setDirectory(true); }} />
           </div>
           <ReaderQuestion />
-          {directory && <ReaderSheet expandable title="All outlets" onClose={() => setDirectory(false)} returnTo={reportOpener}>
-            <OutletDirectory sources={feeds} />
+          {directory && <ReaderSheet expandable title="Coverage" onClose={() => setDirectory(false)} returnTo={reportOpener}>
+            <OutletDirectory groups={groups} />
             <ReaderButton label={`View ${sourceCount} original ${reportWord}`} variant="text" aria-haspopup="dialog"
               onClick={e => openReportSheet(e.currentTarget)} />
           </ReaderSheet>}
@@ -574,7 +574,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
             </section>
           )}
 
-          <RecordHistory eventId={event.id} corrections={corrections}
+          <RecordHistory eventId={event.id} corrections={notes}
             current={{ title: event.title, summary: event.summary, brief: event.lens_briefs?.reader, updated: event.last_updated_at }}
             onVersions={(loaded, updatedNotes) => {
               setVersions(loaded);
