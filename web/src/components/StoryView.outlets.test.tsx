@@ -5,7 +5,7 @@
  * publisher, so the header said "3 outlets" while "Who said what" said "4".
  */
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
 
@@ -102,4 +102,92 @@ describe("the reading key under the coverage line", () => {
     render(<StoryView event={{ ...BASE, sources: [] } as unknown as EventDetail} />);
     expect(screen.queryByText("How to read this")).not.toBeInTheDocument();
   });
+});
+
+it("inspects the cited edition using its first API position and keeps unsupported readings unnumbered", () => {
+  const first = SRC("a", "desk", "publisher", "Desk", "D");
+  const edition = { ...first, article_id: "b", language: "ta", url: "https://x.example/edition?lang=ta" };
+  const unavailable = { ...first, article_id: "c", url: "javascript:void(0)" };
+  const claims = [{ speaker: "Speaker", claims: [
+    quote("One attributed line", edition.article_id, edition.source_name),
+    quote("Another attributed line", unavailable.article_id, unavailable.source_name),
+    quote("Unmapped line", "absent", "Elsewhere"),
+  ] }];
+  render(<StoryView event={{ ...BASE, sources: [first, first, edition, unavailable], claims } as unknown as EventDetail} />);
+  const coverage = within(document.getElementById("sources")!);
+  expect(coverage.getByText("1 outlet")).toBeVisible();
+  expect(coverage.getByText(/2 languages/)).toBeVisible();
+  expect(coverage.getByText("Other reports (2)", { selector: "summary" })).toBeVisible();
+  const brief = within(document.getElementById("lens-brief")!);
+  expect(brief.queryByRole("button", { name: /Inspect report/ })).toBeNull();
+  const said = within(document.getElementById("said")!);
+  const marker = said.getByRole("button", { name: "Inspect report 3 from Desk" });
+  fireEvent.click(marker);
+  const preview = within(said.getByRole("region", { name: "Original report 3" }));
+  const original = preview.getByRole("link");
+  expect(original).toHaveAttribute("href", edition.url);
+  expect(original).toHaveAttribute("target", "_blank");
+  expect(original.querySelector("time")).toHaveAttribute("datetime", edition.published_at);
+  expect(preview.getByText(edition.title)).toHaveAttribute("lang", "ta");
+  expect(said.getByRole("link", { name: "Source 3: Desk" }).getAttribute("href")).toContain(edition.url);
+  fireEvent.keyDown(marker, { key: "Escape" });
+  expect(marker).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(said.getByRole("button", { name: "Inspect report 4 from Desk" }));
+  const missing = within(said.getByRole("region", { name: "Original report 4" }));
+  expect(missing.getByText("Original link unavailable")).toBeVisible();
+  expect(missing.queryByRole("link")).toBeNull();
+  expect(said.queryByRole("link", { name: "Source 4: Desk" })).toBeNull();
+});
+
+it("applies outlet eligibility before limiting the coverage preview", () => {
+  const raw = ["nvd", "cisa_kev"].map(slug => SRC(slug, slug, "", slug, ""));
+  const feeds = Array.from({ length: 4 }, (_, i) => ({
+    ...SRC(String(i), String(i), "", "Unregistered", ""), language: "hi",
+  }));
+  const linked = SRC("linked", "edition", "publisher", "Publisher", "P");
+  const missing = { ...linked, article_id: "missing", url: null };
+  const { rerender } = render(<StoryView event={{
+    ...BASE, sources: [...raw, ...feeds, missing, linked],
+  } as unknown as EventDetail} />);
+  const coverage = within(document.getElementById("sources")!);
+  const lead = coverage.getByRole("link", { name: "Publisher: T linked" });
+  expect(lead).toHaveAttribute("href", linked.url);
+  expect(lead).toHaveTextContent("[8]");
+  expect(coverage.getByText(/2 languages/)).toBeVisible();
+  expect(coverage.queryByText("Unregistered")).toBeNull();
+  expect(coverage.getByRole("button", { name: "All 8 reports" })).toBeVisible();
+
+  rerender(<StoryView event={{ ...BASE, sources: raw } as unknown as EventDetail} />);
+  const rawCoverage = within(document.getElementById("sources")!);
+  expect(rawCoverage.queryByRole("link", { name: /nvd|cisa/i })).toBeNull();
+  expect(rawCoverage.getByRole("button", { name: "All 2 reports" })).toBeVisible();
+});
+
+it("keeps pointer focus inside the citation through a second marker press or a preview action", () => {
+  const source = SRC("id", "desk", "publisher", "Desk", "D");
+  const claims = [{ speaker: "Speaker", claims: [quote("Attributed line", source.article_id, source.source_name)] }];
+  render(<StoryView event={{ ...BASE, sources: [source], claims } as unknown as EventDetail} />);
+  const marker = screen.getByRole("button", { name: "Inspect report 1 from Desk" });
+  const previewRegion = () => screen.getByRole("region", { name: "Original report 1" });
+  // WebKit moves focus to the nearest focusable ancestor before delivering click.
+  function pointerDown(target: HTMLElement) {
+    fireEvent.pointerDown(target);
+    const ancestor = target.parentElement?.closest<HTMLElement>("[tabindex]");
+    expect(ancestor).toBeTruthy();
+    ancestor!.focus();
+    expect(ancestor).toHaveFocus();
+  }
+  marker.focus();
+  fireEvent.click(marker);
+  pointerDown(marker);
+  expect(marker).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(marker);
+  expect(marker).toHaveAttribute("aria-expanded", "false");
+  expect(marker).toHaveFocus();
+
+  fireEvent.click(marker);
+  pointerDown(within(previewRegion()).getByRole("link"));
+  expect(marker).toHaveAttribute("aria-expanded", "true");
+  fireEvent.pointerDown(document.body);
+  expect(marker).toHaveAttribute("aria-expanded", "false");
 });

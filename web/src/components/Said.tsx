@@ -1,7 +1,9 @@
 "use client";
 
+import { RecordReports, ReportCitation } from "@/components/story/ReportEvidence";
+import { reportUrl } from "@/lib/images";
 import { Ago } from "@/components/Ago";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useAsk } from "@/components/AskContext";
 import type { ClaimOut, SpeakerClaims } from "@/lib/api";
 import { ArrowUpRight, ChevronDown } from "@/components/icons";
@@ -71,19 +73,19 @@ function AlsoIn({ claim, sourceIndex, outletOf }: { claim: ClaimOut; sourceIndex
   );
   if (others.length === 0) return null;
   return (
-    <p className="mt-1 text-[12.5px] font-medium leading-[1.4]" style={{ color: "var(--ink-3)" }}>
+    <div className="mt-1 flex flex-wrap items-center gap-1 text-[12.5px] font-medium leading-[1.4]" style={{ color: "var(--ink-3)" }}>
       Also in{" "}
       {others.map((a, i) => {
         const n = sourceIndex.get(a.article_id);
         return (
-          <span key={a.article_id}>
+          <div key={a.article_id} className="flex flex-wrap items-center gap-1">
             {i > 0 && " · "}
-            {n != null && <span className="font-mono text-[11px] font-normal">[{n}]</span>}{" "}
+            {n != null && <ReportCitation articleId={a.article_id} number={n} />}{" "}
             <span style={{ color: "var(--ink-2)" }}>{a.source_name}</span>
-          </span>
+          </div>
         );
       })}
-    </p>
+    </div>
   );
 }
 
@@ -154,6 +156,11 @@ function SpeakerCard({ sp, si, prefer, sourceIndex, outletOf, eventId }: { sp: S
   // is a column of italics that buries the next speaker.
   const [all, setAll] = useState(false);
   const ask = useAsk();
+  const record = useContext(RecordReports);
+  function original(claim: ClaimOut) {
+    const url = record ? record.reports.get(claim.article_id)?.url : claim.url;
+    return reportUrl(url) ? quoteLink(url, claim.quote_text) : null;
+  }
   // The API already rotates the languages so none can be pushed out of the fold;
   // this lifts the reader's own to the front of that rotation, and makes one
   // unit per STATEMENT — a statement printed in two languages is one unit with
@@ -188,12 +195,13 @@ function SpeakerCard({ sp, si, prefer, sourceIndex, outletOf, eventId }: { sp: S
       </header>
       {shown.map(({ lead: { claim: c, index }, also }, j) => {
         const n = sourceIndex.get(c.article_id);
+        const href = original(c);
         const unitLanguages = new Set([c.lang, ...also.map((a) => a.claim.lang)].filter(Boolean)).size;
         return (
           <div key={`${c.article_id}-${index}`} className={j > 0 ? "border-t pt-3.5" : ""} style={j > 0 ? { borderColor: "var(--line)" } : undefined}>
             <Words claim={c} font="var(--t-quote)" color="var(--ink)" />
             <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12.5px] font-medium leading-[1.3]" style={{ color: "var(--ink-3)" }}>
-              {n != null && <span className="font-mono text-[11px] font-normal">[{n}]</span>}
+              {n != null && <ReportCitation articleId={c.article_id} claim={c} number={n} />}
               {/* Which language this rendering is in. Shown when the card
                   holds more than one, or when this quote is the outlet's own
                   translation — then even a lone quote must say so. Otherwise
@@ -206,9 +214,9 @@ function SpeakerCard({ sp, si, prefer, sourceIndex, outletOf, eventId }: { sp: S
                 {c.source_name}
               </span>
               {c.published_at && <Ago iso={c.published_at} className="font-mono text-[11px] font-normal" />}
-              {c.url && n != null && (
+              {href && n != null && (
                 <a
-                  href={quoteLink(c.url, c.quote_text)}
+                  href={href}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={`Source ${n}: ${c.source_name}`}
@@ -263,15 +271,16 @@ function SpeakerCard({ sp, si, prefer, sourceIndex, outletOf, eventId }: { sp: S
                 )}
                 {also.map(({ claim: a, index: ai }) => {
                   const an = sourceIndex.get(a.article_id);
+                  const alternateHref = original(a);
                   return (
                     <div key={`${a.article_id}-${ai}`}>
                       <Words claim={a} font="var(--t-quote-s)" color="var(--ink-2)" />
                       <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12.5px] font-medium" style={{ color: "var(--ink-3)" }}>
-                        {an != null && <span className="font-mono text-[11px] font-normal">[{an}]</span>}
+                        {an != null && <ReportCitation articleId={a.article_id} claim={a} number={an} />}
                         {a.lang && <LangLabel claim={a} />}
                         <span style={{ color: "var(--ink-2)" }}>{a.source_name}</span>
-                        {a.url && an != null && (
-                          <a href={quoteLink(a.url, a.quote_text)} target="_blank" rel="noopener noreferrer" aria-label={`Source ${an}: ${a.source_name}`} className="inline-flex min-h-[44px] items-center gap-1 font-semibold lg:min-h-[32px]" style={{ color: "var(--accent)" }}>
+                        {alternateHref && an != null && (
+                          <a href={alternateHref} target="_blank" rel="noopener noreferrer" aria-label={`Source ${an}: ${a.source_name}`} className="inline-flex min-h-[44px] items-center gap-1 font-semibold lg:min-h-[32px]" style={{ color: "var(--accent)" }}>
                             Open at the quote <ArrowUpRight size={13} />
                           </a>
                         )}

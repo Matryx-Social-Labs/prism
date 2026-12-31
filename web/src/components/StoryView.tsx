@@ -3,7 +3,7 @@
 import { Ago } from "@/components/Ago";
 import Link from "next/link";
 import { cancelReadingIntent, carryReading, useReadingOwner, useRecordPath } from "@/lib/readingNavigation";
-import { reportEvidence } from "@/lib/sources";
+import { coverageSources, reportEvidence } from "@/lib/sources";
 import { reportUrl } from "@/lib/images";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type BriefResult, type CyberLens, type EventDetail, type FinanceLens, type OutletRef } from "@/lib/api";
@@ -34,6 +34,8 @@ import { Said } from "@/components/Said";
 import { Clips } from "@/components/Clips";
 import { X_POSTS, XPosts } from "@/components/XPosts";
 import { SectionHead as Head } from "@/components/SectionHead";
+import { OutletReports, RecordReports } from "@/components/story/ReportEvidence";
+import { ReaderSheet } from "@/components/story/Sheet";
 import { SourceList } from "@/components/SourceList";
 import { PhotoDeck } from "@/components/PhotoDeck";
 import { ReadingKey } from "@/components/ReadingKey";
@@ -67,13 +69,11 @@ function regionName(code: string): string {
   }
 }
 
-const SOURCES_FOLD = 8;
 
 /** Registered-source facts from the event's own report list (one per report). */
 function outletsOf(sources: EventDetail["sources"]): OutletRef[] {
-  const registered = sources.some((s) => s.publisher);
   return sources
-    .filter((s) => s.code && s.origin && (registered ? s.publisher : s.source_slug))
+    .filter((s) => s.code && s.origin && (s.publisher || s.source_slug))
     .map((s) => ({ slug: s.source_slug, publisher: s.publisher || s.source_slug, name: s.source_name, code: s.code!, origin: s.origin!, language: s.language ?? null, domain: s.publisher ? s.domain : null }));
 }
 
@@ -140,8 +140,8 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   // Quotes and reported words are counted apart (founder decision 28 Sep): the
   // header's stat counts the quotes, or the reported words when there are none.
   const reportedCount = claims.reduce((n, sp) => n + sp.claims.filter(isReported).length, 0);
-  const news = sources.filter((s) => s.source_slug !== "nvd" && s.source_slug !== "cisa_kev");
-  const outlets = outletsOf(news);
+  const { news, feeds } = coverageSources(sources);
+  const outlets = outletsOf(feeds);
   const languages = languagesOf(news.filter((s) => s.publisher || s.language).map((s) => ({ language: s.language ?? null })));
 
   const route = useStoryRoute(event.story_slug, event.id);
@@ -291,7 +291,13 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   const position = routeStory ? routeStory.members.findIndex((member) => member.is_current) + 1 : null;
   const reportWord = plural(sourceCount, "report", "reports");
   // By masthead, as the header counts: The Times of India and its Delhi desk are one outlet.
-  const outletOf = (id: string) => event.sources.find((x) => x.article_id === id);
+  const reportMap = new Map(sources.map(s => [s.article_id, s]));
+  const outletOf = (id: string) => reportMap.get(id);
+  const reportOpener = useRef<HTMLElement>(null);
+  function openReportSheet(from: HTMLElement) {
+    reportOpener.current = from;
+    setAllSources(true);
+  }
   const saidOutlets = quoteOutlets(claims.flatMap((sp) => sp.claims), (id) => outletOf(id)?.publisher);
   const saidLangs = new Set(claims.flatMap((sp) => sp.claims.map((c) => c.lang)).filter(Boolean)).size;
 
@@ -544,15 +550,22 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
                     <CoverageLegend outlets={outlets} />
                   </>
                 )}
-                {languages.length > 0 && <p className="reader-meta">{languageNames(languages)}</p>}
+                {languages.length > 0 && (
+                  <p className="reader-meta">
+                    {evidence.languages != null && <>{evidence.languages} {plural(evidence.languages, "language", "languages")} · </>}
+                    {languageNames(languages)}
+                  </p>
+                )}
                 {(coverageEntries.length > 0 || gapText || event.coverage?.single_origin) && (
                   <p className="reader-meta flex flex-wrap gap-x-4 gap-y-1">{coverageLine}</p>
                 )}
                 {sourceCount === 0 && <p className="reader-meta">No reports available.</p>}
-                <SourceList sources={allSources ? sources : sources.slice(0, SOURCES_FOLD)} sourceIndex={sourceIndex} compact />
-                {!allSources && sourceCount > SOURCES_FOLD && (
-                  <ReaderButton variant="chip" label={`All ${sourceCount} reports`} onClick={() => setAllSources(true)} />
-                )}
+                <OutletReports sources={feeds} index={sourceIndex} />
+                {sourceCount > 0 && <ReaderButton variant="chip" label={sourceCount === 1 ? "Report details" : `All ${sourceCount} reports`} aria-haspopup="dialog"
+                  onClick={e => openReportSheet(e.currentTarget)} />}
+                {allSources && <ReaderSheet title="All reports" onClose={() => setAllSources(false)} returnTo={reportOpener}>
+                  <SourceList sources={sources} sourceIndex={sourceIndex} compact />
+                </ReaderSheet>}
                 {namedIn.length > 0 && (
                   <div>
                     <h3 className="reader-meta mb-2 font-semibold">Named in the reports</h3>
@@ -589,7 +602,9 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
                 hint="Only words found exactly in the report are shown, attributed and linked to the line they came from."
               />
               <div className="mt-3">
-                <Said claims={claims} sourceIndex={sourceIndex} outletOf={outletOf} eventId={event.id} />
+                <RecordReports.Provider value={{ reports: reportMap, openSheet: openReportSheet }}>
+                  <Said claims={claims} sourceIndex={sourceIndex} outletOf={outletOf} eventId={event.id} />
+                </RecordReports.Provider>
               </div>
             </section>
           )}

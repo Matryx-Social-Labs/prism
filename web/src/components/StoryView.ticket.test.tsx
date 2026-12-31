@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
+import { beforeAll, afterAll, afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StoryView } from "@/components/StoryView";
 import { arrivedByTraversal } from "@/lib/nav";
@@ -371,26 +371,35 @@ describe("returning to a record", () => {
 });
 
 describe("the record — the reports", () => {
-  it("uses one responsive list and reveals all reports with citation numbers intact", async () => {
+  beforeAll(() => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+  });
+  afterAll(() => {
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+  });
+  it("groups editions under one masthead and opens the complete numbered report sheet", () => {
     const many = Array.from({ length: 12 }, (_, i) => src(`a${i + 1}`, "2026-09-04T19:55:00Z"));
     render(<StoryView event={event({ sources: many })} />);
     const evidence = screen.getByRole("region", { name: "Who reported it" });
-    expect(within(evidence).getAllByText("A report")).toHaveLength(8);
-    expect(within(evidence).getAllByRole("list")).toHaveLength(1);
-    const { default: userEvent } = await import("@testing-library/user-event");
-    await userEvent.click(screen.getByRole("button", { name: "All 12 reports" }));
-    expect(within(evidence).getAllByText("A report")).toHaveLength(12);
-    expect(within(evidence).getByText("[12]")).toBeInTheDocument();
+    expect(within(evidence).getByText("Other reports (11)", { selector: "summary" })).toBeVisible();
+    fireEvent.click(within(evidence).getByRole("button", { name: "All 12 reports" }));
+    const sheet = screen.getByRole("dialog", { name: "All reports" });
+    expect(within(sheet).getAllByText("A report")).toHaveLength(12);
+    expect(within(sheet).getByText("[12]")).toBeVisible();
   });
 
   it("resets the report fold, menu, media and reading together on a different event", () => {
     const sources = Array.from({ length: 9 }, (_, i) => ({ ...src(String(i), null), image_url: "https://x.test/photo" }));
     const { rerender } = render(<StoryView event={event({ sources })} />);
-    fireEvent.click(screen.getByRole("button", { name: "All 9 reports" }));
     fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
+    fireEvent.click(screen.getByRole("button", { name: "All 9 reports" }));
+    expect(screen.getByRole("dialog", { name: "All reports" })).toBeVisible();
     expect(screen.getByRole("figure")).toBeInTheDocument();
     expect(screen.getByText("The reader take.")).toBeInTheDocument();
     rerender(<StoryView event={event({ id: earlier, sources: sources.map((s) => ({ ...s, image_url: null })), lens_briefs: { reader: earlier } })} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("button", { name: "All 9 reports" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sections and navigation" })).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("figure")).toBeNull();
