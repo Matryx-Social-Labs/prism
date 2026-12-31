@@ -53,9 +53,51 @@ describe("the record's first-reported time", () => {
     expect(newsArticleLd(e).datePublished).toBe("2026-09-27T20:45:00Z");
   });
 
+  it("keeps the same first article positions, publisher count and date on the page and in metadata", () => {
+    const first = SRC("a1", "thehindu", "2026-09-27T20:45:00Z");
+    const repeated = { ...SRC("a1", "reuters", "2026-09-26T00:00:00Z"), url: "https://x.test/repeat" };
+    const edition = { ...SRC("a2", "thehindu", null), source_slug: "other", language: "hi", url: "https://x.test/edition" };
+    const e = event([first, repeated, edition]);
+    render(<StoryView event={e} />);
+    expect(screen.getByText("First reported 28 Sept, 02:15 IST")).toBeInTheDocument();
+    expect(screen.getByText("One source so far")).toBeInTheDocument();
+    const coverage = document.getElementById("sources")!;
+    expect(coverage).toHaveTextContent("1 outlet · 2 reports");
+    expect(coverage).toHaveTextContent("[3]");
+    expect(coverage).not.toHaveTextContent("[2]");
+    expect(document.querySelector('a[href="https://x.test/repeat"]')).toBeNull();
+    const ld = newsArticleLd(e);
+    expect(ld.datePublished).toBe(first.published_at);
+    expect(ld.description).toMatch(/^1 outlet · 2 languages/);
+    expect(ld.isBasedOn.map((s) => s.url)).not.toContain(repeated.url);
+  });
+
   it("prints nothing when no report carries a time, rather than a guess", () => {
     render(<StoryView event={event([SRC("a1", "thehindu", null)])} />);
     expect(screen.queryByText(/First reported/)).toBeNull();
+  });
+});
+
+describe("the record's publication and revision clocks", () => {
+  const first = "2026-09-27T20:45:00Z";
+  const latest = "2026-09-28T03:00:00Z";
+  const served = "2026-09-28T05:00:00Z";
+  const revision = "2026-09-28T09:00:00Z";
+
+  it.each([
+    [served, latest, served],
+    [null, latest, latest],
+    ["invalid", latest, latest],
+    [null, null, revision],
+  ])("uses projection %s, then publication %s, then the legacy revision", (projection, report, expected) => {
+    const e = {
+      ...event([SRC("a1", "thehindu", report), SRC("a2", "mint", null)]),
+      first_published_at: first, projection: { latest_published_at: projection }, last_updated_at: revision,
+    };
+    render(<StoryView event={e} />);
+    expect(screen.getByText(/^Updated/).querySelector("time")).toHaveAttribute("datetime", expected);
+    expect(screen.getByText(/^First reported/)).toHaveAttribute("datetime", first);
+    expect(newsArticleLd(e).dateModified).toBe(revision);
   });
 });
 

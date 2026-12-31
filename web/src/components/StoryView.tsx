@@ -3,7 +3,8 @@
 import { Ago } from "@/components/Ago";
 import Link from "next/link";
 import { track } from "@/lib/analytics";
-import { cameFromInside } from "@/lib/nav";
+import { reportEvidence } from "@/lib/sources";
+import { reportUrl } from "@/lib/images";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchBrief, fetchQuestions, type BriefResult, type CyberLens, type EventDetail, type FinanceLens, type OutletRef } from "@/lib/api";
 import { headlineByline } from "@/lib/headline";
@@ -11,7 +12,7 @@ import { useStateNames } from "@/lib/useStateName";
 import { useRouter } from "next/navigation";
 
 import { lensMeta, useLenses } from "@/lib/lenses";
-import { ArrowDown, ArrowLeft, ArrowUp, Dash, ForwardArrow, BackArrow } from "@/components/icons";
+import { ArrowDown, ReaderIcon, ArrowUp, Dash, ForwardArrow, BackArrow } from "@/components/icons";
 import { useSession } from "@/lib/session";
 import { loadProfile } from "@/lib/profile";
 import { AskPanel } from "@/components/AskPanel";
@@ -19,12 +20,10 @@ import { UpgradeSheet } from "@/components/UpgradeSheet";
 import { AskBar } from "@/components/AskBar";
 import { AskContext, type AskOpen } from "@/components/AskContext";
 import { SelectionAsk } from "@/components/SelectionAsk";
-import { CoverageBar, CoverageLegend, MonogramStack, coverageText, languageNames, languagesOf, publishers } from "@/components/Coverage";
+import { CoverageBar, CoverageLegend, MonogramStack, languageNames, languagesOf } from "@/components/Coverage";
 import { monitoredText } from "@/lib/coverage";
 import { confidenceWords } from "@/lib/reading";
 import { EntityText } from "@/components/EntityText";
-import { ShareButton } from "@/components/ShareButton";
-import { CentredBrand } from "@/components/ui";
 import { StatusPill } from "@/components/StatusPill";
 import { ReportProblem } from "@/components/ReportProblem";
 import { ArrivalNote, ReaderQuestion } from "@/components/story/ReaderPrompts";
@@ -36,39 +35,30 @@ import { Said } from "@/components/Said";
 import { Clips } from "@/components/Clips";
 import { X_POSTS, XPosts } from "@/components/XPosts";
 import { SectionHead as Head } from "@/components/SectionHead";
-import { SourceList, indexSources } from "@/components/SourceList";
+import { SourceList } from "@/components/SourceList";
 import { PhotoDeck } from "@/components/PhotoDeck";
 import { ReadingKey } from "@/components/ReadingKey";
+import { ReaderButton } from "@/components/reader/Actions";
 import { detectScript, headlineLang, textAttrs } from "@/lib/languages";
-import { Rail } from "@/components/Rail";
-import { Reveal } from "@/components/Reveal";
 import { BriefText, ListenBox, useNarration } from "@/components/BriefPlayer";
 import { FollowSignals } from "@/components/FollowSignals";
 import { ChangeTimeline } from "@/components/story/ChangeTimeline";
 import { Impacts } from "@/components/story/Impacts";
 import { LensBrief, LensLocked, LensSwitch, LensUsed, LensWriting } from "@/components/story/LensBrief";
-import { ReadProgress, SectionRail, SectionTabs, jumpTo, type NavItem } from "@/components/story/StoryNav";
+import { ReadProgress, jumpTo, type NavItem } from "@/components/story/StoryNav";
 import { StoryActionBar } from "@/components/story/StoryActionBar";
-import { istTime, shortDate } from "@/lib/dateline";
+import { withModifier } from "@/lib/nav";
+import { publication } from "@/lib/arc";
+import { istTime, newsTime, shortDate } from "@/lib/dateline";
 import { entityHref, entityRel } from "@/lib/entities";
 import { stateByCode, stateBySlug, stateName } from "@/lib/regions";
 import { subjectTrail, type TrailStep } from "@/lib/sectors";
-import { firstReportedAt, followRel } from "@/lib/seo";
+import { firstReportedAt, followRel, recordCoverage } from "@/lib/seo";
 import { SubjectTrail } from "@/components/reading/parts";
 import { isReported, quoteOutlets, saidCount } from "@/lib/quotes";
 import { sentences } from "@/lib/sentences";
 
-/**
- * The story record (Design System v2 · Pages v3 · Story). One order at every
- * width — Summary · Latest reports · Who said what · From podcasts · Posts on X · How it
- * unfolded · Why it matters · Who reported it · Ask about this story — each section only when the
- * record has its data, the nav counting what is there. The header answers
- * what happened, how current it is and how well supported before anything
- * else, with counted stats that jump to their section. The lens flip keeps its
- * mechanics (the locked flip, the gate, keys 1/2/3). Phone: back bar, sticky
- * section tabs, the Ask/Share thumb bar.
- * Desk: "On this story" beside the record, the reports and the named beside it.
- */
+import "./story/record.css";
 
 function regionName(code: string): string {
   try {
@@ -81,10 +71,11 @@ function regionName(code: string): string {
 const SOURCES_FOLD = 8;
 
 /** Registered-source facts from the event's own report list (one per report). */
-function outletsOf(event: EventDetail): OutletRef[] {
-  return event.sources
-    .filter((s) => s.code && s.origin)
-    .map((s) => ({ slug: s.source_slug, publisher: s.publisher ?? s.source_slug, name: s.source_name, code: s.code!, origin: s.origin!, language: s.language ?? null, domain: s.domain ?? null }));
+function outletsOf(sources: EventDetail["sources"]): OutletRef[] {
+  const registered = sources.some((s) => s.publisher);
+  return sources
+    .filter((s) => s.code && s.origin && (registered ? s.publisher : s.source_slug))
+    .map((s) => ({ slug: s.source_slug, publisher: s.publisher || s.source_slug, name: s.source_name, code: s.code!, origin: s.origin!, language: s.language ?? null, domain: s.publisher ? s.domain : null }));
 }
 
 /**
@@ -92,10 +83,19 @@ function outletsOf(event: EventDetail): OutletRef[] {
  * a region chip links its hub only then, and a state's own name follows it no
  * further than the hub does (audit 02, P1-1). Absent: region chips stay plain.
  */
-export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetail; checkedAt?: string | null; trail?: TrailStep[]; hubs?: Record<string, boolean> }) {
-  // ONE index for [n]: the report list and the citation under every quote read
-  // the same map, so the two can never number one article differently.
-  const sourceIndex = indexSources(event.sources);
+type RecordProps = { event: EventDetail; checkedAt?: string | null; trail?: TrailStep[]; hubs?: Record<string, boolean> };
+
+export function StoryView(props: RecordProps) {
+  // A different survivor owns a new brief, viewer, disclosures and Ask session.
+  return <RecordPage key={props.event.id} {...props} />;
+}
+
+function RecordPage({ event, checkedAt, trail, hubs }: RecordProps) {
+  // Keep citation numbers in API order, including gaps left by duplicate reports.
+  const evidence = useMemo(() => reportEvidence(event.sources), [event.sources]);
+  const { index: sourceIndex, outlets: outletCount } = evidence;
+  const coverage = recordCoverage(evidence);
+  const sources = event.sources.filter((s, i) => sourceIndex.get(s.article_id) === i + 1);
   // `?? []` is load-bearing: the web and the API deploy from two pipelines and
   // /events is cached 60s, so a new page meets an old payload for a window.
   const claims = event.claims ?? [];
@@ -103,8 +103,9 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
   // Quotes and reported words are counted apart (founder decision 28 Sep): the
   // header's stat counts the quotes, or the reported words when there are none.
   const reportedCount = claims.reduce((n, sp) => n + sp.claims.filter(isReported).length, 0);
-  const outlets = outletsOf(event);
-  const outletCount = outlets.length ? publishers(outlets).length : new Set(event.sources.map((s) => s.source_slug)).size;
+  const news = sources.filter((s) => s.source_slug !== "nvd" && s.source_slug !== "cisa_kev");
+  const outlets = outletsOf(news);
+  const languages = languagesOf(news.filter((s) => s.publisher || s.language).map((s) => ({ language: s.language ?? null })));
 
   const [lens, setLens] = useState("reader");
   const [briefs, setBriefs] = useState<Record<string, string>>(event.lens_briefs ?? {});
@@ -251,33 +252,35 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
   // While the status is unknown, the server-rendered link makes no claim.
   const routeSlug = route === undefined ? event.story_slug : route?.slug;
 
-  const sourceCount = event.sources.length;
-  const firstReported = firstReportedAt(event);
-  // Corroboration is outlets, not reports: one newsroom's five reports are still one source.
-  const single = outletCount <= 1;
+  const sourceCount = sources.length;
+  const firstReported = firstReportedAt(event, evidence);
+  // The projection can bound a report window. A rebuild only dates a legacy
+  // record when neither the projection nor its reports carry a publication.
+  const updatedAt = newsTime({
+    latest_published_at: publication(event.projection?.latest_published_at) ?? evidence.latest,
+    last_updated_at: event.last_updated_at,
+  });
   // Where the record sits, root first (lib/sectors.subjectTrail; the page passes it labelled).
   const place = trail ?? subjectTrail(event.subject_path, null, event.sector);
   const subject = place.at(-1);
-  const reports = [...event.sources].sort((a, b) => (b.published_at ?? "").localeCompare(a.published_at ?? ""));
+  const reports = sources.map((s) => (reportUrl(s.url) ? s : { ...s, url: null }))
+    .sort((a, b) => (b.published_at ? Date.parse(b.published_at) : 0) - (a.published_at ? Date.parse(a.published_at) : 0));
 
-  // "On this story", in the order the sections appear. A nav that lists
-  // sections in another order than they appear is a small lie the reader
-  // notices on the second tap.
   const clips = event.clips ?? [];
   // Gated here, not inside the component: a section head with nothing under it
   // would advertise the kill switch.
   const xposts = X_POSTS ? (event.x_posts ?? []) : [];
   const navItems: NavItem[] = [
     { id: "lens-brief", label: "Summary" },
+    ...(routeTitle ? [{ id: "route", label: routeTitle, count: developments }] : []),
+    { id: "sources", label: "Who reported it", count: outletCount ?? undefined },
     ...(reports.length > 1 ? [{ id: "changed", label: "Latest reports", count: reports.length }] : []),
     // Only when there is something to jump to: 55% of stories have no attributed
     // quote, and a permanent "0" would advertise absence on every other page.
     ...(quoteCount > 0 ? [{ id: "said", label: "Who said what", count: quoteCount }] : []),
     ...(clips.length > 0 ? [{ id: "heard", label: "From podcasts", count: clips.length }] : []),
     ...(xposts.length > 0 ? [{ id: "on-x", label: "Posts on X", count: xposts.length }] : []),
-    ...(routeTitle ? [{ id: "route", label: routeTitle, count: developments }] : []),
     ...(event.impacts.length > 0 ? [{ id: "so-what", label: "Why it matters", count: event.impacts.length }] : []),
-    { id: "sources", label: "Who reported it", count: outletCount },
     { id: "ask", label: "Ask" },
   ];
 
@@ -354,18 +357,8 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
     </>
   );
 
-  // The header's counted stats: only what the record has, each a way to its section.
-  const langCount = outlets.length ? languagesOf(outlets).length : 0;
   const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
-  const stats: { n: number; label: string; to: string }[] = [
-    { n: outletCount, label: plural(outletCount, "outlet", "outlets"), to: "sources" },
-    ...(langCount > 0 ? [{ n: langCount, label: plural(langCount, "language", "languages"), to: "sources" }] : []),
-    { n: sourceCount, label: plural(sourceCount, "report", "reports"), to: reports.length > 1 ? "changed" : "sources" },
-    ...(quoteCount > reportedCount
-      ? [{ n: quoteCount - reportedCount, label: plural(quoteCount - reportedCount, "quote", "quotes"), to: "said" }]
-      : quoteCount > 0 ? [{ n: reportedCount, label: "reported", to: "said" }] : []),
-    ...(developments ? [{ n: developments, label: "developments", to: "route" }] : []),
-  ];
+  const position = routeStory ? routeStory.members.findIndex((member) => member.is_current) + 1 : null;
   const reportWord = plural(sourceCount, "report", "reports");
   // By masthead, as the header counts: The Times of India and its Delhi desk are one outlet.
   const outletOf = (id: string) => event.sources.find((x) => x.article_id === id);
@@ -474,135 +467,147 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
     );
   const lensIntro =
     lens === "reader"
-      ? `Written by software from ${sourceCount} ${reportWord}.`
+      ? `Written by software${sourceCount ? ` from ${sourceCount} ${reportWord}` : ""}.`
       : `The same reports, read for ${meta.plain ?? meta.short.toLowerCase()}.`;
 
   const lensOffered = offered.map((slug) => lensMeta(slug));
-  // A section: its head under the 3px rule, then the body.
-  const sec = "scroll-mt-[110px] pt-8 lg:pt-11";
 
   return (
     <AskContext.Provider value={openAsk}>
-      <ReadProgress />
-      {/* Phone back bar: the way back as an arrow, the lockup centred (marketing
-          screenshots the record; founder pick B, 2026-09-28). The thumb bar carries
-          Ask and Share; the tab bar is hidden on the record. Full-bleed by being
-          OUTSIDE the padded shell, never by negative margins (a sideways scroll, 2026-09-21). */}
-      <div
-        className="sticky top-0 z-30 flex h-[var(--masthead)] items-center gap-2 border-b px-2 lg:hidden"
-        style={{ borderColor: "var(--line)", background: "color-mix(in srgb, var(--paper) 92%, transparent)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)" }}
-      >
-        <Link
-          href="/feed"
-          className="inline-flex h-11 w-11 items-center justify-center"
-          style={{ color: "var(--ink)" }}
-          aria-label="Back to today"
-          onClick={(e) => {
-            // Came here from inside Prism: real back, so the list they left is
-            // the one they return to, at the place they left it.
-            if (!e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0 && cameFromInside()) {
-              e.preventDefault();
-              router.back();
-            }
-          }}
-        >
-          <ArrowLeft size={18} />
-        </Link>
-        <CentredBrand />
-      </div>
-      <SectionTabs items={navItems} />
-
-      <div className="mx-auto max-w-[var(--shell)] px-[var(--gutter)] pb-[calc(env(safe-area-inset-bottom)+96px)] pt-3.5 lg:grid lg:grid-cols-[var(--rail)_minmax(0,1fr)] lg:gap-x-10 lg:pb-16 lg:pt-7 xl:grid-cols-[var(--rail)_minmax(0,var(--reading))_var(--evidence)] xl:justify-between">
-        <SectionRail items={navItems} />
-
-        <article className="mx-auto flex min-w-0 max-w-[var(--reading)] flex-col lg:mx-0">
-          {/* A first visit by a shared link: one line on what this page is (04 P2-3). */}
-          <ArrivalNote key={`note-${event.id}`} className="mb-3" />
-          {/* ── The header: what happened, how current, how well supported ── */}
-          <header>
-            <SubjectTrail steps={place} className="mb-2.5 hidden lg:block" />
-            <div className="meta-line p-meta flex-wrap normal-case">
-              {single && <StatusPill status="single" label="One source so far" />}
-              {routeTitle && (
-                <StatusPill status={routeStory ? "verified" : "provisional"} title={routeStory ? "Story boundary verified. Developments below are in sequence." : "Prism has not confirmed an order of events."} />
-              )}
-              {(event.corrections?.length ?? 0) > 0 && (
-                <a href="#history"><StatusPill status="corrected" label={`Corrected ${shortDate(event.corrections![0].created_at)}`} /></a>
-              )}
-              <span className="p-meta__prov">Updated <Ago iso={event.last_updated_at} /></span>
-              {/* The date the JSON-LD publishes (datePublished), on the newsroom clock. */}
+      <article data-reader="" className="record-page" aria-labelledby="record-title">
+        <ReadProgress />
+        <StoryActionBar items={navItems} reports={sourceCount} onAsk={() => openAsk({ via: "thumb" })} url={`/story/${event.id}`} title={event.title} />
+        <ArrivalNote className="record-wrap" />
+        <header className="record-hero">
+          <div className="record-copy">
+            <SubjectTrail steps={place} className="hidden lg:block" />
+            <div className="meta-line">
+              {subject && <Link href={subject.href} className="record-subject lg:hidden">{subject.name}</Link>}
               {firstReported && (
-                <>
-                  <span className="p-meta__sep" />
-                  <span className="p-meta__prov">First reported {shortDate(firstReported)}, {istTime(firstReported)} IST</span>
-                </>
+                <time className="p-meta__prov" dateTime={firstReported}>First reported {shortDate(firstReported)}, {istTime(firstReported)} IST</time>
               )}
-              {subject && (
-                <>
-                  <span className="p-meta__sep" />
-                  <Link href={subject.href} className="p-meta__subject underline-offset-4 hover:underline">{subject.name}</Link>
-                </>
+              <span>Updated <Ago iso={updatedAt} /></span>
+              {outletCount === 1 && <StatusPill status="single" label="One source so far" />}
+              {route?.kind === "provisional" && <StatusPill status="provisional" />}
+              {!!event.corrections?.length && (
+                <a href="#history" onClick={(click) => {
+                  // A native fragment entry would lose the original list's Back marker.
+                  if (click.defaultPrevented || click.button !== 0 || withModifier(click)) return;
+                  click.preventDefault();
+                  jumpTo("history");
+                }}>
+                  <StatusPill status="corrected" label={`Corrected ${shortDate(event.corrections[0].created_at)}`} />
+                </a>
               )}
-              {(cyber?.cve_ids ?? []).slice(0, 3).map((cve) => (
-                <span key={cve} className="p-meta__prov" style={{ color: "var(--ink)" }}>{cve}</span>
-              ))}
+              {(cyber?.cve_ids ?? []).slice(0, 3).map((cve) => <span key={cve}>{cve}</span>)}
             </div>
-            <h1 {...textAttrs(headlineLang(event.title))} className="mt-3 text-balance" style={{ font: "var(--t-display-l)", letterSpacing: "var(--track-display)", overflowWrap: "anywhere" }}>
-              {event.title}
-            </h1>
-            <p className="mt-2 text-[13px] font-medium leading-[1.3]" style={{ color: "var(--ink-3)" }}>{headlineByline(event)}</p>
+            <h1 id="record-title" {...textAttrs(headlineLang(event.title))}>{event.title}</h1>
+            {sourceCount > 0 && <p className="record-byline">{headlineByline({ headline_by: event.headline_by, sources })}</p>}
             {event.summary && (
-              <div {...textAttrs(detectScript(event.summary))}>
-                <EntityText as="p" text={event.summary} entities={cast} claims={claims} className="mt-3" style={{ font: "var(--t-body-l)", color: "var(--ink)", textWrap: "pretty" }} />
+              <div className="record-dek" {...textAttrs(detectScript(event.summary))}>
+                <EntityText as="p" text={event.summary} entities={cast} claims={claims} />
               </div>
             )}
-            <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(92px,1fr))] gap-2">
-              {stats.map((st, i) => (
-                <Reveal key={st.label} delay={i * 50}>
-                  <button type="button" className="sc-stat w-full" onClick={() => jumpTo(st.to)}>
-                    <b>{st.n}</b>
-                    <span>{st.label}</span>
-                  </button>
-                </Reveal>
-              ))}
+            <div className="record-counts">
+              {coverage && (
+                <button type="button" onClick={() => jumpTo("sources")}>
+                  <MonogramStack outlets={outlets} size={26} />
+                  {coverage} <ForwardArrow />
+                </button>
+              )}
+              {position && <button type="button" onClick={() => jumpTo("route")}>
+                <ReaderIcon name="timeline" size={17} /> Timeline · {position} of {developments}
+              </button>}
+              {quoteCount > 0 && (
+                <button type="button" onClick={() => jumpTo("said")}>
+                  {quoteCount > reportedCount
+                    ? `${quoteCount - reportedCount} ${plural(quoteCount - reportedCount, "quote", "quotes")}`
+                    : `${reportedCount} reported`}
+                </button>
+              )}
             </div>
-            {/* How sure: the count out of the monitored set, never out of
-                everyone who covered it, and when the outlets were last read. */}
-            <div className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-              <MonogramStack outlets={outlets} limit={4} size={24} />
-              <CoverageBar outlets={outlets} fallbackCount={outletCount} size="lg" width={220} draw className="lg:!hidden" />
-              <CoverageBar outlets={outlets} fallbackCount={outletCount} size="lg" width={360} draw className="!hidden lg:!inline-flex" />
-              <span className="font-mono text-[12px] leading-[1.5]" style={{ color: "var(--ink-3)" }}>
-                <Link href="/sources" className="hover:underline">{monitoredText(outletCount, event.monitored_outlets)}</Link> · {sourceCount} {reportWord}
-                {outlets.length > 0 && ` · ${languageNames(languagesOf(outlets))}`}
-                {checkedAt && <> · checked <Ago iso={checkedAt} /></>}
-              </span>
-            </div>
-            {outlets.length > 0 && <ReadingKey className="mt-1" />}
-          </header>
-
-          {/* The deck: under the header at every width, so the headline comes first. */}
-          <div className="mt-[18px] empty:hidden">
-            <PhotoDeck key={event.id} sources={event.sources} />
           </div>
+          <PhotoDeck sources={sources} />
+        </header>
 
-          {/* ── Brief: the lens switch, the lens block, the player ── */}
-          <section id="lens-brief" data-askable className="scroll-mt-[110px] pt-5">
-            <div className="flex flex-wrap items-center gap-3">
+        <div className="record-body">
+          <div className="record-overview">
+            <section id="lens-brief" data-askable aria-label="The brief" className="mx-auto max-w-[var(--reading)]">
+              <h2 className="record-heading">The brief</h2>
               <LensSwitch lenses={lensOffered} value={lens} isLocked={isLocked} onPick={(slug) => pickLens(slug)} />
-              <span className="ml-auto hidden lg:inline-flex"><ShareButton url={`/story/${event.id}`} title={event.title} /></span>
-            </div>
-            <div className="mt-2.5">
-              <LensBrief key={lens} meta={meta} flip={flipped} intro={lensIntro}>
-                {lensBody}
-              </LensBrief>
-              {ready && <ListenBox narration={narration} />}
-            </div>
-          </section>
+              <div className="mt-2.5">
+                <LensBrief key={lens} meta={meta} flip={flipped} intro={lensIntro}>
+                  {lensBody}
+                </LensBrief>
+                {ready && <ListenBox narration={narration} />}
+              </div>
+            </section>
+
+            {route && routeTitle && (
+              <section id="route" aria-labelledby="route-title">
+                <Head
+                  id="route-title"
+                  title={routeTitle}
+                  sub={developments ? `${developments} developments` : undefined}
+                  hint={routeStory
+                    ? "Developments are shown in the order they were first reported."
+                    : "These reports may belong together. Prism has not confirmed an order of events."}
+                />
+                {routeStory && <StatusPill status="verified" title="Story boundary verified. Developments below are in sequence." />}
+                <div className="mt-3"><StoryRoute story={route} /></div>
+              </section>
+            )}
+
+            <section id="sources" aria-labelledby="sources-title">
+              <Head id="sources-title" title="Who reported it" />
+              <div className="mt-3 grid gap-3">
+                {sourceCount > 0 && (
+                  <div className="record-provenance">
+                    <span>
+                      {!!outletCount && <><Link href="/sources">{monitoredText(outletCount, event.monitored_outlets)}</Link> · </>}
+                      {sourceCount > 1
+                        ? <button type="button" onClick={() => jumpTo("changed")}>{sourceCount} {reportWord}</button>
+                        : "1 report"}
+                      {checkedAt && <> · checked <Ago iso={checkedAt} /></>}
+                    </span>
+                    {outlets.length > 0 && <ReadingKey />}
+                  </div>
+                )}
+                {outlets.length > 0 && (
+                  <>
+                    <CoverageBar outlets={outlets} size="lg" />
+                    <CoverageLegend outlets={outlets} />
+                  </>
+                )}
+                {languages.length > 0 && <p className="reader-meta">{languageNames(languages)}</p>}
+                {(coverageEntries.length > 0 || gapText || event.coverage?.single_origin) && (
+                  <p className="reader-meta flex flex-wrap gap-x-4 gap-y-1">{coverageLine}</p>
+                )}
+                {sourceCount === 0 && <p className="reader-meta">No reports available.</p>}
+                <SourceList sources={allSources ? sources : sources.slice(0, SOURCES_FOLD)} sourceIndex={sourceIndex} compact />
+                {!allSources && sourceCount > SOURCES_FOLD && (
+                  <ReaderButton variant="chip" label={`All ${sourceCount} reports`} onClick={() => setAllSources(true)} />
+                )}
+                {namedIn.length > 0 && (
+                  <div>
+                    <h3 className="reader-meta mb-2 font-semibold">Named in the reports</h3>
+                    <div className="flex flex-wrap gap-1.5">
+                      {namedIn.map((n) => n.href ? (
+                        <Link key={n.label} href={n.href} rel={n.rel} className="p-chip">{n.label}</Link>
+                      ) : (
+                        <span key={n.label} className="p-chip">{n.label}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
+          <ReaderQuestion />
 
           {/* ── Latest reports: every report, newest first ── */}
           {reports.length > 1 && (
-            <section id="changed" className={sec} aria-labelledby="changed-title">
+            <section id="changed" className="record-section" aria-labelledby="changed-title">
               <Head id="changed-title" title="Latest reports" hint="Every report on this story, newest first. Times are when each outlet published." />
               <div className="mt-3"><ChangeTimeline reports={reports} sourceIndex={sourceIndex} /></div>
             </section>
@@ -610,7 +615,7 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
 
           {/* ── Who said what ── */}
           {claims.length > 0 && (
-            <section id="said" data-askable className={sec} aria-labelledby="said-title">
+            <section id="said" data-askable className="record-section" aria-labelledby="said-title">
               <Head
                 id="said-title"
                 title="Who said what"
@@ -626,7 +631,7 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
 
           {/* ── From podcasts: what the news podcasts said, in their words ── */}
           {clips.length > 0 && (
-            <section id="heard" className={sec} aria-labelledby="heard-title">
+            <section id="heard" className="record-section" aria-labelledby="heard-title">
               <Head
                 id="heard-title"
                 title="From podcasts"
@@ -639,89 +644,45 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
 
           {/* ── Posts on X: what the official accounts said, as written ── */}
           {xposts.length > 0 && (
-            <section id="on-x" className={sec} aria-labelledby="on-x-title">
+            <section id="on-x" className="record-section" aria-labelledby="on-x-title">
               <Head id="on-x-title" title="Posts on X" hint="Posts from the official accounts named in this story, as written. Posts, not news reports: never counted among the outlets." />
               <div className="mt-3"><XPosts posts={xposts} sources={event.sources} /></div>
             </section>
           )}
 
-          {/* ── How it unfolded: the story this event belongs to ── */}
-          {route && routeTitle && (
-            <section id="route" className={sec} aria-labelledby="route-title">
-              <Head
-                id="route-title"
-                title={routeTitle}
-                sub={developments ? `${developments} developments` : undefined}
-                hint={routeStory
-                  ? "Developments are shown in the order they were first reported."
-                  : "These reports may belong together. Prism has not confirmed an order of events."}
-              />
-              <div className="mt-3"><StoryRoute story={route} /></div>
-            </section>
-          )}
-
           {/* ── Why it matters ── */}
           {event.impacts.length > 0 && (
-            <section id="so-what" className={sec} aria-labelledby="sowhat-title">
+            <section id="so-what" className="record-section" aria-labelledby="sowhat-title">
               <Head id="sowhat-title" title="Why it matters" hint="Who is affected first and what likely follows, with a direction and a horizon. Extracted from the reports, never invented." />
               <div className="mt-2"><Impacts impacts={event.impacts} /></div>
             </section>
           )}
 
-          {/* ── Who reported it: the legend, where it was filed from, who is named, the reports ── */}
-          <section id="sources" className={sec} aria-labelledby="sources-title">
-            <Head id="sources-title" title="Who reported it" sub={coverageText(outlets, outletCount)} />
-            <div className="mt-3 grid gap-3">
-              {outlets.length > 0 && <CoverageLegend outlets={outlets} />}
-              {(coverageEntries.length > 0 || gapText || event.coverage?.single_origin) && (
-                <p className="flex flex-wrap gap-x-4 gap-y-1" style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>{coverageLine}</p>
-              )}
-              {namedIn.length > 0 && (
-                <p className="xl:hidden" style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>
-                  <span className="p-eyebrow mr-1.5">Named</span>
-                  {namedIn.map((n) => n.label).join(" · ")}
-                </p>
-              )}
-              <div className="xl:hidden">
-                <SourceList sources={allSources ? event.sources : event.sources.slice(0, SOURCES_FOLD)} sourceIndex={sourceIndex} compact />
-                {!allSources && event.sources.length > SOURCES_FOLD && (
-                  <button type="button" onClick={() => setAllSources(true)} className="p-btn p-btn--secondary p-btn--sm mt-3">
-                    All {event.sources.length} reports
-                  </button>
-                )}
-              </div>
-              <p className="hidden xl:block" style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>The {sourceCount} {sourceCount === 1 ? "report is" : "reports are"} listed beside the story.</p>
-            </div>
-          </section>
-
-          {/* One question at most, once the reader has scrolled past the coverage (06 §2.1, §2.3). */}
-          <ReaderQuestion key={`ask-${event.id}`} />
-
           {/* ── Earlier and later: other records linked to this one as developments ── */}
-          <FollowUps followUps={event.follow_ups} className={sec} />
+          <FollowUps followUps={event.follow_ups} className="record-section" />
 
           {/* ── Related stories: different stories that touch this one ── */}
           {routeStory && (routeStory.related?.length ?? 0) > 0 && (
-            <section className={sec} aria-labelledby="related-title">
+            <section className="record-section" aria-labelledby="related-title">
               <Head id="related-title" title="Related stories" hint="Different stories that touch this one, by the people and organisations they share or a causal note across the boundary. Not part of this story." />
               <div className="mt-2"><RelatedRoutes related={routeStory.related} /></div>
             </section>
           )}
 
           {/* ── Corrections and every earlier version, kept ── */}
-          <section id="history" className={sec} aria-labelledby="history-title">
+          <section id="history" className="record-section" aria-labelledby="history-title">
             <Head id="history-title" title="Corrections" hint="A correction says what was wrong and why. Every earlier headline and summary of this story is kept." />
             <div className="mt-3"><RecordHistory eventId={event.id} corrections={event.corrections ?? []} /></div>
           </section>
 
           {/* ── Something wrong: structured reports, never comments ── */}
-          <section id="report" className={sec} aria-labelledby="report-title">
+          <section id="report" className="record-section" aria-labelledby="report-title">
             <Head id="report-title" title="Something wrong?" hint="Say what, and it arrives with this story's address filled in. A correction is welcome." />
             <div className="mt-2 max-w-[420px]"><ReportProblem path={`/story/${event.id}`} /></div>
           </section>
 
           {/* ── Ask: the heading, the bar, the story's questions ── */}
-          <section id="ask" className={sec} aria-labelledby="ask-title">
+          <section id="ask" className="record-section" aria-labelledby="ask-title">
             <Head id="ask-title" title="Ask about this story" />
             <div className="mt-3"><AskBar suggestions={questions} sourceCount={sourceCount} /></div>
           </section>
@@ -735,35 +696,8 @@ export function StoryView({ event, checkedAt, trail, hubs }: { event: EventDetai
               <Link href={`/trending/${routeSlug}`} rel={followRel(route?.indexable)} style={{ color: "var(--accent)" }}>{routeStory ? "The whole story" : "Open the grouping"} <ForwardArrow /></Link>
             )}
           </p>
-        </article>
-
-        {/* ── Beside the record (desk): the reports, who is named ── */}
-        <Rail className="hidden xl:grid xl:content-start xl:gap-7" label="Evidence">
-          <section>
-            <h2 className="p-eyebrow mb-2.5 border-b-[3px] pb-2" style={{ borderColor: "var(--ink)" }}>
-              Reports · <span className="font-mono">{sourceCount}</span>
-            </h2>
-            {/* The whole list, no inner scroll: the rail scrolls with the page (Rail). */}
-            <SourceList sources={event.sources} sourceIndex={sourceIndex} compact />
-          </section>
-          {namedIn.length > 0 && (
-            <section>
-              <h2 className="p-eyebrow mb-2.5 border-b-[3px] pb-2" style={{ borderColor: "var(--ink)" }}>Named in the reports</h2>
-              <div className="flex flex-wrap gap-1.5">
-                {namedIn.slice(0, 12).map((n) =>
-                  n.href ? (
-                    <Link key={n.label} href={n.href} rel={n.rel} className="p-chip">{n.label}</Link>
-                  ) : (
-                    <span key={n.label} className="p-chip">{n.label}</span>
-                  ),
-                )}
-              </div>
-            </section>
-          )}
-        </Rail>
-      </div>
-
-      <StoryActionBar reports={sourceCount} onAsk={() => openAsk({ via: "thumb" })} url={`/story/${event.id}`} title={event.title} />
+        </div>
+      </article>
 
       {/* ── Ask — one sheet at every width. */}
       <AskPanel

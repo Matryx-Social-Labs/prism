@@ -3,7 +3,8 @@
 // every field is read from the API payload the page already renders, and a
 // publisher's photograph is never declared as ours (DESIGN.md § Images).
 import type { EntityQuote, EntityRef, EventDetail, FeedItem, TrendingStory, TrendingStoryDetail } from "@/lib/api";
-import { coverageText, outletsOf } from "@/lib/coverage";
+import { reportEvidence } from "@/lib/sources";
+import { reportUrl } from "@/lib/images";
 import { isReported } from "@/lib/quotes";
 import { entityHref } from "@/lib/entities";
 import { CONTACT_EMAIL, GRIEVANCE_OFFICER, LEGAL_ENTITY } from "@/lib/legal";
@@ -109,22 +110,29 @@ export function siteGraph() {
 const clip = (s: string, n = 200) => (s.length > n ? `${s.slice(0, n - 3).trimEnd()}…` : s);
 
 /** When the first of a record's reports was published, or null. */
-export function firstReportedAt(event: EventDetail): string | null {
+export function firstReportedAt(event: EventDetail, evidence = reportEvidence(event.sources)): string | null {
   // The API's first_published_at ignores a report dated outside the record's
   // window (a months-old live blog, a clock in the future); the bare minimum
   // over the sources is the fallback for an older payload.
-  if (event.first_published_at) return event.first_published_at;
-  return (event.sources ?? []).map((s) => s.published_at).filter((t): t is string => Boolean(t)).sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
+  if (event.first_published_at && Number.isFinite(Date.parse(event.first_published_at))) return event.first_published_at;
+  return evidence.first;
+}
+
+/** Identical neutral counts on the record and in its search snippet. */
+export function recordCoverage({ outlets, languages }: ReturnType<typeof reportEvidence>): string {
+  return [
+    outlets ? `${outlets} ${outlets === 1 ? "outlet" : "outlets"}` : null,
+    languages && languages > 1 ? `${languages} languages` : null,
+  ].filter(Boolean).join(" · ");
 }
 
 /** A record's search snippet: the outlets and languages the page counts, then its
  *  brief. Beside the outlets' own articles, the count across them is what a Prism
  *  result adds; most impressions sat at positions 3-10 at ~2% CTR (2026-11-02). */
-export function eventDescription(event: EventDetail): string {
-  const outlets = outletsOf(event);
-  const coverage = coverageText(outlets, new Set((event.sources ?? []).map((s) => s.source_slug)).size);
+export function eventDescription(event: EventDetail, evidence = reportEvidence(event.sources)): string {
+  const coverage = recordCoverage(evidence);
   const brief = event.summary ?? event.lens_briefs?.reader ?? event.title;
-  return clip(event.sources?.length ? `${coverage}. ${brief}` : brief);
+  return clip(coverage ? `${coverage}. ${brief}` : brief);
 }
 
 /**
@@ -136,7 +144,8 @@ export function eventDescription(event: EventDetail): string {
  */
 export function newsArticleLd(event: EventDetail) {
   const url = `${SITE_URL}/story/${event.id}`;
-  const sources = (event.sources ?? []).filter((s) => s.url);
+  const evidence = reportEvidence(event.sources);
+  const sources = (event.sources ?? []).filter((s, i) => evidence.index.get(s.article_id) === i + 1 && reportUrl(s.url));
   // `about` names the actors AND addresses them: an engine that follows the id
   // lands on the hub page that carries the same @id, so record and hub read as
   // one graph instead of two mentions of a string. A stub (noindex) is named,
@@ -153,10 +162,10 @@ export function newsArticleLd(event: EventDetail) {
     mainEntityOfPage: { "@type": "WebPage", "@id": url },
     url,
     headline: clip(event.title, 110),
-    description: eventDescription(event),
+    description: eventDescription(event, evidence),
     // The first report's time: a timestamp, not occurred_at's bare date, and it
     // never moves forward as outlets are added (the news sitemap uses the same).
-    datePublished: firstReportedAt(event) ?? event.occurred_at ?? event.last_updated_at,
+    datePublished: firstReportedAt(event, evidence) ?? event.occurred_at ?? event.last_updated_at,
     dateModified: event.last_updated_at,
     inLanguage: "en-IN",
     isAccessibleForFree: true,

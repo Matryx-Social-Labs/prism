@@ -1,14 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { HeaderNav } from "@/components/HeaderNav";
+import { IconButton } from "@/components/reader/Actions";
+import { useDisclosure } from "@/components/reader/useDisclosure";
 
-/**
- * The record's section navigation (Design System v2 · Pages v3 · Story): on a
- * desk the "On this story" column with scroll-spy and mono counts, on the
- * phone a sticky row of tabs under the back bar. Both read the same list, in
- * the order the sections appear — a nav in another order is a small lie the
- * reader notices on the second tap. The read-progress hairline sits over both.
- */
 export interface NavItem {
   id: string;
   label: string;
@@ -24,7 +20,11 @@ function reduced(): boolean {
 
 /** Scroll a section's head under the chrome; its scroll-margin does the offset. */
 export function jumpTo(id: string): void {
-  document.getElementById(id)?.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "start" });
+  const target = document.getElementById(id);
+  if (!target) return;
+  target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "start" });
 }
 
 /** The last section whose head has passed the spy line. */
@@ -33,11 +33,17 @@ function useScrollSpy(ids: string[]): string {
   const key = ids.join(" ");
   useEffect(() => {
     let raf = 0;
+    let chosen = "";
     const read = () => {
       let cur = ids[0] ?? "";
+      let nearest = -Infinity;
       for (const id of ids) {
-        const el = document.getElementById(id);
-        if (el && el.getBoundingClientRect().top < SPY_LINE) cur = id;
+        const top = document.getElementById(id)?.getBoundingClientRect().top;
+        // In the two-column overview a deliberate jump breaks a tie.
+        if (top != null && top < SPY_LINE && (top > nearest || (top === nearest && id === chosen))) {
+          nearest = top;
+          cur = id;
+        }
       }
       // At the foot of the page the last sections can never reach the line.
       const h = document.documentElement;
@@ -45,9 +51,19 @@ function useScrollSpy(ids: string[]): string {
       setActive(cur);
     };
     const onScroll = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(read); };
+    const onFocus = (event: FocusEvent) => {
+      if (!(event.target instanceof HTMLElement) || !ids.includes(event.target.id)) return;
+      chosen = event.target.id;
+      read();
+    };
+    document.addEventListener("focusin", onFocus);
     window.addEventListener("scroll", onScroll, { passive: true });
     read();
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("scroll", onScroll); };
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener("focusin", onFocus);
+      window.removeEventListener("scroll", onScroll);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return active;
@@ -71,64 +87,56 @@ export function ReadProgress() {
   return <div ref={bar} className="sc-progress" aria-hidden="true" style={{ width: "100%", transform: "scaleX(0)" }} />;
 }
 
-function onJump(e: React.MouseEvent, id: string) {
-  e.preventDefault();
-  jumpTo(id);
-}
-
-/** Desk: the "On this story" column. */
-export function SectionRail({ items }: { items: NavItem[] }) {
+/** One contents menu in the record bar, including at phone widths. */
+export function SectionMenu({ items }: { items: NavItem[] }) {
   const active = useScrollSpy(items.map((n) => n.id));
-  return (
-    <aside className="hidden lg:block lg:sticky lg:top-[calc(var(--topbar)+28px)] lg:self-start" aria-label="On this story">
-      <p className="p-eyebrow mb-2">On this story</p>
-      <nav className="grid gap-0.5">
-        {items.map((n) => {
-          const on = active === n.id;
-          return (
-            <a
-              key={n.id}
-              href={`#${n.id}`}
-              onClick={(e) => onJump(e, n.id)}
-              aria-current={on ? "true" : undefined}
-              className="flex min-h-[40px] items-center justify-between gap-3 border-l-2 px-2.5 text-[14px] leading-[1.2] transition-colors duration-150"
-              style={{ borderColor: on ? "var(--ink)" : "var(--line)", color: on ? "var(--ink)" : "var(--ink-2)", fontWeight: on ? 600 : 500 }}
-            >
-              <span>{n.label}</span>
-              {n.count != null && <span className="font-mono text-[11px] font-normal" style={{ color: "var(--ink-3)" }}>{n.count}</span>}
-            </a>
-          );
-        })}
-      </nav>
-    </aside>
-  );
-}
-
-/** Phone: the same sections as a sticky row of tabs under the back bar. */
-export function SectionTabs({ items }: { items: NavItem[] }) {
-  const active = useScrollSpy(items.map((n) => n.id));
-  const row = useRef<HTMLElement>(null);
-  // Keep the tab in view as the reader scrolls past its section. The row's own
-  // scroll, never scrollIntoView: that could move the page, and the page is
-  // the reader's.
+  const { root, trigger, open, setOpen } = useDisclosure();
+  const searchRequested = useRef(false);
+  // The normal desktop search lives in this disclosure on the record.
+  // Once open, HeaderNav handles the shortcut itself.
   useEffect(() => {
-    const el = row.current?.querySelector<HTMLElement>(`[data-id="${active}"]`);
-    if (!row.current || !el) return;
-    const left = el.offsetLeft - (row.current.clientWidth - el.offsetWidth) / 2;
-    row.current.scrollLeft = Math.max(0, left);
-  }, [active]);
+    if (open) {
+      if (searchRequested.current) root.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+      searchRequested.current = false;
+      return;
+    }
+    function search(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.target instanceof HTMLElement &&
+          (event.target.isContentEditable || event.target.closest('input, textarea, select, dialog, [role="dialog"]'))) return;
+      event.preventDefault();
+      searchRequested.current = true;
+      setOpen(true);
+    }
+    document.addEventListener("keydown", search);
+    return () => document.removeEventListener("keydown", search);
+  }, [open, root, setOpen]);
+
   return (
-    <nav
-      ref={row}
-      aria-label="Sections"
-      className="sc-tabs sticky top-[var(--masthead)] z-[25] px-2 lg:hidden"
-      style={{ background: "var(--bg)" }}
-    >
-      {items.map((n) => (
-        <a key={n.id} data-id={n.id} href={`#${n.id}`} onClick={(e) => onJump(e, n.id)} aria-current={active === n.id ? "true" : undefined} className="inline-flex min-h-[44px] items-center">
-          {n.label}
-        </a>
-      ))}
-    </nav>
+    // WebKit can focus a button's nearest focusable ancestor on press.
+    // Keep the trigger and every panel control inside until click.
+    <div ref={root} className="record-menu" tabIndex={-1}>
+      <IconButton ref={trigger} icon="more" label="Sections and navigation" aria-expanded={open}
+        aria-controls="record-sections" onClick={() => setOpen(!open)} />
+      <div id="record-sections" hidden={!open}>
+        {open && <div className="record-site"><HeaderNav /></div>}
+        <aside aria-label="On this story">
+          <nav aria-label="Sections">
+            {items.map(({ id, label, count }) => (
+              <a key={id} href={`#${id}`} aria-current={active === id ? "true" : undefined}
+                onClick={(event) => {
+                  if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+                  event.preventDefault();
+                  setOpen(false);
+                  jumpTo(id);
+                }}>
+                {label}
+                {count != null && <span>{count}</span>}
+              </a>
+            ))}
+          </nav>
+        </aside>
+      </div>
+    </div>
   );
 }

@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/story/e1", useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return { ...actual, fetchBrief: vi.fn(async () => null), fetchQuestions: vi.fn(async () => []) };
@@ -29,7 +31,7 @@ const EVENT = {
   available_lenses: ["reader"],
   coverage: null,
   entities: [],
-  sources: [{ id: "s1", outlet: "The Hindu", url: "https://x.test/a", title: "A report" }],
+  sources: [{ article_id: "s1", source_name: "The Hindu", source_slug: "thehindu", url: "https://x.test/a", title: "A report" }],
   perspectives: [],
   impacts: [],
   claims: [],
@@ -48,6 +50,51 @@ function hiddenOnDesktop(el: HTMLElement | null): boolean {
 }
 
 describe("the desktop story page", () => {
+  it("replaces the site mast only while the event is mounted and retains navigation in overflow", () => {
+    const site = document.createElement("header");
+    const main = document.createElement("main");
+    main.dataset.record = "";
+    const style = document.createElement("style");
+    style.textContent = readFileSync(join(__dirname, "story/record.css"), "utf8");
+    document.head.append(style);
+    document.body.append(site, main);
+    try {
+      const { rerender } = render(<StoryView event={EVENT} />, { container: main });
+      expect(site).not.toBeVisible();
+      const bar = within(main.querySelector<HTMLElement>(".record-mast")!);
+      expect(bar.getByRole("link", { name: "Prism · Today" })).toBeVisible();
+      expect(bar.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/feed");
+      fireEvent.keyDown(document, { key: "/" });
+      expect(bar.getByRole("searchbox")).toHaveFocus();
+      expect(bar.getByRole("navigation", { name: "Primary" })).toBeVisible();
+      expect(bar.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/signin");
+      const theme = bar.getByRole("button", { name: /theme/ });
+      expect(theme).toBeVisible();
+      // WebKit can move focus to this ancestor on pointer down.
+      const panel = theme.closest<HTMLElement>(".record-menu")!;
+      expect(panel).toHaveAttribute("tabindex", "-1");
+      panel.focus();
+      expect(theme).toBeVisible();
+      fireEvent.keyDown(document, { key: "Escape" });
+      const trigger = bar.getByRole("button", { name: "Sections and navigation" });
+      expect(trigger).toHaveFocus();
+      expect(panel).toContainElement(trigger);
+      fireEvent.click(trigger);
+      panel.focus();
+      fireEvent.click(trigger);
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+      rerender(<div className="reading-options" />);
+      expect(site).toBeVisible();
+      delete main.dataset.record;
+      rerender(<article />);
+      expect(site).toBeVisible();
+    } finally {
+      site.remove();
+      style.remove();
+    }
+  });
+
   // REGRESSION: StoryDesktop was mounted self-closing, so the `children` slot
   // built to carry the evidence layer got nothing, and every source lived only
   // inside the lg:hidden mobile tree. Desktop rendered a headline, a brief and
@@ -72,10 +119,9 @@ describe("the desktop story page", () => {
 
   it("reaches the reports themselves on desktop, not just the heading", () => {
     render(<StoryView event={EVENT} />);
-    // The phone lists the reports under Coverage; the desktop lists them in the
-    // evidence rail beside the record. At least one copy must be visible at lg.
-    const copies = screen.getAllByText("A report").map((e) => e.closest("a, li") as HTMLElement);
-    expect(copies.some((c) => !hiddenOnDesktop(c))).toBe(true);
+    const report = screen.getByRole("link", { name: "The Hindu: A report" });
+    expect(report).toHaveAttribute("href", "https://x.test/a");
+    expect(hiddenOnDesktop(report)).toBe(false);
   });
 
   // REGRESSION: Ask had exactly one desktop mount and it sat in a rail marked
@@ -110,10 +156,7 @@ function visibleAt(el: HTMLElement | null, bp: string): boolean {
 }
 
 describe("the two-column width (1024–1279px)", () => {
-  // REGRESSION: the evidence rail switched on at lg with a fixed 300px track
-  // beside a 220px rail, which left the reading column 360px at 1024: a
-  // five-line headline and an 80px photo tile. The rail now waits for xl, so
-  // at lg the reports must be reachable INLINE, and at xl in the rail.
+  // A single source list remains reachable on both sides of the breakpoint.
   it.each(["lg", "xl"])("still shows the reports at %s", (bp) => {
     render(<StoryView event={EVENT} />);
     const copies = screen.getAllByText("A report").map((e) => e.closest("a, li") as HTMLElement);
@@ -125,7 +168,7 @@ describe("the reading column below 1024px", () => {
   // REGRESSION: the 640px cap was `lg:` only, so a tablet read lines ~975px long.
   it.each(["base", "sm", "md"])("caps the column at --reading and centres it at %s", (bp) => {
     render(<StoryView event={EVENT} />);
-    const cls = document.querySelector("article")!.className.split(/\s+/);
+    const cls = document.querySelector("#lens-brief")!.className.split(/\s+/);
     const at = (name: RegExp) => cls.some((c) => {
       const [pre, n] = c.includes(":") ? c.split(":") : ["", c];
       return (pre === "" || (bp !== "base" && BPS.indexOf(pre) <= BPS.indexOf(bp))) && name.test(n);

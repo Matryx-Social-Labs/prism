@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
@@ -8,8 +8,8 @@ const fetchBrief = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknow
 
 const routerBack = vi.hoisted(() => vi.fn());
 const cameFromInside = vi.hoisted(() => vi.fn(() => false));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: routerBack }) }));
-vi.mock("@/lib/nav", () => ({ cameFromInside }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/story/e1", useRouter: () => ({ push: vi.fn(), back: routerBack }) }));
+vi.mock("@/lib/nav", async (actual) => ({ ...await actual<typeof import("@/lib/nav")>(), cameFromInside }));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return { ...actual, fetchBrief, fetchQuestions: vi.fn(async () => []) };
@@ -27,13 +27,10 @@ vi.mock("@/lib/lenses", async () => ({
 }));
 
 
-// jsdom applies no CSS, so the desktop composition and the mobile tree BOTH
-// render and the brief text appears twice. These tests are about the mobile
-// controls — the pinned rail and the number keys — so scope to that tree rather
-// than loosening the assertions to "appears somewhere".
-function mobile() {
+// All widths share this article and its controls.
+function record() {
   const root = document.querySelector("article");
-  if (!root) throw new Error("mobile tree not found");
+  if (!root) throw new Error("record not found");
   return within(root as HTMLElement);
 }
 
@@ -82,7 +79,7 @@ describe("lens flip — keyboard", () => {
   // regression killed it too — and nothing covered it.
   it("flips a signed-out reader with the number key, no scroll", async () => {
     render(<StoryView event={event()} />);
-    expect(await mobile().findByText(READER_BRIEF)).toBeInTheDocument();
+    expect(await record().findByText(READER_BRIEF)).toBeInTheDocument();
 
     await userEvent.keyboard("2");
 
@@ -105,7 +102,7 @@ describe("lens flip — keyboard", () => {
     "ignores %s — the modifier belongs to the browser",
     async (keys) => {
       render(<StoryView event={event()} />);
-      expect(await mobile().findByText(READER_BRIEF)).toBeInTheDocument();
+      expect(await record().findByText(READER_BRIEF)).toBeInTheDocument();
 
       await userEvent.keyboard(keys);
 
@@ -113,7 +110,7 @@ describe("lens flip — keyboard", () => {
         "aria-selected",
         "true",
       );
-      expect(mobile().getByText(READER_BRIEF)).toBeInTheDocument();
+      expect(record().getByText(READER_BRIEF)).toBeInTheDocument();
     },
   );
 
@@ -122,11 +119,11 @@ describe("lens flip — keyboard", () => {
   // which reads as "no lens" and empties the brief the reader was reading.
   it.each(["0", "9"])("ignores %s, which is no lens at all", async (key) => {
     render(<StoryView event={event()} />);
-    expect(await mobile().findByText(READER_BRIEF)).toBeInTheDocument();
+    expect(await record().findByText(READER_BRIEF)).toBeInTheDocument();
 
     await userEvent.keyboard(key);
 
-    expect(mobile().getByText(READER_BRIEF)).toBeInTheDocument();
+    expect(record().getByText(READER_BRIEF)).toBeInTheDocument();
     expect(screen.getAllByRole("tab", { name: /Reader/ })[0]).toHaveAttribute(
       "aria-selected",
       "true",
@@ -140,7 +137,7 @@ describe("lens flip — keyboard", () => {
         <StoryView event={event()} />
       </>,
     );
-    await mobile().findByText(READER_BRIEF);
+    await record().findByText(READER_BRIEF);
 
     await userEvent.type(screen.getByLabelText("search"), "2");
 
@@ -158,7 +155,7 @@ describe("lens flip — pinned mobile rail", () => {
   // pick has to bring the result into view or it reads as a dead button.
   it("flips and scrolls the brief into view", async () => {
     render(<StoryView event={event()} />);
-    await mobile().findByText(READER_BRIEF);
+    await record().findByText(READER_BRIEF);
 
     // The pinned rail is the one tablist on the page; the desk's lens board uses aria-pressed.
     await userEvent.click(screen.getByRole("tab", { name: /Cyber/ }));
@@ -179,7 +176,7 @@ describe("lens flip — pinned mobile rail", () => {
       removeEventListener: () => {},
     }));
     render(<StoryView event={event()} />);
-    await mobile().findByText(READER_BRIEF);
+    await record().findByText(READER_BRIEF);
 
     await userEvent.click(screen.getByRole("tab", { name: /Cyber/ }));
 
@@ -193,7 +190,7 @@ describe("locked lens", () => {
   // Cyber would otherwise bill an LLM call.
   it("asks a signed-out reader past the meter to sign in, and generates nothing", async () => {
     render(<StoryView event={event({ lens_briefs: { reader: READER_BRIEF } } as Partial<EventDetail>)} />);
-    await mobile().findByText(READER_BRIEF);
+    await record().findByText(READER_BRIEF);
     fetchBrief.mockClear();
     fetchBrief.mockResolvedValue({ state: "signin_required", used: 3, limit: 3 });
 
@@ -226,7 +223,7 @@ describe("story timeline ownership", () => {
     // the section by accident — the component has to ignore it.
     render(<StoryView event={event({ story: STORY_WITH_SIBLINGS } as unknown as Partial<EventDetail>)} />);
     // Wait for a real render before asserting an absence, or this passes vacuously.
-    expect(await mobile().findByText(READER_BRIEF)).toBeInTheDocument();
+    expect(await record().findByText(READER_BRIEF)).toBeInTheDocument();
 
     expect(screen.queryByText("The story so far")).not.toBeInTheDocument();
     expect(screen.queryByText("How it started")).not.toBeInTheDocument();
@@ -235,31 +232,30 @@ describe("story timeline ownership", () => {
 
   it("keeps the section out of the mobile anchor nav", async () => {
     render(<StoryView event={event({ story: STORY_WITH_SIBLINGS } as unknown as Partial<EventDetail>)} />);
-    expect(await mobile().findByText(READER_BRIEF)).toBeInTheDocument();
+    expect(await record().findByText(READER_BRIEF)).toBeInTheDocument();
 
     // Who reported it still anchors, so the nav itself is proven to render.
+    fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     const nav = screen.getByRole("complementary", { name: "On this story" });
     expect(within(nav).getByRole("link", { name: /Who reported it/ })).toBeInTheDocument();
     expect(within(nav).queryByRole("link", { name: /The story so far/ })).not.toBeInTheDocument();
   });
 });
 
-// Marketing screenshots the record on a phone, so its bar carries the lockup (founder pick B,
-// 2026-09-28): the way back is an arrow named for Today, and readPrism.news sits centred.
 describe("the record's phone bar", () => {
   it("is an arrow back to Today and the lockup", () => {
     render(<StoryView event={event()} />);
-    const back = screen.getByRole("link", { name: "Back to today" });
+    const back = screen.getByRole("link", { name: "Back" });
     expect(back).toHaveAttribute("href", "/feed");
     expect(back).not.toHaveTextContent("Today");
-    expect(back.parentElement).toContainElement(screen.getAllByRole("link", { name: "readPrism.news" })[0]);
+    expect(back.parentElement).toContainElement(screen.getAllByRole("link", { name: "Prism · Today" })[0]);
   });
 
   it("goes really back, not to /feed, when the reader came from inside Prism", async () => {
     cameFromInside.mockReturnValue(true);
     routerBack.mockClear();
     render(<StoryView event={event()} />);
-    const link = screen.getByRole("link", { name: "Back to today" });
+    const link = screen.getByRole("link", { name: "Back" });
     const followed = vi.fn((e: MouseEvent) => e.defaultPrevented);
     document.addEventListener("click", followed);
     await userEvent.click(link);

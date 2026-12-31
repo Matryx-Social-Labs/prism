@@ -1,0 +1,336 @@
+/* Only a mounted record owns the masthead. Quote pages, missing records
+   and recovery screens still use the site header. */
+body:has(> main[data-record] .record-page) > header { display: none; }
+.record-page {
+  --record-width: 1160px;
+  --record-gutter: max(var(--reader-section), (100% - var(--record-width)) / 2);
+  --record-top: env(safe-area-inset-top, 0px);
+  --ink: var(--reader-ink);
+  --ink-2: var(--reader-ink-2);
+  --ink-3: var(--reader-ink-2);
+  --line: var(--reader-hair);
+  --paper: var(--reader-raised);
+  --surface: var(--reader-raised);
+  --accent: var(--reader-action);
+  --font-read: var(--reader-font-reading);
+  overflow-wrap: anywhere;
+  padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right));
+  padding-bottom: calc(env(safe-area-inset-bottom) + var(--reader-player-height, 0px));
+}
+.record-page :is([id], a, button, summary, input) {
+  scroll-margin-block: calc(var(--record-top) + 78px) calc(env(safe-area-inset-bottom) + 24px);
+}
+.record-page .sc-progress { background: var(--reader-action); }
+.record-page .p-print > * { animation: none; }
+.record-wrap { max-width: var(--record-width); margin-inline: auto; }
+.record-mast {
+  container: record-bar / inline-size;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--reader-raised);
+  border-bottom: 1px solid var(--reader-hair);
+  padding: calc(var(--record-top) + var(--reader-unit)) var(--reader-unit) var(--reader-unit);
+}
+.record-mast .record-wrap, .record-brand, .record-back, .record-menu aside a {
+  display: flex;
+  align-items: center;
+  gap: var(--reader-unit);
+  min-height: var(--reader-size-target);
+}
+.record-back { justify-content: center; width: var(--reader-size-target); }
+.record-brand { white-space: nowrap; margin-inline-end: auto; font: 700 23px/1 var(--reader-font-ui); letter-spacing: -.04em; }
+.record-mast .reader-chip { color: var(--reader-action); background: var(--reader-lens-reader-surface); }
+.record-page .record-mast button.p-btn, .record-menu .reader-icon-button {
+  background: var(--reader-ground);
+  color: var(--reader-ink);
+  min-height: var(--reader-size-target);
+  border-radius: var(--reader-control-radius);
+  box-shadow: none;
+  border: none;
+}
+.record-menu { position: relative; }
+.record-menu #record-sections {
+  position: absolute;
+  inset: calc(100% + var(--reader-unit)) 0 auto auto;
+  background: var(--reader-raised);
+  border-radius: var(--reader-panel-corner);
+  box-shadow: var(--reader-elevation-raised);
+  padding: var(--reader-unit);
+  width: min(18rem, 90vw);
+  max-height: calc(100dvh - var(--record-top) - 92px - env(safe-area-inset-bottom));
+  overflow: auto;
+}
+.record-menu aside a {
+  justify-content: space-between;
+  border-radius: var(--reader-control-radius);
+  padding: var(--reader-unit) var(--reader-gap);
+  font-size: var(--reader-role-row);
+}
+.record-menu aside a:is([aria-current], :hover) {
+  color: var(--reader-action);
+  background: var(--reader-lens-reader-surface);
+}
+.record-menu aside span { font-family: var(--reader-font-mono); }
+.record-site {
+  padding: var(--reader-unit);
+  border-bottom: 1px solid var(--reader-hair);
+  margin-bottom: var(--reader-unit);
+}
+.record-site > div { display: grid; gap: var(--reader-unit); }
+.record-site nav { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+.record-site > div > span { display: none; }
+.record-site form { display: flex; width: 100%; min-height: var(--reader-size-target); }
+.record-site > div > div { justify-content: space-between; }
+.record-site > div > div > :is(a, span), .record-site button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--reader-size-target);
+  min-height: var(--reader-size-target);
+}
+.record-site a:hover { background: var(--reader-ground); border-radius: var(--reader-control-radius); }
+
+/* The text has its own measure, even when the only art is a failed frame. */
+.record-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  padding-block: var(--reader-section) var(--reader-gap);
+}
+.record-copy {
+  width: min(940px, 100% - 2 * var(--reader-gap));
+  margin-inline: auto;
+}
+.record-copy .meta-line, .record-counts, .record-counts button, .record-provenance {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--reader-unit) var(--reader-gap);
+  color: var(--reader-ink-2);
+  font: 500 var(--reader-role-meta)/1.4 var(--reader-font-ui);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.record-copy .p-meta__prov { font: inherit; letter-spacing: normal; }
+.record-copy .record-subject { color: var(--reader-action); font-weight: 600; }
+.record-copy h1 {
+  margin-block: var(--reader-gap) var(--reader-unit);
+  font: var(--reader-font-weight-head) clamp(var(--reader-role-head), 8.6vw, 48px)/var(--reader-line-height-heading) var(--reader-font-record);
+  letter-spacing: -.035em;
+  text-wrap: pretty;
+}
+.record-copy h1:not(:lang(en)) { letter-spacing: normal; }
+.record-byline { font-size: var(--reader-role-meta); color: var(--reader-ink-2); }
+.record-dek {
+  max-width: 60ch;
+  margin-block: var(--reader-gap) var(--reader-unit);
+  font: 400 clamp(var(--reader-role-body), 1.33vw, 20px)/1.48 var(--reader-font-reading);
+  text-wrap: pretty;
+}
+.record-counts { margin-top: var(--reader-unit); }
+.record-counts button {
+  min-height: var(--reader-size-target);
+  gap: var(--reader-unit);
+  color: var(--reader-ink);
+  font-weight: 600;
+}
+.record-provenance { font-size: 13px; }
+.record-provenance summary { text-transform: none; font: 500 var(--reader-role-meta)/1.4 var(--reader-font-ui); letter-spacing: normal; }
+.record-provenance :is(a, button), .record-counts button:hover, .record-subject:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* No safe-crop or layer metadata. Keep even text graphics whole, with a
+   separate caption and article target. The explicit viewer owns its frame. */
+.record-hero > [data-reader] { min-width: 0; }
+.record-hero .report-gallery:not(.photo-viewer) {
+  overflow: clip;
+}
+.record-hero .report-gallery:not(.photo-viewer) .photo-panels {
+  height: min(60cqw, 500px);
+}
+.record-hero .report-gallery:not(.photo-viewer) .photo-stage {
+  background: linear-gradient(120deg, var(--reader-ground), var(--reader-lens-reader-surface));
+  border-radius: 0;
+  overflow: visible;
+}
+/* Fade the seam only. Neither the headline nor the controls cover the photograph. */
+.record-hero .report-gallery:not(.photo-viewer) .photo-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(var(--wash, to bottom), color-mix(in srgb, var(--reader-ground) 60%, transparent), transparent 12%);
+}
+.record-hero .photo-credit { min-width: 0; }
+.record-hero .photo-credit .monogram { flex: none; }
+.record-hero .report-gallery:not(.photo-viewer) .photo-controls {
+  grid-row: 3;
+  margin-inline: var(--reader-gap);
+}
+/* The original-report link covers the whole credit. Keep the original
+   headline as its accessible name and show it in full in the viewer. */
+.record-hero .report-gallery:not(.photo-viewer) figcaption {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--reader-unit);
+  justify-self: start;
+  margin-inline: var(--reader-gap) calc(var(--reader-size-target) + var(--reader-section));
+  font-size: 13px;
+  border-radius: var(--reader-control-radius);
+  background: var(--reader-raised);
+  padding-inline: var(--reader-unit) var(--reader-gap);
+  min-width: 0;
+}
+.record-hero .report-gallery:not(.photo-viewer) figcaption a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.record-hero .report-gallery:not(.photo-viewer) figcaption a span {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.record-hero figcaption:has(a:focus-visible) { outline: 2px solid var(--reader-focus); }
+.record-hero .report-gallery:not(:has(.photo-controls)) .photo-credit span:last-child { display: none; }
+.record-hero .photo-open:not(:has(span))::after {
+  content: "⛶";
+  position: absolute;
+  /* Align with the full gallery even when neighbouring source panels
+     reduce the selected frame's width. */
+  inset: calc(100% + var(--reader-unit)) auto auto calc(100cqw - var(--reader-gap) - var(--reader-size-target));
+  width: var(--reader-size-target);
+  height: var(--reader-size-target);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--reader-ink);
+  background: var(--reader-raised);
+}
+.record-hero .report-gallery:not(.photo-viewer):has(.photo-stage .photo-missing) .photo-panels {
+  height: 108px;
+}
+
+/* Reading and the adjacent evidence use the same DOM order on a phone. */
+.record-body {
+  margin-inline: auto;
+  max-width: var(--record-width);
+  border-radius: var(--reader-panel-corner) var(--reader-panel-corner) 0 0;
+  padding: var(--reader-section) var(--reader-gap);
+  background: var(--reader-raised);
+}
+.record-overview { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--reader-section); }
+.record-overview > section { min-width: 0; width: 100%; }
+.record-heading, .record-body .p-sechead__title {
+  font: 500 clamp(27px, 2.4vw, 32px)/1.14 var(--reader-font-record);
+  letter-spacing: -.03em;
+  color: var(--reader-ink);
+}
+.record-heading { margin-bottom: var(--reader-gap); }
+.record-body .p-sechead { padding: 0; border: none; }
+.record-section, .record-overview > section + section {
+  padding-top: var(--reader-section);
+  border-top: 1px solid var(--reader-hair);
+}
+.record-section { margin-top: var(--reader-section); }
+.record-body .p-chip { max-width: 100%; white-space: normal; }
+.record-body .p-row { background: transparent; }
+.record-body .p-row__title { font: 500 var(--reader-row-headline)/1.45 var(--reader-font-reading) !important; }
+#lens-brief .p-seg, #lens-brief .p-seg button { border-radius: var(--reader-control-radius); }
+#lens-brief .p-seg { background: var(--reader-ground); }
+#lens-brief .p-seg button { min-height: var(--reader-size-target); }
+#lens-brief .p-seg button[aria-selected="true"] {
+  background: var(--reader-action);
+  color: var(--reader-raised) !important;
+}
+#lens-brief .p-seg button[aria-selected="true"] kbd { color: inherit; border-color: currentColor; }
+.record-body .p-flip {
+  padding-inline: 0;
+  min-width: 0;
+  grid-template-columns: minmax(0,1fr);
+  --t-body-l: 400 var(--reader-role-body)/var(--reader-line-height-reading) var(--reader-font-reading);
+}
+.record-overview .p-sechead { flex-wrap: wrap; }
+.record-body .status, .record-copy .status {
+  border-radius: var(--reader-control-radius);
+  padding: var(--reader-space-1) 10px;
+  font-size: var(--reader-role-meta);
+  white-space: normal;
+}
+.record-body .status-verified { background: var(--reader-lens-reader-surface); color: var(--reader-action); }
+.record-body #route li:has(.p-eyebrow) { background: var(--reader-lens-reader-surface); border-radius: var(--reader-photo-radius); }
+.record-body #route li .p-eyebrow { color: var(--reader-action); }
+
+@media (max-width: 480px) {
+  .record-mast .record-wrap { gap: var(--reader-space-1); }
+  .record-mast .reader-chip { padding-inline: var(--reader-unit); font-size: 13px; }
+  .record-page .record-mast button.p-btn {
+    flex: none;
+    width: 52px;
+    font-size: 13px;
+    padding: 0;
+    white-space: normal;
+    line-height: 1.2;
+  }
+  .record-mast .p-btn svg { display: none; }
+  .record-counts .monogram-stack { display: none; }
+  .record-counts, .record-counts button { font-size: 13px; gap: 6px; }
+  .record-mast .reader-chip { flex: none; white-space: nowrap; }
+  .record-hero .photo-credit { gap: var(--reader-space-1); }
+}
+@media (max-width: 359px) {
+  .record-mast .reader-chip svg { display: none; }
+  .record-mast .reader-chip { margin-inline: 4px; padding-inline: 5px; }
+  .record-brand { font-size: 18px; gap: 4px; }
+  .record-mast .record-wrap { gap: 0; }
+  .record-mast .record-back { flex: none; }
+  .record-hero .report-gallery:not(.photo-viewer) figcaption { font-size: 12px; }
+}
+@container record-bar (width < 302px) {
+  .record-brand { min-width: var(--reader-size-target); justify-content: center; }
+  .record-brand span { display: none; }
+  .record-menu #record-sections { max-width: 96cqw; }
+}
+@media (min-width: 600px) {
+  .record-copy { padding-inline: var(--reader-unit); }
+  .record-body { padding: 36px var(--reader-section); }
+}
+@media (min-width: 820px) {
+  .record-hero { padding-block: clamp(44px, 4vw, 78px) clamp(32px, 3vw, 50px); }
+  .record-hero:has(.photo-stage img) {
+    --wash: to right;
+    padding-block: 0 var(--reader-section);
+    padding-inline-start: var(--record-gutter);
+    grid-template-columns: minmax(0, min(46%, 526px)) minmax(0, 1fr);
+    column-gap: var(--reader-section);
+  }
+  .record-hero:has(.photo-stage img) .record-copy { width: 100%; padding: var(--reader-section) 0; }
+  .record-copy h1 { font-size: clamp(40px, 4.25vw, 64px); line-height: 1.03; }
+  .record-hero > [data-reader] { max-width: 920px; }
+  .record-hero:not(:has(.photo-stage img)) > [data-reader] { width: min(940px, 100%); margin: auto; }
+  .record-body { padding-inline: clamp(28px, 3.3vw, 48px); }
+  .record-overview {
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    gap: var(--reader-space-7);
+  }
+  .record-overview > section:nth-child(2) {
+    padding: 0;
+    padding-inline-start: var(--reader-section);
+    border-inline-start: 1px solid var(--reader-hair);
+    border-top: 0;
+  }
+  .record-overview > section:nth-child(3) { grid-column: 1 / -1; }
+}
+@media (min-width: 1024px) {
+  .record-mast { padding-block: calc(var(--record-top) + 12px) 12px; }
+  .record-brand { font-size: 27px; }
+  .record-brand svg { width: 28px; height: 28px; }
+}
