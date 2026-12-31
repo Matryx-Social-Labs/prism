@@ -642,7 +642,8 @@ export type BriefResult =
   | ({ state: "ok" } & Schema<"BriefResponse">)
   | { state: "signin_required"; used: number | null; limit: number | null }
   | { state: "limit"; used: number | null; limit: number | null }
-  | { state: "unavailable" };
+  | { state: "unavailable" }
+  | { state: "failed" };
 
 /** Bearer header, or nothing. Kept in one place so no caller invents its own. */
 export function authHeaders(token?: string | null): Record<string, string> {
@@ -673,17 +674,19 @@ export async function fetchQuestions(
   lens?: string,
   token?: string | null,
   revalidate = 300,
+  signal?: AbortSignal,
 ): Promise<string[]> {
   const { data, response } = await api.GET("/api/v1/events/{event_id}/questions", {
     params: { path: { event_id: id }, query: { lens: lens || undefined } },
     // The one data-derived question (cyber KEV) is served only to a reader who
     // unlocked that lens, so the token has to come along or the paying reader
-    // gets the free copy — and that answer is never shared. Without a token the
-    // questions are the same for everyone, and caching them is what lets /about
-    // (HowItWorks) be cached instead of rendered per request.
-    ...(token ? { cache: "no-store" as const } : { next: { revalidate } }),
+    // gets the free copy. Specialist questions can also be cookie-authorized.
+    // Only public questions (for example on /about) may use a shared cache.
+    ...(token || (lens && lens !== "reader") ? { cache: "no-store" as const } : { next: { revalidate } }),
     headers: authHeaders(token),
     credentials: "include",
+    signal,
+    redirect: lens ? "error" : "follow",
   });
   return (response.ok && data?.questions) || [];
 }
@@ -695,6 +698,7 @@ export async function fetchBrief(
   lens: string,
   token?: string | null,
   generate = true,
+  signal?: AbortSignal,
 ): Promise<BriefResult> {
   try {
     const { data, error, response } = await api.GET("/api/v1/events/{event_id}/brief", {
@@ -705,6 +709,10 @@ export async function fetchBrief(
       cache: "no-store",
       headers: authHeaders(token),
       credentials: "include",
+      signal,
+      // A merge between rendering and selection needs a fresh record.
+      // Never meter a redirect target or attach its words to this evidence.
+      redirect: "error",
     });
     // 401 and 402 ARE THE PRODUCT, not failures. The previous `if (!res.ok)
     // return null` collapsed them into "no brief", so a reader who needed to
@@ -718,10 +726,11 @@ export async function fetchBrief(
       const limit = typeof d.limit === "number" ? d.limit : null;
       return d.signin_helps ? { state: "signin_required", used, limit } : { state: "limit", used, limit };
     }
-    if (!response.ok || !data) return { state: "unavailable" };
+    if (response.status === 404 || response.status === 422) return { state: "unavailable" };
+    if (!response.ok || !data || data.lens !== lens) return { state: "failed" };
     return { state: "ok", ...data };
   } catch {
-    return { state: "unavailable" };
+    return { state: "failed" };
   }
 }
 

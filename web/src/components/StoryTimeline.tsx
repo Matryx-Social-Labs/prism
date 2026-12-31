@@ -84,7 +84,9 @@ export function FacetChips({ counts, total, chosen, choose }: {
   );
 }
 
-export function StoryTimeline({ story, mode = "timeline", chips: withChips = true }: { story?: StoryTimelineData; mode?: "timeline" | "related"; chips?: boolean }) {
+export type ReadingLink = { label: string; navigate: (id: string) => void };
+
+export function StoryTimeline({ story, mode = "timeline", chips: withChips = true, carry }: { carry?: ReadingLink; story?: StoryTimelineData; mode?: "timeline" | "related"; chips?: boolean }) {
   const [facet, setFacet] = useState<string | null>(null);
   const all = story?.developments ?? [];
   const cast = story?.cast ?? [];
@@ -157,8 +159,9 @@ export function StoryTimeline({ story, mode = "timeline", chips: withChips = tru
                   <span className="p-eyebrow">You are here</span>
                 </>
               ) : (
-                <Link href={`/story/${n.id}`} {...textAttrs(headlineLang(n.title))} className="p-headline underline-offset-4 hover:underline" style={{ font: "500 15px/1.4 var(--font-read)", color: "var(--ink-2)" }}>
+                <Link href={`/story/${n.id}`} onNavigate={carry && (() => carry.navigate(n.id))} {...textAttrs(headlineLang(n.title))} className="p-headline underline-offset-4 hover:underline" style={{ font: "500 15px/1.4 var(--font-read)", color: "var(--ink-2)" }}>
                   {n.title}
+                  {carry && <span dir="ltr" className="reader-meta block mt-1">Continue in {carry.label} if available · May count as a reading</span>}
                 </Link>
               )}
               {n.why && (

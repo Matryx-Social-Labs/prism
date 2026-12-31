@@ -1,37 +1,66 @@
+import { EntityText } from "@/components/EntityText";
 import { ArrowDown, ArrowUp, Dash } from "@/components/icons";
-import type { ImpactOut } from "@/lib/api";
+import type { EntityOut, ImpactOut, SpeakerClaims } from "@/lib/api";
 
-/** The direction as the reports put it; an unknown direction gets no word. */
 const WORD: Record<string, string> = { positive: "Up", negative: "Down", mixed: "Mixed" };
 
-/**
- * Why it matters (Design System v2 · ImpactRow): who is affected, how, with a
- * direction and a horizon — each on a hairline, the arrow never alone (the
- * word sits under it). A follow-on effect hangs under the one it follows.
- */
-export function Impacts({ impacts }: { impacts: ImpactOut[] }) {
+// Group like consequences, keeping an explicitly linked follow-on with
+// its cause even when the wire order is reversed. Never infer a parent.
+function consequences(impacts: ImpactOut[]) {
+  const ids = new Set(impacts.map(i => i.id));
+  const children = new Map<string, ImpactOut[]>();
+  const groups = new Map<string, { impact: ImpactOut; depth: number }[]>();
+  const seen = new Set<string>();
+  for (const item of impacts) {
+    const parent = item.parent_impact_id;
+    if (!parent || !ids.has(parent)) continue;
+    if (!children.has(parent)) children.set(parent, []);
+    children.get(parent)!.push(item);
+  }
+  function add(impact: ImpactOut, group: string, depth: number) {
+    if (seen.has(impact.id)) return;
+    seen.add(impact.id);
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group)!.push({ impact, depth });
+    for (const child of children.get(impact.id) ?? []) add(child, group, depth + 1);
+  }
+  for (const item of impacts) {
+    if (!item.parent_impact_id || !ids.has(item.parent_impact_id)) add(item, item.effect, 0);
+  }
+  // Keep malformed cycles readable without inventing a causal order.
+  for (const item of impacts) {
+    if (!seen.has(item.id)) children.delete(item.id);
+  }
+  for (const item of impacts) add(item, item.effect, 0);
+  return groups;
+}
+
+export function Impacts({ impacts, entities = [], claims }: {
+  impacts: ImpactOut[]; entities?: EntityOut[]; claims?: SpeakerClaims[];
+}) {
   return (
-    <ul>
-      {impacts.map((imp) => {
-        const word = imp.direction ? WORD[imp.direction] : undefined;
-        return (
-          <li
-            key={imp.id}
-            className={`grid grid-cols-[28px_minmax(0,1fr)] gap-2.5 border-t py-3 ${imp.parent_impact_id ? "ml-6 border-l pl-3" : ""}`}
-            style={{ borderColor: "var(--line)" }}
-          >
-            <span className="grid justify-items-center gap-0.5 pt-0.5" style={{ color: "var(--ink)" }} aria-label={imp.direction ?? "direction unknown"}>
-              {imp.direction === "negative" ? <ArrowDown size={16} /> : imp.direction === "positive" ? <ArrowUp size={16} /> : <Dash size={16} />}
-              {word && <span className="font-mono text-[10px]" style={{ color: "var(--ink-3)" }} aria-hidden>{word}</span>}
-            </span>
-            <div className="grid min-w-0 gap-0.5">
-              <b className="text-[14.5px] font-semibold leading-[1.35]">{imp.entity_name ?? "Affected party"}</b>
-              <span style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>{imp.effect.replaceAll("_", " ")}</span>
-              {imp.horizon && <span className="p-count">{imp.horizon}</span>}
-            </div>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="grid gap-5 sm:grid-cols-2">
+      {Array.from(consequences(impacts), ([effect, rows]) => (
+        <div key={effect} className="min-w-0 break-words">
+          <h3 className="mb-2 font-semibold first-letter:uppercase">{effect.replaceAll("_", " ")}</h3>
+          <ul>
+            {rows.map(({ impact, depth }) => (
+              <li key={impact.id} className="flex items-start gap-3 border-t py-3"
+                style={{ borderColor: "var(--reader-hair)", marginInlineStart: Math.min(depth, 2) * 16 }}>
+                <span className="grid w-8 shrink-0 justify-items-center" aria-label={impact.direction ?? "direction unknown"}>
+                  {impact.direction === "negative" ? <ArrowDown size={16} /> : impact.direction === "positive" ? <ArrowUp size={16} /> : <Dash size={16} />}
+                  {impact.direction && <span className="p-count" aria-hidden>{WORD[impact.direction]}</span>}
+                </span>
+                <div className="grid min-w-0 gap-1">
+                  {depth > 0 && <span className="reader-meta">Follow-on · {impact.effect.replaceAll("_", " ")}</span>}
+                  <EntityText text={impact.entity_name || "Affected party"} entities={entities} claims={claims} />
+                  {impact.horizon && <span className="reader-meta">{impact.horizon}</span>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 }

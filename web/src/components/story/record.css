@@ -245,18 +245,46 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .record-body .p-row { background: transparent; }
 .record-body .p-row__title { font: 500 var(--reader-row-headline)/1.45 var(--reader-font-reading) !important; }
 #lens-brief .p-seg, #lens-brief .p-seg button { border-radius: var(--reader-control-radius); }
-#lens-brief .p-seg { background: var(--reader-ground); }
-#lens-brief .p-seg button { min-height: var(--reader-size-target); }
+#lens-brief .p-seg { position: relative; display: flex; flex-wrap: wrap; background: var(--reader-ground); }
+#lens-brief .p-seg::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  transform: translate(var(--tab-x), var(--tab-y));
+  inset: 0 auto auto 0;
+  width: var(--tab-width);
+  height: var(--tab-height);
+  border-radius: inherit;
+  background: var(--tab-fill);
+}
+#lens-brief .p-seg button {
+  position: relative;
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: max(44px, var(--reader-size-target));
+  padding-inline: 8px;
+  overflow-wrap: anywhere;
+}
 #lens-brief .p-seg button[aria-selected="true"] {
-  background: var(--reader-action);
-  color: var(--reader-raised) !important;
+  background: transparent;
+  box-shadow: none;
+  color: var(--lens) !important;
 }
 #lens-brief .p-seg button[aria-selected="true"] kbd { color: inherit; border-color: currentColor; }
+#lens-brief .p-seg button[aria-selected="false"]:hover { background: var(--reader-raised); }
+#lens-brief .p-seg button:focus-visible { outline: 2px solid var(--reader-action); outline-offset: -2px; }
+#lens-brief button[aria-busy="true"] { text-decoration: underline dotted; text-underline-offset: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  #lens-brief .p-seg::before { transition: transform 220ms ease, width 220ms ease, height 220ms ease, background-color 220ms ease; }
+  #lens-brief .p-seg button { transition: background-color 165ms ease; }
+  .p-reduce #lens-brief .p-seg::before, .p-reduce #lens-brief .p-seg button { transition: none; }
+}
 .record-body .p-flip {
-  padding-inline: 0;
+  padding-inline: 16px;
   min-width: 0;
   grid-template-columns: minmax(0,1fr);
-  --t-body-l: 400 var(--reader-role-body)/var(--reader-line-height-reading) var(--reader-font-reading);
+  --flip-ms: 900ms;
+  --t-body-l: 400 17px/1.53 var(--reader-font-reading);
 }
 .record-overview .p-sechead { flex-wrap: wrap; }
 .record-body .status, .record-copy .status {
@@ -333,4 +361,17 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   .record-mast { padding-block: calc(var(--record-top) + 12px) 12px; }
   .record-brand { font-size: 27px; }
   .record-brand svg { width: 28px; height: 28px; }
+}
+
+#lens-brief { overflow-wrap: anywhere; }
+#lens-brief .p-flip.is-flipping::after { display: none; }
+#record-reading { container-type: inline-size; margin-block-start: var(--reader-space-4); }
+.reading-pair { display: grid; align-items: start; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+@container (min-width: 490px) {
+  .reading-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 760px) {
+  .record-overview:has(.reading-pair) { grid-template-columns: minmax(0, 1fr); }
+  #lens-brief:has(.reading-pair) { max-width: none; }
+  .record-overview:has(.reading-pair) > section:nth-child(2) { border-inline-start: 0; padding-inline-start: 0; }
 }

@@ -68,7 +68,8 @@ const scrollIntoView = vi.fn();
 
 beforeEach(() => {
   localStorage.clear();
-  fetchBrief.mockReset().mockResolvedValue(null);
+  history.replaceState(null, "", "/story/e1");
+  fetchBrief.mockReset().mockResolvedValue({ state: "ok", lens: "cyber", brief: CYBER_BRIEF });
   scrollIntoView.mockClear();
   Element.prototype.scrollIntoView = scrollIntoView;
 });
@@ -89,7 +90,7 @@ describe("lens flip — keyboard", () => {
         "true",
       ),
     );
-    await waitFor(() => expect(fetchBrief).toHaveBeenCalledWith("e1", "cyber", undefined, false));
+    await waitFor(() => expect(fetchBrief).toHaveBeenCalledWith("e1", "cyber", undefined, false, expect.any(AbortSignal)));
     // "layout never moves": a key press must not yank the page.
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
@@ -106,7 +107,7 @@ describe("lens flip — keyboard", () => {
 
       await userEvent.keyboard(keys);
 
-      expect(screen.getAllByRole("tab", { name: /Reader/ })[0]).toHaveAttribute(
+      expect(screen.getAllByRole("tab", { name: /General/ })[0]).toHaveAttribute(
         "aria-selected",
         "true",
       );
@@ -124,7 +125,7 @@ describe("lens flip — keyboard", () => {
     await userEvent.keyboard(key);
 
     expect(record().getByText(READER_BRIEF)).toBeInTheDocument();
-    expect(screen.getAllByRole("tab", { name: /Reader/ })[0]).toHaveAttribute(
+    expect(screen.getAllByRole("tab", { name: /General/ })[0]).toHaveAttribute(
       "aria-selected",
       "true",
     );
@@ -142,7 +143,7 @@ describe("lens flip — keyboard", () => {
     await userEvent.type(screen.getByLabelText("search"), "2");
 
     expect(screen.getByLabelText("search")).toHaveValue("2");
-    expect(screen.getAllByRole("tab", { name: /Reader/ })[0]).toHaveAttribute(
+    expect(screen.getAllByRole("tab", { name: /General/ })[0]).toHaveAttribute(
       "aria-selected",
       "true",
     );
@@ -199,7 +200,7 @@ describe("locked lens", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Sign in to keep reading" })).toBeInTheDocument(),
     );
-    expect(fetchBrief.mock.calls).toEqual([["e1", "cyber", undefined, false]]);
+    expect(fetchBrief.mock.calls).toEqual([["e1", "cyber", undefined, false, expect.any(AbortSignal)]]);
   });
 });
 

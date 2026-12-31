@@ -492,12 +492,20 @@ describe("fetchBrief", () => {
     await expect(fetchBrief("e1", "markets", "tok")).resolves.toEqual({ state: "limit", used: null, limit: null });
   });
 
-  it("a 500, an empty 200 and a thrown fetch are all unavailable", async () => {
+  it("separates an absent reading from a failed or mismatched answer", async () => {
+    const request = serve({ lens: "cyber", brief: "other" });
+    await expect(fetchBrief("e1", "markets", "tok", false)).resolves.toEqual({ state: "failed" });
+    expect(sent(request).redirect).toBe("error");
+    serve({ detail: "Not served" }, 422);
+    await expect(fetchBrief("e1", "markets", "tok", false)).resolves.toEqual({ state: "unavailable" });
+  });
+
+  it("a 500, an empty 200 and a thrown fetch are failed reads", async () => {
     serve("<html>oops</html>", 500);
-    await expect(fetchBrief("e1", "markets", "tok")).resolves.toEqual({ state: "unavailable" });
+    await expect(fetchBrief("e1", "markets", "tok")).resolves.toEqual({ state: "failed" });
     empty200();
-    await expect(fetchBrief("e1", "markets", "tok")).resolves.toEqual({ state: "unavailable" });
+    await expect(fetchBrief("e1", "markets", "tok")).resolves.toEqual({ state: "failed" });
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed"); }));
-    await expect(fetchBrief("e1", "markets", "tok")).resolves.toEqual({ state: "unavailable" });
+    await expect(fetchBrief("e1", "markets", "tok")).resolves.toEqual({ state: "failed" });
   });
 });

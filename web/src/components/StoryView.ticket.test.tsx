@@ -111,7 +111,7 @@ describe("the record — the header", () => {
     render(<StoryView event={event()} />);
     const tabs = screen.getAllByRole("tablist", { name: /^reading$/i });
     expect(tabs).toHaveLength(1);
-    expect(within(tabs[0]).getByRole("tab", { name: "Reader" })).toHaveAttribute("aria-selected", "true");
+    expect(within(tabs[0]).getByRole("tab", { name: "General" })).toHaveAttribute("aria-selected", "true");
   });
 });
 
