@@ -56,7 +56,7 @@ describe("UpgradeSheet", () => {
     let cb: AskCallbacks | undefined;
     askQuestion.mockImplementation(async (_id, _q, _s, callbacks: AskCallbacks) => { cb = callbacks; });
     render(<AskPanel eventId="e1" sourceCount={3} suggestedQuestions={[]} open onOpenChange={() => {}} launcher={false} />);
-    await userEvent.type(screen.getByPlaceholderText(/ask anything/i), "why?{Enter}");
+    await userEvent.type(screen.getByRole("textbox", { name: "Ask" }), "why?{Enter}");
     act(() => cb!.onError("question limit reached", { status: 429, used: 10, limit: 10, plus_helps: true }));
     await userEvent.click(await screen.findByRole("button", { name: "Plus is 100 a day" }));
     expect(screen.getByRole("dialog", { name: "Ask more of this story" })).toBeInTheDocument();

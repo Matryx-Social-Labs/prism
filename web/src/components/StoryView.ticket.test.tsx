@@ -1,5 +1,6 @@
 import { beforeAll, afterAll, afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { resizeObservers } from "../../vitest.setup";
 import { StoryRoute } from "@/components/StoryRoute";
 import { resolveStory } from "@/lib/storyMembership";
 import { StoryView } from "@/components/StoryView";
@@ -385,7 +386,7 @@ describe("returning to a record", () => {
     arrivedByTraversal();
   });
 
-  it.each(["fresh", "keyboard", "traversal", "identity"])("honors a delayed #route only on uninterrupted entry (%s)", async mode => {
+  it.each(["fresh", "keyboard", "traversal", "identity", "ask"])("honors a delayed #route only on uninterrupted entry (%s)", async mode => {
     history.replaceState({}, "", path + "#route");
     if (mode === "traversal") window.dispatchEvent(new PopStateEvent("popstate"));
     let finish!: (value: unknown) => void;
@@ -398,6 +399,11 @@ describe("returning to a record", () => {
       expect(document.getElementById("route")).toBeNull();
       if (mode === "keyboard") fireEvent.keyDown(window, { key: "Tab" });
       if (mode === "identity") window.dispatchEvent(new Event("prism-session"));
+      if (mode === "ask") {
+        history.replaceState({}, "", path + "#ask");
+        fireEvent(window, new Event("hashchange"));
+        expect(screen.getByRole("textbox", { name: "Ask" })).toHaveFocus();
+      }
       await act(async () => finish(full));
       const heading = await screen.findByRole("heading", { name: "Story timeline" });
       await act(async () => { await new Promise(resolve => requestAnimationFrame(resolve)); });
@@ -408,9 +414,96 @@ describe("returning to a record", () => {
       } else {
         expect(heading).not.toHaveFocus();
         expect(scroll).not.toHaveBeenCalled();
+        if (mode === "ask") expect(screen.getByRole("textbox", { name: "Ask" })).toHaveFocus();
       }
     } finally {
       Element.prototype.scrollIntoView = previous;
+    }
+  });
+
+  it.each(["push", "traverse", "interrupted", "fallback"])("leaves #ask for a delayed #route (%s)", async mode => {
+    const navigation = new EventTarget();
+    vi.stubGlobal("navigation", mode === "fallback" ? undefined : navigation);
+    history.replaceState({}, "", path + "#ask");
+    let finish!: (value: unknown) => void;
+    fetchTrendingStory.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const previous = Element.prototype.scrollIntoView;
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      render(<StoryView event={origin} />);
+      const field = await screen.findByRole("textbox", { name: "Ask" });
+      fireEvent.change(field, { target: { value: "Why ४२?" } });
+      const marker = { prismInternal: true };
+      history.pushState(marker, "", path + "#route");
+      navigation.dispatchEvent(Object.assign(new Event("currententrychange"), {
+        navigationType: mode === "traverse" ? "traverse" : "push",
+      }));
+      fireEvent.popState(window);
+      fireEvent(window, new Event("hashchange"));
+      expect(field).not.toBeInTheDocument();
+      if (mode === "interrupted") fireEvent.wheel(window);
+      await act(async () => finish(full));
+      const heading = await screen.findByRole("heading", { name: "Story timeline" });
+      await act(async () => { await new Promise(resolve => requestAnimationFrame(resolve)); });
+      if (mode === "push" || mode === "fallback") {
+        expect(heading).toHaveFocus();
+        expect(scroll).toHaveBeenCalledOnce();
+        expect(scroll.mock.instances[0]).toBe(document.getElementById("route"));
+      } else {
+        expect(heading).not.toHaveFocus();
+        expect(scroll).not.toHaveBeenCalled();
+      }
+      expect(history.state).toEqual(marker);
+      fireEvent.click(document.getElementById("ask")!);
+      expect(screen.getByRole("textbox", { name: "Ask" })).toHaveValue("Why ४२?");
+    } finally {
+      Element.prototype.scrollIntoView = previous;
+    }
+  });
+
+  it.each(["anchored", "scrolled", "marked"])("only restores a section jump still owned by Ask (%s)", async mode => {
+    const navigation = Object.assign(new EventTarget(), { currentEntry: { key: "ask", url: path + "#ask" } });
+    vi.stubGlobal("navigation", navigation);
+    history.replaceState(null, "", path + "#ask");
+    render(<StoryView event={event()} />);
+    const brief = document.getElementById("lens-brief")!;
+    brief.scrollIntoView = vi.fn();
+    brief.style.scrollMarginTop = "128px";
+    let top = mode === "scrolled" ? 20 : 128;
+    brief.getBoundingClientRect = () => new DOMRect(0, top, 390, 300);
+    async function move(key: string, navigationType: "push" | "traverse", state: object | null = null) {
+      const from = navigation.currentEntry;
+      navigation.currentEntry = { key, url: path + "#" + key };
+      history.replaceState(state, "", path + "#" + key);
+      navigation.dispatchEvent(Object.assign(new Event("currententrychange"), { navigationType, from }));
+      fireEvent.popState(window);
+      fireEvent(window, new Event("hashchange"));
+      await act(async () => { await new Promise(resolve => requestAnimationFrame(resolve)); });
+    }
+    await move("lens-brief", "push");
+    expect(brief.querySelector("h2")).toHaveFocus();
+    await move("ask", "traverse");
+    expect(screen.getByRole("textbox", { name: "Ask" })).toHaveFocus();
+    const marker = mode === "marked" ? { prismRecordRow: { target: earlier } } : null;
+    await move("lens-brief", "traverse", marker);
+    expect(brief.scrollIntoView).toHaveBeenCalledTimes(mode === "anchored" ? 2 : 1);
+    expect(history.state).toEqual(marker);
+    if (mode === "anchored") {
+      // WebKit can release the split width, then lay out the hero and survey.
+      const reflow = (offset: number) => act(() => {
+        top += offset;
+        for (const observer of resizeObservers) if (!observer.disconnected) observer.cb([], {} as ResizeObserver);
+      });
+      fireEvent.scroll(window);
+      fireEvent(window, new Event("hashchange"));
+      reflow(50);
+      reflow(0);
+      reflow(95);
+      expect(brief.scrollIntoView).toHaveBeenCalledTimes(4);
+      fireEvent.wheel(window);
+      reflow(40);
+      expect(brief.scrollIntoView).toHaveBeenCalledTimes(4);
     }
   });
 
@@ -566,6 +659,16 @@ describe("returning to a record", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     expect(document.querySelector("#record-sections aside [aria-current]")).toHaveAttribute("href", "#sources");
   });
+
+  it("keeps About current at the rounded final scroll pixel without an Ask section", () => {
+    render(<StoryView event={event()} />);
+    const article = document.querySelector(".record-page")!;
+    article.getBoundingClientRect = () => new DOMRect(0, -500, 390, innerHeight + 500.4);
+    const about = document.getElementById("record-about")!;
+    about.getBoundingClientRect = () => new DOMRect(0, innerHeight - 90, 390, 90);
+    act(() => about.querySelector("summary")!.focus());
+    expect(document.querySelector(".record-mast aside [aria-current]")).toHaveAttribute("href", "#record-about");
+  });
 });
 
 describe("the record — the reports", () => {
@@ -636,9 +739,10 @@ describe("the record — the section nav reads in page order", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     const nav = screen.getByRole("complementary", { name: "On this story" });
     const hrefs = [...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual(["#lens-brief", "#route", "#sources", "#said", "#record-about", "#ask"]);
-    // and the sections themselves come in that order on the page
+    expect(hrefs).toEqual(["#lens-brief", "#route", "#sources", "#said", "#record-about"]);
+    expect(screen.getByRole("link", { name: "Ask" })).toHaveAttribute("href", "#ask");
+    expect(document.getElementById("ask")).toHaveAttribute("aria-haspopup", "dialog");
     const ids = [...document.querySelectorAll("section[id], #record-about")].map((s) => s.id).filter((id) => hrefs.includes(`#${id}`));
-    expect(ids).toEqual(["lens-brief", "route", "sources", "said", "record-about", "ask"]);
+    expect(ids).toEqual(["lens-brief", "route", "sources", "said", "record-about"]);
   });
 });

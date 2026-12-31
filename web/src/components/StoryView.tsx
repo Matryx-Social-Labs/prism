@@ -16,7 +16,7 @@ import { ArrowDown, ArrowUpRight, ChevronDown, ReaderIcon, ArrowUp, Dash, Forwar
 import { loadProfile } from "@/lib/profile";
 import { AskPanel } from "@/components/AskPanel";
 import { UpgradeSheet } from "@/components/UpgradeSheet";
-import { AskBar } from "@/components/AskBar";
+import type { Phase } from "@/components/AskBar";
 import { AskContext, type AskOpen } from "@/components/AskContext";
 import { SelectionAsk } from "@/components/SelectionAsk";
 import { CoverageBar, CoverageLegend, MonogramStack, languagesOf } from "@/components/Coverage";
@@ -81,18 +81,24 @@ function outletsOf(sources: EventDetail["sources"]): OutletRef[] {
  */
 type RecordProps = { event: EventDetail; checkedAt?: string | null; trail?: TrailStep[]; hubs?: Record<string, boolean> };
 
+type VisitProps = RecordProps & {
+  owner?: string;
+  initialRecord: React.RefObject<string | null>;
+  sectionEntry: ReturnType<typeof useSectionEntry>;
+};
+
 export function StoryView(props: RecordProps) {
   const { event } = props;
   const owner = useReadingOwner();
+  // Consume direct fragments once, even if sign-in remounts the reading.
+  const initialRecord = useRef<string | null>(null);
   const sectionEntry = useSectionEntry(event.id);
   // Never reuse private readings across owners, revisions or a change to
   // the source positions that bind the evidence on this record.
   const revision = JSON.stringify([event.id, owner, event.last_updated_at, event.story_slug,
     event.available_lenses, event.sources.map(s => s.article_id)]);
-  return <RecordVisit key={revision} {...props} owner={owner} sectionEntry={sectionEntry} />;
+  return <RecordVisit key={revision} {...props} owner={owner} initialRecord={initialRecord} sectionEntry={sectionEntry} />;
 }
-
-type VisitProps = RecordProps & { owner?: string; sectionEntry: ReturnType<typeof useSectionEntry> };
 
 // Back and Forward can overtake a slow Next response. Hide the stale tree
 // immediately. A tree that was already visible is just departing. Only a
@@ -127,7 +133,7 @@ function RecordVisit(props: VisitProps) {
   return <RecordPage {...props} />;
 }
 
-function RecordPage({ event, checkedAt, trail, hubs, owner, sectionEntry }: VisitProps) {
+function RecordPage({ event, checkedAt, trail, hubs, owner, initialRecord, sectionEntry }: VisitProps) {
   // Keep citation numbers in API order, including gaps left by duplicate reports.
   const evidence = useMemo(() => reportEvidence(event.sources), [event.sources]);
   const { index: sourceIndex, outlets: outletCount } = evidence;
@@ -203,6 +209,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, sectionEntry }: Visi
   // Where the record sits, root first (lib/sectors.subjectTrail; the page passes it labelled).
   const place = trail ?? subjectTrail(event.subject_path, null, event.sector);
   const subject = place.at(-1);
+  const reportOpener = useRef<HTMLElement>(null);
   const [allSources, setAllSources] = useState(false);
   const [directory, setDirectory] = useState(false);
   const [revisedNotes, setRevisedNotes] = useState<RecordCorrection[]>();
@@ -213,6 +220,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, sectionEntry }: Visi
   // Gated here, not inside the component: a section head with nothing under it
   // would advertise the kill switch.
   const xposts = visibleXPosts(event.x_posts);
+  const [askOpen, setAskOpen] = useState(false);
   const navItems: NavItem[] = [
     { id: "lens-brief", label: "The brief" },
     ...(routeStory ? [{ id: "route", label: "Story timeline" }] : []),
@@ -222,26 +230,39 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, sectionEntry }: Visi
     ...(xposts.length > 0 ? [{ id: "on-x", label: "On X" }] : []),
     ...(notes.length ? [{ id: "history", label: "Correction" }] : []),
     { id: "record-about", label: "About this record" },
-    { id: "ask", label: "Ask" },
   ];
 
   useEffect(() => {
-    if (sectionEntry.current && route !== undefined && currentVisit()) sectionEntry.current(navItems);
+    // A same-record link from Ask needs the full-width article before anchoring.
+    if (!askOpen && sectionEntry.pending.current && route !== undefined && currentVisit()) {
+      sectionEntry.pending.current(navItems);
+    }
   });
 
   const [expanded, setExpanded] = useState<string>();
   useLayoutEffect(() => {
     if (expanded && expanded !== lens && expanded !== pair?.lens) setExpanded(undefined);
   }, [expanded, lens, pair?.lens]);
-  const [askOpen, setAskOpen] = useState(false);
+  const [askPhase, setAskPhase] = useState<Phase>("breathing");
   // What opened Ask and with what (AskContext); the nonce makes a repeat new.
   const [askRequest, setAskRequest] = useState<(AskOpen & { nonce: number }) | null>(null);
   const openAsk = useCallback((o: AskOpen) => {
     setExpanded(undefined);
-    setAskRequest({ ...o, nonce: Date.now() });
+    // Originals can be stacked over the directory or a quote inspection.
+    // Dismiss their native top layers before focusing the conversation.
+    setAllSources(false);
+    setDirectory(false);
+    if (o.via === "bar" || o.via === "selection") {
+      article.current?.querySelector("#said dialog[open]")?.dispatchEvent(new Event("cancel", { cancelable: true }));
+    }
+    setAskRequest(last => ({ ...o, nonce: (last?.nonce ?? 0) + 1 }));
     setAskOpen(true);
-  }, []);
-
+  }, [article]);
+  useEffect(() => {
+    if (!currentVisit() || initialRecord.current === event.id) return;
+    initialRecord.current = event.id;
+    if (location.hash === "#ask") openAsk({ via: "bar" });
+  }, [currentVisit, event.id, initialRecord, openAsk]);
 
   // Only a deliberate switch can reveal text. Never pull a reader back
   // after they scroll or navigate while a request is in flight.
@@ -337,7 +358,6 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, sectionEntry }: Visi
   // By masthead, as the header counts: The Times of India and its Delhi desk are one outlet.
   const reportMap = useMemo(() => new Map(sources.map(s => [s.article_id, s])), [sources]);
   const outletOf = (id: string) => reportMap.get(id);
-  const reportOpener = useRef<HTMLElement>(null);
   function openReportSheet(from: HTMLElement) {
     reportOpener.current = from;
     setAllSources(true);
@@ -465,7 +485,8 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, sectionEntry }: Visi
         <StoryActionBar items={navItems} linked={isStorySlug(event.story_slug)} storyLink={routeSlug ?
           <Link href={`/trending/${routeSlug}`} prefetch={false} rel={followRel(route?.indexable)}>
             {routeStory ? "The whole story" : "Open the grouping"}
-          </Link> : null} reports={sourceCount} onAsk={() => openAsk({ via: "thumb" })} url={`/story/${event.id}`} title={event.title} />
+          </Link> : null} reports={sourceCount} askOpen={askOpen} phase={askPhase}
+          onAsk={via => openAsk({ via })} url={`/story/${event.id}`} title={event.title} />
         <ArrivalNote className="record-wrap" />
         <header className="record-hero" id="record-top">
           <div className="record-copy">
@@ -679,12 +700,6 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, sectionEntry }: Visi
 
             <Link href="/corrections">Corrections log</Link>
           </RecordHistory>
-
-          {/* ── Ask: the heading, the bar, the story's questions ── */}
-          <section id="ask" className="record-section" aria-labelledby="ask-title">
-            <Head id="ask-title" title="Ask about this story" />
-            <div className="mt-3"><AskBar suggestions={questions} sourceCount={sourceCount} /></div>
-          </section>
         </div>
       </article>
 
@@ -694,12 +709,15 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, sectionEntry }: Visi
         sourceCount={sourceCount}
         suggestedQuestions={questions}
         open={askOpen}
+        onSectionEntry={sectionEntry.fromAsk}
         onOpenChange={setAskOpen}
+        onPhaseChange={setAskPhase}
+        lensStyle={lensVars(meta)}
         launcher={false}
         request={askRequest}
         sources={event.sources}
       />
-      {(!expanded || (expanded !== lens && expanded !== pair?.lens)) && <SelectionAsk />}
+      {(!expanded || (expanded !== lens && expanded !== pair?.lens)) && <SelectionAsk sources={event.sources} />}
       {/* The lens wall a free account meets: Plus in place, then the lens re-asked. */}
       <UpgradeSheet
         open={upgradeOpen}

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { arrivedByTraversal } from "@/lib/nav";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { arrivedByTraversal, withModifier } from "@/lib/nav";
 import { HeaderNav } from "@/components/HeaderNav";
 import { IconButton } from "@/components/reader/Actions";
 import { useDisclosure } from "@/components/reader/useDisclosure";
@@ -17,9 +17,14 @@ const SPY_LINE = 160;
 const SECTION_JUMP = "prism-section-jump";
 const INPUT = ["keydown", "pointerdown", "touchstart", "wheel"];
 
-function stopOnInput(stop: (event: Event) => void, signal: AbortSignal) {
+function stopOnInput(stop: (event: Event) => void, signal: AbortSignal, arrivingHash?: string) {
+  // A fragment push can deliver its matching hashchange after popstate,
+  // on either side of the first layout frame.
+  const interrupt = (event: Event) => {
+    if (event.type !== "hashchange" || location.hash !== arrivingHash) stop(event);
+  };
   for (const type of [...INPUT, "hashchange", "popstate", "pagehide", "prism-session", "storage"]) {
-    window.addEventListener(type, stop, { signal, passive: true, capture: true });
+    window.addEventListener(type, interrupt, { signal, passive: true, capture: true });
   }
 }
 
@@ -28,14 +33,14 @@ function reduced(): boolean {
 }
 
 /** Scroll a section's head under the chrome; its scroll-margin does the offset. */
-export function jumpTo(id: string, heading = false, instant = false): void {
+export function jumpTo(id: string, heading = false, entry?: "instant" | "ask"): void {
   const target = document.getElementById(id);
   if (!target) return;
   const focus = heading ? target.querySelector<HTMLElement>("h2, summary") ?? target : target;
   if (focus === target || focus.tagName === "H2") focus.tabIndex = -1;
   focus.focus({ preventScroll: true });
-  const behavior = instant || reduced() || target.closest(".p-reduce") ? "instant" : "smooth";
-  target.dispatchEvent(new CustomEvent(SECTION_JUMP, { bubbles: true, detail: behavior }));
+  const behavior = entry || reduced() || target.closest(".p-reduce") ? "instant" : "smooth";
+  target.dispatchEvent(new CustomEvent(SECTION_JUMP, { bubbles: true, detail: entry ?? behavior }));
   target.scrollIntoView({ behavior, block: "start" });
 }
 
@@ -43,10 +48,12 @@ export function jumpTo(id: string, heading = false, instant = false): void {
 // request above the keyed reader so an identity change cannot replay it.
 export function useSectionEntry(eventId: string) {
   const pending = useRef<((items: NavItem[]) => void) | null>(null);
-  useLayoutEffect(() => {
+  const queue = useCallback((intent: "initial" | "link" | "return") => {
+    const fromAsk = intent !== "initial";
     const hash = location.hash;
-    if (!hash || hash === "#ask" || location.pathname !== `/story/${eventId}` ||
-        arrivedByTraversal() || history.state?.prismRecordRow) return;
+    const valid = () => location.pathname === `/story/${eventId}` && location.hash === hash &&
+      (fromAsk || !arrivedByTraversal()) && !history.state?.prismRecordRow;
+    if (!hash || hash === "#ask" || !valid()) return;
 
     const controller = new AbortController();
     let frame = 0;
@@ -55,7 +62,7 @@ export function useSectionEntry(eventId: string) {
       controller.abort();
       cancelAnimationFrame(frame);
     };
-    stopOnInput(stop, controller.signal);
+    stopOnInput(stop, controller.signal, fromAsk ? hash : undefined);
     pending.current = items => {
       pending.current = null;
       const item = items.find(item => "#" + item.id === hash);
@@ -65,8 +72,7 @@ export function useSectionEntry(eventId: string) {
         if (controller.signal.aborted) return;
         frame = requestAnimationFrame(() => {
           stop();
-          if (location.pathname === `/story/${eventId}` && location.hash === hash &&
-              !arrivedByTraversal() && !history.state?.prismRecordRow) jumpTo(item.id, true, true);
+          if (valid()) jumpTo(item.id, intent !== "return", fromAsk ? "ask" : "instant");
         });
       };
       if (document.fonts?.status === "loading") void document.fonts.ready.then(place);
@@ -74,7 +80,8 @@ export function useSectionEntry(eventId: string) {
     };
     return stop;
   }, [eventId]);
-  return pending;
+  useLayoutEffect(() => queue("initial"), [queue]);
+  return { pending, fromAsk: queue };
 }
 
 // Keep a keyboard reader's chosen link visible even when a different
@@ -103,22 +110,25 @@ export function useRecordNavigation(items: NavItem[]) {
     const article = bar.closest("article")!;
     const hero = article.querySelector("#record-top");
     const targets = key.split(" ").map(id => article.querySelector<HTMLElement>(`#${id}`)).filter(el => el !== null);
-    // An explicit jump can reveal content above its destination. Correct
-    // one actual displacement, never a scroll or an ordinary focus change.
-    let jump: { target: HTMLElement; top: number; controller: AbortController } | undefined;
+    // The split can release its width before the hero, reading and survey
+    // resize. Follow those displacements only on an explicit exit from Ask.
+    let jump: { target: HTMLElement; top: number; fromAsk: boolean; controller: AbortController } | undefined;
     let scrolling = false;
     const cancel = () => {
       jump?.controller.abort();
       jump = undefined;
     };
     const settle = () => {
-      if (!jump || scrolling) return;
+      // Ask restores instantly. Its native hash scroll may have no scrollend.
+      if (!jump || (scrolling && !jump.fromAsk)) return;
       const { target, top } = jump;
-      if (Math.abs(target.getBoundingClientRect().top + window.scrollY - top) <= 1) return;
-      cancel();
-      if (target.isConnected && target.contains(document.activeElement)) {
-        target.scrollIntoView({ behavior: "instant", block: "start" });
-      }
+      if (!target.isConnected || !target.contains(document.activeElement) ||
+          (jump.fromAsk && location.hash !== "#" + target.id)) return cancel();
+      const next = target.getBoundingClientRect().top + window.scrollY;
+      if (Math.abs(next - top) <= 1) return;
+      if (jump.fromAsk) jump.top = next;
+      else cancel();
+      target.scrollIntoView({ behavior: "instant", block: "start" });
     };
     const anchor = (event: Event) => {
       cancel();
@@ -126,7 +136,8 @@ export function useRecordNavigation(items: NavItem[]) {
       const focus = document.activeElement;
       if (!(target instanceof HTMLElement) || !targets.includes(target) || !focus || !target.contains(focus)) return;
       const controller = new AbortController();
-      jump = { target, top: target.getBoundingClientRect().top + window.scrollY, controller };
+      const fromAsk = event instanceof CustomEvent && event.detail === "ask";
+      jump = { target, top: target.getBoundingClientRect().top + window.scrollY, fromAsk, controller };
       focus.addEventListener("blur", cancel, { signal: controller.signal });
       window.addEventListener("resize", cancel, { signal: controller.signal });
       const smooth = event instanceof CustomEvent && event.detail === "smooth";
@@ -135,7 +146,7 @@ export function useRecordNavigation(items: NavItem[]) {
         // A native smooth scroll can otherwise continue after a wheel or
         // touch takes over. Stop it at the live offset before default input.
         if (smooth && scrolling && INPUT.includes(input.type)) window.scrollTo({ top: window.scrollY, behavior: "instant" });
-      }, controller.signal);
+      }, controller.signal, fromAsk ? "#" + target.id : undefined);
     };
     let chosen: HTMLElement | undefined;
     let raf = 0;
@@ -156,8 +167,11 @@ export function useRecordNavigation(items: NavItem[]) {
           current = target;
         }
       }
-      // At the foot, several destinations can share one scroll position.
-      if (fraction === 1) current = chosen && chosen.getBoundingClientRect().bottom > 0 ? chosen : targets[targets.length - 1];
+      // Without a trailing Ask section, About can land at the last scroll
+      // pixel while the measured article still extends a fraction past it.
+      if (fraction === 1 || (range > 0 && box.bottom - window.innerHeight < 1)) {
+        current = chosen && chosen.getBoundingClientRect().bottom > 0 ? chosen : targets[targets.length - 1];
+      }
       setActive(current?.id);
       const fold = box.height > 0 && inReading;
       // One landmark changes host between More and the persistent strip.
@@ -263,8 +277,12 @@ export function useRecordNavigation(items: NavItem[]) {
 }
 
 /** The same section links move out of More once the hero scrolls away. */
-export function SectionMenu({ children, storyLink }: { children: React.ReactNode; storyLink: React.ReactNode }) {
-  const { root, trigger, open, setOpen } = useDisclosure();
+export function SectionMenu({ children, storyLink, onAsk }: {
+  children: React.ReactNode;
+  storyLink: React.ReactNode;
+  onAsk: () => void;
+}) {
+  const { root, trigger, open, setOpen, dismiss } = useDisclosure();
   const searchRequested = useRef(false);
   const focused = useRef<HTMLElement | null>(null);
   const hasStory = !!storyLink;
@@ -304,6 +322,13 @@ export function SectionMenu({ children, storyLink }: { children: React.ReactNode
         {open && <div className="record-site"><HeaderNav /></div>}
         {storyLink}
         {children}
+        {open && <a href="#ask" aria-haspopup="dialog" onClick={event => {
+          if (event.defaultPrevented || event.button !== 0 || withModifier(event)) return;
+          event.preventDefault();
+          // Give Ask a persistent return target before the shortcut unmounts.
+          dismiss();
+          onAsk();
+        }}>Ask</a>}
       </div>
     </div>
   );

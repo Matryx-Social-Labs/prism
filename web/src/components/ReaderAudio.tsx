@@ -94,22 +94,29 @@ export function usePauseTarget(active: boolean) {
       const box = button.getBoundingClientRect();
       const top = view?.offsetTop ?? 0;
       const left = view?.offsetLeft ?? 0;
-      button.toggleAttribute("data-in-view",
-        box.width >= 44 && box.height >= 44 &&
+      const bottom = top + (view?.height ?? window.innerHeight);
+      const visible = box.width >= 44 && box.height >= 44 &&
         box.top >= Math.max(top, mast?.getBoundingClientRect().bottom ?? 0) &&
-        box.bottom <= top + (view?.height ?? window.innerHeight) &&
-        box.left >= left && box.right <= left + (view?.width ?? window.innerWidth));
+        box.bottom <= bottom &&
+        box.left >= left && box.right <= left + (view?.width ?? window.innerWidth);
+      button.toggleAttribute("data-in-view", visible);
     };
     measure();
     const observer = typeof IntersectionObserver === "function" ? new IntersectionObserver(measure, { threshold: 1 }) : null;
     observer?.observe(button);
+    // The section strip can fold over Pause after the last scroll event.
+    // IntersectionObserver still considers the covered button fully visible.
+    const mastSize = mast && new ResizeObserver(measure);
+    if (mast) mastSize?.observe(mast);
     const controller = new AbortController();
     for (const source of [window, view]) {
-      source?.addEventListener("scroll", measure, { passive: true, signal: controller.signal });
+      // Resolve the dock's visibility before the saved passage measures its space.
+      source?.addEventListener("scroll", measure, { capture: true, passive: true, signal: controller.signal });
       source?.addEventListener("resize", measure, { signal: controller.signal });
     }
     return () => {
       observer?.disconnect();
+      mastSize?.disconnect();
       controller.abort();
       button.removeAttribute("data-in-view");
     };
@@ -117,12 +124,10 @@ export function usePauseTarget(active: boolean) {
   return target;
 }
 
-// Both Ask entry points render this inside their own focus and scroll scope.
-// No transcript, route change or draft state lives in a transport.
-export function ComposerAudio({ inline = false }: { inline?: boolean }) {
+// Shared by the open conversation and the narration dock.
+export function ComposerAudio() {
   const { audio, player } = usePublisher();
   const { reading } = useReadingAudio();
-  const target = usePauseTarget(inline && !!(player || reading));
   if (!audio || (!player && !reading)) return null;
   const playing = reading ? reading.status === "playing" : player?.playing;
   const toggle = reading ? audio.toggleReading : playing ? audio.pause : audio.resume;
@@ -133,7 +138,7 @@ export function ComposerAudio({ inline = false }: { inline?: boolean }) {
   const label = reading ? "narration" : "podcast";
   return (
     <div data-reader="" className="audio-controls audio-composer" role="group" aria-label={reading ? "Narration" : "Podcast"}>
-      <button ref={target} type="button" aria-label={`${playing ? "Pause" : "Play"} ${label}`} onClick={toggle}
+      <button type="button" aria-label={`${playing ? "Pause" : "Play"} ${label}`} onClick={toggle}
         onMouseDown={e => e.preventDefault()}>{playing ? <Pause /> : <Play />}</button>
       <progress value={reading ? reading.active + 1 : elapsed} max={reading?.blocks.length ?? duration} aria-label={`${label} progress`} />
       <span dir="ltr">{failed ? "Unavailable" : reading ? `${reading.active + 1} / ${reading.blocks.length}` : clock(elapsed)}</span>
@@ -159,17 +164,16 @@ function Dock({ path }: { path: string }) {
     if (!visible && !record) return;
     const root = document.documentElement.style;
     const view = window.visualViewport;
-    // The visual viewport can shrink without a layout resize. Keep keyboard
-    // focus above the keyboard and the fixed transport without moving a draft.
+    // The visual viewport can shrink without a layout resize. Keep focus
+    // above the keyboard and the fixed transport without moving a draft.
     let frame = 0;
     const reveal = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const el = document.activeElement;
         if (!(el instanceof HTMLElement) || !el.closest("main") || el.closest('dialog, [role="dialog"]')) return;
-        const inline = el.closest(".ask-inline");
-        if (!visible && !inline) return;
-        const dock = !inline ? document.querySelector(".audio-dock")?.getBoundingClientRect() : null;
+        if (!visible || el.closest(".ask-inline")) return;
+        const dock = document.querySelector(".audio-dock")?.getBoundingClientRect();
         const bounds = el.getBoundingClientRect();
         const bottom = dock?.height ? dock.top : view ? view.height + view.offsetTop : window.innerHeight;
         if (bounds.top >= 0 && bounds.top < window.innerHeight && bounds.bottom > bottom) {

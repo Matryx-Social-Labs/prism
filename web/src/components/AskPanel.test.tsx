@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ReaderButton } from "./reader/Actions";
+import { AskContext } from "./AskContext";
+import { Orb } from "./AskBar";
 import { AskPanel } from "@/components/AskPanel";
 import type { AskCallbacks } from "@/lib/api";
 
@@ -52,7 +53,7 @@ describe("AskPanel — controlled mode", () => {
   it("manages its own open state when uncontrolled", async () => {
     render(<AskPanel {...PROPS} />);
     await userEvent.click(screen.getByRole("button", { name: /ask about this story/i }));
-    expect(screen.getByPlaceholderText(/ask anything/i)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Ask" })).toBeInTheDocument();
   });
 
   it("states which sources the answers are grounded in", () => {
@@ -68,11 +69,16 @@ describe("AskPanel — submitting", () => {
     expect(askQuestion).not.toHaveBeenCalled();
   });
 
-  it("sends a suggested question", async () => {
+  it("only sends a suggested question after an explicit edit and submit", async () => {
     askQuestion.mockResolvedValue(undefined);
     render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} />);
     await userEvent.click(screen.getByRole("button", { name: "What led to this?" }));
-    expect(askQuestion).toHaveBeenCalledWith("e1", "What led to this?", null, expect.anything(), expect.anything(), undefined);
+    const input = screen.getByRole("textbox", { name: "Ask" });
+    expect(input).toHaveValue("What led to this?");
+    expect(input).toHaveFocus();
+    expect(askQuestion).not.toHaveBeenCalled();
+    await userEvent.keyboard(" Why?{Enter}");
+    expect(askQuestion).toHaveBeenCalledWith("e1", "What led to this? Why?", null, expect.anything(), expect.anything(), undefined);
   });
 
   it("focuses the field when a suggestion disappears without stealing focus on completion", async () => {
@@ -82,6 +88,8 @@ describe("AskPanel — submitting", () => {
     screen.getByRole("button", { name: "What led to this?" }).focus();
     await userEvent.keyboard("{Enter}");
     expect(input).toHaveFocus();
+    expect(askQuestion).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Enter}");
     const reader = screen.getByRole("button", { name: "Reader" });
     reader.focus();
     act(() => { stream.cb().onToken("Done."); stream.cb().onDone(); });
@@ -124,6 +132,7 @@ describe("AskPanel — submitting", () => {
     askQuestion.mockResolvedValue(undefined);
     render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} />);
     await userEvent.click(screen.getByRole("button", { name: "What led to this?" }));
+    await userEvent.click(screen.getByRole("button", { name: "Send question" }));
     expect(askQuestion).toHaveBeenLastCalledWith("e1", "What led to this?", null, expect.anything(), expect.anything(), "tok-1");
     window.localStorage.removeItem("prism.session.v1");
   });
@@ -131,7 +140,7 @@ describe("AskPanel — submitting", () => {
   it("renders a refused question as a limit with the way forward, not as an outage", async () => {
     const s = streamController();
     render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} />);
-    await userEvent.type(screen.getByPlaceholderText(/ask anything/i), "why?{Enter}");
+    await userEvent.type(screen.getByRole("textbox", { name: "Ask" }), "why?{Enter}");
     await s.started;
     act(() => s.cb().onError("question limit reached", { status: 429, used: 3, limit: 3, signin_helps: true }));
     expect(await screen.findByText("Limit")).toBeInTheDocument();
@@ -142,7 +151,7 @@ describe("AskPanel — submitting", () => {
   it("prints [n] in the answer as a chip that opens the cited report", async () => {
     const s = streamController();
     render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} />);
-    await userEvent.type(screen.getByPlaceholderText(/ask anything/i), "why?{Enter}");
+    await userEvent.type(screen.getByRole("textbox", { name: "Ask" }), "why?{Enter}");
     await s.started;
     act(() => {
       s.cb().onToken("Because of the contracts [1].");
@@ -156,7 +165,7 @@ describe("AskPanel — submitting", () => {
   it("a second chunk number of the same report opens that report, and stray bold is not shown", async () => {
     const s = streamController();
     render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} />);
-    await userEvent.type(screen.getByPlaceholderText(/ask anything/i), "why?{Enter}");
+    await userEvent.type(screen.getByRole("textbox", { name: "Ask" }), "why?{Enter}");
     await s.started;
     act(() => {
       s.cb().onToken("**Ninety-eight** [1], later [3].");
@@ -172,7 +181,7 @@ describe("AskPanel — submitting", () => {
   it("renders streamed tokens and their citations", async () => {
     const s = streamController();
     render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} />);
-    await userEvent.type(screen.getByPlaceholderText(/ask anything/i), "why?{Enter}");
+    await userEvent.type(screen.getByRole("textbox", { name: "Ask" }), "why?{Enter}");
     await s.started;
 
     // The stream fires outside React's event loop, so flush the updates.
@@ -196,7 +205,7 @@ describe("AskPanel — submitting", () => {
   it("collapses two taps in the same batch into one question", async () => {
     streamController();
     render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} />);
-    const input = screen.getByPlaceholderText(/ask anything/i);
+    const input = screen.getByRole("textbox", { name: "Ask" });
     fireEvent.change(input, { target: { value: "why?" } });
 
     // Must be synchronous and unawaited: awaiting between clicks lets React
@@ -215,7 +224,7 @@ describe("AskPanel — submitting", () => {
   it("does not submit on the Enter that confirms an IME candidate", async () => {
     askQuestion.mockResolvedValue(undefined);
     render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} />);
-    const input = screen.getByPlaceholderText(/ask anything/i);
+    const input = screen.getByRole("textbox", { name: "Ask" });
     fireEvent.change(input, { target: { value: "क्या" } });
 
     // Only the composing Enter — submitting anything first would leave the busy
@@ -233,14 +242,14 @@ describe("AskPanel — submitting", () => {
       cb.onError("The agent is unavailable.");
     });
     render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} />);
-    await userEvent.type(screen.getByPlaceholderText(/ask anything/i), "why?{Enter}");
+    await userEvent.type(screen.getByRole("textbox", { name: "Ask" }), "why?{Enter}");
     expect(await screen.findByText("The agent is unavailable.")).toBeInTheDocument();
   });
 
   it("recovers when the request itself throws", async () => {
     askQuestion.mockRejectedValue(new Error("network"));
     render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} />);
-    await userEvent.type(screen.getByPlaceholderText(/ask anything/i), "why?{Enter}");
+    await userEvent.type(screen.getByRole("textbox", { name: "Ask" }), "why?{Enter}");
     expect(await screen.findByText("Connection failed.")).toBeInTheDocument();
   });
 
@@ -249,7 +258,7 @@ describe("AskPanel — submitting", () => {
   it("aborts the stream when it unmounts", async () => {
     const s = streamController();
     const { unmount } = render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} />);
-    await userEvent.type(screen.getByPlaceholderText(/ask anything/i), "why?{Enter}");
+    await userEvent.type(screen.getByRole("textbox", { name: "Ask" }), "why?{Enter}");
     await s.started;
 
     const signal = askQuestion.mock.calls[0][4] as AbortSignal;
@@ -265,7 +274,7 @@ describe("AskPanel — the floating panel", () => {
       const [open, setOpen] = useState(false);
       return <>
         <div className="record-mast">
-          <ReaderButton icon="discuss" variant="chip" label="Ask Prism" onClick={() => setOpen(true)} />
+          <button id="ask" className="reader-chip" onClick={() => setOpen(true)}><Orb />Ask Prism</button>
         </div>
         <AskPanel {...PROPS} open={open} onOpenChange={setOpen} launcher={false} />
       </>;
@@ -306,7 +315,7 @@ describe("AskPanel — the floating panel", () => {
 
   it("lands the caret in the input when opened", () => {
     render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} />);
-    expect(screen.getByPlaceholderText(/ask anything/i)).toHaveFocus();
+    expect(screen.getByRole("textbox", { name: "Ask" })).toHaveFocus();
   });
 
   it("prints the source count on the launcher", () => {
@@ -319,7 +328,7 @@ describe("AskPanel — the answer's anatomy", () => {
   it("renders the table and the honesty line after the prose; the follow-ups take the suggestion row and ask again", async () => {
     const s = streamController();
     render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} />);
-    await userEvent.type(screen.getByPlaceholderText(/ask anything/i), "how many?{Enter}");
+    await userEvent.type(screen.getByRole("textbox", { name: "Ask" }), "how many?{Enter}");
     await s.started;
     act(() => {
       s.cb().onToken("Ninety-eight villages [1].");
@@ -343,15 +352,61 @@ describe("AskPanel — the answer's anatomy", () => {
     screen.getByRole("button", { name: "Which villages?" }).focus();
     await userEvent.keyboard("{Enter}");
     expect(screen.getByRole("textbox", { name: "Ask" })).toHaveFocus();
+    expect(screen.getByRole("textbox", { name: "Ask" })).toHaveValue("Which villages?");
+    expect(askQuestion).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Enter}");
     expect(askQuestion).toHaveBeenCalledWith("e1", "Which villages?", null, expect.anything(), expect.anything(), undefined);
   });
 });
 
 describe("AskPanel — opened by an entry point", () => {
-  it("sends a request marked submit at once", async () => {
-    askQuestion.mockResolvedValue(undefined);
-    render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} request={{ prefill: "Who paid?", submit: true, via: "bar", nonce: 1 }} />);
-    await waitFor(() => expect(askQuestion).toHaveBeenCalledWith("e1", "Who paid?", null, expect.anything(), expect.anything(), undefined));
+  it("keeps passage and original text recoverable when suggestions replace a draft", async () => {
+    render(<AskPanel {...PROPS} open request={{ prefill: "Passage", via: "selection", nonce: 1 }} />);
+    const input = screen.getByRole("textbox", { name: "Ask" });
+    expect(screen.getByRole("button", { name: "Send question" })).toBeDisabled();
+    await userEvent.type(input, "Why?");
+    await userEvent.click(screen.getByRole("button", { name: "What led to this?" }));
+    expect(input).toHaveValue("What led to this?");
+    expect(screen.getByText("Passage")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Clear passage" }));
+    expect(screen.queryByText("Passage")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Restore previous draft" }));
+    expect(input).toHaveValue("Why?");
+    expect(input).toHaveFocus();
+    expect(askQuestion).not.toHaveBeenCalled();
+  });
+
+  it("retains Undo after an interrupted retry and clearing a dismissed passage", async () => {
+    const stream = streamController();
+    render(<AskPanel {...PROPS} request={{ prefill: "Passage", via: "selection", nonce: 1 }} />);
+    const open = () => userEvent.click(screen.getByRole("button", { name: /Ask about this story/ }));
+    await open();
+    await userEvent.keyboard("Why ४२?");
+    await userEvent.click(screen.getByText("What led to this?"));
+    await userEvent.keyboard("{Enter}");
+    act(() => stream.cb().onError("Connection failed."));
+    await userEvent.keyboard("{Enter}{Escape}");
+    expect(askQuestion.mock.calls[1][4].aborted).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Clear passage" }));
+    await open();
+    expect(screen.getByRole("textbox")).toHaveValue("What led to this?");
+    await userEvent.click(screen.getByRole("button", { name: "Restore previous draft" }));
+    expect(screen.getByRole("textbox")).toHaveValue("Why ४२?");
+    expect(askQuestion).toHaveBeenCalledTimes(2);
+  });
+
+  it("adds a headline to the existing draft only when picked", async () => {
+    const source = { article_id: "one", title: "Matched headline", source_name: "Outlet" };
+    render(<AskPanel {...PROPS} open sources={[source, source] as never} />);
+    await userEvent.keyboard("Why?");
+    expect(screen.queryByText(source.title)).toBeNull();
+    await userEvent.click(screen.getByText("Add a report headline"));
+    await userEvent.click(await screen.findByRole("button", { name: "Use headline" }));
+    expect(screen.getByText("Outlet — Matched headline")).toBeVisible();
+    const input = screen.getByRole("textbox", { name: "Ask" });
+    expect(input).toHaveValue("Why?");
+    expect(input).toHaveFocus();
+    expect(askQuestion).not.toHaveBeenCalled();
   });
 
   it("puts a prefilled question in the input to finish, and does not send it", async () => {
@@ -398,6 +453,30 @@ describe("Ask visit and evidence boundaries", () => {
     act(() => { second.onCitations([]); second.onDone(); });
     expect(screen.getByText("First. More")).toBeVisible();
     expect(screen.getByText("Related questions")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "What led to this?" }));
+    expect(field()).toHaveValue("What led to this?");
+    expect(field()).toHaveFocus();
+    expect(askQuestion).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops following beyond 40px until Latest rejoins the live answer", () => {
+    streamController();
+    render(<AskPanel {...PROPS} open />);
+    const cb = send("why?");
+    expect(screen.getByRole("status").querySelector("svg")).toHaveAttribute("width", "64");
+    const log = screen.getByRole("region", { name: "Conversation" });
+    Object.defineProperties(log, { scrollHeight: { value: 300 }, clientHeight: { value: 100 } });
+    log.scrollTop = 160;
+    fireEvent.scroll(log);
+    expect(screen.queryByText("Latest")).toBeNull();
+    log.scrollTop--;
+    fireEvent.scroll(log);
+    act(() => cb.onToken("One. Two"));
+    expect(log.scrollTop).toBe(159);
+    fireEvent.click(screen.getByRole("button", { name: "Latest" }));
+    expect(log).toHaveFocus();
+    expect(log.scrollTop).toBe(300);
+    expect(screen.queryByText("Latest")).toBeNull();
   });
 
   it("stops without submitting again when the same control becomes Send", async () => {
@@ -412,6 +491,39 @@ describe("Ask visit and evidence boundaries", () => {
     expect(screen.queryByText("Late answer.")).toBeNull();
     send("new");
     expect(askQuestion.mock.calls[1][2]).toBeNull();
+  });
+
+  it("aborts a working fragment on Back and does not replay it on Forward", async () => {
+    function LinkedRecord() {
+      const [open, show] = useState(true);
+      const arrive = useCallback(() => show(true), []);
+      return <AskContext.Provider value={arrive}>
+        <AskPanel {...PROPS} open={open} onOpenChange={show} launcher={false} />
+      </AskContext.Provider>;
+    }
+    const path = location.href;
+    const state = history.state;
+    history.replaceState({ keep: true }, "", "/story/e1#ask");
+    try {
+      streamController();
+      render(<LinkedRecord />);
+      const first = send("Why?");
+      history.replaceState(history.state, "", "#history");
+      fireEvent.popState(window);
+      expect(askQuestion.mock.calls[0][4].aborted).toBe(true);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      act(() => first.onToken("Late. More"));
+      history.replaceState(history.state, "", "#ask");
+      fireEvent.popState(window);
+      fireEvent(window, new Event("hashchange"));
+      expect(field()).toHaveFocus();
+      expect(field()).toHaveValue("Why?");
+      expect(screen.queryByText(/Late/)).toBeNull();
+      expect(askQuestion).toHaveBeenCalledOnce();
+      expect(history.state).toEqual({ keep: true });
+    } finally {
+      history.replaceState(state, "", path);
+    }
   });
 
   it("keeps the same anonymous conversation on sign-in and accepts only a current replacement session", () => {
@@ -447,6 +559,9 @@ describe("Ask visit and evidence boundaries", () => {
       streamController();
       const request = { via: "entity" as const, nonce: 1, prefill: "entity context" };
       const { rerender } = render(<AskPanel {...PROPS} open request={request} />);
+      fireEvent.change(field(), { target: { value: "private draft" } });
+      fireEvent.click(screen.getByText("What led to this?"));
+      expect(screen.getByLabelText("Restore previous draft")).toBeVisible();
       const previous = send("draft");
       act(() => previous.onSession!(sid));
       if (boundary === "event") rerender(<AskPanel {...PROPS} eventId="e2" open request={request} />);
@@ -454,6 +569,7 @@ describe("Ask visit and evidence boundaries", () => {
       expect(askQuestion.mock.calls[0][4].aborted).toBe(true);
       expect(field()).toHaveValue("");
       expect(screen.queryByText(/entity context/)).toBeNull();
+      expect(screen.queryByLabelText("Restore previous draft")).toBeNull();
       const current = send("new");
       act(() => {
         previous.onToken("Retired.");

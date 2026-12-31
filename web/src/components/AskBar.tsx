@@ -2,12 +2,12 @@
 
 import { useEffect, useState, type RefObject } from "react";
 import type { ThinkingOrb } from "thinking-orbs";
-import { useAsk, questionOf, type Draft } from "./AskContext";
+import { clearPassage, questionOf, type Draft } from "./AskContext";
 import { ComposerAudio } from "./ReaderAudio";
-import { ArrowRight, Close } from "./icons";
+import { ArrowUp, Close } from "./icons";
 
 export const progress = {
-  breathing: "Ready to ask",
+  breathing: "",
   connecting: "Sending question…",
   searching: "Waiting for an answer…",
   composing: "Receiving answer…",
@@ -36,51 +36,46 @@ export function Orb({ phase = "breathing", size = 20 }: { phase?: Phase; size?: 
   </span>;
 }
 
-// The same local draft moves between the floating field and the conversation.
-export function Composer({ draft, change, submit, busy, input, inline = false, stop }: {
+export function Composer({ draft, change, submit, busy, input, stop }: {
   draft: Draft; change: (next: Draft) => void; submit: () => void; busy: boolean;
-  input: RefObject<HTMLInputElement | null>; inline?: boolean; stop?: () => void;
+  input: RefObject<HTMLInputElement | null>; stop: () => void;
 }) {
   const length = Array.from(questionOf(draft)).length;
   const over = length > 500;
+  const previous = draft.previous;
+  const ready = !busy && !over && !!(draft.text.trim() ||
+    (draft.passage && (draft.via === "quote" || draft.via === "entity")));
   // WebKit can blur the field on mousedown and move the floating action
   // below the keyboard before mouseup. Leave activation to click/submit.
   const keepFocus = (event: React.MouseEvent) => event.preventDefault();
-  return <div data-reader="" className={inline ? "ask-inline" : "ask-foot"}>
-    <ComposerAudio inline={inline} />
+  return <div className="ask-foot">
+    <ComposerAudio />
     {draft.passage && <div className="ask-passage flex items-center">
       <p dir="auto" tabIndex={0} className="min-w-0 flex-1 overflow-auto">{draft.passage}</p>
       <button type="button" aria-label="Clear passage" onMouseDown={keepFocus} onClick={() => {
-        change({ text: draft.text, via: "foot" });
+        change(clearPassage(draft));
         input.current?.focus();
       }}><Close /></button>
     </div>}
-    {over && <p role="alert" className="px-2 text-sm">{length}/500 · Shorten your question.</p>}
-    <form className="ask-field" onSubmit={e => { e.preventDefault(); if (!over && !busy) submit(); }}>
-      {inline && <Orb />}
+    {over && <p role="alert" className="ask-length px-2">{length}/500 · Shorten your question.</p>}
+    <form className="ask-field" onSubmit={e => { e.preventDefault(); if (ready) submit(); }}>
       <input ref={input} dir="auto" value={draft.text} readOnly={busy}
-        placeholder={inline ? "Ask Prism" : "Ask anything"}
-        aria-label={inline ? "Ask about this story" : "Ask"}
+        placeholder={draft.passage ? "Ask about this passage" : "Ask about this record"}
+        aria-label="Ask" autoComplete="off"
         aria-invalid={over || undefined}
         onChange={e => change({ ...draft, text: e.target.value })}
         onKeyDown={e => {
           if (e.key !== "Enter") return;
           e.preventDefault();
-          if (!e.nativeEvent.isComposing && !busy && !over) submit();
+          if (!e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229 && !e.repeat && ready) submit();
         }} />
-      {busy ? <button type="button" aria-label="Stop answer" onMouseDown={keepFocus} onClick={e => { e.preventDefault(); stop?.(); }}><Close /></button> :
-        <button type="submit" onMouseDown={keepFocus} aria-label={inline ? "Ask" : "Ask (send)"} disabled={over}><ArrowRight /></button>}
+      {!busy && previous && <button type="button" aria-label="Restore previous draft"
+        onMouseDown={keepFocus} onClick={() => {
+          change({ ...draft, text: previous, previous: undefined, via: "foot" });
+          input.current?.focus();
+        }}>Undo</button>}
+      {busy ? <button type="button" aria-label="Stop answer" onMouseDown={keepFocus} onClick={e => { e.preventDefault(); stop(); }}>Stop</button> :
+        <button type="submit" onMouseDown={keepFocus} aria-label="Send question" disabled={!ready}><ArrowUp /></button>}
     </form>
-  </div>;
-}
-
-// The record footer remains a destination for the section menu.
-export function AskBar({ suggestions }: { suggestions: string[]; sourceCount: number }) {
-  const ask = useAsk();
-  if (!ask) return null;
-  return <div className="ask-prompts flex flex-wrap gap-2">
-    <button type="button" className="reader-action reader-chip" onClick={() => ask({ via: "bar" })}>Open conversation</button>
-    {suggestions.slice(0, 3).map(s =>
-      <button key={s} type="button" className="reader-action reader-chip" onClick={() => ask({ prefill: s, submit: true, via: "chip" })}>{s}</button>)}
   </div>;
 }
