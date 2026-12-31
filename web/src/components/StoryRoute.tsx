@@ -263,8 +263,8 @@ function RecordTimeline({ story, carry, options }: { story: Verified } & Reading
     if (!row) return;
     // Safari may finish native scrolling after the verified route mounts.
     // The modal's row and the opener behind it have independent anchors.
+    const pane = row.closest<HTMLElement>(".route-page");
     const restore = () => {
-      const pane = row.closest<HTMLElement>(".route-page");
       if (pane) {
         // Preserve signed offsets even when only part of the link was visible.
         // Clamp a formerly inline link or one now entirely outside the pane.
@@ -275,7 +275,8 @@ function RecordTimeline({ story, carry, options }: { story: Verified } & Reading
         const visible = returnRow.innerTop != null && intersects
           ? offset
           : Math.max(0, Math.min(offset, bounds.height - link.height));
-        pane.scrollTop += link.top - bounds.top - visible;
+        const shift = link.top - bounds.top - visible;
+        if (shift) pane.scrollTop += shift;
       }
       const delta = pane && returnRow.openerTop != null
         ? opener.current!.getBoundingClientRect().top - returnRow.openerTop
@@ -283,9 +284,15 @@ function RecordTimeline({ story, carry, options }: { story: Verified } & Reading
       if (Math.abs(delta) > 1) window.scrollTo(0, window.scrollY + delta);
     };
     row.dataset.restoredRow = "";
-    row.focus({ preventScroll: true });
+    // Put the link in view before focusing. WebKit can still align a partially
+    // visible link to the edge during paint, without a resize. Check once
+    // across that paint boundary, keeping the pending frame cancellable.
     restore();
-    const frame = requestAnimationFrame(restore);
+    row.focus({ preventScroll: true });
+    let frame = requestAnimationFrame(() => {
+      restore();
+      if (pane) frame = requestAnimationFrame(restore);
+    });
     const observer = new ResizeObserver(restore);
     observer.observe(document.body);
     const stop = () => {

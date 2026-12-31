@@ -397,9 +397,12 @@ describe("returning to a record", () => {
     { scenario: "formerly inline after insertion", innerTop: undefined, expected: 127 },
     { scenario: "partly above", innerTop: -25, expected: -25 },
     { scenario: "partly below", innerTop: 520, expected: 520 },
+    { scenario: "interrupted by wheel", innerTop: -25, expected: -25, interrupt: "wheel" },
+    { scenario: "interrupted by keyboard", innerTop: 520, expected: 520, interrupt: "keydown" },
     { scenario: "fully above", innerTop: -70, expected: 0 },
     { scenario: "fully below", innerTop: 555, expected: 485 },
-  ])("restores a deep sheet link when $scenario", async ({ innerTop, expected }) => {
+  ])("restores a deep sheet link when $scenario", async ({ innerTop, expected, interrupt }) => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
     const anchor = {
       event: current, story: story.id, target: target.id, top: 370, openerTop: 460,
       expanded: innerTop !== undefined, innerTop,
@@ -414,8 +417,8 @@ describe("returning to a record", () => {
       return new DOMRect();
     });
     try {
-      render(<StoryView event={origin} />);
-      const sheet = await screen.findByRole("dialog");
+      await act(async () => { render(<StoryView event={origin} />); });
+      const sheet = screen.getByRole("dialog");
       const link = sheet.querySelector<HTMLAnchorElement>(`a[href="/story/${target.id}"]`)!;
       expect(link).toHaveFocus();
       const pane = link.parentElement!;
@@ -426,7 +429,20 @@ describe("returning to a record", () => {
       expect(row.top).toBeLessThan(bounds.bottom);
       expect(pane.scrollTop).toBe(1529 - bounds.top - expected);
       expect(document.querySelector(".route-all")!.getBoundingClientRect().top).toBe(anchor.openerTop);
+
+      // A native reveal can align the focused link to an edge after first paint.
+      act(() => { vi.advanceTimersToNextFrame(); });
+      if (interrupt) fireEvent(pane, new Event(interrupt, { bubbles: true }));
+      pane.scrollTop = 1529 - bounds.top;
+      act(() => { vi.advanceTimersToNextFrame(); });
+      expect(link.getBoundingClientRect().top - bounds.top).toBe(interrupt ? 0 : expected);
+      expect(link).toHaveFocus();
+      // Further movement is never pinned, even without another input event.
+      pane.scrollTop = 700;
+      act(() => { vi.advanceTimersToNextFrame(); });
+      expect(pane.scrollTop).toBe(700);
     } finally {
+      vi.useRealTimers();
       boxes.mockRestore();
     }
   });
