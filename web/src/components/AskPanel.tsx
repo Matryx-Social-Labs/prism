@@ -421,12 +421,13 @@ html:has(.ask-conversation[aria-modal=true]) { overflow: hidden; }
 /* The field, transport and a thread action must still fit above a
    landscape keyboard. Use the title slot for the live length warning. */
 @container ask-panel (height < 260px) {
+  .ask-conversation:has(.ask-length) header { padding-inline: var(--reader-unit); }
   .ask-conversation:has(.ask-length) header h2 { visibility: hidden; }
   .ask-conversation:has(.ask-length) header button span { display: none; }
   .ask-conversation:has(.ask-length) header button svg { display: block; }
   .ask-conversation .ask-length {
     position: absolute;
-    inset: 0 4em auto;
+    inset: 0 calc(var(--reader-size-target) + var(--reader-space-3)) auto;
     min-height: var(--reader-size-target);
     display: grid;
     align-items: center;
