@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
 
@@ -59,7 +59,7 @@ describe("the record — the header", () => {
     expect(meta.textContent).toMatch(/Updated/);
     expect(meta.textContent).toMatch(/Business & Markets/);
     // Two reports from one masthead: the coverage line counts outlets AND reports.
-    expect(document.querySelector("header")!.textContent).toMatch(/1 outlet · 2 reports/);
+    expect(document.querySelector("#sources")!.textContent).toMatch(/1 outlet · 2 reports/);
   });
 
   it("prints the count out of the monitored set, links the set, and says when it was last read", () => {
@@ -68,7 +68,7 @@ describe("the record — the header", () => {
     // Never "1 outlet" as if that were everyone who covered it.
     const denominator = screen.getByRole("link", { name: "1 of the 27 outlets Prism reads" });
     expect(denominator).toHaveAttribute("href", "/sources");
-    expect(document.querySelector("header")!.textContent).toMatch(/1 of the 27 outlets Prism reads · 2 reports.* · checked 5m ago/);
+    expect(document.querySelector("#sources")!.textContent).toMatch(/1 of the 27 outlets Prism reads · 2 reports.* · checked 5m ago/);
   });
 
   it("marks a corrected record in its header and prints the correction", () => {
@@ -91,19 +91,19 @@ describe("the record — the header", () => {
   it("says so when there is one source, in words — never colour alone", () => {
     render(<StoryView event={event({ sources: [src("a1", "2026-09-04T19:55:00Z")] })} />);
     expect(screen.getByText("One source so far")).toBeInTheDocument();
-    expect(document.querySelector("header")!.textContent).toMatch(/1 outlet · 1 report/);
+    expect(document.querySelector("#sources")!.textContent).toMatch(/1 outlet · 1 report/);
   });
 
   it("sends the reader back to /feed — never to /, which is the landing for a first visitor", () => {
     render(<StoryView event={event()} />);
-    for (const a of [...screen.getAllByRole("link", { name: /back to today/i }), ...screen.getAllByRole("link", { name: /^Today$/ })]) {
+    for (const a of [...screen.getAllByRole("link", { name: "Back" }), ...screen.getAllByRole("link", { name: /^Today$/ })]) {
       expect(a).toHaveAttribute("href", "/feed");
     }
   });
 
-  it("puts Share on the header (desktop) and in the thumb zone (phone), nowhere else", () => {
+  it("keeps one Share action in the record bar at every width", () => {
     render(<StoryView event={event()} />);
-    expect(screen.getAllByRole("button", { name: /share this story/i })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: /share this story/i })).toHaveLength(1);
   });
 
   it("offers the lenses as one segmented control, with keys announced on desktop", () => {
@@ -171,8 +171,26 @@ describe("the record — the route", () => {
     expect(await screen.findByText("Verified record")).toBeInTheDocument();
     const route = await screen.findByRole("region", { name: /how it unfolded/i });
     expect(within(route).getByRole("link", { name: /How it started/ })).toHaveAttribute("href", `/story/${earlier}`);
-    // Scoped to the desk column (the phone's tab row repeats it); the count is the developments.
+    fireEvent.click(screen.getByRole("button", { name: "Sections" }));
     expect(within(screen.getByRole("complementary", { name: "On this story" })).getByRole("link", { name: /^How it unfolded/ })).toHaveAttribute("href", "#route");
+  });
+
+  it("centres a long verified route on this event and keeps every development reachable", async () => {
+    const members = [1, 2, 3, 4, 5].map((n) => ({
+      id: n === 3 ? current : crypto.randomUUID(), title: String(n), first_published_at: new Date(n * 1000).toISOString(),
+    }));
+    fetchTrendingStory.mockResolvedValue({ ...story, counts: { developments: members.length }, developments: members });
+    render(<StoryView event={event({ story_slug: "s" })} />);
+    const route = await screen.findByRole("region", { name: "How it unfolded" });
+    expect(within(route).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(route).getByText("You are here").closest("li")).toHaveTextContent("3");
+    expect(screen.getByRole("button", { name: /Timeline · 3 of 5/ })).toBeInTheDocument();
+    route.scrollIntoView = vi.fn();
+    fireEvent.click(within(route).getByRole("button", { name: "View all 5 developments" }));
+    expect(route).toHaveFocus();
+    expect(within(route).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(route).getAllByRole("link").filter((a) => a.getAttribute("href")?.startsWith("/story/"))
+      .map((a) => a.getAttribute("href"))).toEqual(members.filter((m) => m.id !== current).map((m) => `/story/${m.id}`));
   });
 
   it("shows no route section and no Route anchor when the ticket carries no slug", async () => {
@@ -183,7 +201,7 @@ describe("the record — the route", () => {
     expect(screen.queryByRole("link", { name: /How it unfolded|Provisional grouping/ })).toBeNull();
   });
 
-  it("keeps both navs, badge, title and counts off until the open event and membership are confirmed", async () => {
+  it("keeps navigation, badge, title and counts off until the open event and membership are confirmed", async () => {
     let finish!: (page: unknown) => void;
     fetchTrendingStory.mockResolvedValueOnce(paged).mockResolvedValueOnce(story);
     fetchStoryDevelopments.mockReturnValueOnce(new Promise((r) => { finish = r; }));
@@ -194,7 +212,8 @@ describe("the record — the route", () => {
     expect(screen.getByText("Verified record")).toBeInTheDocument();
     expect(screen.getByText("You are here").closest("li")).toHaveTextContent("How it started");
     expect(document.querySelector("#route")).toHaveTextContent("2 developments");
-    expect(document.querySelectorAll('a[href="#route"]').length).toBeGreaterThanOrEqual(2);
+    expect(document.querySelectorAll('a[href="#route"]')).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /Timeline · 1 of 2/ })).toBeInTheDocument();
   });
 
   it("drops a settled route on a same-slug event switch and ignores a late page after a failed switch", async () => {
@@ -231,23 +250,45 @@ describe("the record — the route", () => {
     expect(within(coverage).getByText("These reports may belong together. Prism has not confirmed an order of events.")).toBeInTheDocument();
     expect(within(coverage).queryByRole("list")).toBeNull();
     expect(screen.queryByText(/You are here|developments/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sections" }));
     expect(within(screen.getByRole("complementary", { name: "On this story" })).getByRole("link", { name: "Provisional grouping" })).toHaveAttribute("href", "#route");
   });
 });
 
 describe("the record — the reports", () => {
-  it("prints the first eight reports inline (phone and two-column widths) and opens the rest on request, the [n] index unchanged; the xl rail carries them all", async () => {
+  it("uses one responsive list and reveals all reports with citation numbers intact", async () => {
     const many = Array.from({ length: 12 }, (_, i) => src(`a${i + 1}`, "2026-09-04T19:55:00Z"));
     render(<StoryView event={event({ sources: many })} />);
-    // Inline list hides only at xl, where the evidence rail takes over.
-    const phone = document.querySelector("#sources .xl\\:hidden") as HTMLElement;
-    expect(within(phone).getAllByText("A report")).toHaveLength(8);
-    const rail = screen.getByRole("complementary", { name: "Evidence" });
-    expect(within(rail).getAllByText("A report")).toHaveLength(12);
+    const evidence = screen.getByRole("region", { name: "Who reported it" });
+    expect(within(evidence).getAllByText("A report")).toHaveLength(8);
+    expect(within(evidence).getAllByRole("list")).toHaveLength(1);
     const { default: userEvent } = await import("@testing-library/user-event");
     await userEvent.click(screen.getByRole("button", { name: "All 12 reports" }));
-    expect(within(phone).getAllByText("A report")).toHaveLength(12);
-    expect(within(phone).getByText("[12]")).toBeInTheDocument();
+    expect(within(evidence).getAllByText("A report")).toHaveLength(12);
+    expect(within(evidence).getByText("[12]")).toBeInTheDocument();
+  });
+
+  it("resets the report fold, menu, media and reading together on a different event", () => {
+    const sources = Array.from({ length: 9 }, (_, i) => ({ ...src(String(i), null), image_url: "https://x.test/photo" }));
+    const { rerender } = render(<StoryView event={event({ sources })} />);
+    fireEvent.click(screen.getByRole("button", { name: "All 9 reports" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sections" }));
+    expect(screen.getByRole("figure")).toBeInTheDocument();
+    expect(screen.getByText("The reader take.")).toBeInTheDocument();
+    rerender(<StoryView event={event({ id: earlier, sources: sources.map((s) => ({ ...s, image_url: null })), lens_briefs: { reader: earlier } })} />);
+    expect(screen.getByRole("button", { name: "All 9 reports" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sections" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("figure")).toBeNull();
+    expect(screen.queryByText("The reader take.")).toBeNull();
+    expect(screen.getByText(earlier)).toBeInTheDocument();
+  });
+
+  it("keeps a text opening without evidence and makes no single-source claim", () => {
+    render(<StoryView event={event({ sources: [], image_url: "https://x.test/uncredited" })} />);
+    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole("figure")).toBeNull();
+    expect(screen.queryByText("One source so far")).toBeNull();
+    expect(screen.getByText("No reports available.")).toBeInTheDocument();
   });
 
   it("lists what changed newest first, folded past five, each with its outlet and time", async () => {
@@ -266,7 +307,7 @@ describe("the record — the reports", () => {
 
 
 describe("the record — the section nav reads in page order", () => {
-  it("lists The record · What changed · Who said what · Story · Why it matters · Coverage · Ask in the order the sections appear", async () => {
+  it("lists the brief, verified route, coverage and remaining sections in document order", async () => {
     fetchTrendingStory.mockResolvedValue(story);
     render(<StoryView event={event({
       story_slug: "s",
@@ -274,11 +315,12 @@ describe("the record — the section nav reads in page order", () => {
       impacts: [{ id: "i1", entity_name: "Someone", effect: "loses", direction: "negative", horizon: "weeks", confidence: 0.5, parent_impact_id: null }],
     })} />);
     await screen.findByText("Verified record");
+    fireEvent.click(screen.getByRole("button", { name: "Sections" }));
     const nav = screen.getByRole("complementary", { name: "On this story" });
     const hrefs = [...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual(["#lens-brief", "#changed", "#said", "#route", "#so-what", "#sources", "#ask"]);
+    expect(hrefs).toEqual(["#lens-brief", "#route", "#sources", "#changed", "#said", "#so-what", "#ask"]);
     // and the sections themselves come in that order on the page
     const ids = [...document.querySelectorAll("section[id]")].map((s) => s.id).filter((id) => hrefs.includes(`#${id}`));
-    expect(ids).toEqual(["lens-brief", "changed", "said", "route", "so-what", "sources", "ask"]);
+    expect(ids).toEqual(["lens-brief", "route", "sources", "changed", "said", "so-what", "ask"]);
   });
 });

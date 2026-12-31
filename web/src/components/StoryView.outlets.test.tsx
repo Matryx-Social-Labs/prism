@@ -75,14 +75,19 @@ describe("the record's header on a phone", () => {
   // REGRESSION: `-order-1` on the deck (and `-order-2` on the arrival note) lifted
   // the photos above the header below 1024px, so a cold reader met chrome, a photo
   // and a thumbnail strip, and the headline started ~465px down.
-  it("prints the headline before the photo deck, with no phone-only reordering", () => {
-    const sources = [SRC("a1", "thehindu", "thehindu", "The Hindu", "TH")];
-    render(<StoryView event={{ ...BASE, sources } as unknown as EventDetail} />);
-    const article = document.querySelector("article")!;
-    const h1 = within(article).getByRole("heading", { level: 1 });
-    const deck = article.querySelector("header + div")!;
+  it("composes one headline and credited frame in reading order", () => {
+    const source = { ...SRC("a1", "thehindu", "thehindu", "The Hindu", "TH"), image_url: "https://x.example/image", domain: "thehindu.com" };
+    render(<StoryView event={{ ...BASE, sources: [source] } as unknown as EventDetail} />);
+    const hero = document.querySelector("article header")!;
+    const h1 = screen.getByRole("heading", { level: 1 });
+    const deck = screen.getByRole("figure", { name: "Photographs from the reports" });
+    expect(hero).toContainElement(h1);
+    expect(hero).toContainElement(deck);
     expect(h1.compareDocumentPosition(deck) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    for (const el of [...article.children]) expect(el.className).not.toMatch(/(^|\s)-?order-/);
+    expect(within(deck).getByRole("link")).toHaveAttribute("href", source.url);
+    expect(within(deck).getByRole("link")).toHaveAttribute("rel", "noopener noreferrer");
+    expect(within(deck).getByText(source.source_name)).toBeInTheDocument();
+    expect(deck.querySelector(".outlet-mark img")).toBeInTheDocument();
   });
 });
 
@@ -90,7 +95,7 @@ describe("the reading key under the coverage line", () => {
   it("shows with outlets", () => {
     const sources = [SRC("a1", "thehindu", "thehindu", "The Hindu", "TH")];
     render(<StoryView event={{ ...BASE, sources } as unknown as EventDetail} />);
-    expect(within(document.querySelector("header")!).getByText("How to read this")).toBeInTheDocument();
+    expect(within(document.getElementById("sources")!).getByText("How to read this")).toBeInTheDocument();
   });
 
   it("is absent without", () => {

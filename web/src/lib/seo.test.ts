@@ -146,7 +146,7 @@ describe("a record's search snippet", () => {
   // CTR, beside the outlets' own articles. What a result adds is the count across
   // outlets, so the description leads with it, in the page's own words.
   const src = (slug: string, publisher: string, language: string) =>
-    ({ source_slug: slug, source_name: slug, publisher, code: slug.toUpperCase(), origin: "national", language });
+    ({ article_id: slug, source_slug: slug, source_name: slug, publisher, code: slug.toUpperCase(), origin: "national", language });
   const record = (sources: unknown[], summary = "Trump dismissed his press secretary after five days.") =>
     ({ ...event, summary, sources }) as unknown as EventDetail;
 

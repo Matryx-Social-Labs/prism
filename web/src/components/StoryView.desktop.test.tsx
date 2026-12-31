@@ -29,7 +29,7 @@ const EVENT = {
   available_lenses: ["reader"],
   coverage: null,
   entities: [],
-  sources: [{ id: "s1", outlet: "The Hindu", url: "https://x.test/a", title: "A report" }],
+  sources: [{ article_id: "s1", source_name: "The Hindu", source_slug: "thehindu", url: "https://x.test/a", title: "A report" }],
   perspectives: [],
   impacts: [],
   claims: [],
@@ -72,10 +72,9 @@ describe("the desktop story page", () => {
 
   it("reaches the reports themselves on desktop, not just the heading", () => {
     render(<StoryView event={EVENT} />);
-    // The phone lists the reports under Coverage; the desktop lists them in the
-    // evidence rail beside the record. At least one copy must be visible at lg.
-    const copies = screen.getAllByText("A report").map((e) => e.closest("a, li") as HTMLElement);
-    expect(copies.some((c) => !hiddenOnDesktop(c))).toBe(true);
+    const report = screen.getByRole("link", { name: "The Hindu: A report" });
+    expect(report).toHaveAttribute("href", "https://x.test/a");
+    expect(hiddenOnDesktop(report)).toBe(false);
   });
 
   // REGRESSION: Ask had exactly one desktop mount and it sat in a rail marked
@@ -110,10 +109,7 @@ function visibleAt(el: HTMLElement | null, bp: string): boolean {
 }
 
 describe("the two-column width (1024–1279px)", () => {
-  // REGRESSION: the evidence rail switched on at lg with a fixed 300px track
-  // beside a 220px rail, which left the reading column 360px at 1024: a
-  // five-line headline and an 80px photo tile. The rail now waits for xl, so
-  // at lg the reports must be reachable INLINE, and at xl in the rail.
+  // A single source list remains reachable on both sides of the breakpoint.
   it.each(["lg", "xl"])("still shows the reports at %s", (bp) => {
     render(<StoryView event={EVENT} />);
     const copies = screen.getAllByText("A report").map((e) => e.closest("a, li") as HTMLElement);
@@ -125,7 +121,7 @@ describe("the reading column below 1024px", () => {
   // REGRESSION: the 640px cap was `lg:` only, so a tablet read lines ~975px long.
   it.each(["base", "sm", "md"])("caps the column at --reading and centres it at %s", (bp) => {
     render(<StoryView event={EVENT} />);
-    const cls = document.querySelector("article")!.className.split(/\s+/);
+    const cls = document.querySelector("#lens-brief")!.className.split(/\s+/);
     const at = (name: RegExp) => cls.some((c) => {
       const [pre, n] = c.includes(":") ? c.split(":") : ["", c];
       return (pre === "" || (bp !== "base" && BPS.indexOf(pre) <= BPS.indexOf(bp))) && name.test(n);

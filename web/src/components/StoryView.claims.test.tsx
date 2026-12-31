@@ -4,11 +4,10 @@
  * Every assertion here is a product rule, not a render check: verified text in
  * the record voice, [n] in mono and the same index Coverage uses, the link
  * opens the article on the quote, and nothing at all when there is nothing to
- * say. jsdom renders both the mobile and desktop trees, so queries use
- * getAllBy* / scope.
+ * say.
  */
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
 
@@ -124,7 +123,7 @@ describe("What was said", () => {
       { speaker: "A", claims: [{ quote_text: QUOTE, quote_start: 0, quote_end: 0, article_id: "a1", source_name: "Mint", url: "u", published_at: null }] },
       { speaker: "B", claims: [{ quote_text: QUOTE + "!", quote_start: 0, quote_end: 0, article_id: "a2", source_name: "H", url: "u", published_at: null }] },
     ])} />);
-    // The desk's "On this story" column; the phone's tab row carries the same links.
+    fireEvent.click(screen.getByRole("button", { name: "Sections" }));
     const nav = screen.getByRole("complementary", { name: "On this story" });
     const item = within(nav).getByRole("link", { name: /^Who said what/ });
     expect(item).toHaveTextContent("2");
