@@ -108,38 +108,6 @@ export function LensSwitch({
   );
 }
 
-/** Keep the tallest observed reading at this width. Only the live, authorized
- * content is measured. No extra copies of the readings or their actions. */
-export function ReadingArea({ label, paired, children }: {
-  label: string; paired: boolean; children: React.ReactNode;
-}) {
-  const area = useRef<HTMLDivElement>(null);
-  const heights = useRef([{ width: 0, height: 0 }, { width: 0, height: 0 }]);
-  useLayoutEffect(() => {
-    const root = area.current!;
-    const content = root.firstElementChild as HTMLElement;
-    const size = heights.current[paired ? 1 : 0];
-    const reserve = () => {
-      if (size.width !== content.offsetWidth) {
-        size.width = content.offsetWidth;
-        size.height = 0;
-      }
-      size.height = Math.max(size.height, content.offsetHeight);
-      root.style.minHeight = `${size.height}px`;
-    };
-    reserve();
-    const observer = new ResizeObserver(reserve);
-    observer.observe(content);
-    return () => observer.disconnect();
-  }, [paired]);
-
-  return (
-    <div ref={area} id="record-reading" role="tabpanel" aria-label={label}>
-      <div className={paired ? "reading-pair" : undefined}>{children}</div>
-    </div>
-  );
-}
-
 export function LensBrief({
   meta,
   flip,

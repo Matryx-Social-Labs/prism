@@ -1,6 +1,7 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { resizeObservers } from "../../vitest.setup";
 import { ReaderAudioProvider } from "./ReaderAudio";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
@@ -334,6 +335,73 @@ describe("brief narration", () => {
       view.dispatchEvent(new Event("resize"));
       expect(button).toHaveAttribute("data-in-view");
     }
+  });
+
+  describe("brief pages", () => {
+    beforeEach(() => {
+      HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+      HTMLDialogElement.prototype.close = function () { this.open = false; };
+    });
+    afterEach(() => {
+      Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+      Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+    });
+
+    it("preserves paragraphs and supplied points, including the interpretation disclosure", async () => {
+      const paragraph = [READER_BRIEF, READER_BRIEF, READER_BRIEF].join(" ");
+      render(page({ lens_briefs: { reader: paragraph + "\r\n\r\n" + READER_BRIEF }, lens_points: { reader: [READER_BRIEF] } }));
+      const brief = within(screen.getByRole("tabpanel", { name: "General" }));
+      expect(brief.getAllByRole("paragraph").map(p => p.textContent).slice(0, 2)).toEqual([paragraph, READER_BRIEF]);
+      expect(brief.getAllByRole("listitem")).toHaveLength(1);
+      expect(brief.getByText(/The points restate the reports/)).toBeVisible();
+      expect(fetchBrief).not.toHaveBeenCalled();
+      await userEvent.click(brief.getByRole("button", { name: "Reading view" }));
+      const dialog = within(screen.getByRole("dialog", { name: "General reading" }));
+      expect(dialog.getAllByRole("listitem")).toHaveLength(1);
+      expect(dialog.getByText(/The points restate the reports/)).toBeVisible();
+      await userEvent.click(dialog.getByRole("button", { name: "Close" }));
+    });
+
+    it("pages complete sentences, follows speech, and restores the chosen page without a specialist fetch", async () => {
+      const { speak } = setupSpeech();
+      const text = [READER_BRIEF, READER_BRIEF, READER_BRIEF].join(" ");
+      render(page({ lens_briefs: { reader: text } }));
+      // jsdom has no text layout. Give the column room for two sentences.
+      const probe = document.querySelector<HTMLElement>(".brief-probe")!;
+      Object.defineProperties(probe, { clientWidth: { value: 320 }, clientHeight: { value: 60 } });
+      const rect = HTMLElement.prototype.getBoundingClientRect;
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        if (this === probe) return new DOMRect(0, 0, 320, 60);
+        if (this.parentElement === probe) return new DOMRect(0, 0, 320, (this.textContent?.split(".").length ?? 1) * 20);
+        return rect.call(this);
+      });
+      act(() => {
+        for (const o of resizeObservers) if (!o.disconnected) o.cb([], {} as ResizeObserver);
+      });
+      const next = screen.getByRole("button", { name: "Next brief page" });
+      const previous = screen.getByRole("button", { name: "Previous brief page" });
+      expect(previous).toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(next);
+      expect(next).toHaveFocus();
+      expect(next).toHaveAttribute("aria-disabled", "true");
+      expect(screen.getByText("2 / 2")).toBeVisible();
+      await userEvent.keyboard("{ArrowLeft}");
+      expect(screen.getByText("1 / 2")).toBeVisible();
+      await userEvent.click(next);
+      const full = screen.getByRole("button", { name: "Read full brief" });
+      await userEvent.click(full);
+      expect(screen.getByRole("dialog")).toHaveTextContent(text);
+      fireEvent(screen.getByRole("dialog"), new Event("cancel"));
+      expect(full).toHaveFocus();
+      expect(screen.getByText("2 / 2")).toBeVisible();
+      await listen();
+      expect(screen.getByText("1 / 2")).toBeVisible();
+      act(() => speak.mock.calls[0][0].onend());
+      act(() => speak.mock.calls[1][0].onend());
+      expect(screen.getByText("2 / 2")).toBeVisible();
+      expect(document.querySelector("[data-spoken]")).toHaveTextContent(READER_BRIEF);
+      expect(fetchBrief).not.toHaveBeenCalled();
+    });
   });
 
   it("cancels the previous voice on lens choice, revision, owner and history departure", async () => {

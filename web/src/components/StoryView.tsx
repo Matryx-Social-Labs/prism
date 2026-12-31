@@ -41,11 +41,11 @@ import { PhotoDeck } from "@/components/PhotoDeck";
 import { ReadingKey } from "@/components/ReadingKey";
 import { ReaderButton } from "@/components/reader/Actions";
 import { detectScript, headlineLang, textAttrs } from "@/lib/languages";
-import { BriefText, ListenBox, useNarration } from "@/components/BriefPlayer";
+import { briefParts, BriefText, ListenBox, useNarration } from "@/components/BriefPlayer";
 import { FollowSignals } from "@/components/FollowSignals";
 import { ChangeTimeline } from "@/components/story/ChangeTimeline";
 import { Impacts } from "@/components/story/Impacts";
-import { lensVars, recordLenses, ReadingArea, LensBrief, LensLocked, LensSwitch, LensUsed, LensWriting } from "@/components/story/LensBrief";
+import { lensVars, recordLenses, LensBrief, LensLocked, LensSwitch, LensUsed, LensWriting } from "@/components/story/LensBrief";
 import { ReadProgress, jumpTo, type NavItem } from "@/components/story/StoryNav";
 import { StoryActionBar } from "@/components/story/StoryActionBar";
 import { withModifier } from "@/lib/nav";
@@ -57,7 +57,6 @@ import { subjectTrail, type TrailStep } from "@/lib/sectors";
 import { firstReportedAt, followRel, recordCoverage } from "@/lib/seo";
 import { SubjectTrail } from "@/components/reading/parts";
 import { isReported } from "@/lib/quotes";
-import { sentences } from "@/lib/sentences";
 
 import "./story/record.css";
 
@@ -259,11 +258,12 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offered]);
-  // The summary's lines, read aloud one at a time; another lens stops the voice.
-  const { brief, points: lensPointsRaw } = primary;
-  const briefSentences = useMemo(() => (brief ? sentences(brief) : []), [brief]);
-  const narrationBlocks = useMemo(() => [...briefSentences, ...(lensPointsRaw ?? [])], [briefSentences, lensPointsRaw]);
-  const narration = useNarration(narrationBlocks, JSON.stringify([lens, narrationBlocks]), currentVisit);
+  const readingPages = useRef(new Map<string, number>());
+  const { brief, points } = primary;
+  const parts = useMemo(() => briefParts(brief ?? "", points), [brief, points]);
+  const second = useMemo(() => pair && briefParts(pair.brief ?? "", pair.points), [pair]);
+  const narrationKey = useMemo(() => JSON.stringify([lens, brief, points]), [lens, brief, points]);
+  const narration = useNarration(parts, narrationKey, currentVisit);
 
   // A place links its state's hub only when the hub asks to be indexed (audit
   // 02, P1-1); other places stay plain. The cast links out (audit H29 — these
@@ -378,20 +378,19 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
     );
   }
 
-  function reading(answer: typeof primary, main: boolean) {
-    const { lens, brief, points = [] } = answer;
+  function reading(answer: typeof primary, content: typeof parts) {
+    const { lens } = answer;
     const m = offered.find(item => item.slug === lens)!;
     return (
       <LensBrief key={lens} meta={m} flip={scan === lens} paired={comparing}>
         {lensFacts(lens, answer.facts)}
-        {brief ? (
-          <BriefText sentences={main ? briefSentences : sentences(brief)} points={points} active={main ? narration.active : -1}
+        {content.length ? (
+          <BriefText parts={content} narration={answer === primary ? narration : undefined} positions={readingPages}
+            general={event.lens_points?.reader?.length || pair ? "" : event.lens_briefs?.reader ?? ""}
+            multiple={offered.length > 1}
             meta={m} pointsHeading={lens === "cyber" ? "What to check" : lens === "markets" ? "What to watch" : "What to watch next"}
             entities={cast} claims={claims} />
         ) : !request && <p>No General reading of this story yet.</p>}
-        {lens === "reader" && points.length > 0 && (
-          <p className="text-[13px] leading-[1.4]" style={{ color: "var(--ink-3)" }}>The points restate the reports; where one says why it matters, that is Prism&apos;s reading, not a reported fact.</p>
-        )}
       </LensBrief>
     );
   }
@@ -505,13 +504,13 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
               </div>}
               {comparing && <p className="reader-meta py-2">Both readings use the same reports. Each specialist reading may count toward your allowance.</p>}
               {readingStatus}
-              <ReadingArea label={meta.short} paired={!!pair}>
-                <div className="min-w-0">
-                  {reading(primary, true)}
+              <div id="record-reading" role="tabpanel" aria-label={meta.short}>
+                <div className={pair ? "reading-pair" : undefined}>
+                  {reading(primary, parts)}
+                  {pair && second && reading(pair, second)}
                 </div>
-                {pair && reading(pair, false)}
-              </ReadingArea>
-              {brief && <p className="reader-meta mt-3">Written by software{sourceCount ? ` from ${sourceCount} ${reportWord}` : ""}.</p>}
+              </div>
+              {brief && <p className="reader-meta brief-credit">Written by software{sourceCount ? ` from ${sourceCount} ${reportWord}` : ""}.</p>}
             </section>
 
             {routeStory && (
