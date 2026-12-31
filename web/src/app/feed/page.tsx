@@ -1,5 +1,6 @@
 import { FrontPage } from "@/components/FrontPage";
 import { fetchArchive, fetchFeed, type ArchiveReading, type FeedItem } from "@/lib/api";
+import { istToday } from "@/lib/archive";
 import { FEED_WINDOW } from "@/lib/feedWindow";
 import { feedListItems, itemListLd, jsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
@@ -26,7 +27,7 @@ export default async function FeedPage() {
       {initial && initial.length > 0 && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(itemListLd("Today's record", `${SITE_URL}/feed`, feedListItems(initial))) }} />
       )}
-      <FrontPage initial={initial} days={days} archiveToday={archive?.today ?? null} />
+      <FrontPage initial={initial} days={days} archiveToday={archive?.today ?? istToday()} />
     </>
   );
 }

@@ -85,9 +85,15 @@ describe("ChartRow — the coverage bar is the row's weight", () => {
   });
 
   it("counts mastheads, not feeds — six Hindu state feeds are one outlet", () => {
-    row(item({ outlets: [outlet("thehindu", "national"), outlet("thehindu_karnataka", "national", "en", "thehindu"), outlet("ndtv", "national")] }));
+    row(item({ source_count: 2, outlets: [outlet("thehindu", "national"), outlet("thehindu_karnataka", "national", "en", "thehindu"), outlet("ndtv", "national")] }));
     expect(screen.getByText("2 outlets")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "THEHINDU, NDTV" })).toBeInTheDocument();
+  });
+
+  it("keeps the served outlet total when only one masthead is registered", () => {
+    const { container } = row(item({ source_count: 3, outlets: [outlet("a", "national")] }));
+    expect(screen.getByText("3 outlets")).toBeInTheDocument();
+    expect(container.querySelector(".p-row--single")).toBeNull();
   });
 
   it("falls back to the source count when a row predates outlet data", () => {
@@ -140,7 +146,7 @@ describe("ChartRow — the photograph, credited (founder, 2026-09-20)", () => {
   });
 
   it("keeps an uncredited photo off the lead and counts a multilingual masthead once", () => {
-    const { container } = row(item({ image_url: "https://img.test/a", image_outlet: null,
+    const { container } = row(item({ image_url: "https://img.test/a", image_outlet: null, source_count: 1,
       outlets: [outlet("a", "national"), outlet("b", "national", "kn", "a")] }), { lead: true });
     expect(container.querySelector("figure")).toBeNull();
     expect(screen.getByText("1 outlet · 2 languages")).toBeInTheDocument();

@@ -213,12 +213,13 @@ describe("FrontPage — Today's desk", () => {
     expect(within(world).queryByText("At home")).toBeNull();
   });
 
-  it("reads the whole day: a scope saved from the old pills cannot filter it, and no pill is offered", async () => {
+  it("reads the whole day: a scope saved from the old pills cannot filter it, until a location is explicitly selected", async () => {
     localStorage.setItem("parse.scope.v2", "world");
     render(<FrontPage />);
     await screen.findAllByText("A story on the chart");
     expect(lastQuery().scope).toBe("all");
-    expect(screen.queryByRole("group", { name: "Scope" })).toBeNull();
+    await userEvent.click(screen.getByText("Filters"));
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("is not on a subject page", async () => {
@@ -241,6 +242,19 @@ describe("FrontPage — mount fetches", () => {
       expect(query.state).toBe("IN-KL");
       expect(query.languages).toEqual(["kn", "en"]);
     }
+  });
+
+  it("keeps readable rows during a failed refresh and retries the same slice", async () => {
+    render(<FrontPage initial={[item()]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Filters" }));
+    fetchFeed.mockRejectedValueOnce(new Error("offline"));
+    await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await screen.findByText(/refresh failed/);
+    expect(screen.getByText("A story on the chart")).toBeInTheDocument();
+    fetchFeed.mockResolvedValueOnce([item({ title: "Refreshed" })]);
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Refreshed")).toBeInTheDocument();
+    expect(lastQuery().interests).toBeUndefined();
   });
 
   it("says what failed on the chart itself, never a blank list", async () => {
@@ -313,7 +327,7 @@ describe("FrontPage — has a professional read", () => {
     await user.click(screen.getByRole("button", { name: "Has a closer reading" }));
     expect(screen.queryByRole("heading", { name: "Plain story" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Markets" })).toBeInTheDocument();
-    expect(screen.getByText("1 of 2 stories · latest first")).toBeInTheDocument();
+    expect(screen.getByText("1 of 2 stories · most reported first")).toBeInTheDocument();
 
     fetchFeed.mockResolvedValue([item({ id: "p", title: "Plain story", source_count: 1 })]);
     await user.click(screen.getByRole("button", { name: "World" }));
@@ -338,17 +352,18 @@ describe("FrontPage — has a professional read", () => {
 describe("FrontPage — activation nudges (monetisation audit 04)", () => {
   it("invites a reader with no subjects to For you, and never on a subject page (P2-2)", async () => {
     render(<FrontPage />);
-    expect(await screen.findByRole("link", { name: "For you · pick subjects" })).toHaveAttribute("href", "/you");
+    await userEvent.click(screen.getByText("Filters"));
+    expect(await screen.findByRole("link", { name: "Pick subjects" })).toHaveAttribute("href", "/you");
     cleanup();
     loadProfile.mockReturnValue({ state: "IN-KA", interests: ["sports"], languages: ["en"] });
     render(<FrontPage />);
     await screen.findByRole("tab", { name: "For you" });
-    expect(screen.queryByRole("link", { name: /pick subjects/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /pick subjects/i })).toBeNull();
     cleanup();
     loadProfile.mockReturnValue(null);
     render(<FrontPage sector="politics" />);
     await screen.findAllByText("A story on the chart");
-    expect(screen.queryByRole("link", { name: /pick subjects/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /pick subjects/i })).toBeNull();
   });
 
   it("ends the record with what a free account keeps, for a reader who is not signed in (P2-7)", async () => {
@@ -363,17 +378,16 @@ describe("FrontPage — activation nudges (monetisation audit 04)", () => {
   });
 });
 
-// REGRESSION (T-008): below 1280px the toggle shared a non-wrapping flex row
-// with the scrolling chips and covered them. It sits beside them only from xl.
-describe("FrontPage — the lens toggle on Today", () => {
-  it("is on its own row below xl, beside the subject chips only from xl", async () => {
+describe("FrontPage — podcast discovery", () => {
+  it("uses only records with podcast evidence and keeps the public candidate list", async () => {
+    fetchFeed.mockResolvedValue([item({id: "a", title: "With clips", clip_shows: ["show"]}), item({id: "b", title: "Without clips"})]);
     render(<FrontPage />);
-    const toggle = await screen.findByRole("button", { name: "Has a closer reading" });
-    const row = toggle.parentElement!;
-    expect(row).toContainElement(screen.getByRole("navigation", { name: "Subjects" }));
-    const classes = row.className.split(/\s+/);
-    expect(classes).toContain("xl:flex");
-    expect(classes).not.toContain("flex");
+    await screen.findByText("With clips");
+    await userEvent.click(screen.getByText("Filters"));
+    await userEvent.click(screen.getByRole("button", { name: "Podcast coverage" }));
+    expect(screen.queryByText("Without clips")).toBeNull();
+    expect(screen.getByText("With clips")).toBeInTheDocument();
+    expect(fetchFeed).toHaveBeenCalledTimes(1);
   });
 });
 

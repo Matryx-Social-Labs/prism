@@ -1,6 +1,6 @@
 import type { EventDetail, OutletRef } from "@/lib/api";
 import { langName } from "@/lib/languages";
-import type { Origin } from "@prism/core/coverage";
+import { publishers, languagesOf, type Origin } from "@prism/core/coverage";
 
 /**
  * The counting lives in packages/core (one copy for the web and the app); this
@@ -14,6 +14,14 @@ import type { Origin } from "@prism/core/coverage";
  * for two days (2026-09-18 → 20).
  */
 export * from "@prism/core/coverage";
+
+/** The served count includes publishers without a registered masthead. */
+export function feedCoverage(outlets: readonly OutletRef[], sourceCount: number) {
+  const count = Math.max(sourceCount, publishers(outlets).length);
+  const languages = languagesOf(outlets).length;
+  const label = `${count} ${count === 1 ? "outlet" : "outlets"}`;
+  return { count, label: languages > 1 ? `${label} · ${languages} languages` : label };
+}
 
 export function languageNames(codes: string[]): string {
   return codes.map(langName).join(", ");
