@@ -32,7 +32,7 @@ import { RelatedRoutes } from "@/components/RelatedRoutes";
 import { FollowUps } from "@/components/FollowUps";
 import { Said } from "@/components/Said";
 import { Clips } from "@/components/Clips";
-import { X_POSTS, XPosts } from "@/components/XPosts";
+import { visibleXPosts, XPosts } from "@/components/XPosts";
 import { SectionHead as Head } from "@/components/SectionHead";
 import { OutletReports, RecordReports } from "@/components/story/ReportEvidence";
 import { ReaderSheet } from "@/components/story/Sheet";
@@ -203,7 +203,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   const clips = event.clips ?? [];
   // Gated here, not inside the component: a section head with nothing under it
   // would advertise the kill switch.
-  const xposts = X_POSTS ? (event.x_posts ?? []) : [];
+  const xposts = visibleXPosts(event.x_posts);
   const navItems: NavItem[] = [
     { id: "lens-brief", label: "Summary" },
     ...(routeTitle ? [{ id: "route", label: routeTitle, count: developments }] : []),
@@ -622,11 +622,10 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
             </section>
           )}
 
-          {/* ── Posts on X: what the official accounts said, as written ── */}
           {xposts.length > 0 && (
             <section id="on-x" className="record-section" aria-labelledby="on-x-title">
-              <Head id="on-x-title" title="Posts on X" hint="Posts from the official accounts named in this story, as written. Posts, not news reports: never counted among the outlets." />
-              <div className="mt-3"><XPosts posts={xposts} sources={event.sources} /></div>
+              <Head id="on-x-title" title="Posts on X" hint="Related posts in the authors’ own words. Outlet counts include news reports only." />
+              <div className="mt-3"><XPosts posts={xposts} /></div>
             </section>
           )}
 

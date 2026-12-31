@@ -191,3 +191,35 @@ it("keeps pointer focus inside the citation through a second marker press or a p
   fireEvent.pointerDown(document.body);
   expect(marker).toHaveAttribute("aria-expanded", "false");
 });
+
+it("keeps the current record's optional posts separate from its reports and citations", () => {
+  const sources = ["a", "b"].map(id => SRC(id, "desk", "publisher", "Desk", "D"));
+  const claims = [{ speaker: "Speaker", claims: [quote("Attributed line", "b", "Desk")] }];
+  const event = { ...BASE, sources, claims } as unknown as EventDetail;
+  const { rerender } = render(<StoryView event={event} />);
+  const reporting = () => ["sources", "changed", "said"].map(id => document.getElementById(id)!.innerHTML);
+  const before = reporting();
+  expect(document.querySelector("#on-x")).toBeNull();
+  const post = {
+    post_id: "1", handle: "acct", name: "Account", tier: "media", profile_image_url: null,
+    url: "https://x.com/acct/status/1", text: "Post", method: "url", score: 1,
+    created_at: "2026-09-20T00:00:00Z",
+  };
+  const current = { ...event, x_posts: [post, { ...post, text: " " }] };
+  rerender(<StoryView event={current} />);
+  expect(within(screen.getByRole("region", { name: "Posts on X" })).getAllByRole("listitem")).toHaveLength(1);
+  expect(reporting()).toEqual(before);
+  expect(screen.getAllByText("One source so far").length).toBeGreaterThan(0);
+  expect(document.querySelector("#route")).toBeNull();
+
+  vi.stubEnv("NEXT_PUBLIC_X_POSTS", "0");
+  try {
+    rerender(<StoryView event={current} />);
+    expect(document.querySelector("#on-x, a[href='#on-x']")).toBeNull();
+    expect(reporting()).toEqual(before);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+  rerender(<StoryView event={{ ...event, id: "e2" }} />);
+  expect(document.querySelector("#on-x, a[href='#on-x']")).toBeNull();
+});

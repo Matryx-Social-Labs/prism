@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { SourceRef, XPostOut } from "@/lib/api";
-import { XPosts, firstOnX } from "@/components/XPosts";
+import type { XPostOut } from "@/lib/api";
+import { XPosts, visibleXPosts } from "@/components/XPosts";
 
 const post = (over: Partial<XPostOut> = {}): XPostOut => ({
   post_id: "1001",
@@ -17,12 +17,9 @@ const post = (over: Partial<XPostOut> = {}): XPostOut => ({
   ...over,
 });
 
-const source = (published_at: string | null): SourceRef =>
-  ({ article_id: "a", source_name: "Mint", source_slug: "livemint", url: "https://mint.example/a", title: "t", published_at } as unknown as SourceRef);
-
 describe("the row X's display rules and the record agree on", () => {
   it("prints the author linking to the profile, the text as written, the time linking to the post, and View on X", () => {
-    render(<XPosts posts={[post()]} sources={[source("2026-09-21T10:00:00+00:00")]} />);
+    render(<XPosts posts={[post()]} />);
     const name = screen.getByRole("link", { name: "Reserve Bank of India" });
     expect(name).toHaveAttribute("href", "https://x.com/RBI");
     expect(screen.getByRole("link", { name: "@RBI" })).toHaveAttribute("href", "https://x.com/RBI");
@@ -34,29 +31,21 @@ describe("the row X's display rules and the record agree on", () => {
   });
 
   it("renders nothing for an empty list — a head with nothing under it would advertise absence", () => {
-    const { container } = render(<XPosts posts={[]} sources={[]} />);
+    const { container } = render(<XPosts posts={[]} />);
     expect(container.innerHTML).toBe("");
   });
 });
 
-describe("first on X", () => {
-  const before = post({ created_at: "2026-09-21T06:00:00+00:00" });
-  const after = post({ post_id: "1002", created_at: "2026-09-21T12:00:00+00:00" });
-
-  it("is the earliest post strictly before the earliest report's own clock", () => {
-    expect(firstOnX([after, before], [source("2026-09-21T10:00:00+00:00")])?.post_id).toBe("1001");
-    expect(firstOnX([after], [source("2026-09-21T10:00:00+00:00")])).toBeNull();
-    expect(firstOnX([post({ created_at: "2026-09-21T10:00:00+00:00" })], [source("2026-09-21T10:00:00+00:00")])).toBeNull();
-  });
-
-  it("never names a post that links a report we hold, and needs a dated report to compare against", () => {
-    expect(firstOnX([post({ created_at: "2026-09-21T06:00:00+00:00", method: "url" })], [source("2026-09-21T10:00:00+00:00")])).toBeNull();
-    expect(firstOnX([before], [source(null)])).toBeNull();
-    expect(firstOnX([before], [])).toBeNull();
-  });
-
-  it("is printed as one mono line above the rows, and only then", () => {
-    render(<XPosts posts={[before]} sources={[source("2026-09-21T10:00:00+00:00")]} />);
-    expect(screen.getByText(/First on X · @RBI ·/)).toBeInTheDocument();
-  });
+it("preserves ranked full posts and falls back to the account initials on image error", () => {
+  const rtl = post({ text: "ع".repeat(400) + "\n" + "ب".repeat(400) });
+  const second = post({ post_id: "1002", url: "https://x.com/RBI/status/1002" });
+  const rows = visibleXPosts([second, post({ text: " " }), post({ url: "javascript:void(0)" }), rtl]);
+  expect(rows).toEqual([second, rtl]);
+  const { container } = render(<XPosts posts={rows} />);
+  expect(container.querySelectorAll("li p")[1]).toHaveAttribute("dir", "auto");
+  expect(container.querySelectorAll("li p")[1].textContent).toBe(rtl.text);
+  fireEvent.error(container.querySelector("img")!);
+  expect(screen.getByText("RB")).toBeVisible();
+  expect(screen.getAllByRole("link", { name: "View on X" })[0]).toHaveAttribute("rel", "noopener noreferrer");
+  expect(screen.queryByText(/first on X/i)).toBeNull();
 });
