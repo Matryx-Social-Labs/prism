@@ -15,20 +15,23 @@ from dataclasses import dataclass
 from itertools import zip_longest
 
 import numpy as np
+from pydantic import ValidationError
 from sqlalchemy import RowMapping, text
 from sqlalchemy.exc import DBAPIError
 
 from agent.structure import TailSplitter
-from api.schemas import PROJECTION_NOT_SERVED
+from api.schemas import PROJECTION_NOT_SERVED, EventProjection
 from common import spend
 from common.config import get_settings
 from common.db import QUERY_CANCELED, session_scope, sqlstate_in_chain
 from common.embeddings import embed_query, embed_texts
+from common.lenses import PAID_LENS_FIELDS
 from common.llm import PRIVATE_PROVIDERS, REASONING_OFF, get_llm, reasoning_payload
 from common.logging import get_logger
 from common.models import AgentMessage, AgentSession
 from common.moderation import REFUSAL, guard_question
 from common.observability import fetch_prompt
+from common.quota import READER_LENS
 from common.text import chunk_text
 
 logger = get_logger(__name__)
@@ -187,6 +190,33 @@ async def _ranked_passages(rows: Sequence[RowMapping], query: list[float], top_k
     return chunks
 
 
+# Explicitly opt fields into Ask. New projection keys are private by default.
+_READER_FIELDS = {
+    "coverage", "source_count", "role_interests", "event_type", "source_slugs",
+    "headlines", "languages", "latest_published_at", "analysed_members",
+}
+
+
+def _prompt_projection(projection: dict, plan: str) -> dict:
+    """Apply this turn's access even on a narrower retrieval after a timeout."""
+    allowed = {READER_LENS}
+    fields = _READER_FIELDS.copy()
+    if plan == "plus":
+        allowed.update(PAID_LENS_FIELDS)
+        fields.update(PAID_LENS_FIELDS.values())
+    visible = {k: v for k, v in projection.items() if k in fields}
+    for key in ("lens_briefs", "lens_points", "lens_cites"):
+        values = projection.get(key)
+        if isinstance(values, dict):
+            visible[key] = {k: v for k, v in values.items() if k in allowed}
+    # Keep the record schema's nested allowlists too. Malformed stored data
+    # must never fall back to the raw projection.
+    try:
+        return EventProjection.model_validate(visible).model_dump()
+    except ValidationError:
+        return {}
+
+
 async def answer_stream(
     *,
     event_id: uuid.UUID,
@@ -236,7 +266,7 @@ async def answer_stream(
     prompt = fetch_prompt("agent-qa")
     messages = prompt.compile(
         event_title=_neutralise_tags(title),
-        structured=_neutralise_tags(json.dumps(projection, default=str)[:3000]),
+        structured=_neutralise_tags(json.dumps(_prompt_projection(projection, plan), default=str)[:3000]),
         sources=sources_block,
         question=question,
     )
@@ -383,19 +413,15 @@ async def ensure_session(
     """
     async with session_scope() as session:
         if session_id is not None:
-            existing = await session.get(AgentSession, session_id)
+            # Serialize sign-in claims until commit. A competing reader sees
+            # the winning owner before deciding which session to meter.
+            existing = await session.get(AgentSession, session_id, with_for_update=True)
             if existing is not None and existing.event_id == event_id:
-                # ADOPT AN ANONYMOUS SESSION ON SIGN-IN. Resuming matched on
-                # (session_id, event_id) only, with no ownership check, so a
-                # reader who signed in mid-conversation kept writing into a
-                # NULL-user_ref session — their questions stayed uncounted
-                # against the account, which is a quota bypass that needs no
-                # effort to trigger. Claimed once, and never re-assigned: a
-                # session already owned by someone else is left alone rather
-                # than silently transferred.
-                if user_ref and existing.user_ref is None:
+                if existing.user_ref == user_ref:
+                    return session_id
+                if existing.user_ref is None and user_ref:
                     existing.user_ref = user_ref
-                return session_id
+                    return session_id
         new_session = AgentSession(event_id=event_id, user_ref=user_ref)
         session.add(new_session)
         await session.flush()

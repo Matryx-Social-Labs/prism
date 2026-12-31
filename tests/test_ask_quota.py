@@ -240,3 +240,85 @@ async def test_the_address_hash_is_salted():
 
     assert _ip_key("203.0.113.7", "day-a") != _ip_key("203.0.113.7", "day-b")
     assert _ip_key("203.0.113.7", "day-a") != hashlib.sha256(b"203.0.113.7").hexdigest()[:24]
+
+
+async def test_resume_requires_both_event_and_owner():
+    from agent.rag import ensure_session
+    from common.models import AgentSession
+
+    ref = str(uuid.uuid4())
+    async with session_scope() as s:
+        sid = await _session_with(s, ref, 1)
+        other = await _session_with(s, None, 2)
+        eid = (await s.get(AgentSession, sid)).event_id
+        other_event = (await s.get(AgentSession, other)).event_id
+
+    assert await ensure_session(eid, sid, ref) == sid
+    assert await ensure_session(other_event, other) == other
+    for supplied, owner in [(sid, None), (sid, str(uuid.uuid4())), (other, ref), (uuid.uuid4(), ref)]:
+        resolved = await ensure_session(eid, supplied, owner)
+        assert resolved not in (sid, other, supplied)
+        async with session_scope() as s:
+            new = await s.get(AgentSession, resolved)
+            assert (new.event_id, new.user_ref) == (eid, owner)
+            assert (await s.get(AgentSession, other)).user_ref is None
+            assert await ask_questions_used(s, None, resolved) == 0
+            assert await ask_questions_used(s, ref, sid) == 1
+
+
+async def test_competing_sign_ins_meter_stream_and_write_to_the_resolved_session(monkeypatch):
+    import asyncio
+    import json
+    from unittest.mock import AsyncMock
+
+    from starlette.requests import Request
+
+    from agent import rag
+    from api.routes import events
+    from api.schemas import AskRequest
+    from common.models import AgentSession
+
+    async with session_scope() as s:
+        sid = await _session_with(s, None, 2)
+        eid = (await s.get(AgentSession, sid)).event_id
+
+    measured = {}
+
+    async def meter(db, ref, resolved, plan):
+        result = await ask_allowance(db, ref, resolved, plan)
+        measured[ref] = (resolved, result[1])
+        return result
+
+    monkeypatch.setattr(events, "plan_for", AsyncMock(return_value="free"))
+    monkeypatch.setattr(events, "ask_allowance", meter)
+    monkeypatch.setattr(events, "ask_burst_ok", AsyncMock(return_value=None))
+    monkeypatch.setattr(events, "ask_record_spend", AsyncMock())
+    monkeypatch.setattr(events, "client_ip", lambda _: "127.0.0.1")
+    # Exercise real refusal persistence without calling a provider.
+    monkeypatch.setattr(rag, "guard_question", AsyncMock(return_value=type("Guard", (), {"allowed": False})))
+    monkeypatch.setattr(rag, "REFUSAL", "x")
+    start = asyncio.Barrier(2)
+
+    async def claim(user):
+        async with session_scope() as db:
+            await db.execute(text("SELECT 1"))
+            await start.wait()
+            response = await events.ask(
+                eid, AskRequest(question="x", session_id=str(sid)), Request({"type": "http"}), db, user
+            )
+            frames = [frame async for frame in response.body_iterator]
+            assert frames[-1].startswith("event: done")
+            return uuid.UUID(json.loads(frames[0].split("data: ")[1])["session_id"])
+
+    users = [uuid.uuid4(), uuid.uuid4()]
+    ids = await asyncio.gather(*(claim(user) for user in users))
+    assert ids.count(sid) == 1
+    async with session_scope() as s:
+        for user, resolved in zip(users, ids, strict=True):
+            prior = 2 if resolved == sid else 0
+            assert measured[str(user)] == (resolved, prior)
+            assert (await s.get(AgentSession, resolved)).user_ref == str(user)
+            assert await ask_questions_used(s, str(user), resolved) == prior + 1
+            roles = (await s.execute(text("SELECT role FROM agent_messages WHERE session_id=:sid"),
+                                     {"sid": resolved})).scalars().all()
+            assert sorted(roles) == ["assistant"] + ["user"] * (prior + 1)
