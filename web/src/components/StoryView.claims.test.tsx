@@ -81,10 +81,13 @@ describe("What was said", () => {
       { speaker: "X", claims: [{ quote_text: QUOTE, quote_start: 0, quote_end: 0, article_id: "a3",
         source_name: "PTI", url: null, published_at: null }] },
     ])} />);
-    const sources = screen.getAllByRole("region", { name: /^who reported it/i })[0];
+    fireEvent.click(screen.getByText("About this record", { selector: "summary" }));
+    fireEvent.click(screen.getByRole("button", { name: "View 3 original reports" }));
+    const sources = screen.getByRole("dialog", { name: "All reports" });
     const said = screen.getAllByRole("region", { name: /quotes/i })[0];
     // a3 is third in event.sources → [3] in both places; a3 has no url → no "open" link
-    expect(within(sources).getAllByText("[3]").length).toBeGreaterThan(0);
+    expect(within(sources).getByText("[3]")).toBeVisible();
+    fireEvent.click(within(sources).getByRole("button", { name: "Close" }));
     fireEvent.click(within(said).getByRole("button", { name: /Expand statement/ }));
     expect(within(said).getByText("[3]").tagName).toBe("SPAN");
     expect(within(said).queryByRole("link", { name: /Source 3/ })).toBeNull();

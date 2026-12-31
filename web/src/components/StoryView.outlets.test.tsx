@@ -6,6 +6,7 @@
  */
 import { describe, expect, it, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { OutletDirectory } from "@/components/story/ReportEvidence";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
 
@@ -52,10 +53,10 @@ describe("outlets are counted by masthead on the record page", () => {
     render(<StoryView event={{ ...BASE, sources } as unknown as EventDetail} />);
 
     expect(screen.getAllByText("One source so far").length).toBeGreaterThan(0);
-    const coverage = screen.getAllByRole("region", { name: /^who reported it/i })[0];
-    expect(within(coverage).getByText("1 outlet")).toBeInTheDocument();
+    const coverage = screen.getAllByRole("region", { name: /^coverage$/i })[0];
+    expect(within(coverage).getByText("Reported by")).toBeInTheDocument();
     // The legend's count is outlets, the same number the heading prints — not reports.
-    expect(within(coverage).getByText("English national").textContent).toBe("English national1");
+    expect(within(document.getElementById("record-about")!).getByText("English national").textContent).toBe("English national1");
   });
 
   it("The Times of India and its Delhi desk are one outlet in Quotes, as in the header", () => {
@@ -75,9 +76,9 @@ describe("outlets are counted by masthead on the record page", () => {
     // Each edition links to its own report, even under a shared masthead.
     expect(within(said).getByRole("link", { name: "Source 1: The Times of India" })).toHaveAttribute("href", expect.stringContaining("/a1#"));
     expect(within(said).getAllByRole("link", { name: "Source 2: The Times of India — Delhi" })[0]).toHaveAttribute("href", expect.stringContaining("/a2#"));
-    const coverage = screen.getAllByRole("region", { name: /^who reported it/i })[0];
+    const coverage = screen.getAllByRole("region", { name: /^coverage$/i })[0];
     expect(within(coverage).getByText("2 outlets")).toBeInTheDocument();
-    expect(within(coverage).getByText("English national").textContent).toBe("English national2");
+    expect(within(document.getElementById("record-about")!).getByText("English national").textContent).toBe("English national2");
   });
 });
 
@@ -105,7 +106,7 @@ describe("the reading key under the coverage line", () => {
   it("shows with outlets", () => {
     const sources = [SRC("a1", "thehindu", "thehindu", "The Hindu", "TH")];
     render(<StoryView event={{ ...BASE, sources } as unknown as EventDetail} />);
-    expect(within(document.getElementById("sources")!).getByText("How to read this")).toBeInTheDocument();
+    expect(within(document.getElementById("record-about")!).getByText("How to read this")).toBeInTheDocument();
   });
 
   it("is absent without", () => {
@@ -125,9 +126,10 @@ it("inspects the cited edition using its first API position and keeps unsupporte
   ] }];
   render(<StoryView event={{ ...BASE, sources: [first, first, edition, unavailable], claims } as unknown as EventDetail} />);
   const coverage = within(document.getElementById("sources")!);
-  expect(coverage.getByText("1 outlet")).toBeVisible();
-  expect(coverage.getByText(/2 languages/)).toBeVisible();
-  expect(coverage.getByText("Other reports (2)", { selector: "summary" })).toBeVisible();
+  expect(coverage.getByText("Reported by")).toBeVisible();
+  fireEvent.click(screen.getByText("About this record", { selector: "summary" }));
+  expect(within(document.getElementById("record-about")!).getByText(/2 languages/)).toBeVisible();
+  expect(coverage.getAllByRole("link")).toHaveLength(1);
   const brief = within(document.getElementById("lens-brief")!);
   expect(brief.queryByRole("button", { name: /Inspect report/ })).toBeNull();
   fireEvent.click(within(document.getElementById("said")!).getByRole("button", { name: "View all" }));
@@ -162,17 +164,18 @@ it("applies outlet eligibility before limiting the coverage preview", () => {
     ...BASE, sources: [...raw, ...feeds, missing, linked],
   } as unknown as EventDetail} />);
   const coverage = within(document.getElementById("sources")!);
-  const lead = coverage.getByRole("link", { name: "Publisher: T linked" });
+  const lead = coverage.getByRole("link", { name: /Publisher/ });
   expect(lead).toHaveAttribute("href", linked.url);
-  expect(lead).toHaveTextContent("[8]");
-  expect(coverage.getByText(/2 languages/)).toBeVisible();
+  expect(lead).toHaveAttribute("title", linked.title);
+  fireEvent.click(screen.getByText("About this record", { selector: "summary" }));
+  expect(within(document.getElementById("record-about")!).getByText(/2 languages/)).toBeVisible();
   expect(coverage.queryByText("Unregistered")).toBeNull();
-  expect(coverage.getByRole("button", { name: "All 8 reports" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "View 8 original reports" })).toBeVisible();
 
   rerender(<StoryView event={{ ...BASE, sources: raw } as unknown as EventDetail} />);
-  const rawCoverage = within(document.getElementById("sources")!);
-  expect(rawCoverage.queryByRole("link", { name: /nvd|cisa/i })).toBeNull();
-  expect(rawCoverage.getByRole("button", { name: "All 2 reports" })).toBeVisible();
+  expect(document.getElementById("sources")).toBeNull();
+  fireEvent.click(screen.getByText("About this record", { selector: "summary" }));
+  expect(screen.getByRole("button", { name: "View 2 original reports" })).toBeVisible();
 });
 
 it("keeps pointer focus inside the citation through a second marker press or a preview action", () => {
@@ -211,7 +214,7 @@ it("keeps the current record's optional posts separate from its reports and cita
   const claims = [{ speaker: "Speaker", claims: [quote("Attributed line", "b", "Desk")] }];
   const event = { ...BASE, sources, claims } as unknown as EventDetail;
   const { rerender } = render(<StoryView event={event} />);
-  const reporting = () => ["sources", "changed", "said"].map(id => document.getElementById(id)!.innerHTML);
+  const reporting = () => ["sources", "said"].map(id => document.getElementById(id)!.innerHTML);
   const before = reporting();
   expect(document.querySelector("#on-x")).toBeNull();
   const post = {
@@ -221,7 +224,7 @@ it("keeps the current record's optional posts separate from its reports and cita
   };
   const current = { ...event, x_posts: [post, { ...post, text: " " }] };
   rerender(<StoryView event={current} />);
-  expect(within(screen.getByRole("region", { name: "Posts on X" })).getAllByRole("listitem")).toHaveLength(1);
+  expect(within(screen.getByRole("region", { name: "On X" })).getAllByRole("listitem")).toHaveLength(1);
   expect(reporting()).toEqual(before);
   expect(screen.getAllByText("One source so far").length).toBeGreaterThan(0);
   expect(document.querySelector("#route")).toBeNull();
@@ -236,4 +239,57 @@ it("keeps the current record's optional posts separate from its reports and cita
   }
   rerender(<StoryView event={{ ...event, id: "e2" }} />);
   expect(document.querySelector("#on-x, a[href='#on-x']")).toBeNull();
+});
+
+
+it("filters each masthead to matching editions before choosing a safe original", () => {
+  const editions = Array.from({ length: 6 }, (_, i) => SRC(String(i), String(i), String(i), `Outlet ${i}`, String(i)));
+  const first = { ...editions[0], source_name: "Hindi edition" };
+  const tamil = { ...first, source_name: "Delhi edition", article_id: "ta", language: "ta", url: first.url + "/ta" };
+  const missing = { ...first, article_id: "hi", language: "hi", url: null };
+  render(<StoryView event={{ ...BASE, sources: [{ ...first, article_id: "unsafe", url: null }, first, tamil, missing, ...editions.slice(1)] } as unknown as EventDetail} />);
+  const coverage = within(screen.getByRole("region", { name: "Coverage" }));
+  expect(coverage.getAllByRole("link")[0]).toHaveAttribute("href", first.url);
+  fireEvent.click(coverage.getByRole("button", { name: /View all 6 outlets/ }));
+  const directory = within(screen.getByRole("dialog", { name: "Coverage" }));
+  const expand = directory.getByRole("button", { name: "Expand sheet", pressed: false });
+  fireEvent.click(expand);
+  const reduce = directory.getByRole("button", { name: "Reduce sheet", pressed: true });
+  expect(reduce).toHaveTextContent("Reduce");
+  fireEvent.click(reduce);
+  expect(expand).toHaveAccessibleName("Expand sheet");
+  const input = directory.getByRole("searchbox");
+  const search = (value: string) => fireEvent.change(input, { target: { value } });
+  search("Tamil");
+  expect(directory.getByRole("link")).toHaveAttribute("href", tamil.url);
+  search("Hindi edition தமிழ்");
+  expect(directory.getByRole("link")).toHaveAttribute("href", tamil.url);
+  expect(directory.queryByText(tamil.title)).toBeNull();
+  search("Hindi edition Hindi");
+  expect(directory.queryByRole("link")).toBeNull();
+  search("Hindi");
+  expect(directory.queryByRole("link")).toBeNull();
+  expect(directory.getByText("Original link unavailable")).toBeVisible();
+  search("unmatched");
+  expect(directory.getByRole("status")).toHaveTextContent("No matching outlets");
+  fireEvent.click(directory.getByRole("button", { name: "Clear search" }));
+  expect(input).toHaveFocus();
+  expect(directory.getAllByRole("link")).toHaveLength(6);
+});
+
+it("reveals either clipped edge of the focused outlet within the results pane", () => {
+  render(<OutletDirectory groups={[[SRC("a", "a", "a", "Outlet", "A")]]} />);
+  const row = screen.getByRole("link");
+  const list = row.parentElement!;
+  vi.spyOn(list, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 100, 280, 120));
+  const bounds = vi.spyOn(row, "getBoundingClientRect");
+  bounds.mockReturnValue(new DOMRect(0, 210, 280, 61));
+  fireEvent.focus(row);
+  expect(list.scrollTop).toBe(51);
+  bounds.mockReturnValue(new DOMRect(0, 80, 280, 61));
+  fireEvent.focus(row);
+  expect(list.scrollTop).toBe(31);
+  bounds.mockReturnValue(new DOMRect(0, 120, 280, 61));
+  fireEvent.focus(row);
+  expect(list.scrollTop).toBe(31);
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, type RefObject } from "react";
+import { useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Close } from "@/components/icons";
 
 /**
@@ -69,7 +69,7 @@ type FocusTarget = RefObject<HTMLElement | null>;
 /** Mount while open. Keep the dialog in the reader subtree for theme and direction.
  * showModal makes the background inert. Close before unmount so the UA can restore focus.
  */
-export function ReaderSheet({ title, onClose, children, footer, initialFocus, returnTo, fallback }: {
+export function ReaderSheet({ title, onClose, children, footer, initialFocus, returnTo, fallback, expandable }: {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
@@ -77,8 +77,12 @@ export function ReaderSheet({ title, onClose, children, footer, initialFocus, re
   initialFocus?: FocusTarget;
   returnTo?: FocusTarget;
   fallback?: FocusTarget;
+  expandable?: boolean;
 }) {
   const id = useId();
+  const [expanded, setExpanded] = useState(false);
+  const resizeStart = useRef<{ x: number; y: number } | null>(null);
+  const dragged = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const backdrop = useRef(false);
   useLayoutEffect(() => {
@@ -98,7 +102,7 @@ export function ReaderSheet({ title, onClose, children, footer, initialFocus, re
   }, [initialFocus, returnTo, fallback]);
 
   return (
-    <dialog className="reader-sheet" aria-labelledby={id} ref={dialog}
+    <dialog className="reader-sheet" data-resizable={expandable || undefined} data-expanded={expanded || undefined} aria-labelledby={id} ref={dialog}
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onPointerDown={(event) => { backdrop.current = event.target === event.currentTarget; }}
       onClick={(event) => { if (backdrop.current && event.target === event.currentTarget) onClose(); }}
@@ -118,6 +122,26 @@ export function ReaderSheet({ title, onClose, children, footer, initialFocus, re
       <div className="reader-sheet-body">
         <header>
           <h2 id={id}>{title}</h2>
+          {expandable && <button type="button" className="reader-action evidence-resize" aria-label={expanded ? "Reduce sheet" : "Expand sheet"} aria-pressed={expanded}
+            onPointerDown={e => {
+              if (e.button !== 0 || !e.isPrimary) return;
+              dragged.current = false;
+              resizeStart.current = { x: e.clientX, y: e.clientY };
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerCancel={() => { resizeStart.current = null; }}
+            onPointerUp={e => {
+              const start = resizeStart.current;
+              resizeStart.current = null;
+              if (!start) return;
+              const travel = window.matchMedia("(min-width: 820px)").matches ? start.x - e.clientX : start.y - e.clientY;
+              dragged.current = Math.abs(travel) >= 24;
+              if (dragged.current) setExpanded(travel > 0);
+            }}
+            onClick={e => {
+              if (!dragged.current || e.detail === 0) setExpanded(!expanded);
+              dragged.current = false;
+            }}>{expanded ? "Reduce" : "Expand"}</button>}
           <button type="button" aria-label="Close" className="reader-icon-button" onClick={onClose}><Close size={20} /></button>
         </header>
         {children}

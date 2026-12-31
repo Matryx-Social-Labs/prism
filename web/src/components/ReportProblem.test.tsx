@@ -21,7 +21,13 @@ test("reviews the selected report and authorized snapshot in the complaint body 
   await userEvent.selectOptions(screen.getByLabelText("What is it about?"), "A fact is wrong");
   await userEvent.selectOptions(screen.getByLabelText("Attach an outlet report"), "a1");
   await userEvent.selectOptions(screen.getByLabelText("Reading"), snapshot);
-  await userEvent.type(screen.getByLabelText("What is wrong"), "Check the date.");
+  const field = screen.getByLabelText("What is wrong");
+  await userEvent.type(field, "Check");
+  await userEvent.tab();
+  await userEvent.click(field);
+  await userEvent.type(field, " the date.");
+  expect(field).toHaveValue("Check the date.");
+  expect(screen.getByText("15 / 5000")).toBeVisible();
   await userEvent.type(screen.getByLabelText("Your email"), "reader@example.test");
   await click("Review complaint");
   expect(screen.getByRole("region", { name: "Review your complaint" })).toHaveTextContent(snapshot);

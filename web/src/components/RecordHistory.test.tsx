@@ -5,17 +5,16 @@ import userEvent from "@testing-library/user-event";
 const fetchVersions = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api", async () => ({ ...(await vi.importActual<typeof import("@/lib/api")>("@/lib/api")), fetchVersions }));
 
-import { RecordHistory } from "@/components/RecordHistory";
+import { RecordHistory, correctionNotes } from "@/components/RecordHistory";
 
 afterEach(() => fetchVersions.mockReset());
 
 describe("RecordHistory — corrections always, versions on request", () => {
   it("prints each correction with its date and reason in words, and loads nothing until asked", () => {
     render(<RecordHistory current={{ title: "Current headline" }} onVersions={vi.fn()} eventId="e1" corrections={[{ created_at: "2026-09-24T06:00:00Z", reason: "prism_error", note: "The headline named the wrong district." }]} />);
-    const list = screen.getByRole("list", { name: "Corrections" });
-    expect(within(list).getByText("Corrected")).toBeInTheDocument();
-    expect(within(list).getByText("24 Sept")).toHaveAttribute("dateTime", "2026-09-24T06:00:00Z");
-    expect(within(list).getByText("Prism corrected its own error.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Correction" })).toBeVisible();
+    expect(document.querySelector("#history time")).toHaveAttribute("dateTime", "2026-09-24T06:00:00Z");
+    expect(screen.getByText("Prism corrected its own error.", { exact: false })).toBeVisible();
     expect(screen.getByText("The headline named the wrong district.")).toBeInTheDocument();
     expect(fetchVersions).not.toHaveBeenCalled();
   });
@@ -23,6 +22,7 @@ describe("RecordHistory — corrections always, versions on request", () => {
   it("compares a public earlier reading with the current record when asked", async () => {
     fetchVersions.mockResolvedValue({ corrections: [], versions: [{ replaced_at: "2026-09-23T06:00:00Z", title: "Old headline", summary: null, brief: "First point. Second point." }] });
     render(<RecordHistory current={{ title: "Current headline" }} onVersions={vi.fn()} eventId="e1" corrections={[]} />);
+    await userEvent.click(screen.getByText("About this record"));
     await userEvent.click(screen.getByRole("button", { name: "Compare earlier readings" }));
     expect(await screen.findByText("Old headline")).toBeInTheDocument();
     expect(screen.getByText(/Second point/)).toBeInTheDocument();
@@ -33,6 +33,7 @@ describe("RecordHistory — corrections always, versions on request", () => {
   it("distinguishes an empty snapshot list from a claim that the record never changed", async () => {
     fetchVersions.mockResolvedValue({ corrections: [], versions: [] });
     render(<RecordHistory current={{ title: "Current headline" }} onVersions={vi.fn()} eventId="e1" corrections={[]} />);
+    await userEvent.click(screen.getByText("About this record"));
     await userEvent.click(screen.getByRole("button", { name: "Compare earlier readings" }));
     expect(await screen.findByText(/No earlier snapshots/)).toBeInTheDocument();
   });
@@ -44,7 +45,8 @@ describe("RecordHistory — corrections always, versions on request", () => {
     }));
     fetchVersions.mockResolvedValue({ corrections: [], versions });
     render(<RecordHistory current={{ title: "Current headline" }} onVersions={vi.fn()} eventId="e1" />);
-    expect(screen.getByText("Correction information is unavailable.")).toBeVisible();
+    expect(screen.queryByText(/correction information|no corrections/i)).toBeNull();
+    await userEvent.click(screen.getByText("About this record"));
     await userEvent.click(screen.getByRole("button", { name: "Compare earlier readings" }));
     expect(await screen.findByText("Showing the latest 50 earlier snapshots.")).toBeVisible();
     await userEvent.selectOptions(screen.getByLabelText("Earlier snapshot"), "49");
@@ -60,6 +62,7 @@ describe("RecordHistory — corrections always, versions on request", () => {
     const versions = ["First headline", "Second headline"].map(title => ({ title, replaced_at, summary: null, brief: null }));
     fetchVersions.mockResolvedValue({ corrections: [], versions });
     render(<RecordHistory current={{ title: "Current headline" }} onVersions={vi.fn()} eventId="e1" />);
+    await userEvent.click(screen.getByText("About this record"));
     await userEvent.click(screen.getByRole("button", { name: "Compare earlier readings" }));
     const options = screen.getAllByRole("option");
     expect(options[0]).toHaveTextContent("First headline");
@@ -67,4 +70,36 @@ describe("RecordHistory — corrections always, versions on request", () => {
     await userEvent.selectOptions(screen.getByLabelText("Earlier snapshot"), options[1]);
     expect(within(screen.getByRole("region", { name: "Earlier reading" })).getByText("Second headline")).toBeVisible();
   });
+});
+
+it("renders each supplied nonblank note and preserves the canonical fragment without notes", () => {
+  const props = { current: { title: "Current headline" }, eventId: "e1", onVersions: vi.fn() };
+  const { rerender } = render(<RecordHistory {...props} />);
+  const note = { created_at: "2026-09-24T06:00:00Z", reason: "prism_error" as const, note: "Current headline" };
+  for (const corrections of [undefined, [], [{ ...note, note: " " }], [note], [note, { ...note, note: "Old headline" }]]) {
+    rerender(<RecordHistory {...props} corrections={correctionNotes(corrections)} />);
+    const expected = corrections?.filter(c => c.note.trim()).map(c => c.note) ?? [];
+    expect(Array.from(document.querySelectorAll(".record-correction p"), p => p.textContent)).toEqual(expected);
+    expect(screen.queryAllByRole("heading", { name: "Correction" })).toHaveLength(expected.length);
+    expect(document.querySelectorAll(".record-correction time")).toHaveLength(expected.length);
+    expect(document.getElementById("history")).toBeInTheDocument();
+    expect(screen.queryByText(/no corrections|correction information is unavailable/i)).toBeNull();
+  }
+});
+
+it("keeps distinct corrections through partial or overlapping history, including tied and unusable dates", () => {
+  const first = { created_at: "2026-09-24T06:00:00Z", reason: "prism_error" as const, note: "First note" };
+  const tied = { ...first, reason: "source_correction" as const };
+  const undated = { ...first, created_at: "invalid", note: "Undated note" };
+  const current = [first, undated];
+  expect(correctionNotes(current, [])).toEqual(current);
+  expect(correctionNotes(current, [undated])).toEqual(current);
+  const notes = correctionNotes(current, [first, tied, undated]);
+  expect(notes).toEqual([...current, tied]);
+  render(<RecordHistory current={{ title: "Current headline" }} eventId="e1" corrections={notes} onVersions={vi.fn()} />);
+  const sections = document.querySelectorAll<HTMLElement>(".record-correction");
+  expect(sections[0]).toHaveTextContent("Prism corrected its own error.");
+  expect(sections[1]).toHaveTextContent(undated.note);
+  expect(sections[1].querySelector("time")).toBeNull();
+  expect(sections[2]).toHaveTextContent("The outlet corrected its report.");
 });

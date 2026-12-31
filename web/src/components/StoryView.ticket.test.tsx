@@ -4,13 +4,13 @@ import { StoryRoute } from "@/components/StoryRoute";
 import { resolveStory } from "@/lib/storyMembership";
 import { StoryView } from "@/components/StoryView";
 import { arrivedByTraversal } from "@/lib/nav";
-import type { EventDetail } from "@/lib/api";
+import { fetchVersions, type EventDetail } from "@/lib/api";
 
 const { fetchTrendingStory, fetchStoryDevelopments } = vi.hoisted(() => ({ fetchTrendingStory: vi.fn(), fetchStoryDevelopments: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/story/e1", useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
-  return { ...actual, fetchBrief: vi.fn(async () => null), fetchQuestions: vi.fn(async () => []), fetchTrendingStory, fetchStoryDevelopments };
+  return { ...actual, fetchVersions: vi.fn(), fetchBrief: vi.fn(async () => null), fetchQuestions: vi.fn(async () => []), fetchTrendingStory, fetchStoryDevelopments };
 });
 vi.mock("@/lib/lenses", () => ({
   useLenses: () => [{ slug: "reader", short: "Reader", color: "#111", bg: "#eee", tagline: "t" }],
@@ -71,7 +71,7 @@ describe("the record — the header", () => {
     expect(meta.textContent).toMatch(/Updated/);
     expect(meta.textContent).toMatch(/Business & Markets/);
     // Two reports from one masthead: the coverage line counts outlets AND reports.
-    expect(document.querySelector("#sources")!.textContent).toMatch(/1 outlet · 2 reports/);
+    expect(document.querySelector(".record-provenance")!.textContent).toMatch(/1 outlet · 2 reports/);
   });
 
   it("prints the count out of the monitored set, links the set, and says when it was last read", () => {
@@ -80,7 +80,7 @@ describe("the record — the header", () => {
     // Never "1 outlet" as if that were everyone who covered it.
     const denominator = screen.getByRole("link", { name: "1 of the 27 outlets Prism reads" });
     expect(denominator).toHaveAttribute("href", "/sources");
-    expect(document.querySelector("#sources")!.textContent).toMatch(/1 of the 27 outlets Prism reads · 2 reports.* · checked 5m ago/);
+    expect(document.querySelector(".record-provenance")!.textContent).toMatch(/1 of the 27 outlets Prism reads · 2 reports.* · checked 5m ago/);
   });
 
   it("marks a corrected record in its header and prints the correction", () => {
@@ -89,8 +89,30 @@ describe("the record — the header", () => {
     expect(screen.getByText("The headline named the wrong district.")).toBeInTheDocument();
   });
 
+  it("retains current corrections across a failed refresh, a retry and a partial overlapping log", async () => {
+    const first = { note: "Current note", reason: "prism_error" as const, created_at: "" };
+    const next = { ...first, note: "Another note", created_at: event().last_updated_at };
+    const tied = { ...next, note: "Outlet note", reason: "source_correction" as const };
+    vi.mocked(fetchVersions).mockRejectedValueOnce(new Error("Unavailable")).mockResolvedValueOnce({
+      versions: [], corrections: [next, tied, { ...first, note: "Other record", event_id: earlier }],
+    });
+    render(<StoryView event={event({ corrections: [first, next] })} />);
+    expect(screen.getByRole("link", { name: "Corrected" })).toHaveAttribute("href", "#history");
+    fireEvent.click(screen.getByText("About this record", { selector: "summary" }));
+    fireEvent.click(screen.getByRole("button", { name: "Compare earlier readings" }));
+    const retry = await screen.findByRole("button", { name: "Retry earlier versions" });
+    expect(document.querySelectorAll(".record-correction")).toHaveLength(2);
+    fireEvent.click(retry);
+    await screen.findByText(tied.note);
+    expect(Array.from(document.querySelectorAll(".record-correction p"), p => p.textContent)).toEqual([first.note, next.note, tied.note]);
+    expect(document.querySelector("#history time")).toBeNull();
+    expect(screen.queryByText("Other record")).toBeNull();
+  });
+
   it("ends with the structured ways to report a problem, addressed to this record", () => {
     render(<StoryView event={event()} />);
+    fireEvent.click(screen.getByText("About this record", { selector: "summary" }));
+    fireEvent.click(screen.getByText("Report a problem", { selector: "summary" }));
     const choices = within(screen.getByRole("list", { name: "Report a problem" })).getAllByRole("button");
     expect(choices.map(a => a.textContent)).toEqual(["A fact is wrong", "A quote is not in the article", "An outlet says something different", "An outlet that covered this is missing"]);
     fireEvent.click(choices[1]);
@@ -101,7 +123,7 @@ describe("the record — the header", () => {
   it("says so when there is one source, in words — never colour alone", () => {
     render(<StoryView event={event({ sources: [src("a1", "2026-09-04T19:55:00Z")] })} />);
     expect(screen.getByText("One source so far")).toBeInTheDocument();
-    expect(document.querySelector("#sources")!.textContent).toMatch(/1 outlet · 1 report/);
+    expect(document.querySelector(".record-provenance")!.textContent).toMatch(/1 outlet · 1 report/);
   });
 
   it("sends the reader back to /feed — never to /, which is the landing for a first visitor", () => {
@@ -467,7 +489,7 @@ describe("returning to a record", () => {
   it("jumps to a correction without creating an entry or dropping the Back marker", () => {
     history.replaceState({ prismInternal: true }, "", path);
     const length = history.length;
-    render(<StoryView event={event({ corrections: [{ created_at: event().last_updated_at, reason: "prism_error", note: "" }] })} />);
+    render(<StoryView event={event({ corrections: [{ created_at: event().last_updated_at, reason: "prism_error", note: event().title }] })} />);
     const link = screen.getByRole("link", { name: /^Corrected/ });
     expect(link).toHaveAttribute("href", "#history");
     const section = document.getElementById("history")!;
@@ -504,9 +526,10 @@ describe("the record — the reports", () => {
   it("groups editions under one masthead and opens the complete numbered report sheet", () => {
     const many = Array.from({ length: 12 }, (_, i) => src(`a${i + 1}`, "2026-09-04T19:55:00Z"));
     render(<StoryView event={event({ sources: many })} />);
-    const evidence = screen.getByRole("region", { name: "Who reported it" });
-    expect(within(evidence).getByText("Other reports (11)", { selector: "summary" })).toBeVisible();
-    fireEvent.click(within(evidence).getByRole("button", { name: "All 12 reports" }));
+    const evidence = screen.getByRole("region", { name: "Coverage" });
+    expect(within(evidence).getAllByRole("link")).toHaveLength(1);
+    fireEvent.click(screen.getByText("About this record", { selector: "summary" }));
+    fireEvent.click(screen.getByRole("button", { name: "View 12 original reports" }));
     const sheet = screen.getByRole("dialog", { name: "All reports" });
     expect(within(sheet).getAllByText("A report")).toHaveLength(12);
     expect(within(sheet).getByText("[12]")).toBeVisible();
@@ -516,13 +539,15 @@ describe("the record — the reports", () => {
     const sources = Array.from({ length: 9 }, (_, i) => ({ ...src(String(i), null), image_url: "https://x.test/photo" }));
     const { rerender } = render(<StoryView event={event({ sources })} />);
     fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
-    fireEvent.click(screen.getByRole("button", { name: "All 9 reports" }));
+    fireEvent.click(screen.getByText("About this record", { selector: "summary" }));
+    fireEvent.click(screen.getByRole("button", { name: "View 9 original reports" }));
     expect(screen.getByRole("dialog", { name: "All reports" })).toBeVisible();
     expect(screen.getByRole("figure")).toBeInTheDocument();
     expect(screen.getByText("The reader take.")).toBeInTheDocument();
     rerender(<StoryView event={event({ id: earlier, sources: sources.map((s) => ({ ...s, image_url: null })), lens_briefs: { reader: earlier } })} />);
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("button", { name: "All 9 reports" })).toBeInTheDocument();
+    fireEvent.click(screen.getByText("About this record", { selector: "summary" }));
+    expect(screen.getByRole("button", { name: "View 9 original reports" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sections and navigation" })).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("figure")).toBeNull();
     expect(screen.queryByText("The reader take.")).toBeNull();
@@ -534,20 +559,21 @@ describe("the record — the reports", () => {
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
     expect(screen.queryByRole("figure")).toBeNull();
     expect(screen.queryByText("One source so far")).toBeNull();
-    expect(screen.getByText("No reports available.")).toBeInTheDocument();
+    expect(document.getElementById("sources")).toBeNull();
   });
 
-  it("lists what changed newest first, folded past five, each with its outlet and time", async () => {
+  it("lists all original reports newest first with stable citation positions on inspection", async () => {
     const many = Array.from({ length: 7 }, (_, i) => src(`a${i + 1}`, `2026-09-0${(i % 7) + 1}T10:00:00Z`));
     render(<StoryView event={event({ sources: many })} />);
-    const changed = screen.getByRole("region", { name: /latest reports/i });
-    const items = within(changed).getAllByRole("listitem");
-    expect(items).toHaveLength(5);
-    // a7 is newest (07 Sept) and leads
+    fireEvent.click(screen.getByText("About this record", { selector: "summary" }));
+    fireEvent.click(screen.getByRole("button", { name: "View 7 original reports" }));
+    const dialog = within(screen.getByRole("dialog", { name: "All reports" }));
+    expect(within(dialog.getAllByRole("listitem")[0]).getByText("[1]")).toBeVisible();
+    fireEvent.change(dialog.getByRole("combobox", { name: "Report order" }), { target: { value: "latest" } });
+    const items = dialog.getAllByRole("listitem");
+    expect(items).toHaveLength(7);
     expect(within(items[0]).getByText("[7]")).toBeInTheDocument();
-    const { default: userEvent } = await import("@testing-library/user-event");
-    await userEvent.click(within(changed).getByRole("button", { name: "Show all 7" }));
-    expect(within(changed).getAllByRole("listitem")).toHaveLength(7);
+    expect(within(items[6]).getByText("[1]")).toBeInTheDocument();
   });
 });
 
@@ -564,10 +590,10 @@ describe("the record — the section nav reads in page order", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     const nav = screen.getByRole("complementary", { name: "On this story" });
     const hrefs = [...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual(["#lens-brief", "#route", "#sources", "#changed", "#said", "#so-what", "#ask"]);
+    expect(hrefs).toEqual(["#lens-brief", "#route", "#sources", "#said", "#record-about", "#ask"]);
     // The legacy Ask link opens the masthead action, not a duplicate section.
     expect(document.getElementById("ask")).toHaveAttribute("aria-haspopup", "dialog");
-    const ids = [...document.querySelectorAll("section[id]")].map((s) => s.id).filter((id) => hrefs.includes(`#${id}`));
-    expect(ids).toEqual(["lens-brief", "route", "sources", "changed", "said", "so-what"]);
+    const ids = [...document.querySelectorAll("section[id], #record-about")].map((s) => s.id).filter((id) => hrefs.includes(`#${id}`));
+    expect(ids).toEqual(["lens-brief", "route", "sources", "said", "record-about"]);
   });
 });

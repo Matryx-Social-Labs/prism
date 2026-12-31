@@ -74,8 +74,11 @@ export function TextField({ label, hint, error: externalError, validationMessage
   const validity = validationMessage ? {
     onBlurCapture: (e: React.FocusEvent) => check(e.target),
     onInvalidCapture: (e: React.FormEvent) => check(e.target),
-    onInputCapture: (e: React.FormEvent) => check(e.target, true),
   } : {};
+  function change(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) {
+    onChange(e.currentTarget.value);
+    if (validationMessage && invalid) check(e.currentTarget, true);
+  }
   const described = hint || error ? `${fid}-d` : undefined;
   const common = {
     id: fid,
@@ -90,9 +93,9 @@ export function TextField({ label, hint, error: externalError, validationMessage
       <label className="p-field__label" htmlFor={fid}>{label}</label>
       <div className="relative">
         {multiline ? (
-          <textarea {...common} minLength={validationMessage ? rest.minLength : undefined} rows={rows} placeholder={rest.placeholder} name={rest.name} required={rest.required} disabled={rest.disabled} onChange={(e) => onChange(e.target.value)} />
+          <textarea {...common} minLength={validationMessage ? rest.minLength : undefined} rows={rows} placeholder={rest.placeholder} name={rest.name} required={rest.required} disabled={rest.disabled} onChange={change} />
         ) : (
-          <input {...rest} {...common} onChange={(e) => onChange(e.target.value)} style={trailing ? { paddingRight: 48 } : undefined} />
+          <input {...rest} {...common} onChange={change} style={trailing ? { paddingRight: 48 } : undefined} />
         )}
         {trailing && <div className="absolute inset-y-0.5 right-1.5 flex items-center">{trailing}</div>}
       </div>
