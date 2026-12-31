@@ -40,10 +40,10 @@ import { PhotoDeck } from "@/components/PhotoDeck";
 import { ReadingKey } from "@/components/ReadingKey";
 import { ReaderButton } from "@/components/reader/Actions";
 import { detectScript, headlineLang, textAttrs } from "@/lib/languages";
-import { BriefText, ListenBox, useNarration } from "@/components/BriefPlayer";
+import { briefParts, BriefText, ListenBox, useNarration } from "@/components/BriefPlayer";
 import { FollowSignals } from "@/components/FollowSignals";
 import { Impacts } from "@/components/story/Impacts";
-import { lensVars, recordLenses, ReadingArea, LensBrief, LensLocked, LensSwitch, LensUsed, LensWriting } from "@/components/story/LensBrief";
+import { lensVars, recordLenses, revealReading, LensBrief, LensLocked, LensSwitch, LensUsed, LensWriting } from "@/components/story/LensBrief";
 import { ReadProgress, jumpTo, type NavItem } from "@/components/story/StoryNav";
 import { StoryActionBar } from "@/components/story/StoryActionBar";
 import { withModifier } from "@/lib/nav";
@@ -55,7 +55,6 @@ import { subjectTrail, type TrailStep } from "@/lib/sectors";
 import { firstReportedAt, followRel, recordCoverage } from "@/lib/seo";
 import { SubjectTrail } from "@/components/reading/parts";
 import { isReported } from "@/lib/quotes";
-import { sentences } from "@/lib/sentences";
 
 import "./story/record.css";
 
@@ -223,28 +222,55 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
     { id: "ask", label: "Ask" },
   ];
 
+  const [expanded, setExpanded] = useState<string>();
+  useLayoutEffect(() => {
+    if (expanded && expanded !== lens && expanded !== pair?.lens) setExpanded(undefined);
+  }, [expanded, lens, pair?.lens]);
   const [askOpen, setAskOpen] = useState(false);
   // What opened Ask and with what (AskContext); the nonce makes a repeat new.
   const [askRequest, setAskRequest] = useState<(AskOpen & { nonce: number }) | null>(null);
   const openAsk = useCallback((o: AskOpen) => {
+    setExpanded(undefined);
     setAskRequest({ ...o, nonce: Date.now() });
     setAskOpen(true);
   }, []);
 
 
-  // Picking a lens must SHOW the result: on the phone the record text can be
-  // off-screen, so the flip happens where nobody can see it and the tap reads
-  // as a dead button. Keys never scroll ("layout never moves").
-  function pickLens(slug: string, scroll = true) {
+  // Only a deliberate switch can reveal text. Never pull a reader back
+  // after they scroll or navigate while a request is in flight.
+  const reveal = useRef<{ lens: string; cancel: AbortController } | null>(null);
+  useLayoutEffect(() => () => reveal.current?.cancel.abort(), []);
+  useLayoutEffect(() => {
+    const intent = reveal.current;
+    if (!intent) return;
+    if (request) {
+      if (notice && notice.state !== "loading" && notice.state !== "writing") intent.cancel.abort();
+      return;
+    }
+    // The child finishes fitting this page in its layout effect.
+    const frame = requestAnimationFrame(() => {
+      if (!intent.cancel.signal.aborted && intent.lens === lens && currentVisit() && article.current) {
+        revealReading(article.current);
+      }
+      intent.cancel.abort();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [article, currentVisit, lens, request, notice]);
+
+  function pickLens(slug: string) {
     if (!currentVisit()) return;
-    if (slug !== lens) narration.stop();
+    reveal.current?.cancel.abort();
+    if (slug !== lens) {
+      narration.stop();
+      const cancel = new AbortController();
+      reveal.current = { lens: slug, cancel };
+      cancel.signal.onabort = () => { reveal.current = null; };
+      for (const type of ["scroll", "wheel", "touchstart", "pointerdown", "keydown", "pagehide", "popstate"]) {
+        window.addEventListener(type, () => cancel.abort(), { passive: true, signal: cancel.signal });
+      }
+    }
     setComparing(false);
     choose(slug);
-    if (!scroll) return;
-    document.getElementById("lens-brief")?.scrollIntoView({
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      block: "start",
-    });
   }
 
   // Numeric shortcuts follow the visible order. Leave typing and overlays alone.
@@ -257,17 +283,23 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
       const idx = Number(e.key) - 1;
       if (!Number.isInteger(idx) || idx < 0 || idx >= offered.length || !currentVisit()) return;
       e.preventDefault();
-      pickLens(offered[idx].slug, false);
+      pickLens(offered[idx].slug);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offered]);
-  // The summary's lines, read aloud one at a time; another lens stops the voice.
-  const { brief, points: lensPointsRaw } = primary;
-  const briefSentences = useMemo(() => (brief ? sentences(brief) : []), [brief]);
-  const narrationBlocks = useMemo(() => [...briefSentences, ...(lensPointsRaw ?? [])], [briefSentences, lensPointsRaw]);
-  const narration = useNarration(narrationBlocks, JSON.stringify([lens, narrationBlocks]), currentVisit);
+  const readingPages = useRef(new Map<string, number>());
+  const { brief, points } = primary;
+  // A missing embedded General can arrive from the public reader endpoint.
+  // Keep that baseline within this keyed record, never a specialist answer.
+  const [general, setGeneral] = useState(event.lens_briefs?.reader);
+  const publicText = lens === "reader" ? brief : pair?.lens === "reader" ? pair.brief : null;
+  if (publicText && publicText !== general) setGeneral(publicText);
+  const parts = useMemo(() => briefParts(brief ?? "", points), [brief, points]);
+  const second = useMemo(() => pair && briefParts(pair.brief ?? "", pair.points), [pair]);
+  const narrationKey = useMemo(() => JSON.stringify([lens, brief, points]), [lens, brief, points]);
+  const narration = useNarration(parts, narrationKey, currentVisit);
 
   // A place links its state's hub only when the hub asks to be indexed (audit
   // 02, P1-1); other places stay plain. The cast links out (audit H29 — these
@@ -382,20 +414,20 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
     );
   }
 
-  function reading(answer: typeof primary, main: boolean) {
-    const { lens, brief, points = [] } = answer;
+  function reading(answer: typeof primary, content: typeof parts) {
+    const { lens } = answer;
     const m = offered.find(item => item.slug === lens)!;
     return (
       <LensBrief key={lens} meta={m} flip={scan === lens} paired={comparing}>
         {lensFacts(lens, answer.facts)}
-        {brief ? (
-          <BriefText sentences={main ? briefSentences : sentences(brief)} points={points} active={main ? narration.active : -1}
+        {content.length ? (
+          <BriefText parts={content} narration={answer === primary ? narration : undefined} positions={readingPages}
+            full={expanded === lens} setExpanded={setExpanded}
+            general={pair ? "" : general ?? ""}
+            multiple={offered.length > 1}
             meta={m} pointsHeading={lens === "cyber" ? "What to check" : lens === "markets" ? "What to watch" : "What to watch next"}
             entities={cast} claims={claims} />
         ) : !request && <p>No General reading of this story yet.</p>}
-        {lens === "reader" && points.length > 0 && (
-          <p className="text-[13px] leading-[1.4]" style={{ color: "var(--ink-3)" }}>The points restate the reports; where one says why it matters, that is Prism&apos;s reading, not a reported fact.</p>
-        )}
       </LensBrief>
     );
   }
@@ -523,13 +555,13 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
               </div>}
               {comparing && <p className="reader-meta py-2">Both readings use the same reports. Each specialist reading may count toward your allowance.</p>}
               {readingStatus}
-              <ReadingArea label={meta.short} paired={!!pair}>
-                <div className="min-w-0">
-                  {reading(primary, true)}
+              <div id="record-reading" role="tabpanel" aria-label={meta.short}>
+                <div className={pair ? "reading-pair" : undefined}>
+                  {reading(primary, parts)}
+                  {pair && second && reading(pair, second)}
                 </div>
-                {pair && reading(pair, false)}
-              </ReadingArea>
-              {brief && <p className="reader-meta mt-3">Written by software{sourceCount ? ` from ${sourceCount} ${reportWord}` : ""}.</p>}
+              </div>
+              {brief && <p className="reader-meta brief-credit">Written by software{sourceCount ? ` from ${sourceCount} ${reportWord}` : ""}.</p>}
             </section>
 
             {routeStory && (
@@ -665,7 +697,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
         request={askRequest}
         sources={event.sources}
       />
-      <SelectionAsk />
+      {(!expanded || (expanded !== lens && expanded !== pair?.lens)) && <SelectionAsk />}
       {/* The lens wall a free account meets: Plus in place, then the lens re-asked. */}
       <UpgradeSheet
         open={upgradeOpen}
