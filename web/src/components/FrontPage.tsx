@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
 import { ASK_QUESTIONS, LENS_READS } from "@/lib/billing";
 import { loadSession } from "@/lib/session";
+import { ReaderSheet } from "@/components/story/Sheet";
+
 import { Chart, LAST_OPENED, rememberOpened } from "@/components/Chart";
 import { PODCAST_CLIPS } from "@/components/Clips";
 import { lensMarkers } from "@/components/ChartRow";
@@ -16,7 +18,7 @@ import { Masthead } from "@/components/Masthead";
 import { SectionHead } from "@/components/SectionHead";
 import { SectorStrip } from "@/components/SectorStrip";
 import { TodayAside } from "@/components/today/TodayAside";
-import { TodayDesk } from "@/components/today/TodayDesk";
+import { TODAY_BATCH, TodayDesk } from "@/components/today/TodayDesk";
 import { todaySections } from "@/lib/today";
 import { fetchFeed, fetchTrending, type ArchiveReading, type FeedItem, type SubjectNode, type TrendingStory } from "@/lib/api";
 import { dayStrip, istToday, longDay } from "@/lib/archive";
@@ -25,12 +27,12 @@ import { staleSince } from "@/lib/staleness";
 import { istTime, shortDate } from "@/lib/dateline";
 import { loadProfile, syncProfileOnce, type Profile } from "@/lib/profile";
 import { loadScope, saveScope, type Scope } from "@/lib/scope";
-import { arrivedByTraversal, rememberEntry } from "@/lib/nav";
+import { arrivedByTraversal, navigationLink, rememberEntry } from "@/lib/nav";
 import { markReturning } from "@/lib/returning";
 import { sectorGroup, sectorParam } from "@/lib/sectors";
-import { RowListSkeleton } from "@/components/Skeletons";
+import { ReaderSkeleton, RowListSkeleton } from "@/components/Skeletons";
 import { FEED_WINDOW } from "@/lib/feedWindow";
-import { useScrollRestore } from "@/lib/useScrollRestore";
+import { todayRowPlace, useScrollRestore } from "@/lib/useScrollRestore";
 import { useStateName } from "@/lib/useStateName";
 import { ForwardArrow, ReaderIcon } from "@/components/icons";
 
@@ -43,7 +45,8 @@ const WINDOW = FEED_WINDOW;
 
 export function FrontPage({ sector = null, initial = null, subtopics = [], days = null, archiveToday = null }: { sector?: string | null; initial?: FeedItem[] | null; subtopics?: SubjectNode[]; days?: ArchiveReading[] | null; archiveToday?: string | null }) {
   const group = sectorGroup(sector);
-  const yesterday = days?.find((d) => d.read) ?? null;
+  const yesterday = days?.find((d) => d.read && d.date < (archiveToday ?? istToday())) ?? null;
+  const [signedIn, setSignedIn] = useState(true);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [ready, setReady] = useState(false);
   const [scope, setScope] = useState<Scope>("all");
@@ -51,16 +54,27 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
   const [filterByLens, setFilterByLens] = useState<ReadingFilter>(null);
   const [returnHref, setReturnHref] = useState<string>();
   const [datesOpen, setDatesOpen] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [draft, setDraft] = useState<{ scope: Scope; lens: ReadingFilter; podcasts: boolean } | null>(null);
+  const returnInterrupted = useRef(false);
+  const filterTrigger = useRef<HTMLButtonElement>(null);
+  const listRoot = useRef<HTMLElement>(null);
+  const [held, setHeld] = useState<{ key: string; items: FeedItem[] } | null>(null);
+  const pullStart = useRef<number | null>(null);
+  const suppressClick = useRef(false);
+  const [pull, setPull] = useState(0);
   const [deskScope, setDeskScope] = useState<Scope>("all");
   const [podcasts, setPodcasts] = useState(false);
   const [attempt, retry] = useState(0);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{ key: string; items: FeedItem[] } | null>(null);
+  const appliedUpdate = useRef(false);
+  const restoreTabFocus = useRef(false);
+  const tabList = useRef<HTMLDivElement>(null);
   const seeded = useRef(initial !== null);
   const [developing, setDeveloping] = useState<TrendingStory[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [signedIn, setSignedIn] = useState(true); // until read: never flash the account line at a signed-in reader
+  const retryTrigger = useRef<HTMLButtonElement>(null);
+
 
   useEffect(() => {
     let cancelled = false;
@@ -72,6 +86,7 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
     };
     markReturning();
     setSignedIn(Boolean(loadSession()));
+
     read();
     const saved = arrivedByTraversal() && history.state?.prismToday;
     if (saved && saved.sector === sector) {
@@ -91,9 +106,11 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
   const hasInterests = Boolean(profile?.interests?.length);
   const desk = !group && tab === "today";
   const scopeNow: Scope = desk ? deskScope : scope;
+  const view = useMemo(() => ({ sector, tab, scope: deskScope, lens: filterByLens, podcasts }),
+    [sector, tab, deskScope, filterByLens, podcasts]);
   useEffect(() => {
-    if (ready) rememberEntry({ prismToday: { sector, tab, scope: deskScope, lens: filterByLens, podcasts } });
-  }, [ready, sector, tab, deskScope, filterByLens, podcasts]);
+    if (ready) rememberEntry({ prismToday: view });
+  }, [ready, view]);
   const [lastOpened, setLastOpened] = useState<string | null>(null);
   useEffect(() => {
     try {
@@ -117,7 +134,12 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
   // Only matching rows may arm the scroll hook.
   const sliceKey = JSON.stringify(query);
   const publicSlice = !query.interests && !query.state && query.scope === "all" && !query.languages?.length;
-  const items = result?.key === sliceKey ? result.items : publicSlice ? initial : null;
+  const matchingItems = result?.key === sliceKey ? result.items : publicSlice ? initial : null;
+
+  // The public edition remains readable during the first profile request.
+  // Restoration still requires the exact requested slice.
+  const seedVisible = !result && desk && scopeNow === "all";
+  const items = matchingItems ?? (seedVisible ? initial : null);
 
   useEffect(() => {
     if (!ready) return;
@@ -125,15 +147,33 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
       seeded.current = false;
       if (publicSlice) return;
     }
-    setError(null);
+
+    if (!retryTrigger.current || document.activeElement !== retryTrigger.current) setError(null);
+    setHeld(previous => previous?.key === sliceKey ? previous : null);
     setLoading(true);
     let cancelled = false;
     fetchFeed(query)
-      .then((items) => { if (!cancelled) setResult({ key: sliceKey, items }); })
+      .then((items) => {
+        if (cancelled) return;
+        const next = { key: sliceKey, items };
+        const root = listRoot.current;
+        const records = root?.querySelector("[data-today-results]");
+        const retryFocused = retryTrigger.current && retryTrigger.current === document.activeElement;
+        const reading = root?.dataset.restoringSeed === "true"
+          ? returnInterrupted.current
+          : records?.contains(document.activeElement) || document.activeElement?.closest(".today-front dialog[open]") || window.scrollY > 0;
+        setError(null);
+        if (desk && records && reading && !retryFocused) setHeld(next);
+        else {
+          if (retryFocused) appliedUpdate.current = true;
+          setResult(next);
+          setHeld(null);
+        }
+      })
       .catch(() => { if (!cancelled) setError("The Prism API is unreachable right now."); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [ready, query, sliceKey, publicSlice, attempt]);
+  }, [ready, query, sliceKey, publicSlice, attempt, desk]);
 
   // The right rail: stories developing over days — a different cut from the
   // list, not the same rows twice. Best effort; the list never waits for it.
@@ -149,7 +189,9 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
   // Coming back from a story lands where the reader left the chart, not at the
   // top (founder, 2026-09-20). Keyed by the slice, so Karnataka's offset never
   // restores onto National's list. Search and Stories already do this.
-  useScrollRestore(`feed:${sector ?? "all"}:${tab}:${scopeNow}:scrollY`, ready && items !== null && items.length > 0);
+  const scrollKey = `feed:${sector ?? "all"}:${tab}:${scopeNow}:scrollY`;
+  useScrollRestore(scrollKey, ready && matchingItems !== null && (matchingItems.length > 0 || !!returnHref),
+    undefined, desk ? returnInterrupted : undefined);
 
   // The scope is a server-side slice (see /feed `scope`); the page IS the slice.
   const scoped = useMemo(() => items ?? [], [items]);
@@ -197,7 +239,7 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
     return parts.join(" · ");
   }, [items, scoped, shown, lensOnly, podcastOnly]);
 
-  const layout = useMemo(() => (desk ? todaySections(shown, { state: profile?.state ?? null, stateName }) : null), [desk, shown, profile, stateName]);
+  const layout = useMemo(() => (desk ? todaySections(shown, { state: profile?.state ?? null, stateName, perSection: TODAY_BATCH }) : null), [desk, shown, profile, stateName]);
 
   const editionDate = archiveToday ?? istToday();
   const calendarLabel = longDay(editionDate);
@@ -236,40 +278,74 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
     ...(podcastOnly ? [{ label: "Podcast coverage", clear: () => setPodcasts(false) }] : []),
   ];
 
+  const updates = useMemo(() => held?.key === sliceKey ? new Map(held.items.map(item => [item.id, item])) : null, [held, sliceKey]);
+  useLayoutEffect(() => {
+    if (!restoreTabFocus.current) return;
+    restoreTabFocus.current = false;
+    tabList.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  }, [tab]);
+
+  useLayoutEffect(() => {
+    if (!appliedUpdate.current) return;
+    appliedUpdate.current = false;
+    const root = listRoot.current;
+    (root?.querySelector<HTMLElement>(".p-row--lead, a[href], button") ?? root)?.focus();
+  }, [result]);
+
+  const refresh = () => { if (!loading) retry(n => n + 1); };
+  const refreshButton = <ReaderButton variant="text" label="Refresh" state={loading ? "pending" : "ready"}
+    pendingLabel="Refreshing" onClick={refresh} />;
   const notice = error && (
     <div className="p-alert p-alert--error" role="status">
       <div>
         <p className="p-alert__title">{items ? "The refresh failed. Showing the last loaded list." : "Today’s stories cannot be loaded right now."}</p>
-        <p style={{ color: "var(--ink-2)" }}>{error}</p>
-        <ReaderButton variant="text" label="Retry" onClick={() => retry((n) => n + 1)} />
+        <p style={{ color: "var(--ink-2)" }}>{!matchingItems && items ? "Showing the public edition. Your requested list is unavailable." : error}</p>
+        <ReaderButton ref={retryTrigger} variant="text" label="Retry" state={loading ? "pending" : "ready"} pendingLabel="Retrying" onClick={refresh} />
       </div>
     </div>
   );
+  const filterLabel = activeFilters.length ? `Filters (${activeFilters.length})` : "Filters";
+  const emptyFilters = activeFilters.map(f => f.label).join(" · ");
+  const clearFilters = () => { pick("all"); setFilterByLens(null); setPodcasts(false); };
   const list = items === null ? (error ? null : (
-    <RowListSkeleton n={7} label="Loading today's stories" />
-  )) : podcastOnly && !shown.length ? (
-    <EmptyState title={!hasPodcastData && scoped.length ? "Podcast coverage information is unavailable" : "No records match these filters"} action={<button className="p-btn" onClick={() => { setPodcasts(false); setFilterByLens(null); }}>Clear reading filters</button>} />
+    desk ? <div className="today-loading" aria-busy="true"><span aria-hidden><i /><i /><i /></span><ReaderSkeleton rows={4} label="Loading today's stories" /></div>
+      : <RowListSkeleton n={7} label="Loading today's stories" />
+  )) : desk && activeFilters.length > 0 && !shown.length ? (
+    <EmptyState
+      title={podcastOnly && !hasPodcastData && scoped.length ? "Podcast coverage information is unavailable" : "No records match these filters"}
+      action={<button className="p-btn" onClick={clearFilters}>Clear filters</button>}>
+      {emptyFilters}
+    </EmptyState>
+  ) : group && !scoped.length ? (
+    <EmptyState title={emptyLabel} action={<Link className="p-link" href="/feed">Back to Today</Link>} />
   ) : lensOnly && shown.length === 0 && scoped.length > 0 ? (
     <EmptyState
       title={`No stories with a closer reading ${group ? `in ${group.name} ` : ""}today`}
       action={<button type="button" className="p-btn p-btn--text" onClick={() => setFilterByLens(null)}>Show every story</button>}
     />
   ) : desk && layout?.lead ? (
-    <div
+    <div data-today-results
       onClickCapture={(e) => {
-        const id = (e.target as HTMLElement).closest("a[href^='/story/']")?.getAttribute("href")?.split("/story/")[1];
+        const link = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[href^='/story/']");
+        const id = link?.pathname.split("/story/")[1];
         if (id) rememberOpened(id);
+        if (link && navigationLink(e.nativeEvent) === link && /^\/story\/[^/]+$/.test(link.pathname)) {
+          rememberEntry({ prismToday: view, prismPlace: todayRowPlace(scrollKey, link) });
+        }
       }}
     >
-      <TodayDesk layout={layout} developing={developing} primaryLang={primaryLang} lastOpened={lastOpened} returnHref={returnHref} preferredLens={profile?.lens} />
-      <ReadingKey codes />
+      <TodayDesk updates={updates} viewKey={JSON.stringify([sliceKey, filterByLens, podcasts])} key={JSON.stringify([sector, tab, scopeNow, filterByLens, podcasts])} layout={layout} developing={developing} primaryLang={primaryLang} lastOpened={lastOpened} returnHref={returnHref} preferredLens={profile?.lens} />
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <ReadingKey codes />
+        {tally && <span className="p-count">{tally} · most reported first</span>}
+      </div>
     </div>
   ) : (
     <Chart items={shown} primaryLang={primaryLang} pageCode={group?.code ?? null} emptyLabel={emptyLabel} />
   );
 
   const audienceTabs = hasInterests && !group ? (
-    <div role="tablist" aria-label="Which stories" className="p-seg">
+    <div ref={tabList} role="tablist" aria-label="Which stories" className="p-seg">
       {(["today", "foryou"] as Tab[]).map((t) => (
         <button
           key={t}
@@ -277,6 +353,7 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
           aria-selected={tab === t}
           onClick={() => {
             if (t === "foryou" && tab !== t) track("Tab", { tab: t });
+            restoreTabFocus.current = tab !== t;
             setTab(t);
           }}
         >
@@ -294,7 +371,7 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
         {!desk && <SectorStrip active={group?.slug ?? null} responsiveRail counts={counts} />}
 
         <div className="min-w-0">
-          <div className={desk ? "today-heading pt-3" : "grid gap-3 pt-5 lg:pt-0"}>
+          <div className={desk ? "today-heading pt-3 lg:pt-0" : "grid gap-3 pt-5 lg:pt-0"}>
             <div className={desk ? "today-titlebar" : undefined}>
               <SectionHead
                 id="chart-title"
@@ -309,6 +386,28 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
               ) : (
                 <Link href="/archive" className="today-calendar"><ReaderIcon name="today" />{calendarLabel}</Link>
               ))}
+            {desk && <div className="today-refresh">
+              <button type="button" aria-label="Refresh" aria-disabled={loading} aria-busy={loading}
+                onPointerDown={e => {
+                  suppressClick.current = false;
+                  if (loading || e.button !== 0 || window.scrollY > 1) return;
+                  pullStart.current = e.clientY; e.currentTarget.setPointerCapture?.(e.pointerId);
+                }}
+                onPointerMove={e => { if (pullStart.current !== null) setPull(Math.min(70, Math.max(0, e.clientY - pullStart.current))); }}
+                onPointerCancel={() => { pullStart.current = null; setPull(0); }}
+                onPointerUp={e => {
+                  const start = pullStart.current;
+                  pullStart.current = null; setPull(0);
+                  if (start !== null && Math.abs(e.clientY - start) > 5) {
+                    suppressClick.current = true;
+                    if (e.clientY - start >= 46) refresh();
+                  }
+                }}
+                onClick={e => { if (!e.detail || !suppressClick.current) refresh(); }}>
+                {loading ? "Refreshing…" : pull >= 46 ? "Release to refresh" : pull ? "Pull to refresh" : "Refresh"}
+              </button>
+              {held?.key === sliceKey && <ReaderButton label="Show updated list" onClick={() => { appliedUpdate.current = true; setResult(held); setHeld(null); }} />}
+            </div>}
               {desk && audienceTabs}
             </div>
             {group && <SubtopicNav all={`/sector/${group.slug}`} nodes={subtopics} />}
@@ -316,15 +415,40 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
               <DayStrip days={dayStrip(days, null, editionDate)} />
             </div>}
             {desk && <div className="today-subjects">
-              <SectorStrip active={null} allLabel="All" />
-              <ReaderButton variant="text" label="Filters" icon="filters" aria-expanded={filtersOpen} aria-controls="today-filters"
-                onClick={() => setFiltersOpen(!filtersOpen)} />
+              <SectorStrip paging active={null} allLabel="All" />
+              <ReaderButton ref={filterTrigger} variant="text" label={filterLabel} icon="filters"
+                data-count={activeFilters.length || undefined} aria-label={filterLabel}
+                aria-haspopup="dialog" onClick={() => setDraft({ scope: scopeNow, lens: filterByLens, podcasts })} />
             </div>}
-            {desk && !filtersOpen && activeFilters.length > 0 && <div className="flex flex-wrap gap-2" role="group" aria-label="Active filters">
+            {desk && activeFilters.length > 0 && <div className="flex flex-wrap gap-2" role="group" aria-label="Active filters">
               {activeFilters.map(({ label, clear }) => <button type="button" className="p-chip px-3" key={label}
                 aria-label={`Clear ${label}`} onClick={clear}>{label} ×</button>)}
             </div>}
-            <div id="today-filters" hidden={desk && !filtersOpen}>
+            {desk && draft && <ReaderSheet title="Filters" returnTo={filterTrigger} onClose={() => setDraft(null)} footer={<>
+              <ReaderButton variant="text" label="Reset" onClick={() => setDraft({ scope: "all", lens: null, podcasts: false })} />
+              <ReaderButton label="Apply" onClick={() => {
+                if (held?.key === sliceKey && draft.scope === scopeNow) setResult(held);
+                setHeld(null);
+                pick(draft.scope);
+                setFilterByLens(draft.lens);
+                setPodcasts(draft.podcasts);
+                setDraft(null);
+              }} />
+            </>}>
+              <fieldset><legend>Location</legend><div className="flex flex-wrap gap-2">
+                {scopes.map(([scope, label]) => <ReaderButton key={scope} variant="chip" label={label} aria-pressed={scope === draft.scope}
+                  onClick={() => setDraft({ ...draft, scope })} />)}
+              </div></fieldset>
+              {(readings.length > 0 || hasPodcastData || podcastOnly) && <fieldset><legend>Available on the record</legend>
+                <div className="flex flex-wrap gap-2">{readings.map(key => <ReaderButton key={key} variant="chip"
+                  label={readingLabels[key] + (key === profile?.lens ? " · preferred" : "")} aria-pressed={draft.lens === key}
+                  onClick={() => setDraft({ ...draft, lens: draft.lens === key ? null : key })} />)}
+                {(hasPodcastData || podcastOnly) && <ReaderButton variant="chip" label="Podcast coverage" aria-pressed={draft.podcasts}
+                  onClick={() => setDraft({ ...draft, podcasts: !draft.podcasts })} />}</div>
+              </fieldset>}
+              {ready && !hasInterests && <Link href="/you" className="p-link">Pick subjects <ForwardArrow /></Link>}
+            </ReaderSheet>}
+            {!desk && <div>
               <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Scope">
                 {scopes.map(([s, l]) => (
                   <button key={s} onClick={() => pick(s)} aria-pressed={scopeNow === s} className="p-chip px-3">
@@ -336,29 +460,26 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
                   aria-pressed={filterByLens === key} onClick={() => setFilterByLens(filterByLens === key ? null : key)}>
                   {readingLabels[key]}{key === profile?.lens && " · preferred"}
                 </button>)}
-                <ReaderButton variant="text" label="Refresh" state={loading ? "pending" : "ready"} pendingLabel="Refreshing" onClick={() => retry((n) => n + 1)} />
-                {desk && (hasPodcastData || podcastOnly) && <button className="p-chip px-3" aria-pressed={podcastOnly} onClick={() => setPodcasts(!podcasts)}>Podcast coverage</button>}
+                {refreshButton}
               </div>
-            </div>
+            </div>}
           </div>
-          <section aria-labelledby="chart-title" className="pt-2 lg:pt-3.5">
+          <section ref={listRoot} tabIndex={-1} data-restoring-seed={ready && !matchingItems && !!returnHref || undefined}
+            aria-labelledby="chart-title" className="pt-2 lg:pt-3.5">
             {notice}
             {list}
           </section>
-          {tally && !error && shown.length > 0 && (
-            <div className="mt-7 flex flex-wrap items-baseline gap-3 py-5" style={{ borderTop: "var(--rule-section) solid var(--ink)" }}>
-              <p style={{ font: "var(--t-title)" }}>That&rsquo;s the end of today&rsquo;s list.</p>
-              <span className="p-count">{tally}</span>
+          {tally && !error && shown.length > 0 && (!desk || yesterday) && (
+            <div className={`mt-7 flex flex-wrap items-baseline gap-3 ${desk ? "today-ending" : "py-5"}`} style={{ borderTop: "var(--rule-section) solid var(--ink)" }}>
+              {desk ? <h2 style={{ font: "var(--t-title)" }}>Earlier edition</h2> : <p style={{ font: "var(--t-title)" }}>That’s the end of today’s list.</p>}
+              {!desk && <span className="p-count">{tally}</span>}
+              {!desk && !signedIn && <p className="basis-full" style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>
+                Back tomorrow? A free account keeps {LENS_READS.free} closer readings and {ASK_QUESTIONS.free} questions a day.{" "}
+                <Link href="/signin?next=/feed" className="p-link">Continue free</Link>
+              </p>}
               {/* Where a reader goes next once today runs out: the day before. */}
               {!group && yesterday && (
                 <Link href={`/feed/${yesterday.date}`} prefetch={false} className="p-link ml-auto">Stories from {shortDate(yesterday.date + "T12:00:00Z")} <ForwardArrow /></Link>
-              )}
-              {/* Peak-end, inline (04 P2-7); the numbers are common/quota.py's, via lib/billing. */}
-              {!signedIn && (
-                <p className="basis-full" style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>
-                  Back tomorrow? A free account keeps {LENS_READS.free} closer readings and {ASK_QUESTIONS.free} questions a day.{" "}
-                  <Link href="/signin?next=/feed" className="p-link">Continue free</Link>
-                </p>
               )}
             </div>
           )}

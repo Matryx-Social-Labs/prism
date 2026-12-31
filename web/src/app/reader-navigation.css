@@ -1,7 +1,7 @@
 /* A single navigation landmark, outside the scrollable content and its
    stacking contexts. Leave native screen edges to the browser. */
 main[data-reader] {
-  --tabbar: 86px;
+  --tabbar: var(--reader-nav-obstruction, 86px);
   --reader-top: env(safe-area-inset-top, 0px);
   --reader-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom, 0px));
   --reader-clearance: calc(max(var(--reader-bottom), env(keyboard-inset-height, 0px)) + var(--reader-player-height, 0px));
@@ -50,7 +50,8 @@ main[data-reader] :is(a, button, input, select, textarea, [tabindex], [id]) {
   border-radius: var(--reader-space-5);
   color: var(--reader-ink-2);
   font: 500 clamp(.6875rem, 3vw, .75rem)/1.2 var(--reader-font-ui);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  min-inline-size: var(--reader-control-min-target);
   text-align: center;
   text-decoration: none;
   touch-action: manipulation;
@@ -114,6 +115,8 @@ main[data-reader] :is(a, button, input, select, textarea, [tabindex], [id]) {
   .reader-nav a { transition: background-color 160ms ease, color 160ms ease; }
 }
 @media (max-width: 599px) {
+  .reader-nav { display: flex; flex-wrap: wrap; gap: var(--reader-space-2); }
+  .reader-nav a { flex: 1 1 max-content; padding-inline: var(--reader-space-1); }
   /* The virtual keyboard owns the thumb area while editing. */
   .reader-nav[data-keyboard] { display: none; }
   .reader-mast > div { background: var(--reader-raised); -webkit-backdrop-filter: none; backdrop-filter: none; }

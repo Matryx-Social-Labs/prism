@@ -1,9 +1,18 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FrontPage } from "@/components/FrontPage";
 import type { FeedItem } from "@/lib/api";
 import { longDay, istToday } from "@/lib/archive";
+
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+});
+afterAll(() => {
+  Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+  Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+});
 
 const fetchFeed = vi.hoisted(() => vi.fn());
 const fetchTrending = vi.hoisted(() => vi.fn());
@@ -12,7 +21,9 @@ vi.mock("@/lib/api", () => ({ fetchFeed, fetchTrending, fetchRegions: () => Prom
 const syncProfileOnce = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/profile", () => ({ loadProfile, syncProfileOnce }));
 const useScrollRestore = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/useScrollRestore", () => ({ useScrollRestore }));
+vi.mock("@/lib/useScrollRestore", async importOriginal => ({
+  ...await importOriginal<typeof import("@/lib/useScrollRestore")>(), useScrollRestore,
+}));
 const track = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/analytics", () => ({ track }));
 // @/lib/scope stays real — the persisted value is the thing under test.
@@ -246,7 +257,6 @@ describe("FrontPage — mount fetches", () => {
 
   it("keeps readable rows during a failed refresh and retries the same slice", async () => {
     render(<FrontPage initial={[item()]} />);
-    await userEvent.click(screen.getByRole("button", { name: "Filters" }));
     fetchFeed.mockRejectedValueOnce(new Error("offline"));
     await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
     await screen.findByText(/refresh failed/);
@@ -307,7 +317,7 @@ describe("FrontPage — coming back", () => {
     render(<FrontPage />);
     // Before the list: not ready.
     expect(useScrollRestore.mock.calls[0][1]).toBe(false);
-    await waitFor(() => expect(useScrollRestore).toHaveBeenLastCalledWith(expect.stringMatching(/^feed:all:today:(all|region):scrollY$/), true));
+    await waitFor(() => expect(useScrollRestore.mock.calls.at(-1)?.slice(0, 2)).toEqual([expect.stringMatching(/^feed:all:today:(all|region):scrollY$/), true]));
   });
 });
 
@@ -363,15 +373,11 @@ describe("FrontPage — activation nudges (monetisation audit 04)", () => {
     expect(screen.queryByRole("link", { name: /pick subjects/i })).toBeNull();
   });
 
-  it("ends the record with what a free account keeps, for a reader who is not signed in (P2-7)", async () => {
-    render(<FrontPage />);
-    expect(await screen.findByText(/Back tomorrow\? A free account keeps 10 closer readings and 10 questions a day\./)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Continue free" })).toHaveAttribute("href", "/signin?next=/feed");
-    cleanup();
-    localStorage.setItem("prism.session.v1", JSON.stringify({ userId: "u1", email: "r@example.com" }));
-    render(<FrontPage />);
-    await screen.findByText("That’s the end of today’s list.");
-    expect(screen.queryByText(/Back tomorrow/)).toBeNull();
+  it("ends Today with the dated edition link", async () => {
+    render(<FrontPage days={[{ date: "2026-12-14", read: true, multi_outlet: 1, read_from: null, read_to: null, records: 1, settled: true, whole_day: true, indexable: true }]} archiveToday="2026-12-15" />);
+    expect(await screen.findByRole("link", { name: /Stories from/ })).toHaveAttribute("href", "/feed/2026-12-14");
+    expect(screen.getByRole("heading", { name: "Earlier edition" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Continue free" })).toBeNull();
   });
 });
 
@@ -382,6 +388,8 @@ describe("FrontPage — podcast discovery", () => {
     await screen.findByText("With clips");
     await userEvent.click(screen.getByText("Filters"));
     await userEvent.click(screen.getByRole("button", { name: "Podcast coverage" }));
+    expect(screen.getByText("Without clips")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect(screen.queryByText("Without clips")).toBeNull();
     expect(screen.getByText("With clips")).toBeInTheDocument();
     expect(fetchFeed).toHaveBeenCalledTimes(1);
@@ -432,8 +440,8 @@ describe("Today filtered slices", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Podcast coverage" }));
     fetchFeed.mockResolvedValueOnce([item({ title: "Without a clip", clip_shows: shows ? [...shows] : undefined })]);
     await userEvent.click(screen.getByRole("button", { name: "World" }));
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
     await screen.findByText(message);
-    await userEvent.click(screen.getByRole("button", { name: "Filters" }));
     expect(screen.queryByText("Without a clip")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Clear Podcast coverage" }));
     expect(screen.getByText("Without a clip")).toBeVisible();
@@ -453,8 +461,69 @@ describe("Today filtered slices", () => {
     expect(row).toHaveAttribute("href", "/story/2");
     await userEvent.click(screen.getByRole("button", { name: "Filters" }));
     await userEvent.click(screen.getByRole("button", { name: "Cyber reading · preferred" }));
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect(screen.queryByText("Markets only")).toBeNull();
     expect(screen.getByText("Offered")).toBeVisible();
     expect(fetchFeed).toHaveBeenCalledTimes(1);
   });
+});
+
+it("holds the first personalized response while Details is open and focuses the applied record", async () => {
+  loadProfile.mockReturnValue({ languages: ["hi"] });
+  let complete!: (rows: FeedItem[]) => void;
+  fetchFeed.mockReturnValue(new Promise(resolve => { complete = resolve; }));
+  render(<FrontPage initial={[item({ id: "first", title: "Public lead", source_count: 9 }), item({ id: "second", title: "Runner" })]} />);
+  await userEvent.click(screen.getByRole("button", { name: "Details for Runner" }));
+  await act(async () => complete([item({ id: "next", title: "Requested lead" })]));
+  expect(screen.getByRole("dialog")).toBeVisible();
+  expect(screen.getByText("Public lead")).toBeVisible();
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+  await userEvent.click(screen.getByRole("button", { name: "Show updated list" }));
+  expect(screen.getByText("Requested lead").closest("a")).toHaveFocus();
+  expect(screen.queryByRole("link", { name: /Stories from/ })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Earlier edition" })).toBeNull();
+});
+
+it("applies an already-held language slice with the staged reading in one request", async () => {
+  loadProfile.mockReturnValue({ languages: ["hi"] });
+  let release!: (rows: FeedItem[]) => void;
+  fetchFeed.mockReturnValue(new Promise(resolve => { release = resolve; }));
+  render(<FrontPage initial={[item({ title: "Public lead", available_lenses: ["reader", "markets"] })]} />);
+  await userEvent.click(screen.getByRole("button", { name: "Filters" }));
+  await userEvent.click(screen.getByRole("button", { name: "Markets reading" }));
+  await act(async () => release([item({ title: "Requested markets record", available_lenses: ["reader", "markets"] })]));
+  await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+  expect(screen.getByText("Requested markets record")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Show updated list" })).toBeNull();
+  expect(screen.queryByLabelText("Loading today's stories")).toBeNull();
+  expect(fetchFeed).toHaveBeenCalledTimes(1);
+});
+
+it("captures a public Enter before navigation while the profile slice is pending", async () => {
+  loadProfile.mockReturnValue({ languages: ["hi"] });
+  fetchFeed.mockReturnValue(new Promise(() => {}));
+  const previous = history.state;
+  try {
+    render(<FrontPage initial={[item({ id: "public", title: "Public record" })]} />);
+    expect(useScrollRestore.mock.calls.at(-1)?.[1]).toBe(false);
+    const link = screen.getByRole("link", { name: /Public record/ });
+    vi.spyOn(link, "getBoundingClientRect").mockReturnValue({ top: 173 } as DOMRect);
+    const observed = vi.fn();
+    link.addEventListener("click", event => {
+      observed(history.state?.prismPlace);
+      event.preventDefault(); // inspect the entry at the link, before a router would take it
+    });
+    for (const options of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { button: 1 }]) {
+      fireEvent.click(link, options);
+    }
+    expect(observed.mock.calls.every(([place]) => place === previous?.prismPlace)).toBe(true);
+    link.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(observed).toHaveBeenLastCalledWith(expect.objectContaining({
+      key: "feed:all:today:all:scrollY", href: "/story/public", top: 173, todayTarget: "record",
+    }));
+    expect(history.state.prismToday).toMatchObject({ sector: null, tab: "today", scope: "all" });
+  } finally {
+    history.replaceState(previous, "");
+  }
 });

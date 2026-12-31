@@ -213,3 +213,29 @@ describe("reader opt-in", () => {
     expect(main).toHaveAttribute("data-reader", "today");
   });
 });
+
+it.each([["/feed", "Today"], ["/trending", "Stories"], ["/search", "Search"], ["/watchlist", "Following"], ["/you", "You"]])(
+  "retains all five named links with %s active", (path, name) => {
+    at(path);
+    render(<BottomTabBar />);
+    expect(screen.getAllByRole("link").map(link => link.textContent)).toEqual(["Today", "Stories", "Search", "Following", "You"]);
+    expect(screen.getByRole("link", { current: "page" })).toHaveAccessibleName(name);
+  },
+);
+
+it("publishes the measured phone dock clearance to the player and releases it on unmount", () => {
+  at("/feed");
+  const media = vi.spyOn(window, "matchMedia").mockImplementation(query => ({
+    matches: query === "(max-width: 599px)", media: query,
+  } as MediaQueryList));
+  const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(135);
+  try {
+    const { unmount } = render(<BottomTabBar />);
+    expect(document.documentElement.style.getPropertyValue("--reader-nav-obstruction")).toBe("155px");
+    unmount();
+    expect(document.documentElement.style.getPropertyValue("--reader-nav-obstruction")).toBe("");
+  } finally {
+    height.mockRestore();
+    media.mockRestore();
+  }
+});

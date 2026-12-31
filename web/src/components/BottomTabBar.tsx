@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { ReaderIcon } from "@/components/icons";
 import { destinations, readerDestination, topIfHere } from "@/lib/nav";
 
@@ -12,7 +12,7 @@ export function BottomTabBar() {
   const nav = useRef<HTMLElement>(null);
   const current = readerDestination(pathname);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     function search(event: KeyboardEvent) {
       if (event.defaultPrevented || event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.target instanceof HTMLElement &&
@@ -29,10 +29,24 @@ export function BottomTabBar() {
       const keyboard = inset > 100 && viewport?.scale === 1 && document.activeElement?.matches("input, textarea, [contenteditable=true]");
       nav.current?.toggleAttribute("data-keyboard", !!keyboard);
     };
+    const bar = nav.current;
+    const root = document.documentElement;
+    const measure = () => {
+      // Publish the compact dock's clearance before the page and player paint.
+      const height = bar?.offsetHeight;
+      if (height && window.matchMedia("(max-width: 599px)").matches) {
+        root.style.setProperty("--reader-nav-obstruction", `${Math.max(86, height + 20)}px`);
+      } else root.style.removeProperty("--reader-nav-obstruction");
+    };
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (bar) observer?.observe(bar);
     resize();
+    measure();
     viewport?.addEventListener("resize", resize);
     window.addEventListener("keydown", search);
     return () => {
+      observer?.disconnect();
+      root.style.removeProperty("--reader-nav-obstruction");
       viewport?.removeEventListener("resize", resize);
       window.removeEventListener("keydown", search);
     };
