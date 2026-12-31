@@ -3,35 +3,22 @@
 import { RecordReports, ReportCitation } from "@/components/story/ReportEvidence";
 import { reportUrl } from "@/lib/images";
 import { Ago } from "@/components/Ago";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useAsk } from "@/components/AskContext";
 import type { ClaimOut, SpeakerClaims } from "@/lib/api";
-import { ArrowUpRight, ChevronDown } from "@/components/icons";
+import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown } from "@/components/icons";
 import { OutletIcon } from "@/components/Coverage";
-import { fallbackCode } from "@/components/SourceList";
 import { quoteLink } from "@/lib/quoteLink";
 import { detectScript, langName, langNative, textAttrs } from "@/lib/languages";
 import { loadProfile } from "@/lib/profile";
 import { isReported, quoteAddress, quoteOutlets, saidCount, saidWords, unitsForReader } from "@/lib/quotes";
 import { ShareButton } from "@/components/ShareButton";
-import { Reveal } from "@/components/Reveal";
+import { SelectField } from "@/components/ui";
+import { ReaderSheet } from "@/components/story/Sheet";
+import { istTime, shortDate } from "@/lib/dateline";
 
-/**
- * Who said what, verbatim, grouped by speaker — one card per speaker
- * (DESIGN.md § Quote card). The quote is set in the record voice, italic; the
- * speaker, outlet and time are the reading voice; `[n]` is mono and is the ONE
- * index the Coverage list also uses, so the two can never number one article
- * differently. Nothing here is lens-coloured and nothing here is unverified:
- * every quote was checked against its article at write time.
- *
- * VERBATIM IS CHECKED AGAINST THE ARTICLE, NOT AGAINST THE SPEAKER. An outlet
- * writing in its own language prints a translation, and that translation passes
- * the write-time check perfectly — so a card can hold one sentence in two
- * languages and neither is necessarily the words that were spoken. Speaker names
- * are canonicalised to English by the extractor, which is what puts them on the
- * same card. When a card holds more than one language it SAYS SO on every quote;
- * the label makes no claim about which was spoken, only about what was printed.
- */
+// Speaker groups and roles come from the record. Display order may change with
+// language preferences, but quote addresses always use the original positions.
 function initials(name: string): string {
   const words = name.replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter(Boolean);
   if (words.length === 0) return "?";
@@ -40,6 +27,7 @@ function initials(name: string): string {
 }
 
 const QUOTES_FOLD = 2;
+const QUOTES_STEP = 4;
 
 /**
  * The language a quote was PRINTED in, in the provenance voice. When the
@@ -48,7 +36,7 @@ const QUOTES_FOLD = 2;
  * (founder D-quote-3), so it is never printed without saying it.
  */
 export function LangLabel({ claim }: { claim: ClaimOut }) {
-  if (!claim.lang) return null;
+  if (!claim.lang) return claim.translated ? <span className="p-meta__prov">translation</span> : null;
   const title = claim.translated
     ? `${claim.source_name}'s ${langName(claim.lang)} translation — not the words as spoken`
     : `Printed in ${langName(claim.lang)} by ${claim.source_name}`;
@@ -65,11 +53,14 @@ export function LangLabel({ claim }: { claim: ClaimOut }) {
  * voice with the `[n]` the Coverage list uses. The quote itself cites the
  * earliest report; four outlets carrying one sentence are one quote, not four.
  */
-function AlsoIn({ claim, sourceIndex, outletOf }: { claim: ClaimOut; sourceIndex: Map<string, number>; outletOf?: (articleId: string) => { publisher?: string | null } | undefined }) {
+function AlsoIn({ claim, sourceIndex, outletOf, full }: Pick<SaidProps, "sourceIndex" | "outletOf"> & { claim: ClaimOut; full: boolean }) {
+  const record = useContext(RecordReports);
   // By masthead, as the card's count: The Times of India and its Delhi desk are one outlet.
   const masthead = (r: { article_id: string; source_name: string }) => outletOf?.(r.article_id)?.publisher ?? r.source_name;
   const others = (claim.also_in ?? []).filter(
-    (a, i, all) => masthead(a) !== masthead(claim) && all.findIndex((b) => masthead(b) === masthead(a)) === i,
+    (a, i, all) => full
+      ? a.article_id !== claim.article_id && all.findIndex(b => b.article_id === a.article_id) === i
+      : masthead(a) !== masthead(claim) && all.findIndex(b => masthead(b) === masthead(a)) === i,
   );
   if (others.length === 0) return null;
   return (
@@ -77,11 +68,18 @@ function AlsoIn({ claim, sourceIndex, outletOf }: { claim: ClaimOut; sourceIndex
       Also in{" "}
       {others.map((a, i) => {
         const n = sourceIndex.get(a.article_id);
+        const outlet = outletOf?.(a.article_id);
+        const url = record ? record.reports.get(a.article_id)?.url : a.url;
+        // The server also groups near-matches. Only a matching words ID
+        // establishes that the lead's text fragment belongs to this edition.
+        const href = reportUrl(url) && (a.id && a.id === claim.id ? quoteLink(url, claim.quote_text) : url);
         return (
           <div key={a.article_id} className="flex flex-wrap items-center gap-1">
             {i > 0 && " · "}
             {n != null && <ReportCitation articleId={a.article_id} number={n} />}{" "}
-            <span style={{ color: "var(--ink-2)" }}>{a.source_name}</span>
+            {outlet && <OutletIcon {...outlet} code={outlet.code ?? ""} name={a.source_name} size={16} />}
+            {href ? <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center underline">{a.source_name}</a> : <span>{a.source_name}</span>}
+            {full && a.published_at && <time dateTime={a.published_at}>{shortDate(a.published_at)} {istTime(a.published_at)} IST</time>}
           </div>
         );
       })}
@@ -122,39 +120,83 @@ export function ReportedLabel({ claim }: { claim: ClaimOut }) {
   );
 }
 
-export function Said({
-  claims,
-  sourceIndex,
-  outletOf,
-  eventId,
-}: {
+type SaidProps = {
   claims: SpeakerClaims[];
   sourceIndex: Map<string, number>;
-  /** article_id → the outlet's icon facts, when the caller has them. */
   outletOf?: (articleId: string) => { domain?: string | null; code?: string | null; publisher?: string | null } | undefined;
-  /** When set, each quote carries Share → its own address and quote card. */
   eventId?: string;
-}) {
-  // The reader's own languages, read once for every card. In an effect and not
-  // during render: the server has no localStorage, and reading it inline would
-  // render one order on the server and another on the client.
+};
+
+export function Said({ claims, ...props }: SaidProps) {
   const [prefer, setPrefer] = useState<readonly string[]>([]);
+  const [filter, setFilter] = useState<number | "all" | null>(null);
+  const rail = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement>(null);
   useEffect(() => setPrefer(loadProfile()?.languages ?? []), []);
+  const [edges, setEdges] = useState({ previous: false, next: false });
+  useEffect(() => {
+    const node = rail.current;
+    if (!props.eventId || !node || typeof ResizeObserver === "undefined") return;
+    function measure() {
+      if (!node) return;
+      const offset = Math.abs(node.scrollLeft);
+      setEdges({ previous: offset > 1, next: offset + node.clientWidth < node.scrollWidth - 1 });
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    node.addEventListener("scroll", measure, { passive: true });
+    measure();
+    return () => { observer.disconnect(); node.removeEventListener("scroll", measure); };
+  }, [props.eventId, claims]);
+
+  function step(direction: number) {
+    const node = rail.current;
+    const card = node?.firstElementChild;
+    if (!node || !card) return;
+    const style = getComputedStyle(node);
+    const stride = card.getBoundingClientRect().width + parseFloat(style.columnGap);
+    node.scrollBy({ left: direction * stride * (style.direction === "rtl" ? -1 : 1) });
+  }
+  const groups = claims.map((sp, si) => ({ sp, si })).filter(({ sp }) => sp.claims.length);
+  if (!groups.length) return null;
+
+  function open(from: HTMLElement, speaker: number | "all") {
+    opener.current = from;
+    setFilter(speaker);
+  }
+  function cards(full: boolean) {
+    return groups.filter(({ si }) => !full || filter === "all" || filter === si).map(({ sp, si }) =>
+      <SpeakerCard key={si} {...props} sp={sp} si={si} prefer={prefer} full={full}
+        onMore={from => open(from, si)} onAsk={() => setFilter(null)} />);
+  }
   return (
-    <div className="grid gap-3">
-      {claims.map((sp, si) => (
-        <Reveal key={sp.speaker} delay={Math.min(si, 4) * 80}>
-          <SpeakerCard sp={sp} si={si} prefer={prefer} sourceIndex={sourceIndex} outletOf={outletOf} eventId={eventId} />
-        </Reveal>
-      ))}
+    <div className="grid min-w-0 gap-3">
+      {props.eventId && <div className="flex items-center justify-end gap-1">
+        {(edges.previous || edges.next) && <>
+          <button type="button" className="reader-icon-button" aria-label="Previous speaker" disabled={!edges.previous} onClick={() => step(-1)}><ArrowLeft size={16} /></button>
+          <button type="button" className="reader-icon-button" aria-label="Next speaker" disabled={!edges.next} onClick={() => step(1)}><ArrowRight size={16} /></button>
+        </>}
+        <button type="button" aria-haspopup="dialog" className="reader-action reader-chip"
+          onClick={event => open(event.currentTarget, "all")}>View all statements</button>
+      </div>}
+      <div ref={rail} className={props.eventId ? "record-speakers" : "grid gap-3"}>{cards(false)}</div>
+      {filter !== null && <ReaderSheet title="Who said what" onClose={() => setFilter(null)} returnTo={opener}>
+        <SelectField label="Speaker" value={String(filter)}
+          onChange={value => setFilter(value === "all" ? "all" : Number(value))}
+          options={[{ value: "all", label: "All speakers" }, ...groups.map(({ sp, si }) => ({
+            value: String(si), label: sp.role ? `${sp.speaker} · ${sp.role}` : sp.speaker,
+          }))]} />
+        <div className="mt-3 grid gap-3">{cards(true)}</div>
+      </ReaderSheet>}
     </div>
   );
 }
 
-function SpeakerCard({ sp, si, prefer, sourceIndex, outletOf, eventId }: { sp: SpeakerClaims; si: number; prefer: readonly string[]; sourceIndex: Map<string, number>; outletOf?: (articleId: string) => { domain?: string | null; code?: string | null; publisher?: string | null } | undefined; eventId?: string }) {
-  // Two quotes per speaker, the rest on request: a minister with nine quotes
-  // is a column of italics that buries the next speaker.
-  const [all, setAll] = useState(false);
+function SpeakerCard({ sp, si, prefer, sourceIndex, outletOf, eventId, full, onMore, onAsk }: Omit<SaidProps, "claims"> & {
+  sp: SpeakerClaims; si: number; prefer: readonly string[]; full: boolean;
+  onMore: (from: HTMLElement) => void; onAsk: () => void;
+}) {
+  const [limit, setLimit] = useState(QUOTES_FOLD);
   const ask = useAsk();
   const record = useContext(RecordReports);
   function original(claim: ClaimOut) {
@@ -168,12 +210,73 @@ function SpeakerCard({ sp, si, prefer, sourceIndex, outletOf, eventId }: { sp: S
   // entry keeps its position in the API's array: the share address on an older
   // payload that carries no quote ids.
   const units = unitsForReader(sp.claims, prefer);
-  const shown = all ? units : units.slice(0, QUOTES_FOLD);
+  const shown = full ? units : units.slice(0, limit);
   const outlets = quoteOutlets(sp.claims, (id) => outletOf?.(id)?.publisher); // by masthead, as the header counts
   const languages = sp.languages ?? [];
   const multilingual = languages.length > 1;
+  function renderClaim({ claim: c, index }: { claim: ClaimOut; index: number }) {
+    const n = sourceIndex.get(c.article_id);
+    const href = original(c);
+    const outlet = outletOf?.(c.article_id);
+    const permalink = eventId && `/story/${eventId}/quote/${quoteAddress(c, si, index)}`;
+    const credit = <>
+      <OutletIcon publisher={outlet?.publisher} domain={outlet?.domain} code={outlet?.code ?? ""} name={c.source_name} size={16} />
+      {c.source_name}
+    </>;
+    return (
+      <div key={`${c.article_id}-${index}`} className="grid min-w-0">
+        <div className={eventId && !full ? "line-clamp-3" : undefined}><Words claim={c} font="var(--t-quote)" color="var(--ink)" /></div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12.5px] font-medium leading-[1.3]" style={{ color: "var(--ink-3)" }}>
+          {n != null && <ReportCitation articleId={c.article_id} claim={c} number={n} />}
+          {(eventId || multilingual || c.translated) && <LangLabel claim={c} />}
+          {isReported(c) && <ReportedLabel claim={c} />}
+          {href && n != null ? (
+            <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`Source ${n}: ${c.source_name}`}
+              className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold" style={{ color: "var(--accent)" }}>
+              {credit} <ArrowUpRight size={13} />
+            </a>
+          ) : <span className="inline-flex items-center gap-1.5">{credit}</span>}
+          {c.published_at && (full ? <time dateTime={c.published_at}>{shortDate(c.published_at)} {istTime(c.published_at)} IST</time> : <Ago iso={c.published_at} className="font-mono text-[11px] font-normal" />)}
+          {full && permalink && <a className="reader-action reader-text" href={permalink}>How it was checked</a>}
+          {permalink && (
+            <ShareButton url={permalink} label={isReported(c) ? "Share this statement" : undefined} title={`${saidWords(c)} — ${sp.speaker}`} compact />
+          )}
+          {ask && (
+            <button
+              type="button"
+              onClick={() => {
+                onAsk();
+                ask({ prefill: `About ${isReported(c) ? "what the report says" : "the quote"} ${saidWords(c, 161)} by ${sp.speaker}: what else did they say on this story, and does any report contradict it?`, via: "quote" });
+              }}
+              className="min-h-[44px] font-semibold"
+              style={{ color: "var(--ink-2)" }}
+            >
+              {isReported(c) ? "Ask about this" : "Ask about this quote"}
+            </button>
+          )}
+        </div>
+        <AlsoIn full={full} claim={c} sourceIndex={sourceIndex} outletOf={outletOf} />
+        {/* The quote in place: the article's own words either side, the
+            quote itself marked. The reader checks us without leaving; the
+            link opens the article on the quote. */}
+        {(c.context_before || c.context_after) && (
+          <details className="group mt-1.5">
+            <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 text-[13px] font-semibold" style={{ color: "var(--accent)" }}>
+              In the report
+              <ChevronDown className="transition-transform group-open:rotate-180" />
+            </summary>
+            <p {...textAttrs(c.lang ?? detectScript(c.quote_text))} className="mt-1.5 border-l-2 pl-3" style={{ borderColor: "var(--line-strong)", color: "var(--ink-2)", font: "var(--t-body-s)" }}>
+              {c.context_before && <>…{c.context_before} </>}
+              <mark className="rounded-[2px] px-0.5" style={{ background: "var(--accent-soft)", color: "var(--ink)" }}>{c.quote_text}</mark>
+              {c.context_after && <> {c.context_after}…</>}
+            </p>
+          </details>
+        )}
+      </div>
+    );
+  }
   return (
-    <article className="p-card grid gap-3.5 p-4 sm:p-[18px]">
+    <article className="p-card grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3.5 p-4 sm:p-[18px]">
       <header className="flex items-center gap-2.5">
         <span
           aria-hidden
@@ -183,9 +286,9 @@ function SpeakerCard({ sp, si, prefer, sourceIndex, outletOf, eventId }: { sp: S
           {initials(sp.speaker)}
         </span>
         <div className="min-w-0">
-          <h3 className="text-[15px] font-semibold leading-[1.25]" style={{ overflowWrap: "anywhere" }}>{sp.speaker}</h3>
+          <h3 dir="auto" className="text-[15px] font-semibold leading-[1.25]" style={{ overflowWrap: "anywhere" }}>{sp.speaker}</h3>
           {/* Who they are, as the articles put it — never a title we supplied. */}
-          {sp.role && <p className="text-[13px] leading-[1.35]" style={{ color: "var(--ink-2)" }}>{sp.role}</p>}
+          {sp.role && <p dir="auto" className="text-[13px] leading-[1.35]" style={{ color: "var(--ink-2)" }}>{sp.role}</p>}
           <p className="text-[12.5px] leading-[1.3]" style={{ color: "var(--ink-3)" }}>
             {saidCount(sp.claims)} · {outlets} {outlets === 1 ? "outlet" : "outlets"}
             {/* Counted, the way the coverage bar counts languages. */}
@@ -193,109 +296,24 @@ function SpeakerCard({ sp, si, prefer, sourceIndex, outletOf, eventId }: { sp: S
           </p>
         </div>
       </header>
-      {shown.map(({ lead: { claim: c, index }, also }, j) => {
-        const n = sourceIndex.get(c.article_id);
-        const href = original(c);
-        const unitLanguages = new Set([c.lang, ...also.map((a) => a.claim.lang)].filter(Boolean)).size;
-        return (
-          <div key={`${c.article_id}-${index}`} className={j > 0 ? "border-t pt-3.5" : ""} style={j > 0 ? { borderColor: "var(--line)" } : undefined}>
-            <Words claim={c} font="var(--t-quote)" color="var(--ink)" />
-            <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12.5px] font-medium leading-[1.3]" style={{ color: "var(--ink-3)" }}>
-              {n != null && <ReportCitation articleId={c.article_id} claim={c} number={n} />}
-              {/* Which language this rendering is in. Shown when the card
-                  holds more than one, or when this quote is the outlet's own
-                  translation — then even a lone quote must say so. Otherwise
-                  a single-language card says nothing: it would answer a
-                  question nobody asked. */}
-              {(multilingual || c.translated) && c.lang && <LangLabel claim={c} />}
-              {isReported(c) && <ReportedLabel claim={c} />}
-              <span className="inline-flex items-center gap-1.5" style={{ color: "var(--ink-2)" }}>
-                <OutletIcon publisher={outletOf?.(c.article_id)?.publisher} domain={outletOf?.(c.article_id)?.domain} code={outletOf?.(c.article_id)?.code ?? fallbackCode(c.source_name)} name={c.source_name} size={16} />
-                {c.source_name}
-              </span>
-              {c.published_at && <Ago iso={c.published_at} className="font-mono text-[11px] font-normal" />}
-              {href && n != null && (
-                <a
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Source ${n}: ${c.source_name}`}
-                  className="inline-flex min-h-[44px] items-center gap-1 font-semibold lg:min-h-[32px]"
-                  style={{ color: "var(--accent)" }}
-                >
-                  {isReported(c) ? "Open at the line" : "Open at the quote"} <ArrowUpRight size={13} />
-                </a>
-              )}
-              {eventId && (
-                <span className="inline-flex min-h-[44px] items-center lg:min-h-[32px]"><ShareButton url={`/story/${eventId}/quote/${quoteAddress(c, si, index)}`} title={`${saidWords(c)} — ${sp.speaker}`} compact /></span>
-              )}
-              {ask && (
-                <button
-                  type="button"
-                  onClick={() => ask({ prefill: `About ${isReported(c) ? "what the report says" : "the quote"} ${saidWords(c, 161)} by ${sp.speaker}: what else did they say on this story, and does any report contradict it?`, via: "quote" })}
-                  className="min-h-[44px] font-semibold lg:min-h-[32px]"
-                  style={{ color: "var(--ink-2)" }}
-                >
-                  {isReported(c) ? "Ask about this" : "Ask about this quote"}
-                </button>
-              )}
-            </div>
-            <AlsoIn claim={c} sourceIndex={sourceIndex} outletOf={outletOf} />
-            {/* The quote in place: the article's own words either side, the
-                quote itself marked. The reader checks us without leaving; the
-                link opens the article on the quote. */}
-            {(c.context_before || c.context_after) && (
-              <details className="group mt-1.5">
-                <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 text-[13px] font-semibold lg:min-h-[32px]" style={{ color: "var(--accent)" }}>
-                  In the report
-                  <ChevronDown className="transition-transform group-open:rotate-180" />
-                </summary>
-                <p className="mt-1.5 border-l-2 pl-3" style={{ borderColor: "var(--line-strong)", color: "var(--ink-2)", font: "var(--t-body-s)" }}>
-                  {c.context_before && <>…{c.context_before} </>}
-                  <mark className="rounded-[2px] px-0.5" style={{ background: "var(--accent-soft)", color: "var(--ink)" }}>{c.quote_text}</mark>
-                  {c.context_after && <> {c.context_after}…</>}
-                </p>
-              </details>
-            )}
-            {/* The same statement as other outlets printed it. Shown, not
-                folded (founder D-quote-2: the original WITH the translation),
-                and headed by the one thing Prism knows without asking anyone:
-                two languages, one statement, so at most one of these is the
-                words as spoken. */}
-            {also.length > 0 && (
-              <div className="mt-3 grid gap-2.5 border-l-2 pl-3" style={{ borderColor: "var(--line-strong)" }}>
-                {unitLanguages > 1 && (
-                  <p className="text-[12.5px] leading-[1.4]" style={{ color: "var(--ink-3)" }}>
-                    The same statement in {unitLanguages} languages. At most one is the words as spoken.
-                  </p>
-                )}
-                {also.map(({ claim: a, index: ai }) => {
-                  const an = sourceIndex.get(a.article_id);
-                  const alternateHref = original(a);
-                  return (
-                    <div key={`${a.article_id}-${ai}`}>
-                      <Words claim={a} font="var(--t-quote-s)" color="var(--ink-2)" />
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12.5px] font-medium" style={{ color: "var(--ink-3)" }}>
-                        {an != null && <ReportCitation articleId={a.article_id} claim={a} number={an} />}
-                        {a.lang && <LangLabel claim={a} />}
-                        <span style={{ color: "var(--ink-2)" }}>{a.source_name}</span>
-                        {alternateHref && an != null && (
-                          <a href={alternateHref} target="_blank" rel="noopener noreferrer" aria-label={`Source ${an}: ${a.source_name}`} className="inline-flex min-h-[44px] items-center gap-1 font-semibold lg:min-h-[32px]" style={{ color: "var(--accent)" }}>
-                            Open at the quote <ArrowUpRight size={13} />
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        );
+      {shown.map(({ lead, also }) => {
+        const languages = new Set([lead, ...also].map(item => item.claim.lang).filter(Boolean));
+        return <div key={lead.index} className="grid gap-3 border-t pt-3" style={{ borderColor: "var(--line)" }}>
+          {renderClaim(lead)}
+          {also.length > 0 && <div className="grid gap-3 border-l-2 pl-3" style={{ borderColor: "var(--line-strong)" }}>
+            {languages.size > 1 && <p className="reader-meta">The same statement in {languages.size} languages. At most one is the words as spoken.</p>}
+            {also.map(renderClaim)}
+          </div>}
+        </div>;
       })}
-      {!all && units.length > QUOTES_FOLD && (
-        <button type="button" onClick={() => setAll(true)} className="p-btn p-btn--text p-btn--sm justify-self-start">
-          {units.length - QUOTES_FOLD} more {units.length - QUOTES_FOLD === 1 ? "quote" : "quotes"}
+      {!full && units.length > limit && (
+        <button type="button" onClick={() => setLimit(count => count + QUOTES_STEP)} className="p-btn p-btn--text p-btn--sm justify-self-start">
+          Show {Math.min(QUOTES_STEP, units.length - limit)} more
+        </button>
+      )}
+      {eventId && !full && (
+        <button type="button" aria-haspopup="dialog" onClick={event => onMore(event.currentTarget)} className="p-btn p-btn--text p-btn--sm justify-self-start">
+          All statements by {sp.speaker}
         </button>
       )}
     </article>

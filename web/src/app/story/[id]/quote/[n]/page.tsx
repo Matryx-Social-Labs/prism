@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
+import { OutletIcon } from "@/components/Coverage";
 import { ChartRow } from "@/components/ChartRow";
 import { ArrowUpRight, Check } from "@/components/icons";
 import { SectionHead } from "@/components/SectionHead";
@@ -7,6 +8,7 @@ import { ShareButton } from "@/components/ShareButton";
 import { BackBar } from "@/components/ui";
 import { fetchEvent, unlessMissing, type EventDetail, type FeedItem, type OutletRef } from "@/lib/api";
 import { detectScript, langName, langNative, textAttrs } from "@/lib/languages";
+import { reportUrl } from "@/lib/images";
 import { quoteLink } from "@/lib/quoteLink";
 import { findRecordQuote, isReported, quoteProvenance, saidWords } from "@/lib/quotes";
 import { robotsUnless } from "@/lib/seo";
@@ -92,6 +94,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   if (!q) redirect(`/story/${event.id}`);
   const { claim, speaker, role } = q;
   const reported = isReported(claim);
+  const outlet = event.sources.find(source => source.article_id === claim.article_id);
   const provenance = quoteProvenance(claim, indexSources(event.sources).get(claim.article_id));
   const hasContext = Boolean(claim.context_before || claim.context_after);
   // An untagged quote takes its language from its script, as Said does.
@@ -128,6 +131,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
           {/* Who they are, as the articles put it — never a title we supplied. */}
           {role && <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>{role}</p>}
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <OutletIcon name={claim.source_name} publisher={outlet?.publisher} domain={outlet?.domain} code={outlet?.code ?? ""} size={16} />
             <span className="p-mono" style={{ fontSize: 12, color: "var(--ink-3)" }}>{provenance}</span>
             {claim.lang &&
               (claim.translated ? (
@@ -137,6 +141,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
               ) : (
                 <span className="p-meta__prov" title={`Printed in ${langName(claim.lang)} by ${claim.source_name}`}>{claim.lang.toUpperCase()}</span>
               ))}
+            {!claim.lang && claim.translated && <span className="p-meta__prov">translation</span>}
             {reported && <span className="p-meta__prov" title={`${claim.source_name}'s report of what was said — its words, not a quote`}>reported</span>}
           </p>
         </div>
@@ -149,7 +154,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
         </p>
 
         <div className="flex flex-wrap gap-2.5">
-          {claim.url && (
+          {reportUrl(claim.url) && (
             <a href={quoteLink(claim.url, claim.quote_text)} target="_blank" rel="noopener noreferrer" className="p-btn p-btn--primary">
               {reported ? "Open at the line" : "Open at the quote"}
               <ArrowUpRight size={16} />

@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import type { ClaimOut, SpeakerClaims } from "@/lib/api";
 import { Said } from "@/components/Said";
@@ -144,7 +144,8 @@ describe("one quote, every outlet that carried it", () => {
     const publisher: Record<string, string> = { toi: "The Times of India", toid: "The Times of India", hindu: "The Hindu" };
     render(<Said claims={[toi]} sourceIndex={new Map([["toi", 1], ["toid", 2], ["hindu", 3]])} outletOf={(id) => ({ publisher: publisher[id] })} />);
     expect(screen.getByText("1 quote · 2 outlets")).toBeInTheDocument();
-    expect(screen.getByText(/^Also in/)).toHaveTextContent(/^Also in \[3\] The Hindu$/);
+    expect(within(screen.getByText(/^Also in/)).getByText("The Hindu")).toBeVisible();
+    expect(screen.queryByText("The Times of India — Delhi")).toBeNull();
   });
 
   it("shares the quote by its words' id, not its place on the card", async () => {
@@ -199,5 +200,66 @@ describe("the quote's direction", () => {
     const quotes = [...container.querySelectorAll("blockquote")];
     expect(quotes.find((q) => q.getAttribute("lang") === "ur")).toHaveAttribute("dir", "auto");
     expect(quotes.find((q) => q.getAttribute("lang") === "kn")).not.toHaveAttribute("dir");
+  });
+});
+
+describe("the full speaker collection", () => {
+  beforeAll(() => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+  });
+  afterAll(() => {
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+  });
+  it("adds a passage to another edition only when its words ID matches", async () => {
+    const editions = ["same", "different", ""].map((id, i) => ({
+      id, source_name: `Desk ${i}`, article_id: String(i), published_at: null,
+      url: `https://example.test/report?edition=${i}#section`,
+    }));
+    const sp = { speaker: "Speaker", languages: ["en"], claims: [
+      claim("Words", "en", "Lead", { id: "same", also_in: editions }),
+    ] };
+    render(<Said claims={[sp]} sourceIndex={index(sp)} eventId="record" />);
+    function check(root: ReturnType<typeof within>) {
+      for (const edition of editions) {
+        const expected = edition.id === "same" ? "https://example.test/report?edition=0#:~:text=Words" : edition.url;
+        expect(root.getByRole("link", { name: edition.source_name })).toHaveAttribute("href", expected);
+      }
+    }
+    check(within(screen.getByRole("article")));
+    await userEvent.click(screen.getByRole("button", { name: "View all statements" }));
+    check(within(screen.getByRole("dialog")));
+  });
+
+  it("starts with two statements and reveals the next four without changing their order", async () => {
+    const sp = { speaker: "Speaker", languages: ["en"], claims: Array.from({ length: 7 }, (_, i) => claim(String(i + 1), "en")) };
+    const { container } = render(<Said claims={[sp]} sourceIndex={index(sp)} eventId="record" />);
+    const words = () => Array.from(container.querySelectorAll("blockquote"), quote => quote.textContent);
+    expect(words()).toEqual(["“1”", "“2”"]);
+    await userEvent.click(screen.getByRole("button", { name: "Show 4 more" }));
+    expect(words()).toEqual(["“1”", "“2”", "“3”", "“4”", "“5”", "“6”"]);
+    await userEvent.click(screen.getByRole("button", { name: "Show 1 more" }));
+    expect(words().at(-1)).toBe("“7”");
+  });
+
+  it("filters server groups independently and retains legacy positions for every rendering", async () => {
+    const group = { speaker: "Speaker", languages: ["en"], claims: [claim("First", "en")] };
+    const claims = [group, { ...group, role: "Observer", claims: [
+      claim("Second", "en", "Desk", { utterance: "u" }),
+      claim("Rendering", "ur", "Desk", { id: undefined, utterance: "u", translated: true, speech: "reported" }),
+    ] }];
+    const { unmount } = render(<Said claims={claims} sourceIndex={index(claims[1])} eventId="record" />);
+    await userEvent.click(screen.getByRole("button", { name: "View all statements" }));
+    const collection = within(screen.getByRole("dialog", { name: "Who said what" }));
+    await userEvent.selectOptions(collection.getByLabelText("Speaker"), "1");
+    expect(collection.queryByText("“First”")).toBeNull();
+    expect(collection.getByText("Rendering")).toHaveAttribute("dir", "auto");
+    expect(collection.getByText("reported")).toBeVisible();
+    expect(collection.getByText(/translation/)).toBeVisible();
+    expect(collection.getAllByRole("link", { name: "How it was checked" })[1]).toHaveAttribute("href", "/story/record/quote/1-1");
+    unmount();
+    render(<Said claims={[{ ...group, claims: [] }]} sourceIndex={new Map()} eventId="record" />);
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

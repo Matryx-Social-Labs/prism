@@ -592,7 +592,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
           )}
 
           {/* ── Who said what ── */}
-          {claims.length > 0 && (
+          {quoteCount > 0 && (
             <section id="said" data-askable className="record-section" aria-labelledby="said-title">
               <Head
                 id="said-title"
@@ -603,7 +603,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
               />
               <div className="mt-3">
                 <RecordReports.Provider value={{ reports: reportMap, openSheet: openReportSheet }}>
-                  <Said claims={claims} sourceIndex={sourceIndex} outletOf={outletOf} eventId={event.id} />
+                  <Said key={event.id} claims={claims} sourceIndex={sourceIndex} outletOf={outletOf} eventId={event.id} />
                 </RecordReports.Provider>
               </div>
             </section>
