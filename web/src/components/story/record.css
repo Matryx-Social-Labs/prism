@@ -245,15 +245,15 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .record-body .p-row { background: transparent; }
 .record-body .p-row__title { font: 500 var(--reader-row-headline)/1.45 var(--reader-font-reading) !important; }
 #lens-brief .p-seg, #lens-brief .p-seg button { border-radius: var(--reader-control-radius); }
-#lens-brief .p-seg { background: var(--reader-ground); }
-#lens-brief .p-seg button { min-height: var(--reader-size-target); }
+#lens-brief .p-seg { display: flex; flex-wrap: wrap; background: var(--reader-ground); }
+#lens-brief .p-seg button { flex: 1 1 auto; justify-content: center; min-height: var(--reader-size-target); padding-inline: 8px; overflow-wrap: anywhere; }
 #lens-brief .p-seg button[aria-selected="true"] {
-  background: var(--reader-action);
-  color: var(--reader-raised) !important;
+  background: var(--lens-soft);
+  color: var(--lens) !important;
 }
 #lens-brief .p-seg button[aria-selected="true"] kbd { color: inherit; border-color: currentColor; }
 .record-body .p-flip {
-  padding-inline: 0;
+  padding-inline: var(--reader-space-4);
   min-width: 0;
   grid-template-columns: minmax(0,1fr);
   --t-body-l: 400 var(--reader-role-body)/var(--reader-line-height-reading) var(--reader-font-reading);
@@ -333,4 +333,14 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   .record-mast { padding-block: calc(var(--record-top) + 12px) 12px; }
   .record-brand { font-size: 27px; }
   .record-brand svg { width: 28px; height: 28px; }
+}
+
+#lens-brief { overflow-wrap: anywhere; }
+#lens-brief .p-flip.is-flipping::after { display: none; }
+.reading-pair { display: grid; align-items: start; margin-block-start: var(--reader-space-4); gap: var(--reader-space-5); }
+@media (min-width: 760px) {
+  .record-overview:has(.reading-pair) { grid-template-columns: minmax(0, 1fr); }
+  #lens-brief:has(.reading-pair) { max-width: none; }
+  .reading-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .record-overview:has(.reading-pair) > section:nth-child(2) { border-inline-start: 0; padding-inline-start: 0; }
 }

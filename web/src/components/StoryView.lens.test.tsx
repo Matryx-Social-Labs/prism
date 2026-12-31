@@ -1,14 +1,21 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StoryView } from "@/components/StoryView";
-import { fetchBrief, fetchQuestions } from "@/lib/api";
+import { fetchBrief, fetchQuestions, fetchTrendingStory } from "@/lib/api";
 import type { BriefResult, EventDetail } from "@/lib/api";
 
+vi.mock("next/link", () => ({
+  default: ({ href, children, onNavigate }: { href: string; children: React.ReactNode; onNavigate?: () => void }) =>
+    <a href={href} onClick={e => {
+      e.preventDefault();
+      if (!e.metaKey) onNavigate?.();
+    }}>{children}</a>,
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
-  return { ...actual, fetchBrief: vi.fn(async () => null), fetchQuestions: vi.fn(async () => []) };
+  return { ...actual, fetchBrief: vi.fn(async () => null), fetchQuestions: vi.fn(async () => []), fetchTrendingStory: vi.fn() };
 });
 vi.mock("@/lib/watchlist", () => ({ getWatchlist: vi.fn(async () => []), follow: vi.fn(), unfollow: vi.fn() }));
 const billing = vi.hoisted(() => ({ fetchPlans: vi.fn(), subscribe: vi.fn() }));
@@ -17,6 +24,7 @@ const track = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/analytics", async (orig) => ({ ...(await orig<typeof import("@/lib/analytics")>()), track }));
 const PLANS = { offer: false, offer_ends: null, founding_left: 0, checkout_ready: true, key_id: "rzp_test_x", plans: [{ plan: "plus_monthly", label: "Plus · monthly", amount_paise: 14900, period: "month" }] };
 const META = {
+  future: { slug: "new-role", short: "Additional", color: "#111", bg: "#eee", tagline: "t" },
   reader: { slug: "reader", short: "Reader", color: "#111", bg: "#eee", tagline: "t" },
   cyber: { slug: "cyber", short: "Cyber", color: "#06B6D4", bg: "#e0f7fa", tagline: "t" },
   markets: { slug: "markets", short: "Markets", color: "#117A48", bg: "#e0f5ea", tagline: "t" },
@@ -69,6 +77,9 @@ const ok = (lens: string, brief: string | null, over: Partial<BriefResult> = {})
 
 beforeEach(() => {
   localStorage.clear();
+  history.replaceState(null, "", "/story/e1");
+  vi.mocked(fetchQuestions).mockClear();
+  vi.mocked(fetchTrendingStory).mockReset();
   track.mockReset();
   billing.fetchPlans.mockReset().mockResolvedValue(PLANS);
   billing.subscribe.mockReset();
@@ -91,7 +102,7 @@ describe("lens flip", () => {
 
     expect(await mobile().findByText(CYBER_BRIEF)).toBeInTheDocument();
     expect(mobile().queryByText(READER_BRIEF)).not.toBeInTheDocument();
-    expect(vi.mocked(fetchBrief)).toHaveBeenCalledWith("e1", "cyber", undefined, false);
+    expect(vi.mocked(fetchBrief)).toHaveBeenCalledWith("e1", "cyber", undefined, false, expect.any(AbortSignal));
   });
 
   it("shows a signed-out reader past the meter the way in, and Plus beside it", async () => {
@@ -137,10 +148,10 @@ describe("lens flip", () => {
     render(<StoryView event={EVENT} />);
     await userEvent.click(screen.getAllByRole("tab", { name: /Markets/ })[0]);
     await mobile().findByRole("button", { name: "Sign in to keep reading" });
-    await userEvent.click(screen.getAllByRole("tab", { name: /Reader/ })[0]);
+    await userEvent.click(screen.getAllByRole("tab", { name: /General/ })[0]);
     await userEvent.click(screen.getAllByRole("tab", { name: /Markets/ })[0]);
     await waitFor(() => expect(vi.mocked(fetchBrief)).toHaveBeenCalledTimes(2));
-    await userEvent.click(screen.getAllByRole("tab", { name: /Reader/ })[0]);
+    await userEvent.click(screen.getAllByRole("tab", { name: /General/ })[0]);
 
     const lensCounts = track.mock.calls.filter(([e]) => e === "Lens").map(([, p]) => p);
     expect(lensCounts).toEqual([{ lens: "markets", locked: true }, { lens: "reader", locked: false }]);
@@ -163,7 +174,7 @@ describe("lens flip", () => {
 
     expect(await mobile().findByText("RELIANCE")).toBeInTheDocument();
     expect(mobile().getByText(/Writing the Markets read/)).toBeInTheDocument();
-    expect(vi.mocked(fetchBrief)).toHaveBeenLastCalledWith("e1", "markets", "t", true);
+    expect(vi.mocked(fetchBrief)).toHaveBeenLastCalledWith("e1", "markets", "t", true, expect.any(AbortSignal));
 
     write(ok("markets", MARKETS_BRIEF, { facts, cached: false }));
     expect(await mobile().findByText(MARKETS_BRIEF)).toBeInTheDocument();
@@ -185,40 +196,256 @@ describe("lens flip", () => {
     vi.mocked(fetchQuestions).mockClear();
     render(<StoryView event={EVENT} />);
     await waitFor(() =>
-      expect(vi.mocked(fetchQuestions)).toHaveBeenCalledWith(EVENT.id, expect.anything(), "t"),
+      expect(vi.mocked(fetchQuestions)).toHaveBeenCalledWith(EVENT.id, "reader", "t", 300, expect.any(AbortSignal)),
     );
   });
 
-  // The guard still has to do its original job: a shared link opened by a
-  // signed-out visitor whose profile says "cyber" must not land on the sign-in
-  // wall as the whole story when the meter says no.
-  it("still snaps back a profile-restored lens the meter refuses", async () => {
-    localStorage.setItem("prism.profile.v1", JSON.stringify({ lens: "cyber" }));
-    vi.mocked(fetchBrief).mockResolvedValue({ state: "signin_required", used: 3, limit: 3 });
-    render(<StoryView event={EVENT} />);
-    await waitFor(() => expect(vi.mocked(fetchBrief)).toHaveBeenCalled());
+  it.each([false, true])("opens General without a specialist request even with an offered preference (signed in %s)", async signedIn => {
+    if (signedIn) localStorage.setItem("prism.session.v1", SIGNED_IN);
+    localStorage.setItem("prism.profile.v1", JSON.stringify({ lens: "cyber", profession: "cyber" }));
+    history.replaceState(null, "", "/story/e1?lens=cyber");
+    render(<StoryView event={{ ...EVENT, lens_briefs: { ...EVENT.lens_briefs, cyber: CYBER_BRIEF },
+      lens_points: { markets: [MARKETS_BRIEF] }, projection: { finance: { tickers: ["Private"] } } as EventDetail["projection"] }} />);
     expect(await mobile().findByText(READER_BRIEF)).toBeInTheDocument();
-    expect(mobile().queryByRole("button", { name: "Sign in to keep reading" })).not.toBeInTheDocument();
-    // Nobody tapped: a lens the profile asked for is not a reader opening one.
+    expect(screen.getByRole("tab", { name: "General" })).toHaveAttribute("aria-selected", "true");
+    expect(fetchBrief).not.toHaveBeenCalled();
+    expect(vi.mocked(fetchQuestions).mock.calls.map(call => call[1])).toEqual(expect.arrayContaining(["reader"]));
+    expect(vi.mocked(fetchQuestions).mock.calls.every(call => call[1] === "reader")).toBe(true);
     expect(track).not.toHaveBeenCalledWith("Lens", expect.anything());
+    expect(track).not.toHaveBeenCalledWith("Subscribe", expect.anything());
+    expect(screen.queryByText(/Private|cyber take|markets take/)).toBeNull();
+  });
+
+  it.each([[], ["unknown"], undefined])("fails closed on absent or unknown offerings (%j)", async available_lenses => {
+    render(<StoryView event={{ ...EVENT, available_lenses } as EventDetail} />);
+    await userEvent.keyboard("2");
+    expect(screen.getAllByRole("tab")).toHaveLength(1);
+    expect(fetchBrief).not.toHaveBeenCalled();
+  });
+
+  it("keeps a readable answer during an unavailable or failed switch and retries on demand", async () => {
+    vi.mocked(fetchBrief).mockResolvedValueOnce(ok("cyber", CYBER_BRIEF))
+      .mockResolvedValueOnce({ state: "unavailable" }).mockRejectedValueOnce(new Error())
+      .mockResolvedValueOnce(ok("markets", MARKETS_BRIEF));
+    render(<StoryView event={EVENT} />);
+    await pick("Cyber");
+    await pick("Markets");
+    expect(await screen.findByText(/No Markets reading/)).toBeInTheDocument();
+    expect(screen.getByText(CYBER_BRIEF)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/Couldn’t load/)).toBeInTheDocument();
+    expect(screen.getByText(CYBER_BRIEF)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(MARKETS_BRIEF)).toBeInTheDocument();
+  });
+
+  it("compares only independently authorized readings, keeping questions and active text on the first", async () => {
+    vi.mocked(fetchBrief).mockResolvedValueOnce(ok("cyber", CYBER_BRIEF))
+      .mockResolvedValueOnce({ state: "limit", used: 10, limit: 10 }).mockResolvedValueOnce(ok("markets", MARKETS_BRIEF));
+    render(<StoryView event={{ ...EVENT, lens_briefs: { ...EVENT.lens_briefs, markets: MARKETS_BRIEF } }} />);
+    await pick("Cyber");
+    await userEvent.click(screen.getByRole("button", { name: "Compare perspectives" }));
+    expect(fetchBrief).toHaveBeenCalledTimes(1);
+    const compare = screen.getByRole("button", { name: "Compare with Markets" });
+    await userEvent.click(compare);
+    expect(await screen.findByText(/10 of 10/)).toBeInTheDocument();
+    expect(screen.queryByText(MARKETS_BRIEF)).toBeNull();
+    expect(screen.getByText(CYBER_BRIEF)).toBeInTheDocument();
+    await userEvent.click(compare);
+    expect(await screen.findByText(MARKETS_BRIEF)).toBeInTheDocument();
+    expect(screen.getByText(CYBER_BRIEF)).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Cyber" })).toHaveAttribute("aria-selected", "true");
+    expect(vi.mocked(fetchQuestions).mock.calls.map(call => call[1])).toEqual(["reader", "cyber"]);
+    await userEvent.click(screen.getByRole("button", { name: "Close comparison" }));
+    expect(screen.queryByText(MARKETS_BRIEF)).toBeNull();
+  });
+
+  it("aborts superseded requests before any generation, facts, questions or counts", async () => {
+    let late!: (r: BriefResult) => void;
+    vi.mocked(fetchBrief).mockImplementationOnce(() => new Promise(resolve => { late = resolve; }))
+      .mockResolvedValueOnce(ok("markets", MARKETS_BRIEF));
+    render(<StoryView event={EVENT} />);
+    await pick("Cyber");
+    expect(screen.getByText(READER_BRIEF)).toBeInTheDocument();
+    await pick("Markets");
+    expect(vi.mocked(fetchBrief).mock.calls[0][4]?.aborted).toBe(true);
+    await act(() => late(ok("cyber", null, { pending: true })));
+    expect(await screen.findByText(MARKETS_BRIEF)).toBeInTheDocument();
+    expect(fetchBrief).toHaveBeenCalledTimes(2);
+    expect(track).not.toHaveBeenCalledWith("Lens", expect.objectContaining({ lens: "cyber" }));
+    expect(vi.mocked(fetchQuestions).mock.calls.map(call => call[1])).toEqual(["reader", "markets"]);
+  });
+
+  it.each(["sign-out", "switch", "revision", "unrelated"])("clears an open reading and drops late answers on %s", async reason => {
+    localStorage.setItem("prism.session.v1", SIGNED_IN);
+    let late!: (r: BriefResult) => void;
+    vi.mocked(fetchBrief).mockResolvedValueOnce(ok("cyber", CYBER_BRIEF))
+      .mockImplementationOnce(() => new Promise(resolve => { late = resolve; }));
+    const { rerender } = render(<StoryView event={EVENT} />);
+    await pick("Cyber");
+    expect(await screen.findByText(CYBER_BRIEF)).toBeInTheDocument();
+    await pick("Markets");
+    await act(async () => {
+      if (reason === "revision") rerender(<StoryView event={{ ...EVENT, last_updated_at: "2026-07-03T00:00:00Z" }} />);
+      else if (reason === "unrelated") rerender(<StoryView event={{ ...EVENT, id: "other" }} />);
+      else {
+        if (reason === "sign-out") localStorage.removeItem("prism.session.v1");
+        else localStorage.setItem("prism.session.v1", JSON.stringify({ userId: "b", email: "b@example.org" }));
+        window.dispatchEvent(new StorageEvent("storage", { key: "prism.session.v1" }));
+      }
+    });
+    await act(() => late(ok("markets", MARKETS_BRIEF)));
+    expect(screen.getByText(READER_BRIEF)).toBeInTheDocument();
+    expect(screen.queryByText(CYBER_BRIEF)).toBeNull();
+    expect(screen.queryByText(MARKETS_BRIEF)).toBeNull();
+    expect(fetchBrief).toHaveBeenCalledTimes(2);
   });
 });
 
-describe("lens flip — signing out mid-read", () => {
-  // useSession subscribes to the `storage` event, so signing out in ANOTHER tab
-  // flips this one to signed-out on a mounted story. A lens already opened here
-  // stays readable: no wall appears over what the reader was reading.
-  it("keeps a lens already opened when the session disappears from another tab", async () => {
+function pick(name: string) {
+  return userEvent.click(screen.getByRole("tab", { name }));
+}
+
+describe("intentional navigation", () => {
+  const origin = crypto.randomUUID();
+  const target = crypto.randomUUID();
+  const first = { ...EVENT, id: origin, story_slug: "group" };
+  const next = { ...first, id: target };
+  const group = {
+    id: crypto.randomUUID(), slug: "group", canonical_slug: "group", status: "active",
+    boundary_status: "verified", next_before: null, counts: { developments: 2 }, timeline_cast: [],
+    developments: [
+      { id: target, title: "Later", first_published_at: "2026-09-04T00:00:00Z" },
+      { id: origin, title: "Earlier", first_published_at: "2026-09-01T00:00:00Z" },
+    ],
+  } as unknown as NonNullable<Awaited<ReturnType<typeof fetchTrendingStory>>>;
+
+  async function leave() {
+    vi.mocked(fetchTrendingStory).mockResolvedValue(group);
+    vi.mocked(fetchBrief).mockResolvedValueOnce(ok("cyber", CYBER_BRIEF));
+    history.replaceState(null, "", "/story/" + origin);
+    const view = render(<StoryView event={first} />);
+    expect(await screen.findByRole("link", { name: "Later" })).toBeInTheDocument();
+    await pick("Cyber");
+    const link = await screen.findByRole("link", { name: /Later.*Continue in Cyber.*May count/ });
+    await userEvent.click(link);
+    const previous = history.state;
+    expect(JSON.stringify(previous)).not.toContain(CYBER_BRIEF);
+    history.pushState(null, "", "/story/" + target);
+    return { ...view, previous };
+  }
+
+  it("checks both complete memberships and meters the next event separately, then rechecks on Back", async () => {
+    const { rerender, previous } = await leave();
+    vi.mocked(fetchBrief).mockResolvedValueOnce({ state: "signin_required", used: 3, limit: 3 });
+    rerender(<StoryView event={next} />);
+    expect(await screen.findByRole("button", { name: /Sign in to keep reading/ })).toBeInTheDocument();
+    expect(screen.getByText(READER_BRIEF)).toBeInTheDocument();
+    expect(screen.queryByText(CYBER_BRIEF)).toBeNull();
+    expect(screen.queryByText(/Continue in Cyber/)).toBeNull();
+    vi.mocked(fetchBrief).mockResolvedValueOnce(ok("cyber", CYBER_BRIEF));
+    history.replaceState(previous, "", "/story/" + origin);
+    act(() => { window.dispatchEvent(new PopStateEvent("popstate")); });
+    rerender(<StoryView event={first} />);
+    expect(await screen.findByText(CYBER_BRIEF)).toBeInTheDocument();
+    expect(vi.mocked(fetchBrief).mock.calls.map(([id, lens]) => [id, lens])).toEqual([
+      [origin, "cyber"], [target, "cyber"], [origin, "cyber"],
+    ]);
+  });
+
+  it.each(["unsupported", "old payload", "different story", "different slug", "missing origin", "missing target",
+    "provisional", "incomplete", "owner change", "new visit"])("does not transfer on %s", async reason => {
+    const { rerender } = await leave();
+    const destination = { ...next };
+    const detail = { ...group };
+    if (reason === "unsupported") destination.available_lenses = ["reader", "markets"];
+    if (reason === "old payload") Reflect.deleteProperty(destination, "available_lenses");
+    if (reason === "different story") detail.id = crypto.randomUUID();
+    if (reason === "different slug") destination.story_slug = detail.slug = detail.canonical_slug = "other";
+    if (reason === "missing origin" || reason === "missing target") {
+      detail.developments = group.developments.map(d => d.id === (reason === "missing origin" ? origin : target)
+        ? { ...d, id: crypto.randomUUID() } : d);
+    }
+    if (reason === "provisional") detail.boundary_status = "provisional";
+    if (reason === "incomplete") detail.counts = { ...group.counts, developments: 3 };
+    if (reason === "owner change") {
+      localStorage.setItem("prism.session.v1", SIGNED_IN);
+      act(() => { window.dispatchEvent(new Event("prism-session")); });
+    }
+    if (reason === "new visit") window.dispatchEvent(new Event("pagehide"));
+    vi.mocked(fetchTrendingStory).mockResolvedValue(detail);
+    await act(async () => rerender(<StoryView event={destination} />));
+    expect(screen.getByText(READER_BRIEF)).toBeInTheDocument();
+    expect(fetchBrief).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(fetchQuestions).mock.calls.every(([id, lens]) => id !== target || lens === "reader")).toBe(true);
+  });
+
+  it("keeps an explicit gate on a same-owner return, never on a fresh visit or after an identity change", async () => {
+    vi.mocked(fetchBrief).mockResolvedValue({ state: "signin_required", used: 3, limit: 3 });
+    const view = render(<StoryView event={EVENT} />);
+    await pick("Cyber");
+    await screen.findByRole("button", { name: /Sign in to keep reading/ });
+    view.unmount();
+    const saved = history.state;
+    history.replaceState(null, "", "/other");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    history.replaceState(saved, "", "/story/e1");
+    const fresh = render(<StoryView event={EVENT} />);
+    expect(fetchBrief).toHaveBeenCalledTimes(1);
+    fresh.unmount();
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    const back = render(<StoryView event={EVENT} />);
+    await screen.findByRole("button", { name: /Sign in to keep reading/ });
+    expect(fetchBrief).toHaveBeenCalledTimes(2);
+    await act(async () => back.rerender(<StoryView event={{ ...EVENT, last_updated_at: "2026-07-03T00:00:00Z" }} />));
+    expect(screen.getByText(READER_BRIEF)).toBeInTheDocument();
+    expect(fetchBrief).toHaveBeenCalledTimes(2);
+    back.unmount();
     localStorage.setItem("prism.session.v1", SIGNED_IN);
-    vi.mocked(fetchBrief).mockResolvedValue(ok("cyber", CYBER_BRIEF));
+    window.dispatchEvent(new Event("prism-session"));
+    window.dispatchEvent(new PopStateEvent("popstate"));
     render(<StoryView event={EVENT} />);
-    await userEvent.click(screen.getAllByRole("tab", { name: /Cyber/ })[0]);
-    expect(await mobile().findByText(CYBER_BRIEF)).toBeInTheDocument();
+    await screen.findByText(READER_BRIEF);
+    expect(fetchBrief).toHaveBeenCalledTimes(2);
+  });
+});
 
-    localStorage.removeItem("prism.session.v1");
-    window.dispatchEvent(new StorageEvent("storage", { key: "prism.session.v1" }));
+describe("reading controls and context", () => {
+  it("uses a served future lens by slug and never opens a reading on keyboard focus", async () => {
+    vi.mocked(fetchBrief).mockResolvedValue(ok("new-role", MARKETS_BRIEF));
+    render(<StoryView event={{ ...EVENT, available_lenses: ["new-role", "unknown"] }} />);
+    const general = screen.getByRole("tab", { name: "General" });
+    general.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Additional" })).toHaveFocus();
+    expect(fetchBrief).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByRole("heading", { name: "Additional reading" })).toBeInTheDocument();
+    expect(fetchBrief).toHaveBeenCalledWith("e1", "new-role", undefined, false, expect.any(AbortSignal));
+  });
 
-    await waitFor(() => expect(mobile().getByText(CYBER_BRIEF)).toBeInTheDocument());
-    expect(mobile().queryByRole("button", { name: "Sign in to keep reading" })).not.toBeInTheDocument();
+  it("keeps the evidence and linked consequence groups unchanged in a comparison", async () => {
+    const source = { article_id: "a1", source_name: "A", source_slug: "a", language: "en",
+      publisher: "a", title: "Report", url: "https://a.test/report", published_at: EVENT.last_updated_at };
+    const effect = { id: "p", entity_name: "Company", effect: "cost_increase", direction: "negative",
+      horizon: "weeks", confidence: null, parent_impact_id: null };
+    const event = { ...EVENT, sources: [source], entities: [{ name: "Company", slug: "company" }], impacts: [
+      { ...effect, id: "c", effect: "delay", parent_impact_id: "p", entity_name: "Other" },
+      effect, { ...effect, id: "q", entity_name: "Another" },
+    ] } as unknown as EventDetail;
+    vi.mocked(fetchBrief).mockResolvedValue(ok("markets", MARKETS_BRIEF));
+    render(<StoryView event={event} />);
+    const impacts = within(screen.getByRole("region", { name: /Why it matters/ }));
+    expect(impacts.getByRole("link", { name: "Company" })).toHaveAttribute("href", "/entity/company");
+    expect(impacts.getByRole("heading", { name: "cost increase" })).toBeInTheDocument();
+    expect(impacts.getAllByRole("listitem").map(row => row.textContent)).toEqual([
+      expect.stringContaining("Company"), expect.stringContaining("Follow-on · delay"), expect.stringContaining("Another"),
+    ]);
+    const snapshot = () => Array.from(document.querySelectorAll(".record-hero, #sources, #so-what"), n => n.outerHTML);
+    const before = snapshot();
+    await userEvent.click(screen.getByRole("button", { name: "Compare perspectives" }));
+    await userEvent.click(screen.getByRole("button", { name: "Compare with Markets" }));
+    expect(await screen.findByText(MARKETS_BRIEF)).toBeInTheDocument();
+    expect(snapshot()).toEqual(before);
   });
 });

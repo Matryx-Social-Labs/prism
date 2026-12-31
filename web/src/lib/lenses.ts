@@ -67,8 +67,10 @@ export function lensMeta(slug: string): LensMeta {
   return LENS_META[slug] ?? LENS_META.reader;
 }
 
-export function useLenses(): LensMeta[] {
-  const [lenses, setLenses] = useState<LensMeta[]>(LENS_ORDER.map((slug) => LENS_META[slug]));
+// A record must wait for the served registry before offering a metered action.
+// Other surfaces retain their static presentation while the registry loads.
+export function useLenses(requireServed = false): LensMeta[] {
+  const [lenses, setLenses] = useState<LensMeta[]>(requireServed ? [] : LENS_ORDER.map((slug) => LENS_META[slug]));
   useEffect(() => {
     let cancelled = false;
     fetchLenses()
@@ -77,11 +79,12 @@ export function useLenses(): LensMeta[] {
         // Reader-first presentation, API order otherwise (the API leads with
         // the professional beachhead; consumers here address everyone).
         list = [...list.filter((l) => l.slug === "reader"), ...list.filter((l) => l.slug !== "reader")];
+        let fallback = 0;
         setLenses(
-          list.map((info, i) => {
-            const known = LENS_META[info.slug];
+          list.map((info) => {
+            const known = Object.hasOwn(LENS_META, info.slug) && LENS_META[info.slug];
             if (known) return { ...known, name: info.name, tagline: info.tagline };
-            const [color, bg] = FALLBACK_PALETTE[i % FALLBACK_PALETTE.length];
+            const [color, bg] = FALLBACK_PALETTE[fallback++ % FALLBACK_PALETTE.length];
             return {
               slug: info.slug,
               name: info.name,

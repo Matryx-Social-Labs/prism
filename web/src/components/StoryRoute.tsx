@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ReaderButton } from "@/components/reader/Actions";
 import { jumpTo } from "@/components/story/StoryNav";
-import { StoryTimeline } from "@/components/StoryTimeline";
+import { StoryTimeline, type ReadingLink } from "@/components/StoryTimeline";
 import { canonicalUuid, isStorySlug } from "@/lib/arc";
 import { resolveStory, type ResolvedStory } from "@/lib/storyMembership";
 import { arrivedByTraversal, navigationLink, rememberEntry } from "@/lib/nav";
@@ -63,7 +63,7 @@ export function useStoryRoute(slug: string | null | undefined, currentId: string
   return result?.selection === selection ? result.story : undefined;
 }
 
-export function StoryRoute({ story }: { story: RecordStory }) {
+export function StoryRoute({ story, carry }: { story: RecordStory; carry?: ReadingLink }) {
   const { returnRow } = story;
   const [expanded, setExpanded] = useState(returnRow?.expanded ?? false);
   const timeline = useRef<HTMLDivElement>(null);
@@ -136,7 +136,7 @@ export function StoryRoute({ story }: { story: RecordStory }) {
   return (
     <div ref={timeline}>
       {story.kind === "verified" && (
-        <StoryTimeline chips={!folded} story={{ developments: folded ? preview : members, cast: story.cast }} />
+        <StoryTimeline carry={carry} chips={!folded} story={{ developments: folded ? preview : members, cast: story.cast }} />
       )}
       {folded && (
         <ReaderButton variant="text" icon="timeline" label={`View all ${members.length} developments`}

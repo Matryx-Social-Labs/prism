@@ -1,23 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState } from "react";
-import { Lock, ForwardArrow } from "@/components/icons";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { Lock, ForwardArrow, ReaderIcon } from "@/components/icons";
 import { LENS_READS } from "@/lib/billing";
-import { flipDuration } from "@/lib/motion";
 import type { LensMeta } from "@/lib/lenses";
 
 /** A lens's own hue, as the variables the flip and the dots read. Any lens, known or not. */
 export function lensVars(meta: LensMeta): React.CSSProperties {
-  return { ["--lens" as string]: meta.color, ["--lens-soft" as string]: meta.bg };
+  const known = ["reader", "markets", "cyber"].includes(meta.slug);
+  return {
+    ["--lens" as string]: known ? `var(--reader-lens-${meta.slug}-ink)` : meta.color,
+    ["--lens-soft" as string]: known ? `var(--reader-lens-${meta.slug}-surface)` : meta.bg,
+  };
 }
 
-/**
- * "Reading": the lenses as one segmented control (Design System v2 ·
- * LensSwitch). A professional lens carries its dot — the one place colour
- * speaks — and a lock once the reader's free readings are spent; on a desk
- * each tab prints the key that flips to it.
- */
+/** Visible choices use manual activation. Only the server can mark a reading locked. */
 export function LensSwitch({
   lenses,
   value,
@@ -30,35 +28,40 @@ export function LensSwitch({
   onPick: (slug: string) => void;
 }) {
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-2">
-      <span className="whitespace-nowrap text-[13px] font-semibold" style={{ color: "var(--ink-3)" }} aria-hidden>
-        Reading
-      </span>
-      <div className="p-hide-scroll min-w-0 max-w-full overflow-x-auto">
-        <div className="p-seg" role="tablist" aria-label="Reading">
-          {lenses.map((m, i) => {
-            const on = m.slug === value;
-            const locked = isLocked(m.slug);
-            return (
-              <button
-                key={m.slug}
-                type="button"
-                role="tab"
-                aria-selected={on}
-                onClick={() => onPick(m.slug)}
-                aria-label={locked ? `${m.short} reading, free readings spent` : undefined}
-                className="min-h-[44px] whitespace-nowrap lg:min-h-[38px]"
-                style={{ ...lensVars(m), color: on ? "var(--ink)" : "var(--ink-2)" }}
-              >
-                {m.slug !== "reader" && <i aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: "var(--lens)" }} />}
-                {m.short}
-                {locked && <Lock size={12} />}
-                <kbd className="p-kbd ml-0.5 hidden lg:inline" aria-hidden>{i + 1}</kbd>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+    <div className="p-seg" role="tablist" aria-label="Reading" onKeyDown={event => {
+      // Arrow keys move focus only. Opening a metered reading takes Enter or Space.
+      const tabs = Array.from(event.currentTarget.querySelectorAll("button"));
+      const i = tabs.indexOf(event.target as HTMLButtonElement);
+      const next = event.key === "ArrowRight" ? i + 1 : event.key === "ArrowLeft" ? i - 1 :
+        event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null;
+      if (next === null) return;
+      event.preventDefault();
+      tabs[(next + tabs.length) % tabs.length].focus();
+    }}>
+      {lenses.map((m, i) => {
+        const on = m.slug === value;
+        const locked = isLocked(m.slug);
+        const icon = m.slug === "reader" ? "general" : m.slug === "cyber" ? "cybersecurity" : m.slug === "markets" ? "markets" : null;
+        return (
+          <button
+            key={m.slug}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            tabIndex={on ? 0 : -1}
+            aria-controls="record-reading"
+            onClick={() => onPick(m.slug)}
+            aria-label={locked ? `${m.short} reading, free readings spent` : undefined}
+            className="min-w-0"
+            style={{ ...lensVars(m), color: on ? "var(--ink)" : "var(--ink-2)" }}
+          >
+            {icon && <ReaderIcon name={icon} size={18} />}
+            {m.short}
+            {locked && <Lock size={12} />}
+            {i < 9 && <kbd className="p-kbd ml-0.5 hidden lg:inline" aria-hidden>{i + 1}</kbd>}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -68,29 +71,32 @@ export function LensSwitch({
  * in the lens's hue, a label and what this reading is, then the body. The
  * flip is the one signature motion: when the reader picks a lens the block
  * mounts again and a scan line in the lens hue sweeps it while the text
- * re-inks behind it, paced by the block's height, never a crossfade. Reduced
+ * re-inks behind it, without changing layout. Reduced
  * motion swaps in place (globals.css).
  */
 export function LensBrief({
   meta,
   flip,
+  paired,
   intro,
   children,
 }: {
   meta: LensMeta;
   /** Animate on mount: true for every block after the first the reader picked. */
   flip: boolean;
+  paired: boolean;
   intro: string;
   children: React.ReactNode;
 }) {
+  const title = useId();
   const ref = useRef<HTMLElement>(null);
   const [flipping, setFlipping] = useState(false);
   const pro = meta.slug !== "reader";
-  // The clock is the new block's height, measured before it paints.
+
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!flip || !el) return;
-    const ms = flipDuration(el.offsetHeight);
+    if (!flip || !el || matchMedia("(prefers-reduced-motion: reduce)").matches || el.closest(".p-reduce")) return;
+    const ms = 240;
     el.style.setProperty("--flip-ms", `${ms}ms`);
     setFlipping(true);
     const t = window.setTimeout(() => setFlipping(false), ms + 40);
@@ -99,7 +105,7 @@ export function LensBrief({
   return (
     <section
       ref={ref}
-      aria-labelledby="brief-title"
+      aria-labelledby={title}
       className={`p-flip relative grid gap-3 overflow-hidden px-4 pb-[18px] pt-3.5 sm:px-[18px] ${flipping ? "is-flipping" : ""}`}
       style={{
         ...lensVars(meta),
@@ -112,8 +118,8 @@ export function LensBrief({
       <span className="p-flip__scan" aria-hidden />
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         {pro && <i aria-hidden className="inline-block h-2 w-2 self-center rounded-full" style={{ background: "var(--lens)" }} />}
-        <h2 id="brief-title" className="whitespace-nowrap text-[13px] font-semibold leading-none" style={{ color: pro ? "var(--lens)" : "var(--ink)" }}>
-          {pro ? `${meta.short} reading` : "Summary"}
+        <h2 id={title} className="text-[13px] font-semibold leading-none" style={{ color: pro ? "var(--lens)" : "var(--ink)" }}>
+          {pro || paired ? `${meta.short} reading` : "Summary"}
         </h2>
         <p className="min-w-0 text-[13px] leading-[1.35] sm:ml-auto sm:text-right" style={{ color: "var(--ink-3)" }}>{intro}</p>
       </div>
