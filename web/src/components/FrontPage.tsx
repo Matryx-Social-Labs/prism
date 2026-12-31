@@ -55,6 +55,7 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
   const [returnHref, setReturnHref] = useState<string>();
   const [datesOpen, setDatesOpen] = useState(false);
   const [draft, setDraft] = useState<{ scope: Scope; lens: ReadingFilter; podcasts: boolean } | null>(null);
+  const returnInterrupted = useRef(false);
   const [publicLinkFocused, setPublicLinkFocused] = useState(false);
   const filterTrigger = useRef<HTMLButtonElement>(null);
   const listRoot = useRef<HTMLElement>(null);
@@ -137,7 +138,7 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
 
   // The public edition remains readable during the first profile request.
   // Restoration still requires the exact requested slice.
-  const seedVisible = !result && desk && scopeNow === "all" && !filterByLens && !podcasts;
+  const seedVisible = !result && desk && scopeNow === "all";
   const items = matchingItems ?? (seedVisible ? initial : null);
 
   useEffect(() => {
@@ -158,10 +159,11 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
         const root = listRoot.current;
         const records = root?.querySelector("[data-today-results]");
         const retryFocused = retryTrigger.current && retryTrigger.current === document.activeElement;
-        const reading = records && !retryFocused &&
-          (records.contains(document.activeElement) || document.activeElement?.closest(".today-front dialog[open]") || window.scrollY > 0);
+        const reading = root?.dataset.restoringSeed === "true"
+          ? returnInterrupted.current
+          : records?.contains(document.activeElement) || document.activeElement?.closest(".today-front dialog[open]") || window.scrollY > 0;
         setError(null);
-        if (desk && reading && root?.dataset.restoringSeed !== "true") setHeld(next);
+        if (desk && records && reading && !retryFocused) setHeld(next);
         else {
           if (retryFocused) appliedUpdate.current = true;
           setResult(next);
@@ -188,7 +190,7 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
   // top (founder, 2026-09-20). Keyed by the slice, so Karnataka's offset never
   // restores onto National's list. Search and Stories already do this.
   const capturePublic = publicLinkFocused && seedVisible && !arrivedByTraversal();
-  useScrollRestore(`feed:${sector ?? "all"}:${tab}:${scopeNow}:scrollY`, ready && ((matchingItems !== null && (matchingItems.length > 0 || !!returnHref)) || capturePublic));
+  useScrollRestore(`feed:${sector ?? "all"}:${tab}:${scopeNow}:scrollY`, ready && ((matchingItems !== null && (matchingItems.length > 0 || !!returnHref)) || capturePublic), undefined, desk ? returnInterrupted : undefined);
 
   // The scope is a server-side slice (see /feed `scope`); the page IS the slice.
   const scoped = useMemo(() => items ?? [], [items]);
@@ -420,7 +422,14 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
             </div>}
             {desk && draft && <ReaderSheet title="Filters" returnTo={filterTrigger} onClose={() => setDraft(null)} footer={<>
               <ReaderButton variant="text" label="Reset" onClick={() => setDraft({ scope: "all", lens: null, podcasts: false })} />
-              <ReaderButton label="Apply" onClick={() => { pick(draft.scope); setFilterByLens(draft.lens); setPodcasts(draft.podcasts); setDraft(null); }} />
+              <ReaderButton label="Apply" onClick={() => {
+                if (held?.key === sliceKey && draft.scope === scopeNow) setResult(held);
+                setHeld(null);
+                pick(draft.scope);
+                setFilterByLens(draft.lens);
+                setPodcasts(draft.podcasts);
+                setDraft(null);
+              }} />
             </>}>
               <fieldset><legend>Location</legend><div className="flex flex-wrap gap-2">
                 {scopes.map(([scope, label]) => <ReaderButton key={scope} variant="chip" label={label} aria-pressed={scope === draft.scope}
@@ -458,7 +467,7 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
           </section>
           {tally && !error && shown.length > 0 && (!desk || yesterday) && (
             <div className={`mt-7 flex flex-wrap items-baseline gap-3 ${desk ? "today-ending" : "py-5"}`} style={{ borderTop: "var(--rule-section) solid var(--ink)" }}>
-              {!desk && <p style={{ font: "var(--t-title)" }}>That’s the end of today’s list.</p>}
+              {desk ? <h2 style={{ font: "var(--t-title)" }}>Earlier edition</h2> : <p style={{ font: "var(--t-title)" }}>That’s the end of today’s list.</p>}
               {!desk && <span className="p-count">{tally}</span>}
               {!desk && !signedIn && <p className="basis-full" style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>
                 Back tomorrow? A free account keeps {LENS_READS.free} closer readings and {ASK_QUESTIONS.free} questions a day.{" "}

@@ -91,10 +91,33 @@ function snapshot(key: string, pane: HTMLElement | null, row?: HTMLAnchorElement
 
 /** For a bounded timeline pass a ref to its scrolling element. Signal ready
  *  once the selected list is populated, using a distinct key for each list. */
-export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObject<HTMLElement | null>) {
+export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObject<HTMLElement | null>, pendingInput?: RefObject<boolean>) {
   const restored = useRef(false);
   const restoring = useRef(false);
   const [resume, setResume] = useState(0);
+  useLayoutEffect(() => {
+    if (pendingInput) pendingInput.current = false;
+  }, [pendingInput, resume]);
+
+  useLayoutEffect(() => {
+    if (!pendingInput || ready || !arrivedByTraversal()) return;
+    const interrupt = () => { pendingInput.current = true; };
+    const focus = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement) || !target.closest(".today-front") || !target.matches("a, button, input, summary")) return;
+      const saved: Place | undefined = history.state?.prismPlace;
+      if (target.id && target.id === saved?.todayTarget) return;
+      if (target instanceof HTMLAnchorElement && target.pathname === saved?.href && saved?.todayTarget === "record") return;
+      interrupt();
+    };
+    for (const name of STOP_EVENTS) window.addEventListener(name, interrupt, { capture: true, passive: true });
+    document.addEventListener("focusin", focus);
+    return () => {
+      for (const name of STOP_EVENTS) window.removeEventListener(name, interrupt, true);
+      document.removeEventListener("focusin", focus);
+    };
+  }, [key, ready, pendingInput, resume]);
+
   useEffect(() => {
     // A captured link owns its snapshot until traversal, even while Next is loading.
     const pane = paneRef?.current ?? null;
@@ -147,7 +170,7 @@ export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObjec
     };
     const capture = (event: MouseEvent) => {
       const link = navigationLink(event);
-      if (!link || !ready) return;
+      if (!link || (!ready && !pendingInput?.current)) return;
       stopTracking();
       if (movement) moving.delete(movement);
       const row = (pane ?? document.querySelector("main"))?.contains(link) &&
@@ -180,7 +203,7 @@ export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObjec
       window.removeEventListener("scroll", moved);
       pane?.removeEventListener("scroll", moved);
     };
-  }, [key, ready, paneRef, resume]);
+  }, [key, ready, paneRef, resume, pendingInput]);
 
   // Latest `ready`, readable from the effect cleanup (which closes over the OLD
   // value). Refs update during render, before cleanup runs — so this tells the
@@ -231,6 +254,10 @@ export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObjec
     if (restored.current || !ready) return;
     restored.current = true;
     if (!arrivedByTraversal()) return;
+    if (pendingInput?.current) {
+      pendingInput.current = false;
+      return;
+    }
     const place = entryPlace(key);
     if (!Number.isFinite(place.y) || (place.y <= 0 && !place.href && !place.inner)) return;
 
@@ -332,5 +359,5 @@ export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObjec
       // the two apart: still true => remount/unmount, false => the list changed.
       if (!settled && readyRef.current) restored.current = false;
     };
-  }, [key, ready, paneRef, resume]);
+  }, [key, ready, paneRef, resume, pendingInput]);
 }

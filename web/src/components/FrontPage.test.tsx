@@ -315,7 +315,7 @@ describe("FrontPage — coming back", () => {
     render(<FrontPage />);
     // Before the list: not ready.
     expect(useScrollRestore.mock.calls[0][1]).toBe(false);
-    await waitFor(() => expect(useScrollRestore).toHaveBeenLastCalledWith(expect.stringMatching(/^feed:all:today:(all|region):scrollY$/), true));
+    await waitFor(() => expect(useScrollRestore.mock.calls.at(-1)?.slice(0, 2)).toEqual([expect.stringMatching(/^feed:all:today:(all|region):scrollY$/), true]));
   });
 });
 
@@ -374,6 +374,7 @@ describe("FrontPage — activation nudges (monetisation audit 04)", () => {
   it("ends Today with the dated edition link", async () => {
     render(<FrontPage days={[{ date: "2026-12-14", read: true, multi_outlet: 1, read_from: null, read_to: null, records: 1, settled: true, whole_day: true, indexable: true }]} archiveToday="2026-12-15" />);
     expect(await screen.findByRole("link", { name: /Stories from/ })).toHaveAttribute("href", "/feed/2026-12-14");
+    expect(screen.getByRole("heading", { name: "Earlier edition" })).toBeVisible();
     expect(screen.queryByRole("link", { name: "Continue free" })).toBeNull();
   });
 });
@@ -478,4 +479,20 @@ it("holds the first personalized response while Details is open and focuses the 
   await userEvent.click(screen.getByRole("button", { name: "Show updated list" }));
   expect(screen.getByText("Requested lead").closest("a")).toHaveFocus();
   expect(screen.queryByRole("link", { name: /Stories from/ })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Earlier edition" })).toBeNull();
+});
+
+it("applies an already-held language slice with the staged reading in one request", async () => {
+  loadProfile.mockReturnValue({ languages: ["hi"] });
+  let release!: (rows: FeedItem[]) => void;
+  fetchFeed.mockReturnValue(new Promise(resolve => { release = resolve; }));
+  render(<FrontPage initial={[item({ title: "Public lead", available_lenses: ["reader", "markets"] })]} />);
+  await userEvent.click(screen.getByRole("button", { name: "Filters" }));
+  await userEvent.click(screen.getByRole("button", { name: "Markets reading" }));
+  await act(async () => release([item({ title: "Requested markets record", available_lenses: ["reader", "markets"] })]));
+  await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+  expect(screen.getByText("Requested markets record")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Show updated list" })).toBeNull();
+  expect(screen.queryByLabelText("Loading today's stories")).toBeNull();
+  expect(fetchFeed).toHaveBeenCalledTimes(1);
 });

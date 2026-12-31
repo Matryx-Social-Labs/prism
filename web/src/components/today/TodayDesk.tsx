@@ -35,10 +35,10 @@ function RankedRow({ item, preferredLens, read, latest, sectionTitle }: { sectio
   return (
     <li className="today-runner-line border-b">
       <Link href={`/story/${item.id}`} rel={followRel(latest?.indexable === false ? false : item.indexable)} aria-current={read ? "true" : undefined} className="today-runner group grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-3.5 active:opacity-65">
-        <span className="grid min-w-0 gap-1.5">
+        <span className="grid min-w-0 gap-1">
           {subject && subject !== sectionTitle && <span className="p-meta__subject">{subject}</span>}
           <span {...textAttrs(headlineLang(item.title, item.headline_lang))} className="p-headline underline-offset-4 group-hover:underline" style={{ font: "var(--t-title-s)" }}>{item.title}</span>
-          <span className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <MonogramStack outlets={outlets} size={20} />
             <span className="p-count !whitespace-normal">{coverage.label}{coverage.count === 1 && " · one source so far"}</span>
             {lensMarkers(item).map(m => <span key={m.key} className={`lensdot ${m.className}`}><i />{m.label}{preferredLens === m.key && " · preferred"}</span>)}
@@ -195,7 +195,7 @@ export function TodayDesk({ layout, developing, primaryLang, lastOpened, returnH
   const latestLead = updates ? updates.get(lead.id) ?? null : undefined;
   return (
     <div className="grid gap-10">
-      <section aria-label="Top news" className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-12 lg:items-start lg:gap-8">
+      <section aria-label="Top news" className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-12 lg:items-start lg:gap-8">
         <div className={`today-lead ${next.length ? "lg:col-span-7" : "lg:col-span-12"}`}>
           <ol className="p-print grid">
             <ChartRow item={lead} indexable={latestLead?.indexable === false ? false : lead.indexable} lead labelUpdated primaryLang={primaryLang} lastOpened={lead.id === lastOpened} />

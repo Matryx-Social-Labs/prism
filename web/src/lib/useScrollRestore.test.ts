@@ -589,3 +589,16 @@ it("returns a Today sheet navigation to the opener at the pre-sheet offset", () 
     main.remove();
   }
 });
+
+it.each(["wheel", "touchstart", "keydown"])("respects %s on Today before the returned slice is ready", event => {
+  const key = "feed:all:today:all:scrollY";
+  history.replaceState({ prismPlace: { key, y: 400 } }, "");
+  back();
+  const interrupted = { current: false };
+  const hook = renderHook(({ ready }) => useScrollRestore(key, ready, undefined, interrupted), { initialProps: { ready: false } });
+  window.dispatchEvent(new Event(event));
+  expect(interrupted.current).toBe(true);
+  scrollTo(125);
+  hook.rerender({ ready: true });
+  expect(window.scrollY).toBe(125);
+});
