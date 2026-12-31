@@ -1,0 +1,138 @@
+.podcasts {
+  --pod-tone: var(--reader-action);
+  --pod-tint: var(--reader-lens-reader-surface);
+  color: var(--reader-ink);
+  font: 500 var(--reader-role-meta)/1.4 var(--reader-font-ui);
+  overflow-wrap: anywhere;
+}
+.podcasts .p-sechead { align-items: center; gap: var(--reader-unit); }
+.podcasts :is(button, a, input) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--reader-space-1);
+  min-inline-size: var(--reader-size-target);
+  min-block-size: var(--reader-size-target);
+  color: var(--pod-tone);
+  font-weight: 600;
+}
+.podcasts :is(button, a):hover { text-decoration: underline; text-underline-offset: .2em; }
+.pod-nav, .pod-info, .pod-tools, .pod-head, .pod-timeline {
+  display: flex;
+  align-items: center;
+  gap: var(--reader-unit);
+}
+.pod-nav button {
+  background: var(--pod-tint);
+  border-radius: 50%;
+}
+.pod-nav button[aria-disabled=true] { opacity: .45; cursor: default; }
+.pod-info, .pod-tools {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  color: var(--reader-ink-2);
+  row-gap: 0;
+}
+.podcasts > .pod-info { min-height: var(--reader-size-target); }
+.pod-rail {
+  position: relative;
+  display: flex;
+  gap: var(--reader-space-3);
+  align-items: start;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pod-rail { scroll-behavior: smooth; }
+}
+.pod-card {
+  flex: 0 0 min(92%, 28.75rem);
+  min-width: 0;
+  scroll-snap-align: start;
+  border: var(--reader-panel-edge) solid var(--reader-hair);
+  border-radius: var(--reader-inset);
+  background: color-mix(in srgb, var(--pod-tint) 50%, var(--reader-raised));
+  padding: var(--reader-space-3) var(--reader-space-3) var(--reader-space-1);
+}
+.pod-card:only-child { flex-basis: min(100%, 44rem); }
+.pod-card:nth-child(3n + 2) {
+  --pod-tone: var(--reader-lens-markets-ink);
+  --pod-tint: var(--reader-lens-markets-surface);
+}
+.pod-card:nth-child(3n) {
+  --pod-tone: var(--reader-lens-cyber-ink);
+  --pod-tint: var(--reader-lens-cyber-surface);
+}
+.pod-card[data-active=true] { border-color: var(--pod-tone); }
+.pod-art, .podcasts .pod-play {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--reader-size-target);
+  height: var(--reader-size-target);
+  border-radius: var(--reader-field-radius);
+  object-fit: cover;
+  background: var(--pod-tone);
+  color: var(--reader-raised);
+}
+.podcasts .pod-play { margin-left: auto; border-radius: 50%; }
+.pod-head strong { color: var(--pod-tone); }
+.pod-card h3 {
+  font: var(--reader-font-weight-head) var(--reader-role-quote)/1.2 var(--reader-font-record);
+  color: var(--reader-ink);
+  min-width: 0;
+}
+.pod-credit { margin-top: var(--reader-unit); color: var(--reader-ink-2); }
+.pod-card > .pod-info { border-bottom: var(--reader-stroke-hairline) solid var(--reader-hair); }
+.pod-clock { font: 500 .75rem/1.5 var(--reader-font-mono); }
+.pod-tools { font-size: .8125rem; }
+.pod-follow { flex: 1; text-wrap: balance; }
+.pod-text {
+  min-height: var(--reader-size-target);
+  height: 5lh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  font: 400 var(--reader-role-row)/var(--reader-line-height-indic) var(--reader-font-reading);
+  white-space: pre-wrap;
+}
+.pod-text[data-choosing=true] { height: calc(5 * var(--reader-size-target)); }
+/* Keep the transcript viewport inside the sheet as titles wrap. */
+.pod-card .reader-sheet-body { display: flex; flex-direction: column; max-height: inherit; }
+.reader-sheet .pod-text { height: auto; max-height: 52dvh; }
+.pod-text .clip-word-said { color: var(--reader-ink-2); }
+.pod-text [aria-current=time] {
+  color: var(--pod-tone);
+  background: var(--pod-tint);
+  border-radius: var(--reader-space-1);
+}
+.pod-text button {
+  max-width: 100%;
+  padding-inline: var(--reader-space-1);
+  background: var(--reader-raised);
+  border: var(--reader-stroke-hairline) solid var(--reader-hair);
+  border-radius: var(--reader-unit);
+  vertical-align: middle;
+}
+#heard .pod-text button:focus {
+  outline-color: var(--pod-tone);
+  outline-offset: calc(-1 * var(--reader-space-1));
+}
+.pod-timeline > div { flex: 1; min-width: 0; position: relative; }
+.pod-timeline input { display: block; width: 100%; accent-color: var(--pod-tone); cursor: pointer; }
+.pod-timeline input + span {
+  position: absolute;
+  inset: 65% var(--reader-unit) auto;
+  pointer-events: none;
+}
+.pod-timeline i {
+  position: absolute;
+  width: var(--reader-stroke-focus);
+  height: var(--reader-unit);
+  background: var(--pod-tone);
+}
+@media (min-width: 600px) {
+  .pod-rail { gap: var(--reader-gap); }
+  .pod-card { padding: var(--reader-inset) var(--reader-inset) var(--reader-unit); }
+}

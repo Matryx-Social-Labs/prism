@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClipOut } from "@/lib/api";
+import { clipTranscript } from "./clipTranscript";
 import { ReaderAudioProvider } from "./ReaderAudio";
 import { ReaderAudio } from "@/lib/readerAudio";
 import { Clips, HeardOn, clipShift } from "@/components/Clips";
@@ -122,17 +123,200 @@ describe("Clips — one player, the publisher's file", () => {
     expect(screen.getByText("Monday").className).toBe("clip-word");
   });
 
-  it("names the show, the publisher and the whole episode — on the card and again on the transcript window", () => {
+  it("names the show, the publisher and the whole episode — on the card with the original timestamps", () => {
     render(record([clip()]));
     expect(screen.getAllByText("The Morning Brief").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/The Economic Times/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Full episode/ })).toHaveAttribute("href", "https://et.example/ep");
-    expect(screen.getByText(/Transcript 2:00–3:00/)).toBeInTheDocument();
+    expect(screen.getByText(/2:00–3:00/)).toHaveTextContent("Transcript 2:00–3:00");
   });
 
   it("renders nothing at all with no clips", () => {
     const { container } = render(record([]));
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("individual podcast transcripts", () => {
+  const first = clip();
+  const second = clip({ audio_url: first.audio_url + "?2", episode_title: "2" });
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+  });
+
+  it("aligns case differences and repeated cues without changing the supplied text", () => {
+    const [one, two, three, four] = first.words!;
+    const capital = one[0].toUpperCase();
+    const text = `${capital} ${two[0]}. ${three[0].toUpperCase()} ${one[0]} ${four[0]}.`;
+    const words: ClipOut["words"] = [one, two, three, [one[0], 121, 121.2], [four[0], 122, 122.2]];
+    const result = clipTranscript(clip({ text, words }));
+    expect(result.markers).toEqual([three[1]]);
+    expect(result.cues.map(c => c.start)).toEqual(words.map(w => w[1]));
+    expect(result.cues[0].word).toBe(capital);
+    expect(result.cues.map(c => c.before + c.word).join("") + result.tail).toBe(text);
+  });
+
+  it("uses a timed neighbour to locate the second sentence and skips ambiguous repeats", () => {
+    const [one, two, three] = first.words!;
+    const text = `${one[0]} ${two[0]}। ${one[0]} ${three[0]}.`;
+    const repeated: [string, number, number] = [one[0], 120.3, 120.5];
+    const result = clipTranscript(clip({ text, words: [repeated, three] }));
+    expect(result.cues[0].before).toBe(`${one[0]} ${two[0]}। `);
+    expect(result.markers).toEqual([120.3]);
+    const joined = text.replace("। ", "।");
+    expect(clipTranscript(clip({ text: joined, words: [repeated, three] })).markers).toEqual([120.3]);
+    expect(clipTranscript(clip({ text, words: [repeated] }))).toMatchObject({ cues: [], markers: [], tail: text });
+    expect(clipTranscript(clip({ text: one[0], words: [one, repeated] })).cues).toEqual([]);
+    const twice = [text, text].join(" ");
+    expect(clipTranscript(clip({ text: twice, words: [repeated, three] })).cues).toEqual([]);
+  });
+
+  it("positions the paused word after the dialog opens and exposes errors and retry inside it", async () => {
+    render(record([first]));
+    await userEvent.click(screen.getByRole("button", { name: /Play the clip/ }));
+    const media = audioEl();
+    fireEvent.loadedMetadata(media);
+    media.currentTime = 121.3;
+    fireEvent.timeUpdate(media);
+    fireEvent.pause(media);
+    const bounds = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const top = this.matches('[aria-current="time"]') && this.closest("dialog[open]") ? 400 : 0;
+      return new DOMRect(0, top, 240, 24);
+    });
+    try {
+      await userEvent.click(screen.getByRole("button", { name: "Full text" }));
+      const sheet = within(screen.getByRole("dialog"));
+      expect(sheet.getByRole("region").scrollTop).toBe(400);
+      await userEvent.click(sheet.getByRole("button", { name: /Play the clip/ }));
+      fireEvent.error(media);
+      expect(sheet.getByRole("alert")).toHaveTextContent(/Audio unavailable/);
+      const retry = sheet.getByRole("button", { name: /Retry/ });
+      expect(retry).toHaveTextContent("Retry");
+      expect(sheet.getByRole("region")).toHaveTextContent(first.text);
+      await userEvent.click(retry);
+      fireEvent.loadedMetadata(audioEl());
+      expect(audioEl().currentTime).toBe(121.3);
+      expect(sheet.queryByRole("alert")).toBeNull();
+    } finally {
+      bounds.mockRestore();
+      await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    }
+  });
+
+  it("keeps the clock, active queue and transcript separate from browsing or previewing another card", async () => {
+    render(record([first, second]));
+    const [one, two] = screen.getAllByRole("listitem");
+    expect(screen.getAllByRole("region", { name: /^Transcript/ })).toHaveLength(2);
+    await userEvent.click(within(one).getByRole("button", { name: /Play the clip/ }));
+    const media = audioEl();
+    fireEvent.loadedMetadata(media);
+    media.currentTime = 130;
+    fireEvent.timeUpdate(media);
+    const slider = within(two).getByRole("slider");
+    fireEvent.change(slider, { target: { value: "142" } });
+    await userEvent.click(within(two).getByRole("button", { name: "Full text" }));
+    expect(within(screen.getByRole("dialog")).getByRole("region")).toHaveTextContent(second.text);
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.getByRole("region", { name: "Now playing" })).not.toHaveTextContent(first.text);
+    expect(elements).toHaveLength(1);
+    expect(media.currentTime).toBe(130);
+    expect(HTMLMediaElement.prototype.pause).not.toHaveBeenCalled();
+    await userEvent.click(within(two).getByRole("button", { name: /Play the clip/ }));
+    fireEvent.loadedMetadata(audioEl());
+    expect(audioEl().currentTime).toBe(142);
+    expect(within(one).getByRole("slider")).toHaveValue("130");
+    await userEvent.click(within(one).getByRole("button", { name: /Play the clip/ }));
+    fireEvent.loadedMetadata(audioEl());
+    expect(audioEl().currentTime).toBe(130);
+    expect(slider).toHaveValue("142");
+  });
+
+  it("scopes rail keys to the cards and never transfers a preview to another event", async () => {
+    const { rerender } = render(record([first, second]));
+    const buttons = screen.getAllByRole("button", { name: /Play the clip/ });
+    buttons[0].focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(buttons[1]).toHaveFocus();
+    await userEvent.keyboard("{Home}");
+    expect(buttons[0]).toHaveFocus();
+    const slider = screen.getAllByRole("slider")[0];
+    slider.focus();
+    fireEvent.change(slider, { target: { value: "132" } });
+    await userEvent.keyboard("{ArrowRight}");
+    expect(slider).toHaveFocus();
+    rerender(record([first, second], "e2"));
+    expect(screen.getAllByRole("slider")[0]).toHaveValue("120");
+    expect(elements).toHaveLength(0);
+  });
+
+  it("uses explicit word selection, one keyboard stop and original timestamps across ad drift", async () => {
+    render(record([first]));
+    const toggle = screen.getByRole("button", { name: "Seek by word" });
+    await userEvent.click(toggle);
+    expect(screen.getByRole("button", { name: /^Play from the / })).toHaveFocus();
+    await userEvent.keyboard("{End}{ArrowLeft}{Escape}");
+    expect(toggle).toHaveFocus();
+    expect(elements).toHaveLength(0);
+    await userEvent.keyboard("{Enter}{ArrowRight}{ArrowRight}{Enter}");
+    const media = audioEl();
+    Object.defineProperty(media, "duration", { value: 930 });
+    fireEvent.loadedMetadata(media);
+    expect(media.currentTime).toBeCloseTo(150.6);
+    expect(screen.getByText("fell")).toHaveAttribute("aria-current", "time");
+    expect(toggle).toHaveFocus();
+    fireEvent.wheel(screen.getByRole("region", { name: /^Transcript/ }));
+    const follow = screen.getByRole("button", { name: "Follow audio" });
+    expect(follow).toHaveTextContent("Follow audio");
+    await userEvent.click(follow);
+    expect(screen.getByRole("button", { name: "Stop following audio" })).toHaveTextContent("Stop following audio");
+    await userEvent.click(toggle);
+    media.currentTime = 151.3;
+    fireEvent.timeUpdate(media);
+    expect(screen.getByRole("button", { name: /^Play from fell / })).toHaveFocus();
+  });
+
+  it("places sentence stops only at matching cues, retaining punctuation, untimed text and clip bounds", async () => {
+    const text = first.text.replace(" sharply", "। sharply");
+    const words = first.words!;
+    render(record([clip({ text, words: [
+      [words[0][0], 119, 120], words[1], words[3], [words[4][0], 122, 121], [words[5][0], 180, 181],
+    ] })]));
+    expect(screen.getByRole("region")).toHaveTextContent(text);
+    const slider = screen.getByRole("slider");
+    expect(slider.parentElement?.querySelectorAll("i")).toHaveLength(1);
+    fireEvent.keyDown(slider, { key: "ArrowRight", shiftKey: true });
+    expect(slider).toHaveValue("121");
+    expect(elements).toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: /Play the clip/ }));
+    fireEvent.loadedMetadata(audioEl());
+    expect(audioEl().currentTime).toBe(121);
+    fireEvent.keyDown(slider, { key: "ArrowLeft", shiftKey: true });
+    expect(audioEl().currentTime).toBe(120);
+    await userEvent.click(screen.getByRole("button", { name: "Seek by word" }));
+    expect(screen.getAllByRole("button", { name: /^Play from/ })).toHaveLength(2);
+  });
+
+  it("keeps plain text, artwork fallback and episode links outside the playable queue", async () => {
+    const silent = clip({ audio_url: "", show: { ...show, art_url: first.episode_url } });
+    render(record([silent, clip({ words: [] })]));
+    const [one, two] = screen.getAllByRole("listitem");
+    fireEvent.error(within(one).getByRole("presentation"));
+    expect(one.querySelector("img")).toBeNull();
+    expect(within(one).getByRole("link")).toHaveAttribute("href", silent.episode_url);
+    expect(within(one).queryByRole("slider")).toBeNull();
+    for (const card of [one, two]) {
+      expect(within(card).getByRole("region")).toHaveTextContent(first.text);
+      expect(within(card).queryByRole("button", { name: "Seek by word" })).toBeNull();
+    }
+    await userEvent.click(screen.getByRole("button", { name: /Play the clip/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Playback queue" }));
+    expect(within(screen.getByRole("dialog")).getAllByRole("listitem")).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
   });
 });
 

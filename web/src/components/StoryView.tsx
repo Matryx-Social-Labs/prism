@@ -614,13 +614,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
           {/* ── From podcasts: what the news podcasts said, in their words ── */}
           {clips.length > 0 && (
             <section id="heard" className="record-section" aria-labelledby="heard-title">
-              <Head
-                id="heard-title"
-                title="From podcasts"
-                sub={`${new Set(clips.map((c) => c.show.name)).size} ${plural(new Set(clips.map((c) => c.show.name)).size, "show", "shows")}`}
-                hint="News podcasts that discussed this story, in the hosts' own words. Plays the publisher's audio from the clip; the transcript is of that stretch only."
-              />
-              <div className="mt-3"><Clips eventId={event.id} clips={clips} /></div>
+              <Clips eventId={event.id} clips={clips} />
             </section>
           )}
 
