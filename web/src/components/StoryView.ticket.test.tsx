@@ -80,13 +80,11 @@ describe("the record — the header", () => {
 
   it("ends with the structured ways to report a problem, addressed to this record", () => {
     render(<StoryView event={event()} />);
-    const links = within(screen.getByRole("list", { name: "Report a problem" })).getAllByRole("link");
-    expect(links.map((a) => a.textContent)).toEqual(["A fact is wrong", "A quote is not in the article", "An outlet says something different", "An outlet that covered this is missing"]);
-    // The complaint form, prefilled with the kind and this record (IT Rules grievance, api/routes/grievances.py).
-    const href = new URL(links[0].getAttribute("href")!, "https://www.readprism.news");
-    expect(href.pathname).toBe("/grievance");
-    expect(href.searchParams.get("kind")).toBe("A fact is wrong");
-    expect(href.searchParams.get("record")).toMatch(/^\/story\/./);
+    const choices = within(screen.getByRole("list", { name: "Report a problem" })).getAllByRole("button");
+    expect(choices.map(a => a.textContent)).toEqual(["A fact is wrong", "A quote is not in the article", "An outlet says something different", "An outlet that covered this is missing"]);
+    fireEvent.click(choices[1]);
+    expect(screen.getByLabelText("What is it about?")).toHaveValue(choices[1].textContent);
+    expect(screen.getByText(`Record · /story/${event().id}`)).toBeVisible();
   });
 
   it("says so when there is one source, in words — never colour alone", () => {

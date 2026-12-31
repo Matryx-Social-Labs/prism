@@ -1,28 +1,27 @@
+"use client";
+
 import Link from "next/link";
+import { useRef, useState } from "react";
+import { GrievanceForm, type ReportContext } from "@/components/GrievanceForm";
 import { GRIEVANCE_KINDS, grievanceHref } from "@/lib/grievance";
 
-/**
- * The structured ways to tell Prism a record is wrong. Community is structured,
- * never comments: each kind opens the complaint form on /grievance with the
- * kind and the record's address already filled in, so a report arrives saying
- * what and where, is acknowledged at once and is counted in the monthly report
- * (IT Rules Part III; api/routes/grievances.py).
- */
 export const PROBLEMS = GRIEVANCE_KINDS.slice(0, 4);
 
-export function ReportProblem({ path }: { path?: string }) {
+export function ReportProblem({ path, context }: { path?: string; context?: ReportContext }) {
+  const [kind, setKind] = useState("");
+  const list = useRef<HTMLUListElement>(null);
+  if (kind && path && context) return (
+    <GrievanceForm initialKind={kind} initialRecord={path} context={context} onCancel={() => {
+      setKind("");
+      requestAnimationFrame(() => list.current?.querySelector<HTMLButtonElement>(`button[value="${kind}"]`)?.focus());
+    }} />
+  );
   return (
-    <ul className="flex flex-col" aria-label="Report a problem">
-      {PROBLEMS.map((kind) => (
-        <li key={kind} className="border-t first:border-t-0" style={{ borderColor: "var(--line)" }}>
-          {/* Never prefetched or followed: each story's four addresses are new to the
-              cache and /grievance renders on the server, so crawlers and prefetches cost
-              four renders per story view — 43% of all Vercel requests (2026-11-02). */}
-          <Link href={grievanceHref(kind, path)} prefetch={false} rel="nofollow" className="flex min-h-[44px] items-center text-[14.5px] underline-offset-4 hover:underline" style={{ color: "var(--accent)" }}>
-            {kind}
-          </Link>
-        </li>
-      ))}
+    <ul ref={list} aria-label="Report a problem" className="record-feedback">
+      {PROBLEMS.map(problem => <li key={problem} className="border-t first:border-t-0">
+        {context && path ? <button type="button" className="p-link text-left" value={problem} onClick={() => setKind(problem)}>{problem}</button>
+          : <Link href={grievanceHref(problem, path)} prefetch={false} rel="nofollow" className="p-link">{problem}</Link>}
+      </li>)}
     </ul>
   );
 }

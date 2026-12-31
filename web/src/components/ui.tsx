@@ -105,9 +105,10 @@ export function TextField({ label, hint, error: externalError, validationMessage
 export type SelectOption = string | { value: string; label: string };
 
 /** A labelled native select, in the input's shape, with optional option groups. */
-export function SelectField({ label, hint, value, onChange, options = [], groups, id, disabled, name, placeholder }: {
+export function SelectField({ label, hint, error, value, onChange, options = [], groups, id, disabled, name, placeholder }: {
   label: React.ReactNode;
   hint?: React.ReactNode;
+  error?: string;
   /** The first, empty option ("Choose a state"); `value` "" selects it. */
   placeholder?: string;
   value: string;
@@ -124,11 +125,11 @@ export function SelectField({ label, hint, value, onChange, options = [], groups
   return (
     <div className="p-field">
       <label className="p-field__label" htmlFor={fid}>{label}</label>
-      <select id={fid} name={name} className="p-input" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} aria-describedby={hint ? `${fid}-d` : undefined}>
+      <select id={fid} name={name} className="p-input" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={hint || error ? `${fid}-d` : undefined}>
         {placeholder !== undefined && <option value="">{placeholder}</option>}
         {groups ? groups.map((g) => <optgroup key={g.label} label={g.label}>{g.options.map(opt)}</optgroup>) : options.map(opt)}
       </select>
-      {hint && <p id={`${fid}-d`} className="p-field__hint">{hint}</p>}
+      {error ? <p id={`${fid}-d`} role="alert" className="p-field__error">{error}</p> : hint && <p id={`${fid}-d`} className="p-field__hint">{hint}</p>}
     </div>
   );
 }
