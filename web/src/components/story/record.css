@@ -452,7 +452,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .quote-stack header > span { width: 40px; height: 40px; }
 .quote-stack h3 { font-size: .9375rem; line-height: 1.3; }
 .quote-stack header p { margin-top: 2px; font-size: .8125rem; line-height: 1.25; overflow-wrap: anywhere; }
-.quote-count { margin-inline-start: auto; color: var(--ink-2); }
+#said button.quote-count { margin-inline-start: auto; flex-shrink: 0; max-width: 50%; overflow-wrap: normal; color: var(--ink-2); }
 .quote-panels {
   display: grid;
   flex: 1;

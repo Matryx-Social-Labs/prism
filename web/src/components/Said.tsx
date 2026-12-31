@@ -3,7 +3,7 @@
 import { RecordReports, ReportCitation } from "@/components/story/ReportEvidence";
 import { reportUrl } from "@/lib/images";
 import { Ago } from "@/components/Ago";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useAsk } from "@/components/AskContext";
 import type { ClaimOut, SpeakerClaims } from "@/lib/api";
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, ChevronRight } from "@/components/icons";
@@ -11,7 +11,7 @@ import { OutletIcon } from "@/components/Coverage";
 import { quoteLink } from "@/lib/quoteLink";
 import { detectScript, langName, langNative, textAttrs } from "@/lib/languages";
 import { loadProfile } from "@/lib/profile";
-import { isReported, quoteAddress, quoteOutlets, saidCount, saidWords, unitsForReader } from "@/lib/quotes";
+import { isReported, quoteAddress, quoteOutlets, saidCount, saidTally, saidWords, unitsForReader } from "@/lib/quotes";
 import { ShareButton } from "@/components/ShareButton";
 import { SelectField } from "@/components/ui";
 import { ReaderSheet } from "@/components/story/Sheet";
@@ -182,13 +182,44 @@ export function Said({ claims, totalQuotes, ...props }: SaidProps) {
     const stride = card.getBoundingClientRect().width + parseFloat(style.columnGap);
     node.scrollBy({ left: direction * stride * (style.direction === "rtl" ? -1 : 1) });
   }
+  function navigateShelf(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const { key, currentTarget: shelf, target } = event;
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(key) || !(target instanceof Element)) return;
+    if (target.closest("input, select, textarea, [contenteditable=true]") || window.getSelection()?.toString()) return;
+    const cards = Array.from(shelf.children);
+    const current = cards.findIndex(card => card.contains(target));
+    if (current < 0) return;
+    event.preventDefault();
+    const forward = getComputedStyle(shelf).direction === "rtl" ? -1 : 1;
+    let next = current + (key === "ArrowRight" ? forward : -forward);
+    if (key === "Home") next = 0;
+    if (key === "End") next = cards.length - 1;
+    const card = cards[Math.max(0, Math.min(next, cards.length - 1))];
+    const bounds = card.getBoundingClientRect();
+    const viewport = shelf.getBoundingClientRect();
+    if (bounds.left < viewport.left - 1 || bounds.right > viewport.right + 1) {
+      // Align the card's logical start with its snap position. Only the shelf scrolls.
+      const offset = forward === 1 ? bounds.left - viewport.left : bounds.right - viewport.right;
+      shelf.scrollBy({ left: offset, behavior: "instant" });
+    }
+    card.querySelector<HTMLElement>("button, a[href], [tabindex='0']")?.focus({ preventScroll: true });
+  }
+
   const groups = claims.map((sp, si) => ({ sp, si })).filter(({ sp }) => sp.claims.length);
   if (!groups.length) return null;
 
   const count = totalQuotes ?? claims.reduce((n, sp) => n + sp.claims.filter(c => !isReported(c)).length, 0);
+  const statements = groups.reduce((n, { sp }) => n + sp.claims.length, 0);
   const title = count ? "Quotes" : "Reported speech";
   const hasCollection = groups.length > 1 || groups[0].sp.claims.length > 1;
   const selectedClaim = typeof filter === "number" && selected !== undefined ? claims[filter]?.claims[selected] : null;
+
+  function sheetTitle() {
+    if (selectedClaim) return isReported(selectedClaim) ? "Reported speech" : "Quoted in this record";
+    const hasQuotes = typeof filter === "number" ? claims[filter]?.claims.some(c => !isReported(c)) : count > 0;
+    return hasQuotes ? "All quotes" : "Reported speech";
+  }
 
   function speakerOptions() {
     // Roles disambiguate identical printed names without lengthening every option.
@@ -198,9 +229,11 @@ export function Said({ claims, totalQuotes, ...props }: SaidProps) {
       if (names.has(sp.speaker)) repeated.add(sp.speaker);
       names.add(sp.speaker);
     }
-    return [{ value: "all", label: "All speakers" }, ...groups.map(({ sp, si }) => {
+    return [{ value: "all", label: `All speakers · ${saidTally(count, statements - count)}` }, ...groups.map(({ sp, si }) => {
       const name = sp.role && repeated.has(sp.speaker) ? `${sp.speaker} · ${sp.role}` : sp.speaker;
-      return { value: String(si), label: `${name} · ${sp.claims.length}` };
+      const reported = sp.claims.filter(isReported).length;
+      const tally = reported ? saidTally(sp.claims.length - reported, reported) : sp.claims.length;
+      return { value: String(si), label: `${name} · ${tally}` };
     })];
   }
   function open(from: HTMLElement, speaker: number | "all", index?: number) {
@@ -216,7 +249,7 @@ export function Said({ claims, totalQuotes, ...props }: SaidProps) {
   return (
     <div className={props.eventId ? "quote-section" : "grid min-w-0 gap-3"}>
       {props.eventId && <div className="quote-heading">
-        <h2 id="said-title">{title} <span>{count || claims.reduce((n, sp) => n + sp.claims.length, 0)}</span></h2>
+        <h2 id="said-title">{title} <span>{count || statements}</span></h2>
         {hasCollection && <button type="button" aria-haspopup="dialog" className="quote-all"
           onClick={event => open(event.currentTarget, "all")}>View all <ChevronRight size={14} /></button>}
         {(edges.previous || edges.next) && <>
@@ -224,8 +257,8 @@ export function Said({ claims, totalQuotes, ...props }: SaidProps) {
           <button type="button" className="reader-icon-button" aria-label="Next speaker" disabled={!edges.next} onClick={() => step(1)}><ArrowRight size={16} /></button>
         </>}
       </div>}
-      <div ref={rail} className={props.eventId ? "record-speakers" : "grid gap-3"}>{cards(false)}</div>
-      {filter !== null && <ReaderSheet title={selectedClaim ? (isReported(selectedClaim) ? "Reported speech" : "Quoted in this record") : count ? "All quotes" : title} onClose={() => setFilter(null)} returnTo={opener}>
+      <div ref={rail} onKeyDown={props.eventId ? navigateShelf : undefined} className={props.eventId ? "record-speakers" : "grid gap-3"}>{cards(false)}</div>
+      {filter !== null && <ReaderSheet title={sheetTitle()} onClose={() => setFilter(null)} returnTo={opener}>
         {selected === undefined && <SelectField label="Speaker" value={String(filter)}
           onChange={value => setFilter(value === "all" ? "all" : Number(value))}
           options={speakerOptions()} />}

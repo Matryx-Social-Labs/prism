@@ -261,6 +261,51 @@ describe("the full speaker collection", () => {
     expect(sheet.queryByText(/outlets?/)).toBeNull();
   });
 
+  it("names the collection for its visible words through speaker shortcuts and filter changes", async () => {
+    const reported = (words: string) => claim(words, "en", "Desk", { speech: "reported" });
+    const groups = [
+      { speaker: "A", languages: ["en"], claims: [claim("First", "en"), reported("Second")] },
+      { speaker: "B", languages: ["en"], claims: [reported("Third"), reported("Fourth")] },
+    ];
+    render(<Said claims={groups} sourceIndex={new Map()} eventId="record" />);
+    await userEvent.click(screen.getByRole("button", { name: "All 2 reported by B" }));
+    const dialog = screen.getByRole("dialog", { name: "Reported speech" });
+    const filter = within(dialog).getByLabelText("Speaker");
+    expect(within(dialog).queryByRole("blockquote")).toBeNull();
+    await userEvent.selectOptions(filter, "all");
+    expect(dialog).toHaveAccessibleName("All quotes");
+    expect(filter).toHaveDisplayValue("All speakers · 1 quote · 3 reported");
+    await userEvent.selectOptions(filter, "0");
+    expect(filter).toHaveDisplayValue("A · 1 quote · 1 reported");
+    expect(dialog).toHaveAccessibleName("All quotes");
+    expect(within(dialog).getByRole("blockquote")).toHaveTextContent("First");
+    expect(within(dialog).getByText("reported")).toBeVisible();
+    await userEvent.selectOptions(filter, "1");
+    expect(dialog).toHaveAccessibleName("Reported speech");
+    expect(filter).toHaveDisplayValue("B · 2 reported");
+    await userEvent.selectOptions(filter, "all");
+    expect(dialog).toHaveAccessibleName("All quotes");
+  });
+
+  it("moves keyboard focus between speakers including the solo endpoint", async () => {
+    const groups = [
+      { speaker: "A", languages: ["en"], claims: [claim("First", "en"), claim("Second", "en")] },
+      { speaker: "B", languages: ["en"], claims: [claim("Last", "en")] },
+    ];
+    render(<Said claims={groups} sourceIndex={new Map()} eventId="record" />);
+    const first = screen.getByRole("button", { name: "All 2 quotes by A" });
+    const last = screen.getByRole("button", { name: /Read full quote by B/ });
+    first.focus();
+    await userEvent.keyboard("{Shift>}{ArrowRight}{/Shift}");
+    expect(first).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}{End}");
+    expect(last).toHaveFocus();
+    await userEvent.keyboard("{ArrowLeft}{Home}");
+    expect(first).toHaveFocus();
+    await userEvent.keyboard("{End}{Enter}");
+    expect(within(screen.getByRole("dialog")).getByRole("blockquote")).toHaveTextContent("Last");
+  });
+
   it("starts with two statements and opens the complete speaker collection", async () => {
     const sp = { speaker: "Speaker", languages: ["en"], claims: Array.from({ length: 7 }, (_, i) => claim(String(i + 1), "en")) };
     const { container } = render(<Said claims={[sp]} sourceIndex={index(sp)} eventId="record" />);
