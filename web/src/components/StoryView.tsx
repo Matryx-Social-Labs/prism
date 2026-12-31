@@ -12,7 +12,7 @@ import { useStateNames } from "@/lib/useStateName";
 import { useRouter } from "next/navigation";
 
 import { useReadings } from "@/components/story/useReadings";
-import { ArrowDown, ReaderIcon, ArrowUp, Dash, ForwardArrow, BackArrow } from "@/components/icons";
+import { ArrowDown, ArrowUpRight, ChevronDown, ReaderIcon, ArrowUp, Dash, ForwardArrow, BackArrow } from "@/components/icons";
 import { loadProfile } from "@/lib/profile";
 import { AskPanel } from "@/components/AskPanel";
 import { UpgradeSheet } from "@/components/UpgradeSheet";
@@ -50,7 +50,7 @@ import { ReadProgress, jumpTo, type NavItem } from "@/components/story/StoryNav"
 import { StoryActionBar } from "@/components/story/StoryActionBar";
 import { withModifier } from "@/lib/nav";
 import { canonicalUuid, publication } from "@/lib/arc";
-import { istTime, newsTime, shortDate } from "@/lib/dateline";
+import { billingDay, istTime, newsTime, shortDate } from "@/lib/dateline";
 import { entityHref, entityRel } from "@/lib/entities";
 import { stateByCode, stateBySlug, stateName } from "@/lib/regions";
 import { subjectTrail, type TrailStep } from "@/lib/sectors";
@@ -189,6 +189,10 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
 
   const sourceCount = sources.length;
   const firstReported = firstReportedAt(event, evidence);
+  const firstStamp = firstReported && `${billingDay(firstReported, { tag: false })} · ${istTime(firstReported)} IST`;
+  const original = sourceCount === 1 && reportUrl(sources[0].url) ? sources[0].url : null;
+  const summary = event.summary?.trim();
+  const showSummary = summary && summary !== event.title.trim() && summary !== event.lens_briefs?.reader?.trim();
   // The projection can bound a report window. A rebuild only dates a legacy
   // record when neither the projection nor its reports carry a publication.
   const updatedAt = newsTime({
@@ -429,15 +433,42 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
         <ArrivalNote className="record-wrap" />
         <header className="record-hero">
           <div className="record-copy">
-            <SubjectTrail steps={place} className="hidden lg:block" />
             <div className="meta-line">
+              <SubjectTrail steps={place} className="hidden lg:block" />
               {subject && <Link href={subject.href} className="record-subject lg:hidden">{subject.name}</Link>}
-              {firstReported && (
-                <time className="p-meta__prov" dateTime={firstReported}>First reported {shortDate(firstReported)}, {istTime(firstReported)} IST</time>
-              )}
-              <span>Updated <Ago iso={updatedAt} /></span>
+              {firstReported ? (
+                <details className="record-date">
+                  <summary>
+                    <time dateTime={firstReported} aria-label={`First reported ${firstStamp}`}>
+                      {firstStamp}
+                    </time>
+                    <ChevronDown size={14} />
+                  </summary>
+                  <span>Updated <Ago iso={updatedAt} /></span>
+                </details>
+              ) : <span>Updated <Ago iso={updatedAt} /></span>}
               {outletCount === 1 && <StatusPill status="single" label="One source so far" />}
               {route?.kind === "provisional" && <StatusPill status="provisional" />}
+            </div>
+            <h1 id="record-title" {...textAttrs(headlineLang(event.title))}>{event.title}</h1>
+            {sourceCount > 0 && <p className="record-byline">{headlineByline({ headline_by: event.headline_by, sources })}</p>}
+            {showSummary && (
+              <div className="record-dek" {...textAttrs(detectScript(summary))}>
+                <EntityText as="p" text={summary} entities={cast} claims={claims} />
+              </div>
+            )}
+            <div className="record-counts">
+              {original && coverage ? (
+                <a href={original} target="_blank" rel="noopener noreferrer" aria-label={`Open report from ${sources[0].source_name}`}>
+                  <MonogramStack outlets={outlets} size={26} />
+                  {coverage} <ArrowUpRight size={15} />
+                </a>
+              ) : coverage && (
+                <button type="button" onClick={() => jumpTo("sources")}>
+                  <MonogramStack outlets={outlets} size={26} />
+                  {coverage} <ForwardArrow />
+                </button>
+              )}
               {!!event.corrections?.length && (
                 <a href="#history" onClick={(click) => {
                   // A native fragment entry would lose the original list's Back marker.
@@ -447,21 +478,6 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
                 }}>
                   <StatusPill status="corrected" label={`Corrected ${shortDate(event.corrections[0].created_at)}`} />
                 </a>
-              )}
-            </div>
-            <h1 id="record-title" {...textAttrs(headlineLang(event.title))}>{event.title}</h1>
-            {sourceCount > 0 && <p className="record-byline">{headlineByline({ headline_by: event.headline_by, sources })}</p>}
-            {event.summary && (
-              <div className="record-dek" {...textAttrs(detectScript(event.summary))}>
-                <EntityText as="p" text={event.summary} entities={cast} claims={claims} />
-              </div>
-            )}
-            <div className="record-counts">
-              {coverage && (
-                <button type="button" onClick={() => jumpTo("sources")}>
-                  <MonogramStack outlets={outlets} size={26} />
-                  {coverage} <ForwardArrow />
-                </button>
               )}
               {position && <button type="button" onClick={() => jumpTo("route")}>
                 <ReaderIcon name="timeline" size={17} /> Timeline · {position} of {developments}
@@ -475,7 +491,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
               )}
             </div>
           </div>
-          <PhotoDeck sources={sources} />
+          <PhotoDeck hero sources={sources} />
         </header>
 
         <div className="record-body">

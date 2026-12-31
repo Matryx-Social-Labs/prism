@@ -3,36 +3,47 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { OutletIcon } from "@/components/Coverage";
 import { PhotoImg } from "@/components/PhotoImg";
-import { ArrowLeft, ArrowRight, ArrowUpRight } from "@/components/icons";
+import { ArrowLeft, ArrowRight, ArrowUpRight, ReaderIcon } from "@/components/icons";
 import { ReaderSheet } from "@/components/story/Sheet";
 import { fallbackCode } from "@/lib/sources";
 import { langName, textAttrs } from "@/lib/languages";
 import type { SourceRef } from "@/lib/api";
 import { creditedFrames, framesFromSources, type DeckPhoto } from "@/lib/photos";
 
-export function PhotoDeck({ sources, frames }: { sources?: SourceRef[]; frames?: DeckPhoto[] }) {
+export function PhotoDeck({ sources, frames, hero = false }: { sources?: SourceRef[]; frames?: DeckPhoto[]; hero?: boolean }) {
   const photos = creditedFrames(frames ?? framesFromSources(sources ?? []));
-  return photos.length ? <Gallery photos={photos} /> : null;
+  return photos.length ? <Gallery photos={photos} hero={hero} /> : null;
 }
 
 /** Only the explicit viewer shares a selection with this frame. The record
  * and story owners key the deck by id, so it never travels between pages. */
-function Gallery({ photos }: { photos: DeckPhoto[] }) {
+function Gallery({ photos, hero }: { photos: DeckPhoto[]; hero: boolean }) {
   const [selection, select] = useState({ index: 0, direction: 0 });
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"view" | "return" | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const viewer = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (!open || !opener.current || !viewer.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // Reveal the viewer within the opening frame. No image or crop is transferred.
-    const from = opener.current.getBoundingClientRect();
-    const to = viewer.current.getBoundingClientRect();
-    const animation = viewer.current.animate?.([
+    if (!open) return;
+    const frame = opener.current?.closest("figure")?.querySelector(".record-photo-frame") ?? opener.current;
+    const dialog = viewer.current?.closest("dialog");
+    const returning = open === "return";
+    if (!frame || !dialog?.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (returning) setOpen(null);
+      return;
+    }
+    // Clip the whole dialog, never transfer or resize the publisher image.
+    const from = frame.getBoundingClientRect();
+    const to = dialog.getBoundingClientRect();
+    const animation = dialog.animate([
       { clipPath: `inset(${from.top - to.top}px ${to.right - from.right}px ${to.bottom - from.bottom}px ${from.left - to.left}px)` },
       { clipPath: "inset(0)" },
-    ], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" });
-    return () => animation?.cancel();
+    ], { duration: returning ? 220 : 320, direction: returning ? "reverse" : "normal", easing: "cubic-bezier(.2,.8,.2,1)" });
+    if (returning) animation.onfinish = animation.oncancel = () => setOpen(null);
+    return () => {
+      animation.onfinish = animation.oncancel = null;
+      animation.cancel();
+    };
   }, [open]);
   const n = photos.length;
   const i = Math.min(selection.index, n - 1);
@@ -44,7 +55,7 @@ function Gallery({ photos }: { photos: DeckPhoto[] }) {
 
   const shared = { photos, i, show, direction: selection.direction, failedSrc, setFailedSrc };
   return (
-    <div data-reader="" className="min-w-0"
+    <div data-reader="" className={hero ? "record-art" : "min-w-0"}
       onKeyDown={(event) => {
         if (event.altKey || event.ctrlKey || event.metaKey) return;
         if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
@@ -59,14 +70,43 @@ function Gallery({ photos }: { photos: DeckPhoto[] }) {
           : target.closest(".photo-strip");
         (strip?.children[(next + n) % n] as HTMLElement | undefined)?.focus({ preventScroll: true });
       }}>
-      <Stage {...shared} opener={opener} onOpen={() => setOpen(true)} />
+      {hero ? (
+        <figure aria-label="Photographs from the reports">
+          <div className="record-photo-frame">
+            {failedSrc === photos[i].image_url ? (
+              <button type="button" onClick={() => {
+                opener.current?.focus({ preventScroll: true });
+                setFailedSrc(null);
+              }}>
+                <span role="status">Photo unavailable</span> Retry photo
+              </button>
+            ) : <PhotoImg src={photos[i].image_url} alt={`Photo: ${photos[i].source_name}`} eager onFailure={setFailedSrc} />}
+          </div>
+          <figcaption>
+            <a className="record-photo-link" href={photos[i].url} target="_blank" rel="noopener noreferrer" aria-live="polite">
+              <PhotoMark photo={photos[i]} />
+              <span>Via <bdi>{photos[i].source_name}</bdi></span>
+              <ArrowUpRight size={14} />
+            </a>
+            <button ref={opener} type="button" className="record-photos" aria-label="Open photo viewer"
+              aria-haspopup="dialog" onClick={() => setOpen("view")}>
+              <ReaderIcon name="photographs" size={17} />
+              {n > 1 && `${n} photos`}
+            </button>
+          </figcaption>
+        </figure>
+      ) : <Stage {...shared} opener={opener} onOpen={() => setOpen("view")} />}
       {open && (
-        <ReaderSheet title="Report photographs" onClose={() => setOpen(false)} returnTo={opener}>
+        <ReaderSheet title="Report photographs" onClose={() => setOpen("return")} returnTo={opener}>
           <div ref={viewer}><Stage {...shared} /></div>
         </ReaderSheet>
       )}
     </div>
   );
+}
+
+function PhotoMark({ photo }: { photo: DeckPhoto }) {
+  return <OutletIcon publisher={photo.publisher} domain={photo.domain} code={photo.code ?? fallbackCode(photo.source_name)} name={photo.source_name} />;
 }
 
 function Stage({ photos, i, show, direction, opener, onOpen, failedSrc, setFailedSrc }: {
@@ -149,7 +189,7 @@ function Stage({ photos, i, show, direction, opener, onOpen, failedSrc, setFaile
             <button key={p.image_url} className="photo-panel" type="button" aria-label={`Show photo from ${p.source_name}`}
               onClick={() => { show(j); opener?.current?.focus({ preventScroll: true }); }}>
               <PhotoImg src={p.image_url} alt="" />
-              <OutletIcon publisher={p.publisher} domain={p.domain} code={p.code ?? fallbackCode(p.source_name)} name={p.source_name} />
+              <PhotoMark photo={p} />
             </button>
           );
         })}
@@ -170,7 +210,7 @@ function Stage({ photos, i, show, direction, opener, onOpen, failedSrc, setFaile
       )}
       <figcaption aria-live="polite" aria-atomic="true">
         <div className="photo-credit">
-          <OutletIcon publisher={current.publisher} domain={current.domain} code={current.code ?? fallbackCode(current.source_name)} name={current.source_name} />
+          <PhotoMark photo={current} />
           <span>Photo via <bdi>{current.source_name}</bdi>{current.language && ` · ${langName(current.language)}`}</span>
           <span>{i + 1} / {n}</span>
         </div>
