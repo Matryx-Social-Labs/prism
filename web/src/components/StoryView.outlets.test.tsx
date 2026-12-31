@@ -6,6 +6,7 @@
  */
 import { describe, expect, it, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { OutletDirectory } from "@/components/story/ReportEvidence";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
 
@@ -251,6 +252,12 @@ it("filters each masthead to matching editions before choosing a safe original",
   expect(coverage.getAllByRole("link")[0]).toHaveAttribute("href", first.url);
   fireEvent.click(coverage.getByRole("button", { name: /View all 6 outlets/ }));
   const directory = within(screen.getByRole("dialog", { name: "Coverage" }));
+  const expand = directory.getByRole("button", { name: "Expand sheet", pressed: false });
+  fireEvent.click(expand);
+  const reduce = directory.getByRole("button", { name: "Reduce sheet", pressed: true });
+  expect(reduce).toHaveTextContent("Reduce");
+  fireEvent.click(reduce);
+  expect(expand).toHaveAccessibleName("Expand sheet");
   const input = directory.getByRole("searchbox");
   const search = (value: string) => fireEvent.change(input, { target: { value } });
   search("Tamil");
@@ -268,4 +275,21 @@ it("filters each masthead to matching editions before choosing a safe original",
   fireEvent.click(directory.getByRole("button", { name: "Clear search" }));
   expect(input).toHaveFocus();
   expect(directory.getAllByRole("link")).toHaveLength(6);
+});
+
+it("reveals either clipped edge of the focused outlet within the results pane", () => {
+  render(<OutletDirectory groups={[[SRC("a", "a", "a", "Outlet", "A")]]} />);
+  const row = screen.getByRole("link");
+  const list = row.parentElement!;
+  vi.spyOn(list, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 100, 280, 120));
+  const bounds = vi.spyOn(row, "getBoundingClientRect");
+  bounds.mockReturnValue(new DOMRect(0, 210, 280, 61));
+  fireEvent.focus(row);
+  expect(list.scrollTop).toBe(51);
+  bounds.mockReturnValue(new DOMRect(0, 80, 280, 61));
+  fireEvent.focus(row);
+  expect(list.scrollTop).toBe(31);
+  bounds.mockReturnValue(new DOMRect(0, 120, 280, 61));
+  fireEvent.focus(row);
+  expect(list.scrollTop).toBe(31);
 });

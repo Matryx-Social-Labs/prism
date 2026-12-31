@@ -1048,5 +1048,17 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .directory-results :focus-visible { outline-offset: -2px; }
 .record-directory input::placeholder { color: var(--reader-ink-2); opacity: 1; }
 .record-directory input::-webkit-search-cancel-button { -webkit-appearance: none; }
-.directory-results .record-publisher { min-height: 61px; }
+.directory-results .record-publisher { min-height: 61px; scroll-margin: 0; }
 @media (min-width: 820px) { .directory-results .record-publisher { min-height: 63px; } }
+
+/* Reserve room for the list when short screens or enlarged text consume the normal stop. */
+@media (max-width: 819px) and (max-height: 600px) {
+  [data-reader] .reader-sheet:has(.record-directory) {
+    min-height: min(90dvh, calc(164px + 10rem));
+  }
+  .reader-sheet:has(.record-directory) .reader-sheet-body {
+    padding: 4px 12px max(4px, env(safe-area-inset-bottom));
+  }
+  [data-reader] .reader-sheet:has(.record-directory) header { margin-bottom: 2px; }
+  .record-directory .directory-meta { padding-block: 2px; }
+}

@@ -156,7 +156,14 @@ export function OutletDirectory({ groups }: { groups: SourceRef[][] }) {
     <div className="directory-meta reader-meta"><span role="status">{matches.length ? `${matches.length} ${matches.length === 1 ? "outlet" : "outlets"}` : "No matching outlets"}</span>
       {matches.some(report => reportUrl(report.url)) && <span>Opens in a new tab</span>}
     </div>
-    <div ref={results} className="directory-results">
+    <div ref={results} className="directory-results" onFocus={e => {
+      if (e.target === e.currentTarget) return;
+      const list = e.currentTarget;
+      const view = list.getBoundingClientRect();
+      const row = e.target.getBoundingClientRect();
+      if (row.top < view.top || row.height > view.height) list.scrollTop += Math.floor(row.top - view.top);
+      else if (row.bottom > view.bottom) list.scrollTop += Math.ceil(row.bottom - view.bottom);
+    }}>
       {matches.map(report => <Publisher key={report.article_id} report={report} detail />)}
     </div>
   </div>;
