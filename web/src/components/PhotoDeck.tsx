@@ -22,10 +22,11 @@ function Gallery({ photos, hero }: { photos: DeckPhoto[]; hero: boolean }) {
   const [open, setOpen] = useState<"view" | "return" | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const viewer = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!open) return;
-    const frame = opener.current?.closest("figure")?.querySelector(".record-photo-frame") ?? opener.current;
+    const frame = frameRef.current ?? opener.current;
     const dialog = viewer.current?.closest("dialog");
     const returning = open === "return";
     if (!frame || !dialog?.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -53,6 +54,7 @@ function Gallery({ photos, hero }: { photos: DeckPhoto[]; hero: boolean }) {
     if (next !== i) select({ index: next, direction: Math.sign(index - i) });
   }
 
+  const current = photos[i];
   const shared = { photos, i, show, direction: selection.direction, failedSrc, setFailedSrc };
   return (
     <div data-reader="" className={hero ? "record-art" : "min-w-0"}
@@ -64,7 +66,7 @@ function Gallery({ photos, hero }: { photos: DeckPhoto[]; hero: boolean }) {
         show(next);
         const target = event.target as HTMLElement;
         // The chosen neighbour leaves the panel list on selection.
-        if (target.closest(".photo-panel")) opener.current?.focus({ preventScroll: true });
+        if (target.closest(".photo-panel, .record-photo-frame")) opener.current?.focus({ preventScroll: true });
         const strip = open && target.closest(".photo-open")
           ? target.closest("figure")?.querySelector(".photo-strip")
           : target.closest(".photo-strip");
@@ -72,24 +74,39 @@ function Gallery({ photos, hero }: { photos: DeckPhoto[]; hero: boolean }) {
       }}>
       {hero ? (
         <figure aria-label="Photographs from the reports">
-          <div className="record-photo-frame">
-            {failedSrc === photos[i].image_url ? (
-              <button type="button" onClick={() => {
+          <div className="record-photo-frame" ref={frameRef}>
+            {failedSrc === current.image_url ? (
+              <button type="button" aria-label="Retry photo" onClick={() => {
                 opener.current?.focus({ preventScroll: true });
                 setFailedSrc(null);
               }}>
                 <span role="status">Photo unavailable</span> Retry photo
               </button>
-            ) : <PhotoImg src={photos[i].image_url} alt={`Photo: ${photos[i].source_name}`} eager onFailure={setFailedSrc} />}
+            ) : (
+              <span className="record-photo">
+                {/* WebKit can pin a failed speculative preload. Start at layout
+                    with high priority so Retry can request the same URL. */}
+                <PhotoImg src={current.image_url} alt={`Photo: ${current.source_name}`} priority onFailure={setFailedSrc} />
+                {/* Only the outer edge continues into the surrounding wash.
+                    Use the same no-referrer request as the uncut original. */}
+                {["start", "end", "corner"].map(edge => (
+                  <span key={edge} className={`record-seam record-seam-${edge}`} aria-hidden="true">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img alt="" src={current.image_url} loading="lazy" referrerPolicy="no-referrer" draggable={false} />
+                  </span>
+                ))}
+              </span>
+            )}
           </div>
           <figcaption>
-            <a className="record-photo-link" href={photos[i].url} target="_blank" rel="noopener noreferrer" aria-live="polite">
-              <PhotoMark photo={photos[i]} />
-              <span>Via <bdi>{photos[i].source_name}</bdi></span>
+            <a className="record-photo-link" href={current.url} target="_blank" rel="noopener noreferrer" aria-live="polite"
+              aria-label={current.title ? `Via ${current.source_name} · ${current.title}` : undefined}>
+              <PhotoMark photo={current} />
+              <span>Via <bdi>{current.source_name}</bdi></span>
               <ArrowUpRight size={14} />
             </a>
             <button ref={opener} type="button" className="record-photos" aria-label="Open photo viewer"
-              aria-haspopup="dialog" onClick={() => setOpen("view")}>
+              aria-description={`Photo ${i + 1} of ${n}: ${current.source_name}`} aria-haspopup="dialog" onClick={() => setOpen("view")}>
               <ReaderIcon name="photographs" size={17} />
               {n > 1 && `${n} photos`}
             </button>
@@ -106,7 +123,8 @@ function Gallery({ photos, hero }: { photos: DeckPhoto[]; hero: boolean }) {
 }
 
 function PhotoMark({ photo }: { photo: DeckPhoto }) {
-  return <OutletIcon publisher={photo.publisher} domain={photo.domain} code={photo.code ?? fallbackCode(photo.source_name)} name={photo.source_name} />;
+  const code = photo.code && photo.code.length <= 4 ? photo.code : fallbackCode(photo.source_name);
+  return <OutletIcon publisher={photo.publisher} domain={photo.domain} code={code} name={photo.source_name} />;
 }
 
 function Stage({ photos, i, show, direction, opener, onOpen, failedSrc, setFailedSrc }: {

@@ -10,6 +10,7 @@ type ImageProps = {
   src: string;
   alt: string;
   eager?: boolean;
+  priority?: boolean;
   className?: string;
   fallback?: string;
   onFailure?: (src: string) => void;
@@ -20,7 +21,7 @@ export function PhotoImg(props: ImageProps) {
   return <Preview key={props.src} {...props} />;
 }
 
-function Preview({ src, alt, eager, className = "", fallback, onFailure }: ImageProps) {
+function Preview({ src, alt, eager, priority = eager, className = "", fallback, onFailure }: ImageProps) {
   const ref = useRef<HTMLImageElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   useEffect(() => {
@@ -31,7 +32,7 @@ function Preview({ src, alt, eager, className = "", fallback, onFailure }: Image
     if (status === "failed" && (!fallback || fallback === src)) onFailure?.(src);
   }, [status, src, fallback, onFailure]);
   if (status === "failed" && fallback && fallback !== src) {
-    return <Preview src={fallback} alt={alt} eager={eager} className={className} onFailure={onFailure} />;
+    return <Preview src={fallback} alt={alt} eager={eager} priority={priority} className={className} onFailure={onFailure} />;
   }
   if (status === "failed") return <span className="photo-missing">{alt && "Photo unavailable"}</span>;
   return (
@@ -41,7 +42,7 @@ function Preview({ src, alt, eager, className = "", fallback, onFailure }: Image
       src={src}
       alt={alt}
       loading={eager ? "eager" : "lazy"}
-      fetchPriority={eager ? "high" : "auto"}
+      fetchPriority={priority ? "high" : "auto"}
       decoding="async"
       referrerPolicy="no-referrer"
       draggable={false}

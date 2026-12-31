@@ -138,7 +138,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   const claims = event.claims ?? [];
   const statementCount = claims.reduce((n, sp) => n + sp.claims.length, 0);
   // Quotes and reported words are counted apart (founder decision 28 Sep): the
-  // header's stat counts the quotes, or the reported words when there are none.
+  // section menu counts quotes, or reported words when there are none.
   const reportedCount = claims.reduce((n, sp) => n + sp.claims.filter(isReported).length, 0);
   const quoteCount = statementCount - reportedCount;
   const { news, feeds } = coverageSources(sources);
@@ -190,6 +190,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
 
   const sourceCount = sources.length;
   const firstReported = firstReportedAt(event, evidence);
+  const byline = sourceCount > 0 && headlineByline({ headline_by: event.headline_by, sources });
   const firstStamp = firstReported && `${billingDay(firstReported, { tag: false })} · ${istTime(firstReported)} IST`;
   const original = sourceCount === 1 && reportUrl(sources[0].url) ? sources[0].url : null;
   const summary = event.summary?.trim();
@@ -426,41 +427,40 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
 
   return (
     <AskContext.Provider value={openAsk}>
-      <article ref={article} data-reader="" className="record-page" aria-labelledby="record-title">
+      <article ref={article} data-reader="" data-opening-lens={lens} className="record-page" aria-labelledby="record-title">
         <ReadProgress />
         <StoryActionBar items={navItems} reports={sourceCount} onAsk={() => openAsk({ via: "thumb" })} url={`/story/${event.id}`} title={event.title} />
         <ArrivalNote className="record-wrap" />
         <header className="record-hero">
           <div className="record-copy">
+            <SubjectTrail steps={place} className="hidden lg:block" />
             <div className="meta-line">
-              <SubjectTrail steps={place} className="hidden lg:block" />
-              {subject && <Link href={subject.href} className="record-subject lg:hidden">{subject.name}</Link>}
+              {subject && <Link href={subject.href} className="record-subject flex lg:hidden">{subject.name}</Link>}
               {firstReported ? (
                 <details className="record-date">
-                  <summary>
-                    <time dateTime={firstReported} aria-label={`First reported ${firstStamp}`}>
-                      {firstStamp}
-                    </time>
+                  <summary aria-label={`First reported ${firstStamp} · Record details`}>
+                    <time dateTime={firstReported}>{firstStamp}</time>
                     <ChevronDown size={14} />
                   </summary>
                   <span>Updated <Ago iso={updatedAt} /></span>
+                  {byline && <p>{byline}</p>}
                 </details>
               ) : <span>Updated <Ago iso={updatedAt} /></span>}
-              {outletCount === 1 && <StatusPill status="single" label="One source so far" />}
+              {outletCount === 1 && !original && <StatusPill status="single" label="One source so far" />}
               {route?.kind === "provisional" && <StatusPill status="provisional" />}
             </div>
             <h1 id="record-title" {...textAttrs(headlineLang(event.title))}>{event.title}</h1>
-            {sourceCount > 0 && <p className="record-byline">{headlineByline({ headline_by: event.headline_by, sources })}</p>}
+            {!firstReported && byline && <p className="record-byline">{byline}</p>}
             {showSummary && (
               <div className="record-dek" {...textAttrs(detectScript(summary))}>
                 <EntityText as="p" text={summary} entities={cast} claims={claims} />
               </div>
             )}
             <div className="record-counts">
-              {original && coverage ? (
-                <a href={original} target="_blank" rel="noopener noreferrer" aria-label={`Open report from ${sources[0].source_name}`}>
+              {original && outletCount === 1 ? (
+                <a href={original} target="_blank" rel="noopener noreferrer" aria-label={`One source so far · Open report from ${sources[0].source_name}`}>
                   <MonogramStack outlets={outlets} size={26} />
-                  {coverage} <ArrowUpRight size={15} />
+                  <span>One source so far</span> <ArrowUpRight size={15} />
                 </a>
               ) : coverage && (
                 <button type="button" onClick={() => jumpTo("sources")}>
@@ -468,6 +468,9 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
                   {coverage} <ForwardArrow />
                 </button>
               )}
+              {position && <button type="button" onClick={() => jumpTo("route")}>
+                <ReaderIcon name="timeline" size={17} /> Timeline · {position} of {developments}
+              </button>}
               {!!event.corrections?.length && (
                 <a href="#history" onClick={(click) => {
                   // A native fragment entry would lose the original list's Back marker.
@@ -477,16 +480,6 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
                 }}>
                   <StatusPill status="corrected" label={`Corrected ${shortDate(event.corrections[0].created_at)}`} />
                 </a>
-              )}
-              {position && <button type="button" onClick={() => jumpTo("route")}>
-                <ReaderIcon name="timeline" size={17} /> Timeline · {position} of {developments}
-              </button>}
-              {statementCount > 0 && (
-                <button type="button" onClick={() => jumpTo("said")}>
-                  {quoteCount > 0
-                    ? `${quoteCount} ${plural(quoteCount, "quote", "quotes")}`
-                    : `${reportedCount} reported`}
-                </button>
               )}
             </div>
           </div>

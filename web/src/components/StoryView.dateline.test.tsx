@@ -4,7 +4,7 @@
  * date and the structured one cannot disagree. Absolute, on the IST clock.
  */
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
 import { newsArticleLd } from "@/lib/seo";
@@ -38,8 +38,8 @@ describe("the record's first-reported time", () => {
     // Listed newest first, as the API does: the earliest is not the first row.
     const e = event([SRC("a2", "thehindu", "2026-09-28T04:10:00Z"), SRC("a1", "reuters", "2026-09-27T20:45:00Z"), SRC("a3", "mint", null)]);
     render(<StoryView event={e} />);
-    const line = screen.getByText("First reported 28 Sept, 02:15 IST");
-    expect(line).toHaveClass("p-meta__prov"); // the mono provenance voice
+    const line = screen.getByText("28 Sept 2026 · 02:15 IST");
+    expect(line.closest("summary")).toHaveAccessibleName(/First reported 28 Sept 2026 · 02:15 IST/);
     expect(newsArticleLd(e).datePublished).toBe("2026-09-27T20:45:00Z");
   });
 
@@ -49,7 +49,7 @@ describe("the record's first-reported time", () => {
     const e = { ...event([SRC("a1", "reuters", "2026-06-02T10:00:00Z"), SRC("a2", "thehindu", "2026-09-27T20:45:00Z")]),
       first_published_at: "2026-09-27T20:45:00Z" } as EventDetail;
     render(<StoryView event={e} />);
-    expect(screen.getByText("First reported 28 Sept, 02:15 IST")).toBeInTheDocument();
+    expect(screen.getByText("28 Sept 2026 · 02:15 IST")).toBeInTheDocument();
     expect(newsArticleLd(e).datePublished).toBe("2026-09-27T20:45:00Z");
   });
 
@@ -59,7 +59,7 @@ describe("the record's first-reported time", () => {
     const edition = { ...SRC("a2", "thehindu", null), source_slug: "other", language: "hi", url: "https://x.test/edition" };
     const e = event([first, repeated, edition]);
     render(<StoryView event={e} />);
-    expect(screen.getByText("First reported 28 Sept, 02:15 IST")).toBeInTheDocument();
+    expect(screen.getByText("28 Sept 2026 · 02:15 IST")).toBeInTheDocument();
     expect(screen.getByText("One source so far")).toBeInTheDocument();
     const coverage = document.getElementById("sources")!;
     expect(coverage).toHaveTextContent("1 outlet · 2 reports");
@@ -72,9 +72,23 @@ describe("the record's first-reported time", () => {
     expect(ld.isBasedOn.map((s) => s.url)).not.toContain(repeated.url);
   });
 
+  it("keeps the headline attribution and update together behind the first report time", () => {
+    const source = SRC("a1", "reuters", "2026-09-27T20:45:00Z");
+    const e = event([source]);
+    render(<StoryView event={{ ...e, summary: e.title }} />);
+    const first = screen.getByLabelText(/First reported/);
+    const byline = screen.getByText(/reuters's headline/);
+    expect(byline).not.toBeVisible();
+    expect(document.querySelector(".record-dek")).toBeNull();
+    expect(screen.getByRole("link", { name: /One source so far · Open report/ })).toHaveAttribute("href", source.url);
+    fireEvent.click(first);
+    expect(byline).toBeVisible();
+    expect(screen.getByText(/^Updated/)).toBeVisible();
+  });
+
   it("prints nothing when no report carries a time, rather than a guess", () => {
     render(<StoryView event={event([SRC("a1", "thehindu", null)])} />);
-    expect(screen.queryByText(/First reported/)).toBeNull();
+    expect(screen.queryByLabelText(/First reported/)).toBeNull();
   });
 });
 
@@ -96,7 +110,7 @@ describe("the record's publication and revision clocks", () => {
     };
     render(<StoryView event={e} />);
     expect(screen.getByText(/^Updated/).querySelector("time")).toHaveAttribute("datetime", expected);
-    expect(screen.getByText(/^First reported/)).toHaveAttribute("datetime", first);
+    expect(screen.getByText("28 Sept 2026 · 02:15 IST")).toHaveAttribute("datetime", first);
     expect(newsArticleLd(e).dateModified).toBe(revision);
   });
 });

@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PhotoDeck } from "@/components/PhotoDeck";
 import type { DeckPhoto } from "@/lib/photos";
 
@@ -7,6 +7,15 @@ const frame = (k: string, name: string): DeckPhoto => ({ key: k, image_url: `htt
 const FRAMES = [frame("a", "The Hindu"), frame("b", "Mint"), frame("c", "TV9 Kannada")];
 
 describe("PhotoDeck", () => {
+  beforeAll(() => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+  });
+  afterAll(() => {
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+  });
+
   it("credits the photo on the stage and opens that outlet's report", () => {
     render(<PhotoDeck frames={FRAMES} />);
     expect(screen.getByRole("group", { name: "Photo 1 of 3: The Hindu" })).toBeInTheDocument();
@@ -61,6 +70,37 @@ describe("PhotoDeck", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next photo" }));
     expect(screen.getByRole("group", { name: "Photo 2 of 3: Mint" })).toBeInTheDocument();
     expect(screen.queryByAltText("Photo: The Hindu")).toBeNull();
+  });
+
+  it("keeps the strip in the viewer and returns the selected report to the opening", () => {
+    render(<PhotoDeck hero frames={FRAMES} />);
+    const opener = screen.getByRole("button", { name: "Open photo viewer" });
+    expect(opener).toHaveTextContent("3 photos");
+    expect(screen.queryByRole("button", { name: /Photo 2/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Show photo from/ })).toBeNull();
+    fireEvent.click(opener);
+    const viewer = within(screen.getByRole("dialog"));
+    fireEvent.click(viewer.getByRole("button", { name: "Photo 2: Mint" }));
+    expect(viewer.getByRole("link")).toHaveAttribute("href", FRAMES[1].url);
+    fireEvent.click(viewer.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(opener).toHaveFocus();
+    expect(screen.getByRole("link", { name: /Via Mint/ })).toHaveAttribute("href", FRAMES[1].url);
+  });
+
+  it("retains the direct credit, frame and viewer access when the hero fails", () => {
+    render(<PhotoDeck hero frames={FRAMES} />);
+    const image = screen.getByAltText("Photo: The Hindu");
+    expect(image).toHaveAttribute("loading", "lazy");
+    expect(image).toHaveAttribute("fetchpriority", "high");
+    const frame = image.closest(".record-photo-frame");
+    fireEvent.error(image);
+    const retry = screen.getByRole("button", { name: /Retry photo/ });
+    expect(retry.parentElement).toBe(frame);
+    expect(screen.getByRole("link")).toHaveAttribute("href", FRAMES[0].url);
+    fireEvent.click(retry);
+    expect(screen.getByAltText("Photo: The Hindu")).toHaveAttribute("src", FRAMES[0].image_url);
+    expect(screen.getByRole("button", { name: "Open photo viewer" })).toHaveFocus();
   });
 
   it("requires a named source and both URLs and excludes duplicate images", () => {
