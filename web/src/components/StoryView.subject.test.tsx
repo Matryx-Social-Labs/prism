@@ -76,8 +76,8 @@ describe("the foot link to the story's grouping", () => {
   it("is nofollow while the boundary is provisional", async () => {
     fetchTrendingStory.mockResolvedValue(story("provisional"));
     render(<StoryView event={event({ id, story_slug: "s" })} trail={TRAIL} />);
-    await screen.findAllByText("Provisional grouping");
-    expect(screen.getByRole("link", { name: /Open the grouping/ })).toHaveAttribute("rel", "nofollow");
+    expect(screen.queryByText("Provisional grouping")).toBeNull();
+    expect(await screen.findByRole("link", { name: /Open the grouping/ })).toHaveAttribute("rel", "nofollow");
   });
 
   // Review 2026-09-29: the status arrives from a client fetch, so the server
@@ -94,7 +94,7 @@ describe("the foot link to the story's grouping", () => {
     fetchTrendingStory.mockResolvedValue({ ...story("verified"), indexable: false, source_count: 1, related });
     render(<StoryView event={event({ id, story_slug: "s" })} trail={TRAIL} />);
     expect(await screen.findByRole("link", { name: /The whole story/ })).toHaveAttribute("rel", "nofollow");
-    expect(screen.getByRole("link", { name: /Open this story/ })).toHaveAttribute("rel", "nofollow");
+    expect(screen.queryByRole("link", { name: /Open this story/ })).toBeNull();
     expect(screen.getByRole("link", { name: "Other story" })).not.toHaveAttribute("rel");
   });
 

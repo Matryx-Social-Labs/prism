@@ -78,7 +78,7 @@ export async function resolveStory(slug: string, signal: AbortSignal, currentId?
   const members = group.members.map((row) => ({ ...row, is_current: row.id === open }));
   return {
     kind: "verified" as const, id: group.id, slug: canonical, indexable: owner.indexable,
-    members, selected: members.find((row) => row.id === open) ?? null, latest: members[members.length - 1],
+    label: owner.label, members, selected: members.find((row) => row.id === open) ?? null, latest: members[members.length - 1],
     cast: owner.timeline_cast, related: owner.related,
   };
 }

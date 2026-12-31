@@ -23,7 +23,7 @@ const row = (n: number) => ({
 });
 const page = (numbers: number[], next_before: string | null = null) => ({ developments: numbers.map(row), next_before });
 const full = {
-  id: id(10), slug: "s", canonical_slug: "s", status: "dormant", boundary_status: "verified",
+  id: id(10), label: "Story label", slug: "s", canonical_slug: "s", status: "dormant", boundary_status: "verified",
   indexable: false, counts: { developments: 3 }, first: row(1), latest: row(3), ...page([3, 2, 1]),
 };
 const partial = { ...full, ...page([3, 2], "c+1") };
@@ -51,15 +51,33 @@ describe("StoryRoute", () => {
       "/api/v1/trending/old", "/api/v1/trending/s/developments?before=c%2B1", "/api/v1/trending/s?limit=100",
     ]);
     expect(request.mock.calls.every(([r]) => r.cache === "no-store")).toBe(true);
-    await act(async () => finish(Response.json(full)));
-    expect(screen.getAllByRole("listitem").map((li) => li.textContent?.match(/Row \d/)?.[0])).toEqual(["Row 1", "Row 2", "Row 3"]);
-    expect(screen.getByText("You are here").closest("li")).toHaveTextContent("Row 1");
-    expect(screen.getByRole("link", { name: "Row 3" })).toHaveAttribute("href", `/story/${id(3)}`);
-    expect(screen.getByRole("button", { name: "All 3" })).toBeInTheDocument();
-    const link = screen.getByRole("link", { name: /Open this story/ });
-    expect(link).toHaveAttribute("href", "/trending/s");
-    expect(link).toHaveAttribute("rel", "nofollow");
+    await act(async () => finish(Response.json({ ...full, label: "Final label" })));
+    expect(screen.getByText("Final label")).toBeVisible();
+    expect(screen.getByText("Reading now").closest("li")).toHaveAttribute("aria-current", "step");
+    expect(screen.getByRole("link", { name: /Later.*Row 2/ })).toHaveAttribute("href", `/story/${id(2)}`);
+    expect(screen.queryByText("Row 3")).toBeNull();
+    expect(screen.getByRole("button", { name: "View all 3 records" })).toBeVisible();
   });
+
+  it.each([[2, 1], [2, 2], [3, 2], [37, 1], [37, 18], [37, 37], [100, 100]])(
+    "shows only immediate neighbours for %i records at position %i", async (total, current) => {
+      const rows = Array.from({ length: total }, (_, i) => total - i);
+      const detail = { ...full, latest: row(total), counts: { developments: total } };
+      if (total > 30) {
+        reply({ ...detail, ...page(rows.slice(0, 30), "more") });
+        for (let i = 30; i < total; i += 30) reply(page(rows.slice(i, i + 30), i + 30 < total ? String(i) : null));
+      }
+      reply({ ...detail, ...page(rows) });
+      render(<RecordRoute current={id(current)} />);
+      expect(await screen.findByText(`${current} of ${total}`)).toBeVisible();
+      expect(screen.getAllByRole("listitem").map(li => li.textContent?.match(/Row \d+/)?.[0])).toEqual(
+        [current - 1, current, current + 1].filter(i => i && i <= total).map(i => `Row ${i}`));
+      expect(screen.getByRole("button", { name: `View all ${total} records` })).toBeVisible();
+      expect(screen.queryByText("Earlier") !== null).toBe(current > 1);
+      expect(screen.queryByText("Later") !== null).toBe(current < total);
+      expect(request).toHaveBeenCalledTimes(total > 30 ? Math.ceil(total / 30) + 1 : 1);
+    },
+  );
 
   it("derives latest and selected from first report and UUID, including a story with no open record", async () => {
     const tie = { ...row(1), first_published_at: row(2).first_published_at };

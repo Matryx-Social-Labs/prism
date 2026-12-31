@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { Lock, ForwardArrow, ReaderIcon } from "@/components/icons";
 import { LENS_READS } from "@/lib/billing";
 import type { LensMeta } from "@/lib/lenses";
@@ -13,6 +13,24 @@ export function lensVars(meta: LensMeta): React.CSSProperties {
     ["--lens" as string]: known ? `var(--reader-lens-${meta.slug}-ink)` : meta.color,
     ["--lens-soft" as string]: known ? `var(--reader-lens-${meta.slug}-surface)` : meta.bg,
   };
+}
+
+// Display order also drives numeric shortcuts and comparison choices.
+// Never add an option that wasn't offered for this record.
+export function recordLenses(lenses: LensMeta[]) {
+  const rank = (slug: string) => slug === "reader" ? 0 : slug === "markets" ? 1 : slug === "cyber" ? 2 : 3;
+  return lenses.map(m => m.slug === "cyber" ? { ...m, short: "Cybersecurity" } : m)
+    .sort((a, b) => rank(a.slug) - rank(b.slug));
+}
+
+// Scroll only this strip. Centering an obscured tab keeps the full focus
+// outline visible even when WebKit rounds the scroll offset to a pixel.
+function revealTab(strip: HTMLElement, tab: HTMLElement) {
+  const box = strip.getBoundingClientRect();
+  const item = tab.getBoundingClientRect();
+  if (item.left < box.left || item.right > box.right) {
+    strip.scrollLeft += item.left - box.left + (item.width - box.width) / 2;
+  }
 }
 
 /** Visible choices use manual activation. Only the server can mark a reading locked. */
@@ -39,7 +57,8 @@ export function LensSwitch({
       root.style.setProperty("--tab-y", `${selected.offsetTop}px`);
       root.style.setProperty("--tab-width", `${selected.offsetWidth}px`);
       root.style.setProperty("--tab-height", `${selected.offsetHeight}px`);
-      root.style.setProperty("--tab-fill", selected.style.getPropertyValue("--lens-soft"));
+      const focused = root.querySelector<HTMLElement>("button:focus");
+      revealTab(root, focused ?? selected);
     };
     position();
     const observer = new ResizeObserver(position);
@@ -53,11 +72,14 @@ export function LensSwitch({
       // Arrow keys move focus only. Opening a metered reading takes Enter or Space.
       const tabs = Array.from(event.currentTarget.querySelectorAll("button"));
       const i = tabs.indexOf(event.target as HTMLButtonElement);
-      const next = event.key === "ArrowRight" ? i + 1 : event.key === "ArrowLeft" ? i - 1 :
+      const step = event.currentTarget.matches(":dir(rtl)") ? -1 : 1;
+      const next = event.key === "ArrowRight" ? i + step : event.key === "ArrowLeft" ? i - step :
         event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null;
       if (next === null) return;
       event.preventDefault();
-      tabs[(next + tabs.length) % tabs.length].focus();
+      const tab = tabs[(next + tabs.length) % tabs.length];
+      tab.focus({ preventScroll: true });
+      revealTab(event.currentTarget, tab);
     }}>
       {lenses.map((m, i) => {
         const on = m.slug === value;
@@ -74,13 +96,11 @@ export function LensSwitch({
             aria-controls="record-reading"
             onClick={() => onPick(m.slug)}
             aria-label={locked ? `${m.short} reading, free readings spent` : undefined}
-            className="min-w-0"
-            style={{ ...lensVars(m), color: on ? "var(--ink)" : "var(--ink-2)" }}
+            aria-keyshortcuts={i < 9 ? String(i + 1) : undefined}
           >
             {icon && <ReaderIcon name={icon} size={18} />}
             {m.short}
             {locked && <Lock size={12} />}
-            {i < 9 && <kbd className="p-kbd ml-0.5 hidden lg:inline" aria-hidden>{i + 1}</kbd>}
           </button>
         );
       })}
@@ -124,37 +144,20 @@ export function LensBrief({
   meta,
   flip,
   paired,
-  intro,
   children,
 }: {
   meta: LensMeta;
   flip: boolean;
   paired: boolean;
-  intro: string;
   children: React.ReactNode;
 }) {
-  const title = useId();
-  const pro = meta.slug !== "reader";
   return (
-    <section
-      aria-labelledby={title}
-      className={`p-flip relative grid gap-3 pb-[18px] pt-3.5 ${flip ? "is-flipping" : ""}`}
-      style={{
-        ...lensVars(meta),
-        borderTop: `3px solid ${pro ? "var(--lens)" : "var(--ink)"}`,
-        background: pro ? "color-mix(in srgb, var(--lens-soft) 55%, var(--surface))" : "var(--surface)",
-        borderRadius: "0 0 var(--r-lg) var(--r-lg)",
-        color: "var(--ink)",
-      }}
+    <section aria-label={`${meta.short} reading`}
+      className={`p-flip relative grid gap-3 ${flip ? "is-flipping" : ""}`}
+      style={lensVars(meta)}
     >
       <span className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden><span className="p-flip__scan" /></span>
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        {pro && <i aria-hidden className="inline-block h-2 w-2 self-center rounded-full" style={{ background: "var(--lens)" }} />}
-        <h2 id={title} className="text-[13px] font-semibold leading-none" style={{ color: pro ? "var(--lens)" : "var(--ink)" }}>
-          {pro || paired ? `${meta.short} reading` : "Summary"}
-        </h2>
-        <p className="min-w-0 text-[13px] leading-[1.35] sm:ml-auto sm:text-right" style={{ color: "var(--ink-3)" }}>{intro}</p>
-      </div>
+      {paired && <h3 className="reader-meta" style={{ color: "var(--lens)" }}>{meta.short} reading</h3>}
       {children}
     </section>
   );
