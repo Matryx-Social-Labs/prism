@@ -30,6 +30,25 @@ describe("Ask entry points", () => {
     expect(submit).toHaveBeenCalledOnce();
   });
 
+  it("keeps the floating field focused through a press, activating only on click", async () => {
+    const submit = vi.fn();
+    const change = vi.fn();
+    const user = userEvent.setup();
+    render(<Composer inline draft={{ text: "why?", passage: "context", via: "selection" }}
+      input={createRef()} busy={false} submit={submit} change={change} />);
+    const input = screen.getByRole("textbox");
+    input.focus();
+    for (const name of ["Clear passage", "Ask"]) {
+      await user.pointer({ target: screen.getByRole("button", { name }), keys: "[MouseLeft>]" });
+      expect(input).toHaveFocus();
+      expect(submit).not.toHaveBeenCalled();
+      await user.pointer("[/MouseLeft]");
+      expect(input).toHaveFocus();
+    }
+    expect(change).toHaveBeenCalledExactlyOnceWith({ text: "why?", via: "foot" });
+    expect(submit).toHaveBeenCalledOnce();
+  });
+
   // The design (v2 · AskBar) prints the story's questions under the bar at
   // the foot of the record; one tap sends it, marked as a chip.
   it("the bar offers the story's suggested questions and sends one as a chip", async () => {

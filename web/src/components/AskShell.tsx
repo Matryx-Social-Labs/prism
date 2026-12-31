@@ -219,8 +219,10 @@ export function AskShell({ turns, phase, suggestions, sources, input, fallback, 
     const origin = opener.current;
     // The floating input remounts after the conversation closes.
     const restore = () => {
-      if (document.activeElement !== document.body) return;
-      const target = origin instanceof HTMLElement && origin.isConnected && origin !== document.body ? origin : fallback.current;
+      const main = document.getElementById("main-content");
+      if (document.activeElement !== document.body && document.activeElement !== main) return;
+      const target = origin instanceof HTMLElement && origin.isConnected && origin !== document.body && origin !== main
+        ? origin : fallback.current;
       target?.focus({ preventScroll: true });
     };
     input.current?.focus({ preventScroll: true });
@@ -238,7 +240,13 @@ export function AskShell({ turns, phase, suggestions, sources, input, fallback, 
   }, [phone]);
 
   useEffect(() => {
-    if (upgrading) return;
+    if (upgrading) {
+      // Help closes on document. React can restore the window listener
+      // during that very event, so reserve Escape for help in capture.
+      const reserve = (e: KeyboardEvent) => { if (e.key === "Escape") e.preventDefault(); };
+      window.addEventListener("keydown", reserve, true);
+      return () => window.removeEventListener("keydown", reserve, true);
+    }
     const keyboard = (e: KeyboardEvent) => {
       if (e.defaultPrevented || document.querySelector("dialog[open], .upgrade-sheet")) return;
       if (e.key === "Escape" && (phone || panel.current?.contains(document.activeElement))) onClose();
@@ -287,6 +295,7 @@ export function AskShell({ turns, phase, suggestions, sources, input, fallback, 
           {missing && <strong>Related questions</strong>}
           {chips.map(q => <button key={q} type="button" className="ask-suggestion" dir="auto" onClick={() => {
             follow.current = true;
+            input.current?.focus({ preventScroll: true });
             void submit({ text: q, via: "chip", passage: draft.passage });
           }}>{q}</button>)}
         </div>}

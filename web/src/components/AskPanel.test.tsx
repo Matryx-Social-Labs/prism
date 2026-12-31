@@ -8,7 +8,7 @@ const askQuestion = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api", () => ({
   askQuestion,
   API_URL: "http://api.test",
-  api: { POST: () => Promise.reject(new TypeError("offline")) },
+  api: { GET: () => Promise.reject(new TypeError("offline")), POST: () => Promise.reject(new TypeError("offline")) },
 }));
 
 const PROPS = { eventId: "e1", sourceCount: 4, suggestedQuestions: ["What led to this?"] };
@@ -71,6 +71,48 @@ describe("AskPanel — submitting", () => {
     render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} />);
     await userEvent.click(screen.getByRole("button", { name: "What led to this?" }));
     expect(askQuestion).toHaveBeenCalledWith("e1", "What led to this?", null, expect.anything(), expect.anything(), undefined);
+  });
+
+  it("focuses the field when a suggestion disappears without stealing focus on completion", async () => {
+    const stream = streamController();
+    render(<><button>Reader</button><AskPanel {...PROPS} open /></>);
+    const input = screen.getByRole("textbox", { name: "Ask" });
+    screen.getByRole("button", { name: "What led to this?" }).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(input).toHaveFocus();
+    const reader = screen.getByRole("button", { name: "Reader" });
+    reader.focus();
+    act(() => { stream.cb().onToken("Done."); stream.cb().onDone(); });
+    expect(reader).toHaveFocus();
+  });
+
+  it.each([519, 520])("closes only Plus help on the first Escape at %i and restores the editable draft", async width => {
+    const media = window.matchMedia;
+    const match = vi.spyOn(window, "matchMedia").mockImplementation(query => ({
+      ...media(query), matches: query === "(min-width: 520px)" && width >= 520,
+    }));
+    try {
+      const stream = streamController();
+      const onOpenChange = vi.fn();
+      render(<AskPanel {...PROPS} open onOpenChange={onOpenChange} />);
+      const input = screen.getByRole("textbox", { name: "Ask" });
+      await userEvent.type(input, "draft{Enter}");
+      act(() => stream.cb().onError("limit", { status: 503, plus_helps: true }));
+      screen.getByRole("button", { name: "Plus stays on" }).focus();
+      await userEvent.keyboard("{Enter}");
+      expect(screen.getAllByRole("dialog")).toHaveLength(2);
+      await userEvent.keyboard("{Escape}");
+      expect(onOpenChange).not.toHaveBeenCalledWith(false);
+      expect(screen.getAllByRole("dialog")).toHaveLength(1);
+      expect(input).toHaveFocus();
+      await userEvent.keyboard("?");
+      expect(input).toHaveValue("draft?");
+      await userEvent.keyboard("{Escape}");
+      expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
+      expect(askQuestion).toHaveBeenCalledOnce();
+    } finally {
+      match.mockRestore();
+    }
   });
 
   // REGRESSION: the token was never passed, so every signed-in reader was
@@ -261,7 +303,9 @@ describe("AskPanel — the answer's anatomy", () => {
     expect(row).toContainElement(screen.getByRole("button", { name: "Which villages?" }));
     askQuestion.mockClear();
     askQuestion.mockResolvedValue(undefined);
-    await userEvent.click(screen.getByRole("button", { name: "Which villages?" }));
+    screen.getByRole("button", { name: "Which villages?" }).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("textbox", { name: "Ask" })).toHaveFocus();
     expect(askQuestion).toHaveBeenCalledWith("e1", "Which villages?", null, expect.anything(), expect.anything(), undefined);
   });
 });
