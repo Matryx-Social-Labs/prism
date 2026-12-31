@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FrontPage } from "@/components/FrontPage";
 import type { FeedItem } from "@/lib/api";
@@ -21,7 +21,9 @@ vi.mock("@/lib/api", () => ({ fetchFeed, fetchTrending, fetchRegions: () => Prom
 const syncProfileOnce = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/profile", () => ({ loadProfile, syncProfileOnce }));
 const useScrollRestore = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/useScrollRestore", () => ({ useScrollRestore }));
+vi.mock("@/lib/useScrollRestore", async importOriginal => ({
+  ...await importOriginal<typeof import("@/lib/useScrollRestore")>(), useScrollRestore,
+}));
 const track = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/analytics", () => ({ track }));
 // @/lib/scope stays real — the persisted value is the thing under test.
@@ -495,4 +497,33 @@ it("applies an already-held language slice with the staged reading in one reques
   expect(screen.queryByRole("button", { name: "Show updated list" })).toBeNull();
   expect(screen.queryByLabelText("Loading today's stories")).toBeNull();
   expect(fetchFeed).toHaveBeenCalledTimes(1);
+});
+
+it("captures a public Enter before navigation while the profile slice is pending", async () => {
+  loadProfile.mockReturnValue({ languages: ["hi"] });
+  fetchFeed.mockReturnValue(new Promise(() => {}));
+  const previous = history.state;
+  try {
+    render(<FrontPage initial={[item({ id: "public", title: "Public record" })]} />);
+    expect(useScrollRestore.mock.calls.at(-1)?.[1]).toBe(false);
+    const link = screen.getByRole("link", { name: /Public record/ });
+    vi.spyOn(link, "getBoundingClientRect").mockReturnValue({ top: 173 } as DOMRect);
+    const observed = vi.fn();
+    link.addEventListener("click", event => {
+      observed(history.state?.prismPlace);
+      event.preventDefault(); // inspect the entry at the link, before a router would take it
+    });
+    for (const options of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { button: 1 }]) {
+      fireEvent.click(link, options);
+    }
+    expect(observed.mock.calls.every(([place]) => place === previous?.prismPlace)).toBe(true);
+    link.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(observed).toHaveBeenLastCalledWith(expect.objectContaining({
+      key: "feed:all:today:all:scrollY", href: "/story/public", top: 173, todayTarget: "record",
+    }));
+    expect(history.state.prismToday).toMatchObject({ sector: null, tab: "today", scope: "all" });
+  } finally {
+    history.replaceState(previous, "");
+  }
 });

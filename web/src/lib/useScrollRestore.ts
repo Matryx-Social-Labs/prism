@@ -89,6 +89,18 @@ function snapshot(key: string, pane: HTMLElement | null, row?: HTMLAnchorElement
   };
 }
 
+/** Record the rendered control, including a Details sheet's persistent opener. */
+export function todayRowPlace(key: string, row: HTMLAnchorElement): Place {
+  const place = snapshot(key, null, row);
+  const origin = row.closest<HTMLElement>("[data-today-origin]")?.dataset.todayOrigin;
+  place.todayTarget = origin || row.id || "record";
+  if (origin) {
+    const top = document.getElementById(origin)?.dataset.returnTop;
+    if (top && Number.isFinite(Number(top))) place.top = Number(top);
+  }
+  return place;
+}
+
 /** For a bounded timeline pass a ref to its scrolling element. Signal ready
  *  once the selected list is populated, using a distinct key for each list. */
 export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObject<HTMLElement | null>, pendingInput?: RefObject<boolean>) {
@@ -175,15 +187,11 @@ export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObjec
       if (movement) moving.delete(movement);
       const row = (pane ?? document.querySelector("main"))?.contains(link) &&
         /^\/(story|trending)\/[^/]+$/.test(link.pathname) ? link : undefined;
-      const place = snapshot(key, pane, row);
-      if (row?.closest(".today-front") && key.startsWith("feed:")) {
-        const origin = row.closest<HTMLElement>("[data-today-origin]")?.dataset.todayOrigin;
-        place.todayTarget = origin || row.id || "record";
-        if (origin) {
-          const top = document.getElementById(origin)?.dataset.returnTop;
-          if (top && Number.isFinite(Number(top))) place.top = Number(top);
-        }
-      }
+      // These records save their own entry in React's capture phase, including
+      // the click that hydrates a Link before this document listener exists.
+      if (row?.closest("[data-today-results]") && row.pathname.startsWith("/story/")) return;
+      const place = row?.closest(".today-front") && key.startsWith("feed:")
+        ? todayRowPlace(key, row) : snapshot(key, pane, row);
       rememberEntry({ prismPlace: place });
     };
     document.addEventListener("click", capture, true);

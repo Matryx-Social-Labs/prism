@@ -27,12 +27,12 @@ import { staleSince } from "@/lib/staleness";
 import { istTime, shortDate } from "@/lib/dateline";
 import { loadProfile, syncProfileOnce, type Profile } from "@/lib/profile";
 import { loadScope, saveScope, type Scope } from "@/lib/scope";
-import { arrivedByTraversal, rememberEntry } from "@/lib/nav";
+import { arrivedByTraversal, navigationLink, rememberEntry } from "@/lib/nav";
 import { markReturning } from "@/lib/returning";
 import { sectorGroup, sectorParam } from "@/lib/sectors";
 import { ReaderSkeleton, RowListSkeleton } from "@/components/Skeletons";
 import { FEED_WINDOW } from "@/lib/feedWindow";
-import { useScrollRestore } from "@/lib/useScrollRestore";
+import { todayRowPlace, useScrollRestore } from "@/lib/useScrollRestore";
 import { useStateName } from "@/lib/useStateName";
 import { ForwardArrow, ReaderIcon } from "@/components/icons";
 
@@ -56,7 +56,6 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
   const [datesOpen, setDatesOpen] = useState(false);
   const [draft, setDraft] = useState<{ scope: Scope; lens: ReadingFilter; podcasts: boolean } | null>(null);
   const returnInterrupted = useRef(false);
-  const [publicLinkFocused, setPublicLinkFocused] = useState(false);
   const filterTrigger = useRef<HTMLButtonElement>(null);
   const listRoot = useRef<HTMLElement>(null);
   const [held, setHeld] = useState<{ key: string; items: FeedItem[] } | null>(null);
@@ -98,7 +97,6 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
       else if (Object.hasOwn(readingLabels, saved.lens)) setFilterByLens(saved.lens);
       setPodcasts(PODCAST_CLIPS && saved.podcasts === true);
     }
-    setPublicLinkFocused(!!listRoot.current?.contains(document.activeElement));
     setReady(true);
     // The account's profile may have replaced this browser's: read it again.
     void syncProfileOnce().then((changed) => { if (changed && !cancelled) read(); });
@@ -108,9 +106,11 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
   const hasInterests = Boolean(profile?.interests?.length);
   const desk = !group && tab === "today";
   const scopeNow: Scope = desk ? deskScope : scope;
+  const view = useMemo(() => ({ sector, tab, scope: deskScope, lens: filterByLens, podcasts }),
+    [sector, tab, deskScope, filterByLens, podcasts]);
   useEffect(() => {
-    if (ready) rememberEntry({ prismToday: { sector, tab, scope: deskScope, lens: filterByLens, podcasts } });
-  }, [ready, sector, tab, deskScope, filterByLens, podcasts]);
+    if (ready) rememberEntry({ prismToday: view });
+  }, [ready, view]);
   const [lastOpened, setLastOpened] = useState<string | null>(null);
   useEffect(() => {
     try {
@@ -189,8 +189,9 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
   // Coming back from a story lands where the reader left the chart, not at the
   // top (founder, 2026-09-20). Keyed by the slice, so Karnataka's offset never
   // restores onto National's list. Search and Stories already do this.
-  const capturePublic = publicLinkFocused && seedVisible && !arrivedByTraversal();
-  useScrollRestore(`feed:${sector ?? "all"}:${tab}:${scopeNow}:scrollY`, ready && ((matchingItems !== null && (matchingItems.length > 0 || !!returnHref)) || capturePublic), undefined, desk ? returnInterrupted : undefined);
+  const scrollKey = `feed:${sector ?? "all"}:${tab}:${scopeNow}:scrollY`;
+  useScrollRestore(scrollKey, ready && matchingItems !== null && (matchingItems.length > 0 || !!returnHref),
+    undefined, desk ? returnInterrupted : undefined);
 
   // The scope is a server-side slice (see /feed `scope`); the page IS the slice.
   const scoped = useMemo(() => items ?? [], [items]);
@@ -328,6 +329,9 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
         const link = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[href^='/story/']");
         const id = link?.pathname.split("/story/")[1];
         if (id) rememberOpened(id);
+        if (link && navigationLink(e.nativeEvent) === link && /^\/story\/[^/]+$/.test(link.pathname)) {
+          rememberEntry({ prismToday: view, prismPlace: todayRowPlace(scrollKey, link) });
+        }
       }}
     >
       <TodayDesk updates={updates} viewKey={JSON.stringify([sliceKey, filterByLens, podcasts])} key={JSON.stringify([sector, tab, scopeNow, filterByLens, podcasts])} layout={layout} developing={developing} primaryLang={primaryLang} lastOpened={lastOpened} returnHref={returnHref} preferredLens={profile?.lens} />
@@ -461,7 +465,7 @@ export function FrontPage({ sector = null, initial = null, subtopics = [], days 
             </div>}
           </div>
           <section ref={listRoot} tabIndex={-1} data-restoring-seed={ready && !matchingItems && !!returnHref || undefined}
-            onFocusCapture={e => { if (e.target.closest('a[href^="/story/"]')) setPublicLinkFocused(true); }} aria-labelledby="chart-title" className="pt-2 lg:pt-3.5">
+            aria-labelledby="chart-title" className="pt-2 lg:pt-3.5">
             {notice}
             {list}
           </section>
