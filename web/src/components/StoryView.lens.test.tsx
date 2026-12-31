@@ -12,7 +12,8 @@ vi.mock("next/link", () => ({
       if (!e.metaKey) onNavigate?.();
     }}>{children}</a>,
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return { ...actual, fetchBrief: vi.fn(async () => null), fetchQuestions: vi.fn(async () => []), fetchTrendingStory: vi.fn() };
@@ -77,6 +78,7 @@ const ok = (lens: string, brief: string | null, over: Partial<BriefResult> = {})
 
 beforeEach(() => {
   localStorage.clear();
+  router.replace.mockClear();
   history.replaceState(null, "", "/story/e1");
   vi.mocked(fetchQuestions).mockClear();
   vi.mocked(fetchTrendingStory).mockReset();
@@ -216,6 +218,52 @@ describe("lens flip", () => {
     expect(screen.queryByText(/Private|cyber take|markets take/)).toBeNull();
   });
 
+  it.each(["signin_required", "limit"] as const)("keeps a settled %s on persisted return only for the same owner", async state => {
+    if (state === "limit") localStorage.setItem("prism.session.v1", SIGNED_IN);
+    vi.mocked(fetchBrief).mockResolvedValue({ state, used: 3, limit: 3 });
+    render(<StoryView event={EVENT} />);
+    await pick("Markets");
+    const action = state === "limit" ? "Get Plus" : "Sign in to keep reading";
+    expect(await screen.findByRole("button", { name: action })).toBeVisible();
+    const cycle = async (changeOwner: boolean) => {
+      await act(async () => {
+        window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+        if (changeOwner) {
+          if (state === "limit") localStorage.removeItem("prism.session.v1");
+          else localStorage.setItem("prism.session.v1", SIGNED_IN);
+        }
+        window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      });
+    };
+    await cycle(false);
+    expect(screen.getByRole("button", { name: action })).toBeVisible();
+    expect(screen.getByRole("tab", { name: /Markets/ })).toHaveAttribute("aria-selected", "true");
+    await cycle(true);
+    expect(screen.queryByRole("button", { name: action })).toBeNull();
+    expect(screen.getByRole("tab", { name: "General" })).toHaveAttribute("aria-selected", "true");
+    expect(fetchBrief).toHaveBeenCalledTimes(1);
+    expect(track.mock.calls.filter(([event]) => event === "Lens")).toHaveLength(1);
+  });
+
+  it("drops an unfinished reading across a persisted return without resuming or generating", async () => {
+    let finish!: (answer: BriefResult) => void;
+    vi.mocked(fetchBrief).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    render(<StoryView event={EVENT} />);
+    await pick("Cyber");
+    await act(async () => {
+      window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+      finish(ok("cyber", null, { pending: true }));
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    });
+    expect(vi.mocked(fetchBrief).mock.calls[0][4]?.aborted).toBe(true);
+    expect(fetchBrief).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/Checking the Cyber/)).toBeNull();
+    expect(track).not.toHaveBeenCalledWith("Lens", expect.anything());
+    vi.mocked(fetchBrief).mockResolvedValueOnce(ok("cyber", CYBER_BRIEF));
+    await pick("Cyber");
+    expect(await screen.findByText(CYBER_BRIEF)).toBeVisible();
+  });
+
   it("never generates during hydration when General is missing and a profile is offered", async () => {
     localStorage.setItem("prism.profile.v1", JSON.stringify({ lens: "cyber" }));
     vi.mocked(fetchBrief).mockResolvedValue(ok("reader", null, { pending: true }));
@@ -323,7 +371,10 @@ describe("lens flip", () => {
     await pick("Markets");
     await act(async () => {
       if (reason === "revision") rerender(<StoryView event={{ ...EVENT, last_updated_at: "2026-07-03T00:00:00Z" }} />);
-      else if (reason === "unrelated") rerender(<StoryView event={{ ...EVENT, id: "other" }} />);
+      else if (reason === "unrelated") {
+        history.pushState(null, "", "/story/other");
+        rerender(<StoryView event={{ ...EVENT, id: "other" }} />);
+      }
       else {
         if (reason === "sign-out") localStorage.removeItem("prism.session.v1");
         else localStorage.setItem("prism.session.v1", JSON.stringify({ userId: "b", email: "b@example.org" }));
@@ -389,6 +440,34 @@ describe("intentional navigation", () => {
     ]);
   });
 
+  it("rejects a late mount after rapid Back and Forward and reconciles once without a paid retry", async () => {
+    const { rerender, previous } = await leave();
+    const destination = { ...next, available_lenses: ["reader"] };
+    await act(async () => rerender(<StoryView event={destination} />));
+    await act(async () => {
+      history.replaceState(previous, "", "/story/" + origin);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      history.replaceState(null, "", "/story/" + target);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    vi.mocked(fetchQuestions).mockClear();
+    track.mockClear();
+    rerender(<StoryView event={first} />);
+    await userEvent.keyboard("12");
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(fetchQuestions).not.toHaveBeenCalled();
+    expect(fetchBrief).toHaveBeenCalledTimes(1);
+    expect(track).not.toHaveBeenCalledWith("Lens", expect.anything());
+    expect(history.state?.prismReading).toBeUndefined();
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/story/" + target, { scroll: false }));
+    rerender(<StoryView event={first} />);
+    await act(async () => rerender(<StoryView event={destination} />));
+    expect(router.replace).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("tab", { name: "General" })).toHaveAttribute("aria-selected", "true");
+    expect(fetchBrief).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(fetchQuestions).mock.calls.map(([id, lens]) => [id, lens])).toEqual([[target, "reader"]]);
+  });
+
   it.each(["pending", "success", "gate", "membership"])("invalidates late %s before Back unmounts the outgoing record", async reason => {
     const { rerender, previous } = await leave();
     let finish!: () => void;
@@ -405,9 +484,12 @@ describe("intentional navigation", () => {
     expect(fetchBrief).toHaveBeenCalledTimes(count);
     const questions = vi.mocked(fetchQuestions).mock.calls.at(-1)!;
     history.replaceState(previous, "", "/story/" + origin);
-    window.dispatchEvent(new PopStateEvent("popstate"));
-    expect(questions[4]?.aborted).toBe(true);
-    if (count === 2) expect(vi.mocked(fetchBrief).mock.calls[1][4]?.aborted).toBe(true);
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      // Assert synchronously before React can flush the new route.
+      expect(questions[4]?.aborted).toBe(true);
+      if (count === 2) expect(vi.mocked(fetchBrief).mock.calls[1][4]?.aborted).toBe(true);
+    });
     await act(async () => { finish(); });
     expect(fetchBrief).toHaveBeenCalledTimes(count);
     expect(vi.mocked(fetchQuestions).mock.calls.at(-1)).toBe(questions);

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { track } from "@/lib/analytics";
 import { fetchBrief, fetchQuestions, type BriefResult, type EventDetail } from "@/lib/api";
 import { lensMeta, useLenses } from "@/lib/lenses";
-import { acceptsReading, rememberReading, takeReading, watchReadingVisit } from "@/lib/readingNavigation";
+import { acceptsReading, isReadingVisit, rememberReading, takeReading, watchReadingVisit } from "@/lib/readingNavigation";
 import { loadSession } from "@/lib/session";
 import type { ResolvedStory } from "@/lib/storyMembership";
 
@@ -34,22 +34,29 @@ export function useReadings(event: EventDetail, user: string | undefined, route:
   const entry = useRef<ReturnType<typeof takeReading> | null>(null);
 
   const suggestions = useRef<AbortController | null>(null);
-  const path = useRef<string | null>(null);
+  const present = useRef(false);
+  const article = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
-    path.current = location.pathname;
+    present.current = isReadingVisit(event.id, user);
+    if (article.current) article.current.inert = !present.current;
     const abort = () => {
-      path.current = null;
+      present.current = false;
       active.current?.abort();
       suggestions.current?.abort();
     };
-    const stop = watchReadingVisit(user, () => {
+    const stop = watchReadingVisit(event.id, user, () => {
+      // A suspended router transition can leave the departing DOM on screen.
+      if (article.current) article.current.inert = true;
       entry.current = undefined;
       abort();
     }, () => {
-      path.current = location.pathname;
+      if (present.current) return;
+      present.current = true;
+      if (article.current) article.current.inert = false;
       // A restored document accepts fresh choices, never a suspended request.
       if (active.current?.signal.aborted) {
+        active.current = null;
         setRequest(null);
         setNotice(undefined);
       }
@@ -58,9 +65,9 @@ export function useReadings(event: EventDetail, user: string | undefined, route:
       stop();
       abort();
     };
-  }, [user]);
+  }, [event.id, user]);
 
-  const currentVisit = useCallback(() => path.current === location.pathname && user === loadSession()?.userId, [user]);
+  const currentVisit = useCallback(() => present.current && isReadingVisit(event.id, user), [event.id, user]);
 
   function count(lens: string, locked: boolean) {
     if (counted.current.has(lens)) return;
@@ -157,7 +164,11 @@ export function useReadings(event: EventDetail, user: string | undefined, route:
       setRequest(null);
       setNotice(undefined);
     }
-    read().catch(() => { if (!stale()) setNotice({ state: "failed" }); });
+    read().catch(() => { if (!stale()) setNotice({ state: "failed" }); }).finally(() => {
+      // Only an unfinished request should be discarded on a persisted return.
+      // A settled wall still explains the reader's explicit selection.
+      if (active.current === controller && !signal.aborted) active.current = null;
+    });
     return () => controller.abort();
   }, [request, event.id, currentVisit, user]);
 
@@ -173,5 +184,5 @@ export function useReadings(event: EventDetail, user: string | undefined, route:
     return () => controller.abort();
   }, [event.id, primary.lens, currentVisit]);
 
-  return { offered, primary, pair, request, notice, choose, scan, questions };
+  return { article, currentVisit, offered, primary, pair, request, notice, choose, scan, questions };
 }

@@ -30,6 +30,25 @@ export function useReadingOwner() {
   return useSyncExternalStore(subscribe, currentOwner, () => undefined);
 }
 
+// The router tree can arrive after a newer traversal. The browser address,
+// not the pathname observed when that tree mounted, identifies the visit.
+export function isReadingVisit(event: string, user?: string) {
+  return location.pathname === `/story/${event}` && currentOwner() === user;
+}
+
+function subscribeToPath(notify: () => void) {
+  window.addEventListener("popstate", notify);
+  window.addEventListener("pageshow", notify);
+  return () => {
+    window.removeEventListener("popstate", notify);
+    window.removeEventListener("pageshow", notify);
+  };
+}
+
+export function useRecordPath() {
+  return useSyncExternalStore(subscribeToPath, () => location.pathname, () => null);
+}
+
 function syncOwner() {
   const next = currentOwner();
   if (next !== owner) {
@@ -40,21 +59,21 @@ function syncOwner() {
   return owner;
 }
 
-function cancel() { pending = undefined; }
+export function cancelReadingIntent() { pending = undefined; }
 
 // Next may keep the outgoing record mounted while loading a history entry.
 // End its work synchronously, independently of the destination's pending intent.
-export function watchReadingVisit(user: string | undefined, leave: () => void, resume: () => void) {
-  const path = location.pathname;
+export function watchReadingVisit(id: string, user: string | undefined, leave: () => void, resume: () => void) {
   const checkOwner = () => { if (currentOwner() !== user) leave(); };
   const controller = new AbortController();
   const { signal } = controller;
   // A section fragment can traverse history without leaving this record.
   window.addEventListener("popstate", () => {
-    if (location.pathname !== path) leave();
+    if (isReadingVisit(id, user)) resume();
+    else leave();
   }, { signal });
   window.addEventListener("pageshow", event => {
-    if (event.persisted && location.pathname === path && currentOwner() === user) resume();
+    if (event.persisted && isReadingVisit(id, user)) resume();
   }, { signal });
   window.addEventListener("pagehide", leave, { signal });
   window.addEventListener("storage", checkOwner, { signal });
@@ -66,18 +85,18 @@ if (typeof window !== "undefined") {
   window.addEventListener("prism-session", syncOwner);
   window.addEventListener("storage", syncOwner);
   window.addEventListener("pageshow", syncOwner);
-  window.addEventListener("pagehide", cancel);
+  window.addEventListener("pagehide", cancelReadingIntent);
   // A traversal is a single intent. A later refresh on the same URL, even
   // with the same history marker, is not another request for a paid read.
   window.addEventListener("popstate", () => {
     syncOwner();
     pending = returns.get(history.state?.prismReading);
   });
-  document.addEventListener("click", cancel, true);
+  document.addEventListener("click", cancelReadingIntent, true);
 }
 
 export function rememberReading(event: string, lens: string, user?: string) {
-  if (syncOwner() !== user) return;
+  if (syncOwner() !== user || !isReadingVisit(event, user)) return;
   const previous = history.state?.prismReading;
   if (previous) returns.delete(previous);
   if (lens === "reader") return;
@@ -96,20 +115,21 @@ function connects(story: Story, current: string, other: string) {
 // Called only by Next's same-tab onNavigate on a labelled timeline link.
 export function carryReading(story: Story, event: string, target: string, lens: string, user?: string) {
   const origin = canonicalUuid(event);
-  if (syncOwner() !== user || !origin || location.pathname !== `/story/${origin}` || !connects(story, origin, target)) return;
+  if (syncOwner() !== user || !origin || !isReadingVisit(origin, user) || !connects(story, origin, target)) return;
   const intent = { origin, event: target, story: story.id, slug: story.slug, lens };
   pending = intent;
-  window.setTimeout(() => { if (pending === intent) cancel(); }, 30000);
+  window.setTimeout(() => { if (pending === intent) cancelReadingIntent(); }, 30000);
 }
 
 export function takeReading(event: string, user?: string) {
-  if (syncOwner() !== user) return;
+  if (syncOwner() !== user || !isReadingVisit(event, user)) return;
+  const traversal = arrivedByTraversal();
   const intent = pending;
-  if (!intent || location.pathname !== `/story/${intent.event}` || intent.event !== event) return;
-  cancel();
+  if (!intent || intent.event !== event) return;
+  cancelReadingIntent();
   if ("origin" in intent) {
-    if (!arrivedByTraversal() && !location.search && intent.event === canonicalUuid(event)) return intent;
-  } else if (arrivedByTraversal() && intent.event === event) {
+    if (!traversal && !location.search && intent.event === canonicalUuid(event)) return intent;
+  } else if (traversal) {
     return intent;
   }
 }

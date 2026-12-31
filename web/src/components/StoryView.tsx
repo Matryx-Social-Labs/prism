@@ -2,10 +2,10 @@
 
 import { Ago } from "@/components/Ago";
 import Link from "next/link";
-import { carryReading, useReadingOwner } from "@/lib/readingNavigation";
+import { cancelReadingIntent, carryReading, useReadingOwner, useRecordPath } from "@/lib/readingNavigation";
 import { reportEvidence } from "@/lib/sources";
 import { reportUrl } from "@/lib/images";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type BriefResult, type CyberLens, type EventDetail, type FinanceLens, type OutletRef } from "@/lib/api";
 import { headlineByline } from "@/lib/headline";
 import { useStateNames } from "@/lib/useStateName";
@@ -47,7 +47,7 @@ import { lensVars, ReadingArea, LensBrief, LensLocked, LensSwitch, LensUsed, Len
 import { ReadProgress, jumpTo, type NavItem } from "@/components/story/StoryNav";
 import { StoryActionBar } from "@/components/story/StoryActionBar";
 import { withModifier } from "@/lib/nav";
-import { publication } from "@/lib/arc";
+import { canonicalUuid, publication } from "@/lib/arc";
 import { istTime, newsTime, shortDate } from "@/lib/dateline";
 import { entityHref, entityRel } from "@/lib/entities";
 import { stateByCode, stateBySlug, stateName } from "@/lib/regions";
@@ -91,7 +91,40 @@ export function StoryView(props: RecordProps) {
   // the source positions that bind the evidence on this record.
   const revision = JSON.stringify([event.id, owner, event.last_updated_at, event.story_slug,
     event.available_lenses, event.sources.map(s => s.article_id)]);
-  return <RecordPage key={revision} {...props} owner={owner} />;
+  return <RecordVisit key={revision} {...props} owner={owner} />;
+}
+
+// Back and Forward can overtake a slow Next response. Hide the stale tree
+// immediately. A tree that was already visible is just departing. Only a
+// newly committed wrong record needs a corrective navigation.
+function RecordVisit(props: RecordProps & { owner?: string }) {
+  const path = useRecordPath();
+  const router = useRouter();
+  const expected = `/story/${props.event.id}`;
+  const wasVisible = useRef(false);
+  const attempted = useRef(false);
+  useLayoutEffect(() => {
+    if (location.pathname === expected) wasVisible.current = true;
+  }, [path, expected]);
+
+  const mismatch = path?.startsWith("/story/") && path !== expected;
+  useEffect(() => {
+    if (!path || !mismatch || wasVisible.current || attempted.current || !canonicalUuid(path.slice("/story/".length))) return;
+    const timer = window.setTimeout(() => {
+      if (location.pathname !== path || wasVisible.current) return;
+      attempted.current = true;
+      cancelReadingIntent();
+      router.replace(path + location.search + location.hash, { scroll: false });
+    }, 100);
+    return () => window.clearTimeout(timer);
+  }, [mismatch, path, router]);
+
+  if (mismatch) return (
+    <article data-reader="" className="record-page">
+      <p id="record-title" role="status" className="record-wrap">Opening record…</p>
+    </article>
+  );
+  return <RecordPage {...props} />;
 }
 
 function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { owner?: string }) {
@@ -112,7 +145,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   const languages = languagesOf(news.filter((s) => s.publisher || s.language).map((s) => ({ language: s.language ?? null })));
 
   const route = useStoryRoute(event.story_slug, event.id);
-  const { offered, primary, pair, request, notice, choose, scan, questions } = useReadings(event, owner, route);
+  const { article, currentVisit, offered, primary, pair, request, notice, choose, scan, questions } = useReadings(event, owner, route);
   const lens = primary.lens;
   const meta = offered.find(m => m.slug === lens)!;
   const pending = offered.find(m => m.slug === request?.lens);
@@ -198,6 +231,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   // off-screen, so the flip happens where nobody can see it and the tap reads
   // as a dead button. Keys never scroll ("layout never moves").
   function pickLens(slug: string, scroll = true) {
+    if (!currentVisit()) return;
     setComparing(false);
     choose(slug);
     if (!scroll) return;
@@ -215,7 +249,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
       const idx = Number(e.key) - 1;
-      if (!Number.isInteger(idx) || idx < 0 || idx >= offered.length) return;
+      if (!Number.isInteger(idx) || idx < 0 || idx >= offered.length || !currentVisit()) return;
       e.preventDefault();
       pickLens(offered[idx].slug, false);
     };
@@ -381,7 +415,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
 
   return (
     <AskContext.Provider value={openAsk}>
-      <article data-reader="" className="record-page" aria-labelledby="record-title">
+      <article ref={article} data-reader="" className="record-page" aria-labelledby="record-title">
         <ReadProgress />
         <StoryActionBar items={navItems} reports={sourceCount} onAsk={() => openAsk({ via: "thumb" })} url={`/story/${event.id}`} title={event.title} />
         <ArrivalNote className="record-wrap" />

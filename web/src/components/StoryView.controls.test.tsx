@@ -68,6 +68,7 @@ const scrollIntoView = vi.fn();
 
 beforeEach(() => {
   localStorage.clear();
+  history.replaceState(null, "", "/story/e1");
   fetchBrief.mockReset().mockResolvedValue({ state: "ok", lens: "cyber", brief: CYBER_BRIEF });
   scrollIntoView.mockClear();
   Element.prototype.scrollIntoView = scrollIntoView;
