@@ -371,6 +371,8 @@ body:has(.ask-conversation) .audio-dock { display: none; }
   .ask-foot:has(.audio-composer + .ask-passage) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    /* Leave the last hit pixel clear of WebKit’s rounded field edge. */
+    row-gap: var(--reader-space-1);
     align-items: center;
   }
   .ask-foot > :is(.ask-field, [role=alert]) { grid-column: 1 / -1; }
