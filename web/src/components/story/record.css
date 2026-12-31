@@ -188,7 +188,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   padding-bottom: var(--reader-gap);
-  background: radial-gradient(ellipse 50% 60% at 50% 66%, var(--reader-hair), transparent);
+  background: radial-gradient(ellipse 50% 50%, var(--reader-hair), transparent);
 }
 .record-photo-frame {
   position: relative;
@@ -252,7 +252,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
     width: calc(100% + 80px);
   }
   .wash-bottom canvas {
-    mask-image: linear-gradient(black 24%, transparent), linear-gradient(to right, transparent, black 94px);
+    mask-image: linear-gradient(black 24%, transparent 90%), linear-gradient(to right, transparent, black 94px);
     mask-composite: intersect;
   }
 }
