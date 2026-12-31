@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { IconButton } from "@/components/reader/Actions";
-import { ArrowDown, ArrowUp, ReaderIcon } from "@/components/icons";
+import { SingleChoice } from "@/components/reader/Choices";
+import { ReaderIcon } from "@/components/icons";
 import { FacetChips, StoryTimeline, type ReadingLink } from "@/components/StoryTimeline";
 import { billingDay, shortDate } from "@/lib/dateline";
 import { arrivedByTraversal, navigationLink, rememberEntry } from "@/lib/nav";
 import { loadSession } from "@/lib/session";
 import { useScrollRestore } from "@/lib/useScrollRestore";
-import type { VerifiedStory } from "./storySelection";
+import { directEntry, memberLink, panePlace, type VerifiedStory } from "./storySelection";
 import "./stories.css";
 
 export function useSwipe(change: (direction: number) => void) {
@@ -47,12 +48,36 @@ export function reveal(strip: HTMLElement, item: HTMLElement) {
   strip.scrollTop += Math.min(0, row.top - box.top) + Math.max(0, row.bottom - box.bottom);
 }
 
+type Anchor = { event: string; day: string; top: number };
+
+function visibleAnchor(list: HTMLElement): Anchor | undefined {
+  const box = list.getBoundingClientRect();
+  const focused = list.querySelector<HTMLElement>("li:focus-within");
+  const rect = focused?.getBoundingClientRect();
+  const row = rect && rect.bottom > box.top && rect.top < box.bottom ? focused :
+    Array.from(list.querySelectorAll("li")).find(el => el.getBoundingClientRect().bottom > box.top + 1);
+  if (row?.dataset.event && row.dataset.day) {
+    return { event: row.dataset.event, day: row.dataset.day, top: row.getBoundingClientRect().top - box.top };
+  }
+}
+
+function align(list: HTMLElement, anchor: Anchor) {
+  const rows = Array.from(list.querySelectorAll("li"));
+  const member = rows.find(el => el.dataset.event === anchor.event);
+  const row = member ?? rows.find(el => el.dataset.day === anchor.day);
+  if (row) {
+    const rect = row.getBoundingClientRect();
+    const offset = member ? Math.max(1 - rect.height, Math.min(anchor.top, Math.max(0, list.clientHeight - 44))) : 0;
+    list.scrollTop += rect.top - list.getBoundingClientRect().top - offset;
+  }
+}
+
 type Place = {
   oldest: boolean;
   filters: boolean;
   facet: string | null;
   expanded: string[];
-  inner: number;
+  anchor?: Anchor;
 };
 export type Places = Map<string, Place>;
 
@@ -109,10 +134,11 @@ type Props = {
 export function TimelinePane({ story, carry, places, pending, details }: Props) {
   const { members, selected, id } = story;
   const onIndex = !!details;
-  const key = `trending:${id}:${selected?.id ?? (places ? "list" : "direct")}`;
+  const key = !selected && !onIndex ? directEntry(id) : `trending:${id}:${selected?.id ?? "list"}`;
+  const anchor = useRef<Anchor | undefined>(undefined);
   const pane = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<Place>({ oldest: !!selected, filters: false, facet: null, expanded: [], inner: 0 });
+  const [view, setView] = useState<Place>({ oldest: !!selected, filters: false, facet: null, expanded: [] });
   const [ready, setReady] = useState(false);
 
   const [day, setDay] = useState("");
@@ -148,7 +174,10 @@ export function TimelinePane({ story, carry, places, pending, details }: Props) 
     };
     size();
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(size);
+    const observer = new ResizeObserver(() => {
+      size();
+      if (anchor.current) align(list, anchor.current);
+    });
     observer.observe(list);
     observer.observe(items);
     return () => observer.disconnect();
@@ -156,41 +185,63 @@ export function TimelinePane({ story, carry, places, pending, details }: Props) 
 
   useLayoutEffect(() => {
     const saved = history.state?.prismTimeline;
-    const returning = arrivedByTraversal() && saved?.key === key &&
-      (selected ? !!history.state?.prismRecordRow : pending?.current);
+    const report = history.state?.prismReportPage;
+    const marker = history.state?.prismPlace;
+    const traversal = arrivedByTraversal() && (selected ? !!history.state?.prismRecordRow : pending?.current);
+    const fromReport = traversal && !onIndex && !selected && report?.key === key &&
+      marker?.key === key && marker.href === report.href && Number.isFinite(report.top);
+    const returning = traversal && saved?.key === key &&
+      (!saved.href || members.some(m => saved.href === `/story/${m.id}`));
     const previous: Place | undefined = returning ? saved.view : places?.current.get(id);
     if (!ready && previous && Array.isArray(previous.expanded) && (!previous.facet || members.some(m => (!onIndex || m.id !== story.latest.id) && m.facet === previous.facet))) {
       setView({ ...previous, expanded: previous.expanded.filter(event => members.some(m => m.id === event)) });
     }
-    if (!ready && !selected && arrivedByTraversal() && !returning) {
+    if (!ready && fromReport && pane.current) {
+      const link = memberLink(pane.current, report.href);
+      const place = link ? panePlace(key, pane.current, link, report.top) : { key, y: 0 };
+      rememberEntry({ prismPlace: place, prismReportPage: null, prismTimeline: { key, view } });
+    } else if (!ready && !selected && arrivedByTraversal() && !returning) {
       // A different owner, or input before the fetch finished. Do not let
       // R11 fall back to an unrelated session offset for the same URL.
       rememberEntry({ prismPlace: { key, y: 0 } });
     }
-    if (ready && returning && saved.action && history.state?.prismPlace?.key === key) {
+    if (ready && returning && saved.action && marker?.key === key) {
       const target = Array.from(document.querySelectorAll<HTMLElement>("[data-story-action]"))
         .find(el => el.dataset.storyAction === saved.action);
       target?.focus({ preventScroll: true });
     }
     setReady(true);
-  }, [id, key, members, pending, places, selected, onIndex, story.latest.id, ready]);
+  }, [id, key, members, pending, places, selected, onIndex, story.latest.id, ready, view]);
 
   useLayoutEffect(() => {
     if (!ready || !pane.current) return;
     const list = pane.current;
     const remembered = places?.current;
     if (selected || !arrivedByTraversal() || !pending?.current) {
-      list.scrollTop = view.inner;
+      const initial = selected && !history.state?.prismRecordRow && !view.facet
+        ? { event: selected.id, top: 0, day: billingDay(selected.first_published_at!, { tag: false }) } : undefined;
+      const target = view.anchor ?? initial;
+      if (target) align(list, target);
+      else list.scrollTop = 0;
       if (!selected) rememberEntry({ prismTimeline: { key, view } });
     }
+    anchor.current = visibleAnchor(list);
+    if (anchor.current) setDay(anchor.current.day);
     const capture = (event: MouseEvent) => {
       const link = navigationLink(event);
       if (!link) return;
-      rememberEntry({ prismTimeline: { key, view: { ...view, inner: list.scrollTop }, action: link.dataset.storyAction } });
+      const row = list.contains(link);
+      rememberEntry({
+        prismTimeline: {
+          key, view: { ...view, anchor: anchor.current }, action: link.dataset.storyAction,
+          href: row ? link.pathname : undefined, top: row ? link.getBoundingClientRect().top : undefined,
+        },
+        prismReportPage: null,
+      });
     };
     document.addEventListener("click", capture, true);
     return () => {
-      remembered?.set(id, { ...view, inner: list.scrollTop });
+      remembered?.set(id, { ...view, anchor: anchor.current });
       document.removeEventListener("click", capture, true);
     };
   }, [ready, view, places, id, key, selected, pending]);
@@ -202,6 +253,7 @@ export function TimelinePane({ story, carry, places, pending, details }: Props) 
     const row = Array.from(list.querySelectorAll<HTMLElement>("li")).find(el => el.dataset.day === date);
     if (!row) return;
     list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    anchor.current = visibleAnchor(list);
     setDay(date);
     if (focus) (strip.current?.children[index] as HTMLElement)?.focus({ preventScroll: true });
     if (!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
@@ -215,20 +267,15 @@ export function TimelinePane({ story, carry, places, pending, details }: Props) 
     if (bar && item) reveal(bar, item);
   }, [active, view.oldest]);
   function updateDay() {
-    const list = pane.current;
-    if (!list) return;
-    const top = list.getBoundingClientRect().top;
-    const first = Array.from(list.querySelectorAll<HTMLElement>("li")).find(el => el.getBoundingClientRect().bottom > top + 1);
-    const focus = list.querySelector<HTMLElement>("li:focus-within");
-    const rect = focus?.getBoundingClientRect();
-    const current = rect && rect.bottom > top && rect.top < top + list.clientHeight ? focus : first;
-    if (current?.dataset.day) setDay(current.dataset.day);
+    if (!pane.current) return;
+    anchor.current = visibleAnchor(pane.current);
+    if (anchor.current) setDay(anchor.current.day);
   }
 
   function expand(event: string) {
     const expanded = view.expanded.includes(event)
       ? view.expanded.filter(id => id !== event) : [...view.expanded, event];
-    setView({ ...view, expanded, inner: pane.current!.scrollTop });
+    setView({ ...view, expanded, anchor: anchor.current });
   }
   const canFilter = onIndex && counts.size > 1;
   return <div className="story-timeline">
@@ -236,11 +283,11 @@ export function TimelinePane({ story, carry, places, pending, details }: Props) 
     {!selected && <div className="story-actions">
       {details}<Resume story={story} />
       {canFilter && <IconButton icon="filters" label={view.facet ? "Filter earlier developments · Filter active" : "Filter earlier developments"} aria-expanded={view.filters}
-        onClick={() => setView({ ...view, filters: !view.filters, inner: pane.current!.scrollTop })} />}
+        onClick={() => setView({ ...view, filters: !view.filters, anchor: anchor.current })} />}
     </div>}
     {selected && !!story.cast?.length && <p className="reader-meta mb-3">People and organisations named · {story.cast.join(", ")}</p>}
     {(!canFilter || view.filters) && <FacetChips counts={counts} total={total} chosen={view.facet}
-      choose={facet => { setDay(""); setView({ ...view, facet, inner: 0 }); }} />}
+      choose={facet => { setDay(""); setView({ ...view, facet, anchor: undefined }); }} />}
     <div className="story-controls">
       <div className="story-dates hide-scroll" role="group" aria-label="Dates in IST" ref={strip}
         onKeyDown={e => {
@@ -253,10 +300,10 @@ export function TimelinePane({ story, carry, places, pending, details }: Props) 
           {days[0].slice(-4) !== days.at(-1)?.slice(-4) ? d : shortDate(dates.get(d)!)}
         </button>)}
       </div>
-      <button onClick={() => { setDay(""); setView({ ...view, oldest: !view.oldest, inner: 0 }); }}>
-        {view.oldest ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
-        {view.oldest ? "Oldest first" : "Latest first"}
-      </button>
+      <SingleChoice label="Timeline order"
+        options={[{ value: "latest", label: "Latest first" }, { value: "oldest", label: "Oldest first" }]}
+        value={view.oldest ? "oldest" : "latest"}
+        onChange={order => setView({ ...view, oldest: order === "oldest", anchor: anchor.current })} />
     </div>
     <div ref={pane} className="story-scroll" role="region" aria-label={details ? "Earlier developments in IST" : "Developments in IST"} tabIndex={0}
       {...swipe} onScroll={updateDay} onFocus={updateDay}>

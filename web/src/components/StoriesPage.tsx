@@ -28,7 +28,11 @@ type Scope = Extract<SharedScope, "region" | "national">;
 /** The API serves a ranked page, not the whole set: a full page prints "24+". */
 const LIMIT = 24;
 
-export function StoriesPage({ initial = null }: { initial?: TrendingStory[] | null }) {
+const unavailable = "Stories are unreachable right now.";
+export function StoriesPage({ initial = null, initialFailed = false }: {
+  initial?: TrendingStory[] | null;
+  initialFailed?: boolean;
+}) {
   const pending = usePendingReturn();
   const [slug, select] = useState<string>();
   const [attempt, retry] = useState(0);
@@ -36,8 +40,8 @@ export function StoriesPage({ initial = null }: { initial?: TrendingStory[] | nu
   const [scope, setScope] = useState<Scope>("national");
   const [group, setGroup] = useState<string | null>(null);
   const [stories, setStories] = useState<TrendingStory[] | null>(initial);
-  const seeded = useRef(initial !== null);
-  const [error, setError] = useState<string | null>(null);
+  const seeded = useRef(initial !== null || initialFailed);
+  const [error, setError] = useState<string | null>(initialFailed ? unavailable : null);
   // The profile is a client-only read: wait for it rather than fetch national
   // and then again scoped.
   const [ready, setReady] = useState(false);
@@ -76,9 +80,9 @@ export function StoriesPage({ initial = null }: { initial?: TrendingStory[] | nu
     setStories(null);
     setError(null);
     let cancelled = false;
-    fetchTrending({ state: scope === "region" ? state : null, ...navFilter(group), limit: LIMIT })
+    fetchTrending({ state: scope === "region" ? state : null, ...navFilter(group), limit: LIMIT, throwOnError: true })
       .then((s) => { if (!cancelled) setStories(s); })
-      .catch(() => { if (!cancelled) setError("The Prism API is unreachable right now."); });
+      .catch(() => { if (!cancelled) setError(unavailable); });
     return () => { cancelled = true; };
   }, [scope, state, group, ready, attempt]);
 
@@ -130,7 +134,7 @@ export function StoriesPage({ initial = null }: { initial?: TrendingStory[] | nu
               title={subject ? `No developing ${subject} stories right now` : "No developing stories right now"}
               action={subject ? <button type="button" onClick={() => setGroup(null)} className="p-link inline-flex min-h-11 items-center gap-1">All subjects <ForwardArrow /></button> : <button className="story-action" onClick={() => retry(n => n + 1)}>Try again</button>}
             >
-              A story appears here once two or more outlets have reported it across two or more records.
+              Check back later for new reporting.
             </EmptyState>
           ) : (
             picked && <Explorer stories={stories} picked={picked} select={select} ready={ready} pending={pending} />

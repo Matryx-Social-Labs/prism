@@ -91,7 +91,7 @@ describe("Where it stands — the whole story's counts", () => {
     expect(screen.getByRole("link", { name: "120 days running" })).toHaveAttribute("href", "/story/f1");
     expect(screen.getByRole("button", { name: "41 outlets" })).toHaveAttribute("aria-haspopup", "dialog");
     expect(screen.getByRole("button", { name: "6 languages" })).toHaveAttribute("aria-haspopup", "dialog");
-    expect(document.getElementById("developments")).toHaveTextContent("All developments");
+    expect(document.getElementById("developments")).toHaveTextContent("Related records");
   });
 
   it("uses the singular for one, and says one source so far", () => {
@@ -140,7 +140,7 @@ describe("Latest — where the story is now, above its developments", () => {
     render(<StoryArc s={paged()} />);
     const latest = screen.getByRole("link", { name: "The latest development" });
     expect(latest).toHaveAttribute("href", "/story/z");
-    const list = screen.getByRole("heading", { name: /All developments/ });
+    const list = screen.getByRole("heading", { name: /Related records/ });
     expect(latest.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole("heading", { name: "From the reporting" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Latest" })).toBeNull();
@@ -196,14 +196,14 @@ describe("The developments list", () => {
 });
 
 describe("The rail", () => {
-  it("draws reports per day only for complete verified membership", async () => {
-    const { unmount } = render(<StoryArc s={paged()} />);
-    expect(screen.queryByRole("heading", { name: "Reports per day" })).toBeNull();
-    unmount();
+  it("does not infer daily reports from the publisher count, even on a complete story", async () => {
     const s = complete();
+    s.outlets = [{ outlet: { slug: "a", publisher: "a", name: "A", code: "A", origin: "national", language: "en" }, reports: 7 }];
     fetchTrendingStory.mockResolvedValue(s);
     render(<StoryArc s={s} />);
-    expect(await screen.findByRole("heading", { name: "Reports per day" })).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "Dates in IST" })).toBeVisible();
+    expect(screen.getByText("7 reports")).toBeInTheDocument();
+    expect(screen.queryByText(/reports per day/i)).toBeNull();
   });
 
   it("counts who reported it from the story's counts", () => {
@@ -238,4 +238,34 @@ it("keeps the public links but withholds dates and the chart if the cached owner
   expect(screen.queryByRole("heading", { name: "Latest" })).toBeNull();
   expect(screen.queryByRole("heading", { name: "Reports per day" })).toBeNull();
   expect(screen.queryByRole("group", { name: "Dates in IST" })).toBeNull();
+});
+
+describe("one direct history entry across verification states", () => {
+  afterEach(() => {
+    history.replaceState(null, "", "/");
+  });
+
+  it.each([true, false])("returns to the same record when the verified pane is available on Back: %s", async verified => {
+    const s = complete();
+    // On entry the public links work immediately, even while the walk is pending.
+    if (verified) fetchTrendingStory.mockReturnValueOnce(new Promise(() => {}));
+    else fetchTrendingStory.mockResolvedValueOnce(s);
+    history.replaceState({}, "", "/trending/s");
+    const view = render(<main><StoryArc s={s} /></main>);
+    if (!verified) await screen.findByRole("radiogroup");
+    const a = within(document.getElementById("developments")!).getByRole("link", { name: "First" });
+    // Let capture run but keep jsdom on the same document.
+    a.addEventListener("click", event => event.preventDefault());
+    fireEvent.click(a);
+    const entry = history.state;
+    expect(entry.prismPlace.href).toBe("/story/" + s.first!.id);
+    view.unmount();
+    history.replaceState(entry, "", "/trending/s");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    fetchTrendingStory.mockResolvedValueOnce(verified ? s : null);
+    render(<main><StoryArc s={s} /></main>);
+    if (verified) await screen.findByRole("radiogroup");
+    else await screen.findByText(/Showing records without/);
+    await waitFor(() => expect(within(document.getElementById("developments")!).getByRole("link", { name: "First" })).toHaveFocus());
+  });
 });

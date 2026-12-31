@@ -184,6 +184,14 @@ describe("fetchTrending", () => {
     expect(sent(g).url).toBe(`${API_URL}/api/v1/trending`);
   });
 
+  it("preserves HTTP failures for Stories without changing the ranking query", async () => {
+    const f = serve({ detail: "unavailable" }, 503);
+    await expect(fetchTrending({ throwOnError: true, sector: "sports" })).rejects.toThrow("503");
+    expect(sent(f).url).toBe(`${API_URL}/api/v1/trending?sector=sports`);
+    serve({ stories: [] });
+    await expect(fetchTrending({ throwOnError: true })).resolves.toEqual([]);
+  });
+
   it("answers no stories on a 5xx or an empty 2xx", async () => {
     serve("<html>oops</html>", 503);
     await expect(fetchTrending()).resolves.toEqual([]);

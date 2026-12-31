@@ -2,18 +2,18 @@
 
 import Link from "next/link";
 
-import { Attention } from "@/components/Attention";
 import { CoverageBar, CoverageLegend, OutletIcon } from "@/components/Coverage";
 import { PhotoDeck } from "@/components/PhotoDeck";
 import { Rail } from "@/components/Rail";
 import { RelatedRoutes } from "@/components/RelatedRoutes";
 import { SectionHead } from "@/components/SectionHead";
 import { BackBar } from "@/components/ui";
-import type { StoryDevelopment, StoryOutlet, TrendingStoryDetail } from "@/lib/api";
+import type { StoryOutlet, TrendingStoryDetail } from "@/lib/api";
 import { publishers } from "@/lib/coverage";
 import { canonicalUuid } from "@/lib/arc";
 import { TimelinePane } from "./TimelinePane";
-import { usePendingReturn, useSelection } from "./storySelection";
+import { arrivedByTraversal, rememberEntry } from "@/lib/nav";
+import { directEntry, usePendingReturn, useSelection } from "./storySelection";
 import { entityRel } from "@/lib/entities";
 import { framesFromStory } from "@/lib/photos";
 import { Developments } from "./Developments";
@@ -36,22 +36,15 @@ function byMasthead(outlets: StoryOutlet[]): StoryOutlet[] {
   return [...rows.values()].sort((a, b) => b.reports - a.reports || a.outlet.name.localeCompare(b.outlet.name));
 }
 
-/** Beside the story at lg; below lg only reports per day and the people and organisations named (the header's panel holds the rest). */
-function StoryRail({ s, developments }: { s: TrendingStoryDetail; developments: StoryDevelopment[] }) {
+// Only whole-story report counts are supplied per outlet. A member's
+// source_count counts publishers and cannot establish reports per day.
+function StoryRail({ s }: { s: TrendingStoryDetail }) {
   // Distinct mastheads (The Hindu's English and Tamil editions count once), so
   // the bar, its count and the legend print the same number.
   const outlets = publishers((s.outlets ?? []).map((o) => o.outlet));
-  // Only the complete membership is passed to the daily chart.
-  const dated = developments.length > 0;
   const mastheads = byMasthead(s.outlets ?? []);
   return (
   <Rail className="grid min-w-0 content-start gap-6" label="About this story">
-    {dated && (
-      <section aria-labelledby="attention-title">
-        <RailHead id="attention-title">Reports per day</RailHead>
-        <Attention developments={developments} />
-      </section>
-    )}
     <section aria-labelledby="coverage-title" className="hidden gap-2 lg:grid">
       <RailHead id="coverage-title">Coverage</RailHead>
       <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
@@ -95,19 +88,30 @@ export function StoryArc({ s }: { s: TrendingStoryDetail }) {
   const selection = useSelection(verified && canonicalUuid(s.id) && s.counts.developments > 1 && s.counts.developments <= 100
     ? s.canonical_slug : null, s.counts.developments, s);
   const story = selection.verified;
+
+  function retry() {
+    // Clicking retry follows an explicit request to reopen this timeline.
+    // Reuse the original pane coordinates only for a confirmed return row.
+    const report = history.state?.prismReportPage;
+    if (arrivedByTraversal() && report?.key === directEntry(s.id) && report.timelinePlace?.href === report.href) {
+      pending.current = true;
+      rememberEntry({ prismPlace: report.timelinePlace, prismReportPage: null });
+    }
+    selection.retry();
+  }
   const photos = framesFromStory(s.photos ?? []);
   const route = (
     <section id="developments" aria-labelledby="developments-title" className="scroll-mt-20">
-      <SectionHead id="developments-title" title={verified ? "All developments" : "Related reporting"} />
+      <SectionHead id="developments-title" title={story ? "All developments" : "Related records"} />
       {story ? <TimelinePane key={story.id} story={story} pending={pending} /> : <>
         {verified && <div role="status" className="reader-meta">
-          {selection.loading ? "Checking developments…" : "Showing records without a confirmed timeline."}
+          {selection.loading ? (selection.started && "Checking developments…") : "Showing records without a confirmed timeline."}
           {!selection.loading && s.counts.developments <= 100 && s.counts.developments > 1 &&
-            <button className="story-action" onClick={selection.retry}>Try again</button>}
+            <button className="story-action" onClick={retry}>Try again</button>}
         </div>}
         <Developments key={s.id + s.developments[0]?.id} slug={s.canonical_slug}
           developments={s.developments.map(notHere)} nextBefore={s.next_before} facets={s.facets ?? []}
-          total={s.counts.developments} owner={s.id} pending={pending} mode={verified ? "timeline" : "related"} restoring={!selection.loading} />
+          total={s.counts.developments} owner={s.id} pending={pending} restoring={!selection.loading} />
       </>}
     </section>
   );
@@ -134,7 +138,7 @@ export function StoryArc({ s }: { s: TrendingStoryDetail }) {
             </section>
           )}
         </div>
-        <StoryRail s={s} developments={story?.members ?? []} />
+        <StoryRail s={s} />
       </div>
     </div>
   );

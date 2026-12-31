@@ -313,7 +313,7 @@ export type RouteNode = Schema<"RouteNodeOut">;
 export type RouteData = Schema<"RouteOut">;
 
 export async function fetchTrending(
-  opts: { state?: string | null; sector?: string | null; subject?: string | null; limit?: number } = {},
+  opts: { state?: string | null; sector?: string | null; subject?: string | null; limit?: number; throwOnError?: boolean } = {},
   revalidate = 120,
 ): Promise<TrendingStory[]> {
   const { data, response } = await api.GET("/api/v1/trending", {
@@ -327,6 +327,11 @@ export async function fetchTrending(
     },
     next: { revalidate },
   });
+  // Optional rails can disappear on failure. The ranked Stories page must
+  // distinguish a failed request from a successful, empty ranking.
+  if (opts.throwOnError && (!response.ok || !Array.isArray(data?.stories))) {
+    throw new Error(`trending failed: ${response.status}`);
+  }
   if (!response.ok || !data) return [];
   // The schema marks StoryPhoto's article_url/outlet and other always-sent trending keys optional (not T-032-c's types).
   return (data as { stories?: TrendingStory[] }).stories ?? [];

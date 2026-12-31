@@ -131,7 +131,7 @@ export function StoryTimeline({ story, mode = "timeline", chips: withChips = tru
 
       <ol className="story-rows">
         {developments.map((n, i) => (
-          <li key={n.id} data-day={expand && n.first_published_at ? billingDay(n.first_published_at, { tag: false }) : undefined}
+          <li key={n.id} data-event={n.id} data-day={expand && n.first_published_at ? billingDay(n.first_published_at, { tag: false }) : undefined}
             data-current={n.is_current || undefined}>
             <When g={when[i]} />
             {n.is_current ? (

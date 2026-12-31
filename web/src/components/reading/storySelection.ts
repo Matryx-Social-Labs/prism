@@ -25,12 +25,14 @@ export function matchesPage(s: TrendingStoryDetail, story: VerifiedStory) {
 }
 
 export function useSelection(slug: string | null, total: number, page?: TrendingStoryDetail) {
+  const [started, setStarted] = useState(false);
   const [attempt, retry] = useState(0);
   const [result, setResult] = useState<{
     slug: string; attempt: number; story: ResolvedStory | null; failed?: boolean;
   }>();
   useEffect(() => {
     if (!slug) return;
+    setStarted(true);
     const controller = new AbortController();
     const { signal } = controller;
     resolveStory(slug, signal).then(story => {
@@ -43,6 +45,7 @@ export function useSelection(slug: string | null, total: number, page?: Trending
   const active = slug && result?.slug === slug && result.attempt === attempt ? result : null;
   const story = active?.story;
   return {
+    started,
     loading: !!slug && !active,
     retry: () => retry(n => n + 1),
     failed: active?.failed,
@@ -64,4 +67,33 @@ export function usePendingReturn() {
     return () => { for (const event of events) window.removeEventListener(event, stop); };
   }, []);
   return pending;
+}
+
+// R11 stores a clicked link relative to either the window or its scrollport.
+// The same direct URL can render either one on traversal. Only map a link
+// within the same owner, and only if that exact member is still present.
+export function directEntry(owner: string) {
+  return `trending:${owner.toLowerCase()}:direct`;
+}
+
+export function memberLink(root: HTMLElement, href: string) {
+  return Array.from(root.querySelectorAll<HTMLAnchorElement>('a[href^="/story/"]'))
+    .find(link => link.pathname === href);
+}
+
+export function windowPlace(key: string, link: HTMLAnchorElement, top: number) {
+  const href = link.pathname;
+  const links = Array.from(document.querySelectorAll<HTMLAnchorElement>("main a[href]"))
+    .filter(a => a.pathname === href && a.origin === location.origin);
+  return { key, y: window.scrollY, href, top, occurrence: Math.max(0, links.indexOf(link)) };
+}
+
+export function panePlace(key: string, list: HTMLElement, link: HTMLAnchorElement, viewportTop: number) {
+  const box = list.getBoundingClientRect();
+  const rect = link.getBoundingClientRect();
+  const start = list.scrollTop + rect.top - box.top;
+  const inset = Math.max(0, (box.height - rect.height) / 2);
+  const inner = Math.max(0, Math.min(start - inset, list.scrollHeight - list.clientHeight));
+  const top = start - inner;
+  return { key, href: link.pathname, inner, top, y: Math.max(0, window.scrollY + box.top + top - viewportTop) };
 }

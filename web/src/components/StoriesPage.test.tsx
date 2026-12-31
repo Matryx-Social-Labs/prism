@@ -196,6 +196,21 @@ describe("Stories — no photographs on the list", () => {
 });
 
 describe("Stories — an empty subject", () => {
+  it("retries a ranking failure in the same scope without implying no coverage", async () => {
+    render(<TrendingPage initialFailed />);
+    expect(screen.getByText(/unreachable/)).toBeVisible();
+    expect(fetchTrending).not.toHaveBeenCalled();
+    fetchTrending.mockRejectedValueOnce(new Error("503")).mockResolvedValueOnce([]);
+    await userEvent.click(screen.getByRole("button", { name: "Sports" }));
+    expect(await screen.findByText(/unreachable/)).toBeVisible();
+    expect(screen.queryByText(/No developing/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("No developing Sports stories right now")).toBeVisible();
+    expect(screen.queryByText(/two or more outlets/)).toBeNull();
+    expect(fetchTrending.mock.calls[0][0]).toEqual(fetchTrending.mock.calls[1][0]);
+    expect(lastQuery()).toMatchObject({ sector: "sports", throwOnError: true });
+  });
+
   it("names the subject and offers every subject back", async () => {
     render(<TrendingPage />);
     await screen.findByRole("list");
@@ -261,7 +276,9 @@ describe("Stories selection", () => {
     expect(screen.getByText("Latest").closest("a")).toHaveAttribute("href", "/story/" + rows[0].id);
     const pane = within(screen.getByRole("region", { name: "Earlier developments in IST" }));
     expect(pane.getAllByRole("link").map(a => a.textContent)).toEqual(["1", "2"]);
-    fireEvent.click(screen.getByRole("button", { name: "Latest first" }));
+    const order = within(screen.getByRole("radiogroup", { name: "Timeline order" }));
+    expect(order.getByRole("radio", { name: "Latest first" })).toBeChecked();
+    fireEvent.click(order.getByRole("radio", { name: "Oldest first" }));
     expect(pane.getAllByRole("link").map(a => a.textContent)).toEqual(["2", "1"]);
     fireEvent.click(pane.getByRole("button", { name: "Reporting · 2" }));
     const first = pane.getByRole("button", { name: "Reporting · 1" });
@@ -280,9 +297,38 @@ describe("Stories selection", () => {
     expect(screen.getByText(/provisional/i)).toBeVisible();
     expect(screen.queryByText("Latest")).toBeNull();
     fireEvent.keyDown(links[1], { key: "Home" });
-    expect(await screen.findByRole("button", { name: "Oldest first" })).toBeVisible();
+    expect(await screen.findByRole("radio", { name: "Oldest first" })).toBeChecked();
     expect(screen.getByRole("button", { name: "Reporting · 2" })).toHaveAttribute("aria-expanded", "true");
     expect(fetchTrending).not.toHaveBeenCalled();
+  });
+
+  it("anchors the chosen member when the preceding title grows, then reverses order without losing its day", async () => {
+    fetchTrendingStory.mockResolvedValue(detail);
+    let height = 80;
+    const geometry = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const list = this.closest(".story-scroll");
+      if (!list || !this.matches("li")) return new DOMRect(0, 0, 300, 100);
+      const top = (this.previousElementSibling ? height : 0) - list.scrollTop;
+      return new DOMRect(0, top, 300, height);
+    });
+    try {
+      render(<TrendingPage initial={[picked, other]} />);
+      const first = await screen.findByRole("button", { name: "1 Jan 2026" });
+      fireEvent.click(first);
+      expect(first).toHaveAttribute("aria-pressed", "true");
+      fireEvent.click(row(/Other/));
+      height = 240;
+      fireEvent.click(row(/CPI/));
+      const date = await screen.findByRole("button", { name: "1 Jan 2026" });
+      expect(date).toHaveAttribute("aria-pressed", "true");
+      const list = screen.getByRole("region", { name: /Earlier developments/ });
+      expect(list.scrollTop).toBe(240);
+      fireEvent.click(screen.getByRole("radio", { name: "Oldest first" }));
+      expect(list.scrollTop).toBe(0);
+      expect(date).toHaveAttribute("aria-pressed", "true");
+    } finally {
+      geometry.mockRestore();
+    }
   });
 
   it("aborts selection on swipe, ignoring a late result and never walking the provisional group", async () => {

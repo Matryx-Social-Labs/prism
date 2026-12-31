@@ -6,16 +6,11 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "re
 
 import { FacetChips, StoryTimeline } from "@/components/StoryTimeline";
 import { fetchStoryDevelopments, type StoryDevelopment, type StoryFacetCount } from "@/lib/api";
+import { directEntry, memberLink, windowPlace } from "./storySelection";
 import { fmt, notHere } from "./figures";
 
-/**
- * A story's developments, one page of the lean developments route at a time
- * (newest first): the facet chips count the whole story and refetch, "Older
- * developments" ("Older reports" while the grouping is provisional) appends
- * the next page by its cursor. A response that arrives after the reader chose
- * again is dropped. The count shown and any failure are announced from one
- * status line. The rows print through StoryTimeline with its own chips off.
- */
+// A page of related records remains usable before and without verification.
+// Facets count the group. Only the latest chosen page can replace the list.
 type View = { facet: string | null; rows: StoryDevelopment[]; cursor: string | null };
 type Failed = { facet: string | null; before: string | null } | null;
 
@@ -33,7 +28,7 @@ function append(rows: StoryDevelopment[], more: StoryDevelopment[]): StoryDevelo
   return result;
 }
 
-export function Developments({ slug, developments, nextBefore, facets, total, owner = slug, restoring = true, pending, mode }: {
+export function Developments({ slug, developments, nextBefore, facets, total, owner = slug, restoring = true, pending }: {
   slug: string;
   developments: StoryDevelopment[];
   nextBefore: string | null;
@@ -43,9 +38,8 @@ export function Developments({ slug, developments, nextBefore, facets, total, ow
   owner?: string;
   pending?: RefObject<boolean>;
   restoring?: boolean;
-  mode: "timeline" | "related";
 }) {
-  const key = `trending:${owner}:reports`;
+  const key = directEntry(owner);
   const first: View = { facet: null, rows: append([], developments), cursor: nextBefore };
   const [view, setView] = useState<View>(first);
   const [loading, setLoading] = useState(false);
@@ -88,19 +82,37 @@ export function Developments({ slug, developments, nextBefore, facets, total, ow
   }, [key, pending, restoring, slug]);
 
   useLayoutEffect(() => {
-    if (!settled) return;
-    if (arrivedByTraversal() && (!pending?.current || history.state?.prismPlace?.key !== key)) {
+    if (!restoring || !settled || !arrivedByTraversal()) return;
+    const marker = history.state?.prismPlace;
+    const timeline = history.state?.prismTimeline;
+    if (!pending?.current || marker?.key !== key) {
       rememberEntry({ prismPlace: { key, y: 0 } });
+    } else if (marker.href && list.current) {
+      const link = memberLink(list.current, marker.href);
+      if (link && timeline?.key === key && timeline.href === marker.href && Number.isFinite(timeline.top)) {
+        rememberEntry({
+          prismPlace: windowPlace(key, link, timeline.top),
+          prismReportPage: { key, href: marker.href, top: timeline.top, timelinePlace: marker },
+        });
+      } else if (!link && (timeline?.href || history.state?.prismReportPage?.href === marker.href)) {
+        rememberEntry({ prismPlace: { key, y: 0 } });
+      }
     }
-  }, [key, pending, settled]);
+  }, [key, pending, restoring, settled]);
   useScrollRestore(key, restoring && settled && developments.length > 0);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     function capture(event: MouseEvent) {
       const link = navigationLink(event);
       if (!link || !list.current?.contains(link)) return;
       const before = origins.current.get(link.pathname.slice("/story/".length));
-      rememberEntry({ prismReportPage: { key, before, facet: view.facet, href: link.pathname } });
+      // SSR links are usable during the walk, before R11 may restore.
+      const top = link.getBoundingClientRect().top;
+      rememberEntry({
+        prismPlace: windowPlace(key, link, top),
+        prismReportPage: { key, before, facet: view.facet, href: link.pathname, top },
+        prismTimeline: null,
+      });
     }
     document.addEventListener("click", capture, true);
     return () => document.removeEventListener("click", capture, true);
@@ -157,7 +169,6 @@ export function Developments({ slug, developments, nextBefore, facets, total, ow
     setLoaded(true);
   }
 
-  const noun = mode === "related" ? "reports" : "developments";
   return (
     <>
       {jumped && <button className="story-action" onClick={() => choose(null)}>Back to first page</button>}
@@ -170,13 +181,13 @@ export function Developments({ slug, developments, nextBefore, facets, total, ow
         {(view.cursor || failed) && (
           <button type="button" className="p-btn p-btn--secondary" disabled={loading}
             onClick={() => (failed ? load(failed.facet, failed.before) : load(view.facet, view.cursor))}>
-            {loading ? "Loading…" : failed ? "Try again" : `Older ${noun}`}
+            {loading ? "Loading…" : failed ? "Try again" : "More records"}
           </button>
         )}
         <p role="status" aria-live="polite" className="flex flex-wrap items-baseline gap-x-3">
           {loading && <span style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>Loading…</span>}
           {!loading && loaded && <span className="p-count"><span className="sr-only">Showing </span>{fmt(view.rows.length)} of {fmt(of)}</span>}
-          {failed && <span style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>{failed.before ? `Older ${noun} could not load.` : `These ${noun} could not load.`}</span>}
+          {failed && <span style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>{failed.before ? "More records could not load." : "These records could not load."}</span>}
         </p>
       </div>
     </>
