@@ -1,20 +1,26 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { noteOpened, TimelinePane } from "./reading/TimelinePane";
-import { ReaderButton } from "@/components/reader/Actions";
-import { jumpTo } from "@/components/story/StoryNav";
-import { StoryTimeline, type ReadingLink } from "@/components/StoryTimeline";
+import Link from "next/link";
+import { noteOpened, useSwipe } from "./reading/TimelinePane";
+import { ReaderSheet } from "./story/Sheet";
+import type { ReadingLink } from "./StoryTimeline";
+import { billingDay, istTime, shortDate } from "@/lib/dateline";
+import { headlineLang, textAttrs } from "@/lib/languages";
 import { canonicalUuid, isStorySlug } from "@/lib/arc";
 import { resolveStory, type ResolvedStory } from "@/lib/storyMembership";
 import { arrivedByTraversal, navigationLink, rememberEntry } from "@/lib/nav";
-import { followRel } from "@/lib/seo";
-import { ForwardArrow } from "@/components/icons";
+import { ChevronRight, ReaderIcon } from "@/components/icons";
 
 // A record may appear more than once in a tab. Only its departing history
 // entry owns the fold and the clicked member's viewport position.
-type RecordRow = { event: string; story: string; target: string; expanded: boolean; top: number; innerTop?: number };
+type RecordRow = {
+  event: string; story: string; target: string; expanded: boolean;
+  top: number; innerTop?: number; openerTop?: number;
+};
 type RecordStory = ResolvedStory & { returnRow?: RecordRow };
+type Verified = Extract<RecordStory, { kind: "verified" }>;
+type Member = Verified["members"][number];
 const interruptions = ["pointerdown", "keydown", "touchstart", "wheel", "popstate", "pagehide"];
 
 /** One result drives the record's nav, counts, status, links and rows. Match
@@ -46,6 +52,7 @@ export function useStoryRoute(slug: string | null | undefined, currentId: string
     resolveStory(selection.slug, signal, selection.currentId).catch(() => null).then((story) => {
       if (signal.aborted) return;
       stopWatching();
+      if (story?.kind === "verified" && (typeof story.label !== "string" || !story.label.trim())) story = null;
       if (returning && saved && arrivedByTraversal() && story?.kind === "verified" &&
           story.id === saved.story && story.members.some((m) => !m.is_current && m.id === saved.target)) {
         setResult({ selection, story: { ...story, returnRow: saved } });
@@ -64,50 +71,187 @@ export function useStoryRoute(slug: string | null | undefined, currentId: string
   return result?.selection === selection ? result.story : undefined;
 }
 
+function MemberTitle({ member }: { member: Member }) {
+  return <span className="route-title" {...textAttrs(headlineLang(member.title))}>{member.title}</span>;
+}
+
+function CarryNotice({ carry, id }: { carry?: ReadingLink; id: string }) {
+  if (!carry) return null;
+  return <p className="route-carry" id={id} dir="ltr"><bdi>{carry.label}</bdi> when available · May use a reading</p>;
+}
+
+function MemberLink({ member, carry, children, className, notice }: {
+  member: Member; carry?: ReadingLink; notice: string; children: React.ReactNode; className?: string;
+}) {
+  return (
+    <Link className={className} prefetch={false} href={`/story/${member.id}`}
+      aria-describedby={carry ? notice : undefined} onNavigate={carry && (() => carry.navigate(member.id))}>
+      {children}
+    </Link>
+  );
+}
+
+function AllRecords({ story, position, carry, opener, close, target }: {
+  story: Verified; position: string; carry?: ReadingLink;
+  opener: React.RefObject<HTMLButtonElement | null>; close: () => void; target?: string;
+}) {
+  // One bounded page per IST day. Keeping the pages mounted preserves each
+  // scroll position, including when a second swipe interrupts a transition.
+  const days = useMemo(() => {
+    const groups = new Map<string, { member: Member; time: string }[]>();
+    for (const member of story.members) {
+      const key = billingDay(member.first_published_at!, { tag: false });
+      const rows = groups.get(key);
+      const row = { member, time: istTime(member.first_published_at!) };
+      if (rows) rows.push(row);
+      else groups.set(key, [row]);
+    }
+    return Array.from(groups, ([date, rows]) => ({ date, rows }));
+  }, [story.members]);
+  const current = days.findIndex(day => day.rows.some(row => row.member.is_current));
+  const [index, setIndex] = useState(() => {
+    const saved = days.findIndex(day => day.rows.some(row => row.member.id === target));
+    return saved < 0 ? current : saved;
+  });
+  const strip = useRef<HTMLDivElement>(null);
+  const active = useRef<HTMLButtonElement>(null);
+  const train = useRef<HTMLDivElement>(null);
+  const count = days[index].rows.length;
+  function choose(next: number, keyboard = false) {
+    if (!days[next]) return;
+    if (train.current) train.current.style.transitionDuration = keyboard ? "0s" : "";
+    setIndex(next);
+    if (keyboard || strip.current?.contains(document.activeElement) || train.current?.contains(document.activeElement)) {
+      (strip.current!.children[next] as HTMLButtonElement).focus({ preventScroll: true });
+    }
+  }
+  const swipe = useSwipe(step => choose(index + (train.current?.matches(":dir(rtl)") ? -step : step)));
+  useLayoutEffect(() => {
+    const bar = strip.current!;
+    const tab = bar.children[index].getBoundingClientRect();
+    const box = bar.getBoundingClientRect();
+    bar.scrollLeft += tab.left - box.left - (box.width - tab.width) / 2;
+  }, [index]);
+
+  function locate() {
+    const row = active.current!;
+    const page = row.parentElement!;
+    page.scrollTop = row.offsetTop - Math.max(0, page.clientHeight - row.offsetHeight) * .4;
+    row.focus({ preventScroll: true });
+  }
+  useLayoutEffect(() => {
+    if (!target) locate();
+  }, [target]);
+
+  return (
+    <ReaderSheet title={story.label} onClose={close} returnTo={opener}>
+      <div className="route-bar">
+        <CarryNotice carry={carry} id="route-all-notice" />
+        <div className="route-dates" role="group" aria-label="Reporting date" ref={strip} onKeyDown={e => {
+          const focused = Array.from(e.currentTarget.children).indexOf(e.target as Element);
+          const step = e.currentTarget.matches(":dir(rtl)") ? -1 : 1;
+          const next = { ArrowLeft: focused - step, ArrowRight: focused + step, Home: 0, End: days.length - 1 }[e.key];
+          if (next === undefined) return;
+          e.preventDefault();
+          choose(next, true);
+        }}>
+          {days.map(({ date, rows }, i) => (
+            <button key={date} className="route-day" dir="ltr" aria-pressed={i === index} onClick={() => choose(i)}
+              aria-label={date + (i === current ? ", current record date" : "")}>
+              {shortDate(rows[0].member.first_published_at!)}{i === current && <i />}
+            </button>
+          ))}
+        </div>
+        <small role="status" dir="ltr">{count} {count === 1 ? "record" : "records"} · IST</small>
+      </div>
+      <div className="route-window" {...swipe}>
+        <div className="route-train" ref={train} style={{ "--day": index } as React.CSSProperties}>
+          {days.map(({ date, rows }, i) => (
+            <div key={date} className="route-page" inert={i !== index} aria-hidden={i !== index} aria-label={date} role="group">
+              {rows.map(({ member, time }) => {
+                const at = member.first_published_at!;
+                const content = <>
+                  <time dir="ltr" dateTime={at}>{time}</time><i />
+                  <span>{member.is_current && <strong dir="ltr">Reading now · {position}</strong>}<MemberTitle member={member} /></span>
+                </>;
+                return member.is_current
+                  ? <button key={member.id} aria-current="step" ref={active} onClick={close}>{content}</button>
+                  : <MemberLink key={member.id} member={member} carry={carry} notice="route-all-notice">{content}</MemberLink>;
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+      <button className="route-locate" dir="ltr" onClick={e => {
+        if (current === index) {
+          locate();
+          return;
+        }
+        choose(current, !e.detail);
+        requestAnimationFrame(() => {
+          if (active.current?.closest("[inert]") === null) locate();
+        });
+      }}>
+        <ReaderIcon name="timeline" size={17} />Current record · {position}
+      </button>
+    </ReaderSheet>
+  );
+}
+
 export function StoryRoute({ story, carry }: { story: RecordStory; carry?: ReadingLink }) {
-  const { returnRow } = story;
-  const [expanded, setExpanded] = useState(returnRow?.expanded ?? false);
-  const timeline = useRef<HTMLDivElement>(null);
+  if (story.kind !== "verified" || !story.selected) return null;
+  return <RecordTimeline key={story.selected.id} story={story} carry={carry} />;
+}
+
+function RecordTimeline({ story, carry }: { story: Verified; carry?: ReadingLink }) {
+  const { members, returnRow } = story;
+  const current = members.findIndex(member => member.is_current);
+  const position = `${current + 1} of ${members.length}`;
+  const preview = members.slice(Math.max(0, current - 1), current + 2);
+  const [sheet, setSheet] = useState<"restore" | "open" | null>(() =>
+    returnRow && (returnRow.expanded || !preview.some(row => row.id === returnRow.target)) ? "restore" : null);
+  const timeline = useRef<HTMLElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (story.kind !== "verified" || !story.selected) return;
-    const { id: storyId, members } = story;
-    const eventId = story.selected.id;
-    noteOpened(storyId, eventId);
+    noteOpened(story.id, members[current].id);
     function capture(event: MouseEvent) {
       const link = navigationLink(event);
       if (!link) return;
       const target = timeline.current?.contains(link) &&
-        members.find((m) => !m.is_current && link.pathname === `/story/${m.id}`);
+        members.find(m => !m.is_current && link.pathname === `/story/${m.id}`);
       if (!target) {
-        // A later exit through an unrelated link supersedes the old row.
         if (history.state?.prismRecordRow) rememberEntry({ prismRecordRow: null });
         return;
       }
-      const pane = link.closest(".story-scroll");
+      const pane = link.closest(".route-page");
+      const top = link.getBoundingClientRect().top;
       const row: RecordRow = {
-        event: eventId, story: storyId, target: target.id, expanded,
-        top: link.getBoundingClientRect().top,
-        innerTop: pane ? link.getBoundingClientRect().top - pane.getBoundingClientRect().top : undefined,
+        event: members[current].id, story: story.id, target: target.id, expanded: !!pane, top,
+        innerTop: pane ? top - pane.getBoundingClientRect().top : undefined,
+        openerTop: opener.current?.getBoundingClientRect().top,
       };
       rememberEntry({ prismRecordRow: row });
     }
     document.addEventListener("click", capture, true);
     return () => document.removeEventListener("click", capture, true);
-  }, [story, expanded]);
+  }, [story.id, members, current]);
 
   useLayoutEffect(() => {
     if (!returnRow) return;
-    const row = timeline.current?.querySelector<HTMLAnchorElement>(`a[href="/story/${returnRow.target}"]`);
+    const root = timeline.current!;
+    const row = (root.querySelector("dialog") ?? root).querySelector<HTMLAnchorElement>(`a[href="/story/${returnRow.target}"]`);
     if (!row) return;
-    // Restore against the newly laid out row, not the old document height.
-    // Safari can finish its native scroll after React commits the new list.
+    // Safari may finish native scrolling after the verified route mounts.
+    // The modal's row and the opener behind it have independent anchors.
     const restore = () => {
-      const pane = row.closest<HTMLElement>(".story-scroll");
+      const pane = row.closest<HTMLElement>(".route-page");
       if (pane && returnRow.innerTop != null) {
         pane.scrollTop += row.getBoundingClientRect().top - pane.getBoundingClientRect().top - returnRow.innerTop;
       }
-      const delta = row.getBoundingClientRect().top - returnRow.top;
+      const delta = pane && returnRow.openerTop != null
+        ? opener.current!.getBoundingClientRect().top - returnRow.openerTop
+        : row.getBoundingClientRect().top - returnRow.top;
       if (Math.abs(delta) > 1) window.scrollTo(0, window.scrollY + delta);
     };
     row.dataset.restoredRow = "";
@@ -130,32 +274,37 @@ export function StoryRoute({ story, carry }: { story: RecordStory; carry?: Readi
     };
   }, [returnRow]);
 
-  if (story.kind === "link") return null;
-  // Bound the overview around the selected development. Facet totals and
-  // filters only make sense once the complete verified list is visible.
-  const members = story.kind === "verified" ? story.members : [];
-  const current = members.findIndex((member) => member.is_current);
-  const start = Math.max(0, Math.min(current - 1, members.length - 3));
-  const preview = members.slice(start, start + 3);
-  // Newly confirmed developments can push a previously visible neighbour
-  // outside the preview. Mount its row before restoring the offset.
-  const folded = !expanded && current >= 0 && members.length > 3 &&
-    (!returnRow || preview.some((member) => member.id === returnRow.target));
   return (
-    <div ref={timeline}>
-      {story.kind === "verified" && (folded
-        ? <StoryTimeline carry={carry} chips={false} story={{ developments: preview, cast: story.cast }} />
-        : <TimelinePane key={story.selected?.id} story={story} carry={carry} />)}
-      {folded && (
-        <ReaderButton variant="text" icon="timeline" label={`View all ${members.length} developments`}
-          onClick={() => {
-            setExpanded(true);
-            jumpTo("route");
-          }} />
-      )}
-      <a href={`/trending/${story.slug}`} rel={followRel(story.indexable)} className="p-link mt-2.5 inline-flex min-h-[44px] items-center gap-1 text-[14.5px]">
-        {story.kind === "verified" ? "Open this story" : "Open this grouping"} <ForwardArrow />
-      </a>
-    </div>
+    <section id="route" ref={timeline} aria-labelledby="route-title">
+      <div className="route-head"><h2 id="route-title">Story timeline</h2><span dir="ltr">{position}</span></div>
+      <p className="route-label" dir="auto">{story.label}</p>
+      <CarryNotice carry={carry} id="route-notice" />
+      <ol>
+        {preview.map(member => {
+          const at = member.first_published_at!;
+          const content = <>
+            <span>
+              <span className="route-meta">
+                <strong>{member.is_current ? "Reading now" : member === members[current - 1] ? "Earlier" : "Later"}</strong>
+                <time dir="ltr" dateTime={at}>{shortDate(at)} · {istTime(at)}<span className="sr-only"> IST</span></time>
+              </span>
+              <MemberTitle member={member} />
+            </span>
+            {!member.is_current && <ChevronRight size={16} />}
+          </>;
+          return (
+            <li key={member.id} aria-current={member.is_current ? "step" : undefined}>
+              {member.is_current ? <div className="route-item">{content}</div>
+                : <MemberLink className="route-item" member={member} carry={carry} notice="route-notice">{content}</MemberLink>}
+            </li>
+          );
+        })}
+      </ol>
+      <button className="route-all" ref={opener} onClick={() => setSheet("open")}>
+        <ReaderIcon name="timeline" size={17} />View all {members.length} records<ChevronRight size={16} />
+      </button>
+      {sheet && <AllRecords story={story} position={position} carry={carry} opener={opener}
+        target={sheet === "restore" ? returnRow?.target : undefined} close={() => setSheet(null)} />}
+    </section>
   );
 }

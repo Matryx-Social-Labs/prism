@@ -45,7 +45,7 @@ import { BriefText, ListenBox, useNarration } from "@/components/BriefPlayer";
 import { FollowSignals } from "@/components/FollowSignals";
 import { ChangeTimeline } from "@/components/story/ChangeTimeline";
 import { Impacts } from "@/components/story/Impacts";
-import { lensVars, ReadingArea, LensBrief, LensLocked, LensSwitch, LensUsed, LensWriting } from "@/components/story/LensBrief";
+import { lensVars, recordLenses, ReadingArea, LensBrief, LensLocked, LensSwitch, LensUsed, LensWriting } from "@/components/story/LensBrief";
 import { ReadProgress, jumpTo, type NavItem } from "@/components/story/StoryNav";
 import { StoryActionBar } from "@/components/story/StoryActionBar";
 import { withModifier } from "@/lib/nav";
@@ -146,13 +146,13 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   const languages = languagesOf(news.filter((s) => s.publisher || s.language).map((s) => ({ language: s.language ?? null })));
 
   const route = useStoryRoute(event.story_slug, event.id);
-  const { article, currentVisit, offered, primary, pair, request, notice, choose, scan, questions } = useReadings(event, owner, route);
+  const { article, currentVisit, offered: available, primary, pair, request, notice, choose, scan, questions } = useReadings(event, owner, route);
+  const offered = recordLenses(available);
   const lens = primary.lens;
   const meta = offered.find(m => m.slug === lens)!;
   const pending = offered.find(m => m.slug === request?.lens);
   const comparison = offered.find(m => m.slug === pair?.lens);
   const gated = notice?.state === "limit" || notice?.state === "signin_required";
-  const selected = pending && gated && !request?.compare ? pending : meta;
   const [versions, setVersions] = useState<RecordVersion[] | null>(null);
   const [comparing, setComparing] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
@@ -183,8 +183,6 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
       ? `No ${regionName(myRegion)} outlet has covered this yet.`
       : null;
   const routeStory = route?.kind === "verified" ? route : null;
-  const routeTitle = routeStory ? "How it unfolded" : route?.kind === "provisional" ? "Provisional grouping" : null;
-  const developments = routeStory?.members.length;
   // While the status is unknown, the server-rendered link makes no claim.
   const routeSlug = route === undefined ? event.story_slug : route?.slug;
 
@@ -207,8 +205,8 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   // would advertise the kill switch.
   const xposts = visibleXPosts(event.x_posts);
   const navItems: NavItem[] = [
-    { id: "lens-brief", label: "Summary" },
-    ...(routeTitle ? [{ id: "route", label: routeTitle, count: developments }] : []),
+    { id: "lens-brief", label: "The brief" },
+    ...(routeStory ? [{ id: "route", label: "Story timeline" }] : []),
     { id: "sources", label: "Who reported it", count: outletCount ?? undefined },
     ...(reports.length > 1 ? [{ id: "changed", label: "Latest reports", count: reports.length }] : []),
     // Only when there is something to jump to: 55% of stories have no attributed
@@ -264,7 +262,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   const { brief, points: lensPointsRaw } = primary;
   const briefSentences = useMemo(() => (brief ? sentences(brief) : []), [brief]);
   const narrationBlocks = useMemo(() => [...briefSentences, ...(lensPointsRaw ?? [])], [briefSentences, lensPointsRaw]);
-  const narration = useNarration(narrationBlocks, JSON.stringify([lens, selected.slug, narrationBlocks]), currentVisit);
+  const narration = useNarration(narrationBlocks, JSON.stringify([lens, narrationBlocks]), currentVisit);
 
   // A place links its state's hub only when the hub asks to be indexed (audit
   // 02, P1-1); other places stay plain. The cast links out (audit H29 — these
@@ -291,7 +289,6 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   );
 
   const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
-  const position = routeStory ? routeStory.members.findIndex((member) => member.is_current) + 1 : null;
   const reportWord = plural(sourceCount, "report", "reports");
   // By masthead, as the header counts: The Times of India and its Delhi desk are one outlet.
   const reportMap = new Map(sources.map(s => [s.article_id, s]));
@@ -383,10 +380,8 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   function reading(answer: typeof primary, main: boolean) {
     const { lens, brief, points = [] } = answer;
     const m = offered.find(item => item.slug === lens)!;
-    const intro = lens === "reader" ? `Written by software${sourceCount ? ` from ${sourceCount} ${reportWord}` : ""}.`
-      : m.plain ? `The same reports, read for ${m.plain}.` : m.tagline;
     return (
-      <LensBrief key={lens} meta={m} flip={scan === lens} paired={comparing} intro={intro}>
+      <LensBrief key={lens} meta={m} flip={scan === lens} paired={comparing}>
         {lensFacts(lens, answer.facts)}
         {brief ? (
           <BriefText sentences={main ? briefSentences : sentences(brief)} points={points} active={main ? narration.active : -1}
@@ -422,7 +417,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
 
   return (
     <AskContext.Provider value={openAsk}>
-      <article ref={article} data-reader="" className="record-page" aria-labelledby="record-title">
+      <article ref={article} data-reader="" className="record-page" style={lensVars(meta)} aria-labelledby="record-title">
         <ReadProgress />
         <StoryActionBar items={navItems} reports={sourceCount} onAsk={() => openAsk({ via: "thumb" })} url={`/story/${event.id}`} title={event.title} />
         <ArrivalNote className="record-wrap" />
@@ -436,7 +431,6 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
               )}
               <span>Updated <Ago iso={updatedAt} /></span>
               {outletCount === 1 && <StatusPill status="single" label="One source so far" />}
-              {route?.kind === "provisional" && <StatusPill status="provisional" />}
               {!!event.corrections?.length && (
                 <a href="#history" onClick={(click) => {
                   // A native fragment entry would lose the original list's Back marker.
@@ -462,8 +456,8 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
                   {coverage} <ForwardArrow />
                 </button>
               )}
-              {position && <button type="button" onClick={() => jumpTo("route")}>
-                <ReaderIcon name="timeline" size={17} /> Timeline · {position} of {developments}
+              {routeStory && <button type="button" onClick={() => jumpTo("route")}>
+                <ReaderIcon name="timeline" size={17} /> Story timeline
               </button>}
               {statementCount > 0 && (
                 <button type="button" onClick={() => jumpTo("said")}>
@@ -480,54 +474,49 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
         <div className="record-body">
           <div className="record-overview">
             <section id="lens-brief" data-askable aria-label="The brief" className="mx-auto max-w-[var(--reading)]">
-              <h2 className="record-heading">The brief</h2>
-              <LensSwitch lenses={offered} value={selected.slug} busy={!request?.compare && notice?.state === "loading" ? request?.lens : undefined}
-                isLocked={slug => gated && request?.lens === slug} onPick={pickLens} />
-              {offered.length > 1 && brief && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <ReaderButton variant="text" icon="compare" label={comparing ? "Close comparison" : "Compare perspectives"}
-                    aria-expanded={comparing} onClick={() => {
-                      choose(lens);
-                      setComparing(!comparing);
-                    }} />
-                  {comparing && <div role="group" aria-label={`Compare ${meta.short} with`} className="flex flex-wrap items-center gap-2">
-                    <span className="reader-meta">Compare with</span>
-                    {offered.filter(m => m.slug !== lens).map(m => (
-                      <ReaderButton key={m.slug} variant="chip" label={m.short} aria-label={`Compare with ${m.short}`}
-                        aria-pressed={pair?.lens === m.slug} pendingLabel={m.short}
-                        state={request?.compare && request.lens === m.slug && notice?.state === "loading" ? "pending" : "ready"}
-                        onClick={() => choose(m.slug, true)} />
-                    ))}
-                  </div>}
+              <div className="brief-head">
+                <h2>The brief</h2>
+                <div className="brief-tools">
+                  {offered.length > 1 && brief && (
+                    <ReaderButton variant="text" icon="compare" label={comparing ? "Close comparison" : "Compare"}
+                      aria-label={comparing ? "Close comparison" : "Compare perspectives"}
+                      aria-expanded={comparing} onClick={() => {
+                        choose(lens);
+                        setComparing(!comparing);
+                      }} />
+                  )}
+                  {brief && <ListenBox narration={narration} />}
                 </div>
+              </div>
+              {offered.length > 1 && (
+                <LensSwitch lenses={offered} value={lens} busy={!request?.compare && notice?.state === "loading" ? request?.lens : undefined}
+                  isLocked={slug => gated && request?.lens === slug} onPick={pickLens} />
               )}
+              {comparing && <div role="group" aria-label={`Compare ${meta.short} with`} className="flex flex-wrap items-center gap-2">
+                <span className="reader-meta">Compare with</span>
+                {offered.filter(m => m.slug !== lens).map(m => (
+                  <ReaderButton key={m.slug} variant="chip" label={m.short} aria-label={`Compare with ${m.short}`}
+                    aria-pressed={pair?.lens === m.slug} pendingLabel={m.short}
+                    state={request?.compare && request.lens === m.slug && notice?.state === "loading" ? "pending" : "ready"}
+                    onClick={() => choose(m.slug, true)} />
+                ))}
+              </div>}
               {comparing && <p className="reader-meta py-2">Both readings use the same reports. Each specialist reading may count toward your allowance.</p>}
               {readingStatus}
-              <ReadingArea label={selected.short} paired={!!pair}>
+              <ReadingArea label={meta.short} paired={!!pair}>
                 <div className="min-w-0">
                   {reading(primary, true)}
-                  {brief && <ListenBox narration={narration} />}
                 </div>
                 {pair && reading(pair, false)}
               </ReadingArea>
+              {brief && <p className="reader-meta mt-3">Written by software{sourceCount ? ` from ${sourceCount} ${reportWord}` : ""}.</p>}
             </section>
 
-            {route && routeTitle && (
-              <section id="route" aria-labelledby="route-title">
-                <Head
-                  id="route-title"
-                  title={routeTitle}
-                  sub={developments ? `${developments} developments` : undefined}
-                  hint={routeStory
-                    ? "Developments are shown in the order they were first reported."
-                    : "These reports may belong together. Prism has not confirmed an order of events."}
-                />
-                {routeStory && <StatusPill status="verified" title="Story boundary verified. Developments below are in sequence." />}
-                <div className="mt-3"><StoryRoute story={route} carry={routeStory && lens !== "reader" && (!gated || request?.compare) ? {
-                  label: meta.short,
-                  navigate: target => carryReading(routeStory, event.id, target, lens, owner),
-                } : undefined} /></div>
-              </section>
+            {routeStory && (
+              <StoryRoute story={routeStory} carry={lens !== "reader" && (!gated || request?.compare) ? {
+                label: meta.short,
+                navigate: target => carryReading(routeStory, event.id, target, lens, owner),
+              } : undefined} />
             )}
 
             <section id="sources" aria-labelledby="sources-title">

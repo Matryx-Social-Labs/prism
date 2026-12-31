@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useState } from "react";
 import type { LensMeta } from "@/lib/lenses";
 import type { EntityOut, SpeakerClaims } from "@/lib/api";
 import { EntityText } from "@/components/EntityText";
-import { Pause, Play } from "@/components/icons";
+import { Headphones, Pause, Play } from "@/components/icons";
 import { markBlocks } from "@/lib/entities";
 import { Speed, usePauseTarget, useReadingAudio } from "./ReaderAudio";
 
@@ -128,12 +128,14 @@ export function ListenBox({ narration: n }: { narration: ReturnType<typeof useNa
     <div className="audio-controls audio-reading" role="group" aria-label="Brief narration">
       {n.supported && <>
         <button ref={target} type="button" onClick={n.toggle} aria-label={label === "Listen" ? "Listen to this read aloud" : `${label} narration`}>
-          {playing ? <Pause size={16} /> : <Play size={16} />}{label}
+          {playing ? <Pause size={16} /> : n.status === "idle" ? <Headphones size={17} /> : <Play size={16} />}{label}
         </button>
-        <Speed label="Narration speed" rate={n.rate} change={n.change} />
-        <button type="button" disabled={n.status === "idle"} onClick={n.stop} aria-label="Stop narration">Stop</button>
+        {n.status !== "idle" && <>
+          <Speed label="Narration speed" rate={n.rate} change={n.change} />
+          <button type="button" onClick={n.stop} aria-label="Stop narration">Stop</button>
+        </>}
       </>}
-      <span aria-live={n.status === "failed" ? "polite" : "off"}>
+      <span className={n.supported && n.status === "idle" ? "sr-only" : undefined} aria-live={n.status === "failed" ? "polite" : "off"}>
         {!n.supported ? "Read aloud isn’t supported in this browser." : n.status === "failed" ? "Couldn’t read aloud." :
           n.active < 0 ? `${n.total} ${n.total === 1 ? "sentence" : "sentences"}` : `${n.active + 1} / ${n.total}`}
       </span>

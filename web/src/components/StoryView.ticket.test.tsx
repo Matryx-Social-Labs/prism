@@ -1,5 +1,7 @@
 import { beforeAll, afterAll, afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { StoryRoute } from "@/components/StoryRoute";
+import { resolveStory } from "@/lib/storyMembership";
 import { StoryView } from "@/components/StoryView";
 import { arrivedByTraversal } from "@/lib/nav";
 import type { EventDetail } from "@/lib/api";
@@ -46,6 +48,15 @@ function event(over: Partial<EventDetail> = {}): EventDetail {
     ...over,
   } as unknown as EventDetail;
 }
+
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+});
+afterAll(() => {
+  Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+  Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+});
 
 beforeEach(() => {
   localStorage.clear();
@@ -105,11 +116,11 @@ describe("the record — the header", () => {
     expect(screen.getAllByRole("button", { name: /share this story/i })).toHaveLength(1);
   });
 
-  it("offers the lenses as one segmented control, with keys announced on desktop", () => {
+  it("keeps the brief and omits redundant controls for a single reading", () => {
     render(<StoryView event={event()} />);
-    const tabs = screen.getAllByRole("tablist", { name: /^reading$/i });
-    expect(tabs).toHaveLength(1);
-    expect(within(tabs[0]).getByRole("tab", { name: "General" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("heading", { name: "The brief" })).toBeVisible();
+    expect(screen.queryByRole("tablist", { name: "Reading" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Compare perspectives" })).toBeNull();
   });
 });
 
@@ -145,7 +156,7 @@ describe("the record — retired sections (D4) and Why it matters", () => {
 });
 
 const story = {
-  id: crypto.randomUUID(), slug: "s", canonical_slug: "s", status: "active", indexable: true,
+  id: crypto.randomUUID(), label: "Group", slug: "s", canonical_slug: "s", status: "active", indexable: true,
   boundary_status: "verified", next_before: null, timeline_cast: [], branches: null,
   developments: [
     { id: current, title: "A story", first_published_at: "2026-09-04T00:00:00Z", is_current: false },
@@ -167,11 +178,12 @@ describe("the record — the route", () => {
     fetchTrendingStory.mockResolvedValue(story);
     render(<StoryView event={event({ story_slug: "s" })} />);
     expect(fetchTrendingStory).toHaveBeenCalledWith("s", { signal: expect.any(AbortSignal) });
-    expect(await screen.findByText("Verified record")).toBeInTheDocument();
-    const route = await screen.findByRole("region", { name: /how it unfolded/i });
+    expect(await screen.findByText(story.label)).toBeVisible();
+    expect(screen.queryByText(/Verified record|How it unfold|Open this story|developments/i)).toBeNull();
+    const route = await screen.findByRole("region", { name: "Story timeline" });
     expect(within(route).getByRole("link", { name: /How it started/ })).toHaveAttribute("href", `/story/${earlier}`);
     fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
-    expect(within(screen.getByRole("complementary", { name: "On this story" })).getByRole("link", { name: /^How it unfolded/ })).toHaveAttribute("href", "#route");
+    expect(within(screen.getByRole("complementary", { name: "On this story" })).getByRole("link", { name: /^Story timeline$/ })).toHaveAttribute("href", "#route");
   });
 
   it("centres a long verified route on this event and keeps every development reachable", async () => {
@@ -180,24 +192,26 @@ describe("the record — the route", () => {
     }));
     fetchTrendingStory.mockResolvedValue({ ...story, counts: { developments: members.length }, developments: members });
     render(<StoryView event={event({ story_slug: "s" })} />);
-    const route = await screen.findByRole("region", { name: "How it unfolded" });
+    const route = await screen.findByRole("region", { name: "Story timeline" });
     expect(within(route).getAllByRole("listitem")).toHaveLength(3);
-    expect(within(route).getByText("You are here").closest("li")).toHaveTextContent("3");
-    expect(screen.getByRole("button", { name: /Timeline · 3 of 5/ })).toBeInTheDocument();
-    route.scrollIntoView = vi.fn();
-    fireEvent.click(within(route).getByRole("button", { name: "View all 5 developments" }));
-    expect(route).toHaveFocus();
-    expect(within(route).getAllByRole("listitem")).toHaveLength(5);
-    expect(within(route).getAllByRole("link").filter((a) => a.getAttribute("href")?.startsWith("/story/"))
-      .map((a) => a.getAttribute("href"))).toEqual(members.filter((m) => m.id !== current).map((m) => `/story/${m.id}`));
+    expect(within(route).getByText("Reading now").closest("li")).toHaveTextContent("3");
+    expect(screen.getByRole("button", { name: "Story timeline" })).toBeInTheDocument();
+    const open = within(route).getByRole("button", { name: "View all 5 records" });
+    fireEvent.click(open);
+    const sheet = within(screen.getByRole("dialog", { name: story.label }));
+    expect(sheet.getByRole("button", { name: /Reading now/ })).toHaveFocus();
+    expect(sheet.getAllByRole("link").map(a => a.getAttribute("href")))
+      .toEqual(members.filter(m => m.id !== current).map(m => `/story/${m.id}`));
+    fireEvent.click(sheet.getByRole("button", { name: "Close" }));
+    expect(open).toHaveFocus();
   });
 
   it("shows no route section and no Route anchor when the ticket carries no slug", async () => {
     render(<StoryView event={event()} />);
     expect(await screen.findByText("The reader take.")).toBeInTheDocument();
     expect(fetchTrendingStory).not.toHaveBeenCalled();
-    expect(screen.queryByRole("region", { name: /how it unfolded/i })).toBeNull();
-    expect(screen.queryByRole("link", { name: /How it unfolded|Provisional grouping/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Story timeline" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Story timeline|Provisional grouping/ })).toBeNull();
   });
 
   it("keeps navigation, badge, title and counts off until the open event and membership are confirmed", async () => {
@@ -208,11 +222,11 @@ describe("the record — the route", () => {
     await waitFor(() => expect(fetchStoryDevelopments).toHaveBeenCalled());
     expectStandalone();
     await act(async () => finish({ developments: [story.developments[1]], next_before: null }));
-    expect(screen.getByText("Verified record")).toBeInTheDocument();
-    expect(screen.getByText("You are here").closest("li")).toHaveTextContent("How it started");
-    expect(document.querySelector("#route")).toHaveTextContent("2 developments");
+    expect(screen.getByText(story.label)).toBeInTheDocument();
+    expect(screen.getByText("Reading now").closest("li")).toHaveTextContent("How it started");
+    expect(document.querySelector("#route")).toHaveTextContent("1 of 2");
     expect(document.querySelectorAll('a[href="#route"]')).toHaveLength(1);
-    expect(screen.getByRole("button", { name: /Timeline · 1 of 2/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Story timeline" })).toBeInTheDocument();
   });
 
   it("drops a settled route on a same-slug event switch and ignores a late page after a failed switch", async () => {
@@ -220,7 +234,7 @@ describe("the record — the route", () => {
     fetchTrendingStory.mockResolvedValueOnce(story).mockResolvedValueOnce(paged).mockRejectedValueOnce(new Error("503"));
     fetchStoryDevelopments.mockReturnValueOnce(new Promise((r) => { finish = r; }));
     const { rerender } = render(<StoryView event={event({ story_slug: "s" })} />);
-    await screen.findByText("Verified record");
+    await screen.findByText(story.label);
     rerender(<StoryView event={event({ id: earlier, story_slug: "s" })} />);
     expectStandalone();
     await waitFor(() => expect(fetchStoryDevelopments).toHaveBeenCalled());
@@ -241,16 +255,55 @@ describe("the record — the route", () => {
     expect(screen.getByText("The reader take.")).toBeInTheDocument();
   });
 
-  it("renders a provisional group as a provisional grouping without a route or chronology", async () => {
+  it("retains the provisional destination without a banner or chronology", async () => {
     fetchTrendingStory.mockResolvedValue({ ...story, boundary_status: "provisional", indexable: false });
     render(<StoryView event={event({ story_slug: "s" })} />);
-    expect((await screen.findAllByText("Provisional grouping")).length).toBeGreaterThan(0);
-    const coverage = await screen.findByRole("region", { name: /^provisional grouping$/i });
-    expect(within(coverage).getByText("These reports may belong together. Prism has not confirmed an order of events.")).toBeInTheDocument();
-    expect(within(coverage).queryByRole("list")).toBeNull();
-    expect(screen.queryByText(/You are here|developments/i)).toBeNull();
+    await waitFor(() => expect(screen.getByRole("link", { name: /Open the grouping/ })).toHaveAttribute("rel", "nofollow"));
     fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
-    expect(within(screen.getByRole("complementary", { name: "On this story" })).getByRole("link", { name: "Provisional grouping" })).toHaveAttribute("href", "#route");
+    expectStandalone();
+  });
+
+  it("associates one notice per surface with all and only metered destinations", async () => {
+    const later = { id: crypto.randomUUID(), title: "Later report", first_published_at: "2026-09-06T00:00:00Z" };
+    fetchTrendingStory.mockResolvedValue({ ...story, counts: { developments: 3 }, developments: [later, ...story.developments] });
+    const verified = (await resolveStory("s", new AbortController().signal, current))!;
+    const carry = { label: "Markets", navigate: vi.fn() };
+    const { rerender } = render(<StoryRoute story={verified} />);
+    expect(screen.queryByText(/May use a reading/)).toBeNull();
+    expect(screen.getAllByRole("link").every(a => !a.hasAttribute("aria-describedby"))).toBe(true);
+    rerender(<StoryRoute story={verified} carry={carry} />);
+    const message = "Markets when available · May use a reading";
+    expect(screen.getAllByText(/May use a reading/)).toHaveLength(1);
+    expect(screen.getAllByRole("link", { description: message })).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "View all 3 records" }));
+    const browse = screen.getByRole("dialog");
+    const sheet = within(browse);
+    expect(sheet.getAllByText(/May use a reading/)).toHaveLength(1);
+    const links = browse.querySelectorAll("a");
+    expect(links).toHaveLength(2);
+    links.forEach(link => expect(link).toHaveAccessibleDescription(message));
+    expect(sheet.getByRole("button", { name: /Reading now/ })).not.toHaveAttribute("aria-describedby");
+    expect(carry.navigate).not.toHaveBeenCalled();
+  });
+
+  it("uses IST days, keyboard date changes, and an explicit current locator even for two records", async () => {
+    fetchTrendingStory.mockResolvedValue(story);
+    render(<StoryView event={event({ story_slug: "s" })} />);
+    const open = await screen.findByRole("button", { name: "View all 2 records" });
+    expect(document.querySelector("#route time")).toHaveTextContent("1 Sept · 05:30 IST");
+    fireEvent.click(open);
+    const sheet = within(screen.getByRole("dialog", { name: story.label }));
+    const days = within(sheet.getByRole("group", { name: "Reporting date" })).getAllByRole("button");
+    expect(days[1]).toHaveAttribute("aria-pressed", "true");
+    fireEvent.keyDown(days[1], { key: "Home" });
+    expect(days[0]).toHaveFocus();
+    expect(sheet.getByRole("link")).toHaveAttribute("href", `/story/${earlier}`);
+    fireEvent.keyDown(days[0], { key: "End" });
+    expect(days[1]).toHaveFocus();
+    fireEvent.keyDown(days[1], { key: "ArrowLeft" });
+    expect(days[0]).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(sheet.getByRole("button", { name: "Current record · 2 of 2" }));
+    await waitFor(() => expect(sheet.getByRole("button", { name: /Reading now/ })).toHaveFocus());
   });
 });
 
@@ -272,11 +325,11 @@ describe("returning to a record", () => {
     history.replaceState({ prismInternal: true }, "", path);
     fetchTrendingStory.mockResolvedValueOnce(full);
     const first = render(<StoryView event={origin} />);
-    const route = await screen.findByRole("region", { name: "How it unfolded" });
-    route.scrollIntoView = vi.fn();
-    expect(within(route).queryByRole("link", { name: target.title })).toBeNull();
+    const route = await screen.findByRole("region", { name: "Story timeline" });
+    expect(route.querySelector(`a[href="/story/${target.id}"]`)).toBeNull();
     fireEvent.click(within(route).getByRole("button", { name: /View all/ }));
-    const row = within(route).getByRole("link", { name: target.title });
+    const row = route.querySelector<HTMLAnchorElement>(`dialog a[href="/story/${target.id}"]`)!;
+    vi.spyOn(route.querySelector(".route-all")!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 250));
     vi.spyOn(row, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 250));
     // Let the capture listener run before the router takes the link.
     row.addEventListener("click", (e) => e.preventDefault());
@@ -292,12 +345,12 @@ describe("returning to a record", () => {
     fetchTrendingStory.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
     history.replaceState(saved, "", path);
     window.dispatchEvent(new PopStateEvent("popstate"));
-    vi.spyOn(HTMLAnchorElement.prototype, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 850 - window.scrollY));
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 850 - window.scrollY));
     render(<StoryView event={origin} />);
     expect(document.getElementById("route")).toBeNull();
     expect(window.scrollY).toBe(0);
     await act(async () => finish(full));
-    const back = screen.getByRole("link", { name: target.title });
+    const back = document.querySelector(`dialog a[href="/story/${target.id}"]`)!;
     expect(back).toHaveFocus();
     expect(back.getBoundingClientRect().top).toBe(250);
     expect(history.state.prismInternal).toBe(true);
@@ -310,9 +363,9 @@ describe("returning to a record", () => {
     window.dispatchEvent(new PopStateEvent("popstate"));
     fetchTrendingStory.mockResolvedValueOnce(full);
     render(<StoryView event={origin} />);
-    const route = await screen.findByRole("region", { name: "How it unfolded" });
-    expect(within(route).getAllByRole("listitem")).toHaveLength(index === 2 ? 3 : members.length);
-    expect(within(route).getByRole("link", { name: member.title })).toHaveFocus();
+    const route = await screen.findByRole("region", { name: "Story timeline" });
+    expect(!!route.querySelector("dialog[open]")).toBe(index === 5);
+    expect(route.querySelector(`a[href="/story/${member.id}"]`)).toHaveFocus();
   });
 
   it.each(["fresh", "wrong story", "missing member", "interrupted"])("discards an inapplicable timeline anchor on %s", async (reason) => {
@@ -325,7 +378,7 @@ describe("returning to a record", () => {
     fetchTrendingStory.mockResolvedValueOnce(full);
     render(<StoryView event={origin} />);
     if (reason === "interrupted") fireEvent.wheel(window);
-    const route = await screen.findByRole("region", { name: "How it unfolded" });
+    const route = await screen.findByRole("region", { name: "Story timeline" });
     expect(within(route).getAllByRole("listitem")).toHaveLength(3);
     expect(history.state.prismRecordRow).toBeNull();
     expect(history.state.prismInternal).toBe(true);
@@ -369,14 +422,6 @@ describe("returning to a record", () => {
 });
 
 describe("the record — the reports", () => {
-  beforeAll(() => {
-    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
-    HTMLDialogElement.prototype.close = function () { this.open = false; };
-  });
-  afterAll(() => {
-    Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
-    Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
-  });
   it("groups editions under one masthead and opens the complete numbered report sheet", () => {
     const many = Array.from({ length: 12 }, (_, i) => src(`a${i + 1}`, "2026-09-04T19:55:00Z"));
     render(<StoryView event={event({ sources: many })} />);
@@ -436,7 +481,7 @@ describe("the record — the section nav reads in page order", () => {
       claims: [{ speaker: "A", languages: [], claims: [{ id: "c1", quote_text: "q", quote_start: 0, quote_end: 1, article_id: "a1", source_name: "The Hindu", url: null, published_at: null, context_before: "", context_after: "", also_in: [], translated: false, speech: "direct" }] }],
       impacts: [{ id: "i1", entity_name: "Someone", effect: "loses", direction: "negative", horizon: "weeks", confidence: 0.5, parent_impact_id: null }],
     })} />);
-    await screen.findByText("Verified record");
+    await screen.findByText(story.label);
     fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     const nav = screen.getByRole("complementary", { name: "On this story" });
     const hrefs = [...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"));
