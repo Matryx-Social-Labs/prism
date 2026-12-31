@@ -22,7 +22,7 @@ import { SelectionAsk } from "@/components/SelectionAsk";
 import { CoverageBar, CoverageLegend, MonogramStack, languagesOf } from "@/components/Coverage";
 import { monitoredText } from "@/lib/coverage";
 import { confidenceWords } from "@/lib/reading";
-import { EntityText } from "@/components/EntityText";
+import { EntityMark } from "@/components/EntityText";
 import { StatusPill } from "@/components/StatusPill";
 import { ReportProblem } from "@/components/ReportProblem";
 import { ArrivalNote, ReaderQuestion } from "@/components/story/ReaderPrompts";
@@ -46,10 +46,9 @@ import { Impacts } from "@/components/story/Impacts";
 import { lensVars, recordLenses, revealReading, LensBrief, LensLocked, LensSwitch, LensUsed, LensWriting } from "@/components/story/LensBrief";
 import { jumpTo, useSectionEntry, type NavItem } from "@/components/story/StoryNav";
 import { StoryActionBar } from "@/components/story/StoryActionBar";
-import { withModifier } from "@/lib/nav";
 import { canonicalUuid, isStorySlug, publication } from "@/lib/arc";
-import { billingDay, istTime, newsTime, shortDate } from "@/lib/dateline";
-import { entityHref, entityRel } from "@/lib/entities";
+import { billingDay, istTime, newsTime } from "@/lib/dateline";
+import { entityHref, entityRel, markEntities } from "@/lib/entities";
 import { stateByCode, stateBySlug, stateName } from "@/lib/regions";
 import { subjectTrail, type TrailStep } from "@/lib/sectors";
 import { firstReportedAt, followRel, recordCoverage } from "@/lib/seo";
@@ -66,6 +65,66 @@ function regionName(code: string): string {
   }
 }
 
+
+// When linked names would stack, try wrapping a short phrase with the
+// later name. Only a genuinely dense run needs extra leading.
+function RecordLead({ text, entities, claims }: {
+  text: string;
+  entities: EventDetail["entities"];
+  claims: EventDetail["claims"];
+}) {
+  const paragraph = useRef<HTMLParagraphElement>(null);
+  const segments = useMemo(() => markEntities(text, entities), [text, entities]);
+  useLayoutEffect(() => {
+    const box = paragraph.current!;
+    const links = Array.from(box.querySelectorAll<HTMLElement>(".p-ent"));
+    if (links.length < 2) return;
+    const bounds = () => links.map(link => link.getBoundingClientRect());
+    const crosses = (rects: DOMRect[]) => rects.some((r, i) => rects.some((other, j) =>
+      j < i && other.bottom > r.top && other.top < r.bottom && other.right > r.left && other.left < r.right));
+    const fit = () => {
+      delete box.dataset.wrap;
+      const rects = bounds();
+      if (!crosses(rects)) return;
+      box.dataset.wrap = "phrase";
+      if (!crosses(bounds())) return;
+
+      // Share the space above and below the paragraph across the rows.
+      // Bias the first hit area up, the last down, keeping baselines even.
+      const rows = [...new Set(rects.map(r => Math.round(r.top)))].sort((a, b) => a - b);
+      box.dataset.wrap = "dense";
+      box.style.setProperty("--rows", String(rows.length));
+      links.forEach((link, i) => link.style.setProperty("--row", String(rows.indexOf(Math.round(rects[i].top)))));
+    };
+    fit();
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
+    observer.observe(box);
+    for (const link of links) observer.observe(link);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [segments]);
+
+  const words = [];
+  for (let i = 0; i < segments.length; i++) {
+    const { text, entity } = segments[i];
+    const next = segments[i + 1];
+    const phrase = i > 0 && !entity && next?.entity && text.match(/(?:\S+\s+){1,2}$/u)?.[0];
+    if (phrase && next.entity) {
+      words.push(text.slice(0, -phrase.length), <span key={i} className="record-phrase">{phrase}
+        <EntityMark label={next.text} entity={next.entity} claims={claims} /></span>);
+      i++;
+    } else {
+      words.push(entity ? <EntityMark key={i} label={text} entity={entity} claims={claims} /> : text);
+    }
+  }
+  return <p ref={paragraph}>{words}</p>;
+}
 
 /** Registered-source facts from the event's own report list (one per report). */
 function outletsOf(sources: EventDetail["sources"]): OutletRef[] {
@@ -519,7 +578,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, initialRecord, secti
                   const card = (e.target as Element).closest('[role="tooltip"]');
                   if (card?.previousElementSibling instanceof HTMLElement) card.previousElementSibling.focus({ preventScroll: true });
                 }}>
-                <EntityText as="p" text={summary} entities={cast} claims={claims} />
+                <RecordLead text={summary} entities={cast} claims={claims} />
               </div>
             )}
             <div className="record-counts">
@@ -538,16 +597,6 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, initialRecord, secti
                 aria-label={`Story timeline · Reading ${position}`}>
                 <ReaderIcon name="timeline" size={17} /> Timeline · {position}
               </button>}
-              {notes.length > 0 && (
-                <a href="#history" onClick={(click) => {
-                  // A native fragment entry would lose the original list's Back marker.
-                  if (click.defaultPrevented || click.button !== 0 || withModifier(click)) return;
-                  click.preventDefault();
-                  jumpTo("history");
-                }}>
-                  <StatusPill status="corrected" label={Number.isFinite(Date.parse(notes[0].created_at)) ? `Corrected ${shortDate(notes[0].created_at)}` : "Corrected"} />
-                </a>
-              )}
             </div>
           </div>
           <PhotoDeck hero sources={sources} />

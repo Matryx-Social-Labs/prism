@@ -84,10 +84,14 @@ describe("the record — the header", () => {
     expect(document.querySelector(".record-provenance")!.textContent).toMatch(/1 of the 27 outlets Prism reads · 2 reports.* · checked 5m ago/);
   });
 
-  it("marks a corrected record in its header and prints the correction", () => {
+  it("keeps the dated correction and reason inline without adding a hero action", () => {
     render(<StoryView event={event({ corrections: [{ created_at: "2026-09-24T06:00:00Z", reason: "prism_error", note: "The headline named the wrong district." }] })} />);
-    expect(screen.getByText("Corrected 24 Sept")).toBeInTheDocument();
-    expect(screen.getByText("The headline named the wrong district.")).toBeInTheDocument();
+    expect(document.querySelector(".record-hero")).not.toHaveTextContent(/Corrected/);
+    const correction = within(document.getElementById("history")!);
+    expect(correction.getByRole("heading", { name: "Correction" })).toBeVisible();
+    expect(correction.getByText("24 Sept")).toHaveAttribute("datetime", "2026-09-24T06:00:00Z");
+    expect(correction.getByText(/Prism corrected its own error/)).toBeVisible();
+    expect(correction.getByText("The headline named the wrong district.")).toBeVisible();
   });
 
   it("retains current corrections across a failed refresh, a retry and a partial overlapping log", async () => {
@@ -98,7 +102,7 @@ describe("the record — the header", () => {
       versions: [], corrections: [next, tied, { ...first, note: "Other record", event_id: earlier }],
     });
     render(<StoryView event={event({ corrections: [first, next] })} />);
-    expect(screen.getByRole("link", { name: "Corrected" })).toHaveAttribute("href", "#history");
+    expect(document.querySelector(".record-hero a[href='#history']")).toBeNull();
     fireEvent.click(screen.getByText("About this record", { selector: "summary" }));
     fireEvent.click(screen.getByRole("button", { name: "Compare earlier readings" }));
     const retry = await screen.findByRole("button", { name: "Retry earlier versions" });
@@ -629,7 +633,8 @@ describe("returning to a record", () => {
     history.replaceState({ prismInternal: true }, "", path);
     const length = history.length;
     render(<StoryView event={event({ corrections: [{ created_at: event().last_updated_at, reason: "prism_error", note: event().title }] })} />);
-    const link = screen.getByRole("link", { name: /^Corrected/ });
+    fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
+    const link = screen.getByRole("link", { name: "Correction" });
     expect(link).toHaveAttribute("href", "#history");
     const section = document.getElementById("history")!;
     section.scrollIntoView = vi.fn();
@@ -643,7 +648,7 @@ describe("returning to a record", () => {
     expect(modified).toHaveReturnedWith(false);
     expect(section.scrollIntoView).not.toHaveBeenCalled();
     expect(fireEvent.click(link)).toBe(false);
-    expect(section).toHaveFocus();
+    expect(section.querySelector("h2")).toHaveFocus();
     expect(section.scrollIntoView).toHaveBeenCalledOnce();
     expect(location.pathname + location.search + location.hash).toBe(path);
     expect(history.length).toBe(length);

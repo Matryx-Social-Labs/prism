@@ -242,7 +242,8 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .record-dek {
   max-width: 52ch;
   margin-top: var(--reader-unit);
-  font: 400 clamp(var(--reader-role-body), 1.33cqw, 20px)/1.44 var(--reader-font-reading);
+  --lead-line: 1.44;
+  font: 400 clamp(var(--reader-role-body), 1.33cqw, 20px)/var(--lead-line) var(--reader-font-reading);
   text-wrap: pretty;
 }
 .record-dek:lang(en) { letter-spacing: -.01em; }
@@ -256,7 +257,33 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   min-width: var(--reader-size-target);
   min-height: var(--reader-size-target);
 }
-.record-counts { margin-top: var(--reader-unit); row-gap: 0; }
+/* Extend the link, not the line box. Keep its visible highlight on the
+   words so it cannot cover the lines above or below. */
+.record-dek .p-ent {
+  --pad: max(0px, var(--reader-size-target) - 1lh);
+  --above: calc(var(--pad) / 2);
+  --below: calc(var(--pad) - var(--above));
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+  padding-block: var(--above) var(--below);
+  margin-block: calc(-1 * var(--above)) calc(-1 * var(--below));
+  background-clip: content-box;
+}
+.record-dek [data-wrap="phrase"] .record-phrase { display: inline-block; max-width: 100%; }
+.record-dek [data-wrap="dense"] {
+  --step: round(down, max(0px, var(--reader-size-target) - var(--lead-line) * 1em) / var(--rows), 1px);
+  line-height: max(var(--lead-line) * 1em, var(--reader-size-target) + 1px - var(--step));
+}
+.record-dek [data-wrap="dense"] .p-ent {
+  line-height: var(--lead-line);
+  --above: calc(var(--pad) / 2 + ((var(--rows) - 1) / 2 - var(--row)) * var(--step));
+}
+.record-dek [role="tooltip"] { margin-top: var(--reader-space-3); }
+.record-counts { margin-top: var(--reader-space-5); row-gap: 0; }
+@container opening (width <= 750px) {
+  .record-counts { margin-top: var(--reader-space-3); }
+}
 .record-counts :is(button, a) {
   min-width: var(--reader-size-target);
   min-height: var(--reader-size-target);
@@ -391,6 +418,14 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   outline: var(--reader-stroke-focus) solid var(--reader-focus);
   outline-offset: var(--reader-stroke-offset);
 }
+.record-hero .record-dek .p-ent:focus-visible { outline: none; }
+.record-dek .p-ent:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: var(--above) 0 var(--below);
+  outline: var(--reader-stroke-focus) solid var(--reader-focus);
+  outline-offset: 1px;
+}
 .record-art .reader-sheet:has(.photo-viewer) { width: 100%; height: 100dvh; }
 .record-art .reader-sheet:has(.photo-viewer)::backdrop { background: transparent; }
 .record-art .photo-viewer { gap: var(--reader-space-3); }
@@ -421,7 +456,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 @container opening (width > 750px) {
   .record-copy, .record-copy:has(+ .record-art) { padding-block: clamp(24px, 3cqw, 46px) 38px; }
   .record-copy h1 { font-size: clamp(38px, 4.2cqw, 59px); line-height: 1.035; margin-block: 10px var(--reader-gap); text-wrap: balance; }
-  .record-dek { line-height: 1.48; }
+  .record-dek { --lead-line: 1.48; }
   .record-copy:has(+ .record-art) {
     grid-area: 1 / 1;
     width: auto;
@@ -1162,7 +1197,6 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .record-languages li > button { color: var(--reader-action); }
 .record-languages .p-row__title { display: block; overflow: visible; -webkit-line-clamp: unset; }
 
-.record-counts a[href="#history"] { display: inline-flex; min-height: 44px; align-items: center; }
 .record-context .record-feedback :is(input,select,textarea) { min-width: 0; max-width: 100%; min-height: 44px; }
 .record-context > details { max-width: 100%; min-width: 0; }
 .record-context .record-feedback label { min-width: 0; }

@@ -5,6 +5,7 @@
  */
 import { describe, expect, it, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { resizeObservers } from "../../vitest.setup";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
 import { newsArticleLd } from "@/lib/seo";
@@ -118,6 +119,29 @@ describe("the record's first-reported time", () => {
     render(<StoryView event={event([SRC("a1", "thehindu", null)])} />);
     expect(screen.queryByLabelText(/First reported/)).toBeNull();
   });
+});
+
+it("rewraps overlapping lead targets without changing the copy or link order", async () => {
+  const entities = ["First", "Second"].map(name => ({ name, entity_type: "company", role: "", indexable: false }));
+  const summary = "First went on to meet Second, then First left.";
+  const { container } = render(<StoryView event={{ ...event([]), entities, summary }} />);
+  const lead = container.querySelector<HTMLElement>(".record-dek p")!;
+  const links = Array.from(lead.querySelectorAll("a"));
+  expect(lead.textContent).toBe(summary);
+  expect(links.map(link => link.textContent)).toEqual(["First", "Second"]);
+  let wide = false;
+  links[0].getBoundingClientRect = () => new DOMRect(0, 0, 44, 44);
+  links[1].getBoundingClientRect = () => new DOMRect(wide || lead.dataset.wrap ? 70 : 0, 24, 44, 44);
+  const resize = () => act(async () => {
+    for (const entry of resizeObservers) if (!entry.disconnected) entry.cb([], {} as ResizeObserver);
+    await new Promise(requestAnimationFrame);
+  });
+  await resize();
+  expect(lead.dataset.wrap).toBe("phrase");
+  wide = true;
+  await resize();
+  expect(lead.dataset.wrap).toBeUndefined();
+  expect(lead.textContent).toBe(summary);
 });
 
 describe("the record's publication and revision clocks", () => {
