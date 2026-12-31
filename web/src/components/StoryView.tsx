@@ -45,7 +45,7 @@ import { briefParts, BriefText, ListenBox, useNarration } from "@/components/Bri
 import { FollowSignals } from "@/components/FollowSignals";
 import { ChangeTimeline } from "@/components/story/ChangeTimeline";
 import { Impacts } from "@/components/story/Impacts";
-import { lensVars, recordLenses, LensBrief, LensLocked, LensSwitch, LensUsed, LensWriting } from "@/components/story/LensBrief";
+import { lensVars, recordLenses, revealReading, LensBrief, LensLocked, LensSwitch, LensUsed, LensWriting } from "@/components/story/LensBrief";
 import { ReadProgress, jumpTo, type NavItem } from "@/components/story/StoryNav";
 import { StoryActionBar } from "@/components/story/StoryActionBar";
 import { withModifier } from "@/lib/nav";
@@ -223,28 +223,55 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
     { id: "ask", label: "Ask" },
   ];
 
+  const [expanded, setExpanded] = useState<string>();
+  useLayoutEffect(() => {
+    if (expanded && expanded !== lens && expanded !== pair?.lens) setExpanded(undefined);
+  }, [expanded, lens, pair?.lens]);
   const [askOpen, setAskOpen] = useState(false);
   // What opened Ask and with what (AskContext); the nonce makes a repeat new.
   const [askRequest, setAskRequest] = useState<(AskOpen & { nonce: number }) | null>(null);
   const openAsk = useCallback((o: AskOpen) => {
+    setExpanded(undefined);
     setAskRequest({ ...o, nonce: Date.now() });
     setAskOpen(true);
   }, []);
   const [allSources, setAllSources] = useState(false);
 
-  // Picking a lens must SHOW the result: on the phone the record text can be
-  // off-screen, so the flip happens where nobody can see it and the tap reads
-  // as a dead button. Keys never scroll ("layout never moves").
-  function pickLens(slug: string, scroll = true) {
+  // Only a deliberate switch can reveal text. Never pull a reader back
+  // after they scroll or navigate while a request is in flight.
+  const reveal = useRef<{ lens: string; cancel: AbortController } | null>(null);
+  useLayoutEffect(() => () => reveal.current?.cancel.abort(), []);
+  useLayoutEffect(() => {
+    const intent = reveal.current;
+    if (!intent) return;
+    if (request) {
+      if (notice && notice.state !== "loading" && notice.state !== "writing") intent.cancel.abort();
+      return;
+    }
+    // The child finishes fitting this page in its layout effect.
+    const frame = requestAnimationFrame(() => {
+      if (!intent.cancel.signal.aborted && intent.lens === lens && currentVisit() && article.current) {
+        revealReading(article.current);
+      }
+      intent.cancel.abort();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [article, currentVisit, lens, request, notice]);
+
+  function pickLens(slug: string) {
     if (!currentVisit()) return;
-    if (slug !== lens) narration.stop();
+    reveal.current?.cancel.abort();
+    if (slug !== lens) {
+      narration.stop();
+      const cancel = new AbortController();
+      reveal.current = { lens: slug, cancel };
+      cancel.signal.onabort = () => { reveal.current = null; };
+      for (const type of ["scroll", "wheel", "touchstart", "pointerdown", "keydown", "pagehide", "popstate"]) {
+        window.addEventListener(type, () => cancel.abort(), { passive: true, signal: cancel.signal });
+      }
+    }
     setComparing(false);
     choose(slug);
-    if (!scroll) return;
-    document.getElementById("lens-brief")?.scrollIntoView({
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      block: "start",
-    });
   }
 
   // Numeric shortcuts follow the visible order. Leave typing and overlays alone.
@@ -257,7 +284,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
       const idx = Number(e.key) - 1;
       if (!Number.isInteger(idx) || idx < 0 || idx >= offered.length || !currentVisit()) return;
       e.preventDefault();
-      pickLens(offered[idx].slug, false);
+      pickLens(offered[idx].slug);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -265,6 +292,11 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   }, [offered]);
   const readingPages = useRef(new Map<string, number>());
   const { brief, points } = primary;
+  // A missing embedded General can arrive from the public reader endpoint.
+  // Keep that baseline within this keyed record, never a specialist answer.
+  const [general, setGeneral] = useState(event.lens_briefs?.reader);
+  const publicText = lens === "reader" ? brief : pair?.lens === "reader" ? pair.brief : null;
+  if (publicText && publicText !== general) setGeneral(publicText);
   const parts = useMemo(() => briefParts(brief ?? "", points), [brief, points]);
   const second = useMemo(() => pair && briefParts(pair.brief ?? "", pair.points), [pair]);
   const narrationKey = useMemo(() => JSON.stringify([lens, brief, points]), [lens, brief, points]);
@@ -391,7 +423,8 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
         {lensFacts(lens, answer.facts)}
         {content.length ? (
           <BriefText parts={content} narration={answer === primary ? narration : undefined} positions={readingPages}
-            general={event.lens_points?.reader?.length || pair ? "" : event.lens_briefs?.reader ?? ""}
+            full={expanded === lens} setExpanded={setExpanded}
+            general={pair ? "" : general ?? ""}
             multiple={offered.length > 1}
             meta={m} pointsHeading={lens === "cyber" ? "What to check" : lens === "markets" ? "What to watch" : "What to watch next"}
             entities={cast} claims={claims} />
@@ -681,7 +714,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
         request={askRequest}
         sources={event.sources}
       />
-      <SelectionAsk />
+      {(!expanded || (expanded !== lens && expanded !== pair?.lens)) && <SelectionAsk />}
       {/* The lens wall a free account meets: Plus in place, then the lens re-asked. */}
       <UpgradeSheet
         open={upgradeOpen}

@@ -443,6 +443,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   background: var(--accent);
 }
 #lens-brief .p-seg button {
+  scroll-margin-block: 0;
   position: relative;
   flex: none;
   min-height: 44px;
@@ -801,6 +802,14 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .brief-prose .brief-point { font: 400 .9375rem/1.5 var(--reader-font-reading); padding: 0 0 6px 1.25em; position: relative; }
 .brief-point::before { position: absolute; inset-inline-start: 0; top: .55em; width: 6px; height: 6px; background: var(--lens); content: ""; }
 .brief-prose [data-spoken] { background: var(--lens-soft); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+#lens-brief dialog .brief-prose { position: relative; }
+#lens-brief dialog .brief-prose span:has(> .p-ent) { position: static; }
+#lens-brief dialog .brief-prose [role=tooltip] {
+  inset: auto 0 auto 0;
+  left: 0 !important;
+  margin-inline: auto;
+  max-width: 100% !important;
+}
 .brief-leaf[tabindex] { touch-action: pan-y pinch-zoom; }
 .brief-leaf:focus-visible { outline: 2px solid var(--lens); outline-offset: 4px; }
 .brief-pages, .brief-pages > div, .brief-pages button {
@@ -828,7 +837,9 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 #lens-brief .brief-tools button { min-width: 44px; }
 #lens-brief [role=tooltip] :is(button,a) { display: flex; align-items: center; min-height: 44px; min-width: 44px; }
 @container (max-width: 17.25rem) {
-  .brief-pages { flex-wrap: wrap; }
+  /* When enlarged controls need two rows, center the single-page
+     action in the same space before a deliberate switch. */
+  .brief-pages { flex-wrap: wrap; min-height: calc(2 * var(--reader-size-target) + 4px); }
   .brief-pages > button { flex-basis: 100%; }
   .brief-pages > div { margin-inline: auto; }
 }

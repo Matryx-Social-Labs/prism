@@ -108,6 +108,40 @@ export function LensSwitch({
   );
 }
 
+/** Keep any readable line in place. When the switch lands beyond the
+ * fold, reveal just the nearest line outside the fixed controls. */
+export function revealReading(article: HTMLElement) {
+  const leaf = article.querySelector<HTMLElement>("#record-reading .brief-leaf");
+  if (!leaf) return;
+  const view = window.visualViewport;
+  const offset = view?.offsetTop ?? 0;
+  const top = Math.max(offset, article.querySelector(".record-mast")?.getBoundingClientRect().bottom ?? 0);
+  let bottom = offset + (view?.height ?? window.innerHeight);
+  const column = leaf.getBoundingClientRect();
+  for (const bar of document.querySelectorAll(".ask-inline, .audio-dock")) {
+    const box = bar.getBoundingClientRect();
+    if (box.width && box.right > column.left && box.left < column.right && box.bottom > top) {
+      bottom = Math.min(bottom, box.top);
+    }
+  }
+  let delta = Infinity;
+  for (const paragraph of leaf.querySelectorAll("p, li")) {
+    const range = document.createRange();
+    range.selectNodeContents(paragraph);
+    if (!range.getClientRects) return;
+    for (const line of range.getClientRects()) {
+      if (!line.width || !line.height) continue;
+      if (line.top >= top && line.bottom <= bottom) return;
+      const distance = line.top < top ? Math.floor(line.top - top) : Math.ceil(line.bottom - bottom);
+      if (Math.abs(distance) < Math.abs(delta)) delta = distance;
+    }
+  }
+  if (Number.isFinite(delta)) {
+    const reduced = article.closest(".p-reduce") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollBy({ top: delta, behavior: reduced ? "instant" : "smooth" });
+  }
+}
+
 export function LensBrief({
   meta,
   flip,

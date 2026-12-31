@@ -1,9 +1,12 @@
 "use client";
 
-import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LensMeta } from "@/lib/lenses";
 import type { EntityOut, SpeakerClaims } from "@/lib/api";
+import { flushSync } from "react-dom";
+import { SelectionAsk } from "./SelectionAsk";
 import { EntityText } from "@/components/EntityText";
+import { clusters } from "@/lib/graphemes";
 import { sentences } from "@/lib/sentences";
 import { ChevronRight, Headphones, Pause, Play } from "@/components/icons";
 import { markBlocks } from "@/lib/entities";
@@ -17,7 +20,8 @@ export function useNarration(parts: Part[], resetKey: string, currentVisit: () =
   const [supported, setSupported] = useState(false);
   const [rate, setRate] = useState(1);
   const queue = useRef(parts);
-  const [playing, setPlaying] = useState<Pick<Part, "index" | "start">[]>([]);
+  const plan = useRef<{ blocks: string[]; cuts: SpeechCut[] } | null>(null);
+  const [playing, setPlaying] = useState<SpeechCut[]>([]);
   const mine = reading?.owner === owner ? reading : null;
 
   useLayoutEffect(() => {
@@ -27,16 +31,39 @@ export function useNarration(parts: Part[], resetKey: string, currentVisit: () =
     window.addEventListener("popstate", leave);
     return () => {
       window.removeEventListener("popstate", leave);
+      plan.current = null;
       audio?.stopReading(owner);
     };
   }, [audio, currentVisit, owner]);
+
+  // ReaderAudio takes the next string from our queue on utterance end.
+  // Keep the current (possibly paused) utterance and replace only the
+  // unspoken suffix. Never restart speech or rely on optional word events.
+  const reflow = useCallback((next: Part[]) => {
+    queue.current = next;
+    const current = audio?.narration();
+    const run = plan.current;
+    if (!current || current.owner !== owner || current.status === "failed" || !run) return;
+    const { index, end } = run.cuts[current.active];
+    const rest: Part[] = [];
+    for (const part of next) {
+      if (part.index < index) continue;
+      const skip = part.index === index ? Math.max(0, end - part.start) : 0;
+      if (skip < part.text.length) rest.push({ ...part, start: part.start + skip, text: part.text.slice(skip) });
+    }
+    const resume = current.active + 1;
+    run.blocks.length = resume;
+    for (const part of rest) run.blocks.push(part.text);
+    run.cuts = run.cuts.slice(0, resume).concat(rest.map(speechCut));
+    setPlaying(run.cuts);
+  }, [audio, owner]);
 
   return {
     supported,
     status: mine?.status ?? "idle",
     active: mine && mine.status !== "failed" ? mine.active : -1,
-    queue,
-    spoken: mine && mine.status !== "failed" ? playing[mine.active] : undefined,
+    reflow,
+    voice: mine && mine.status !== "failed" ? playing : undefined,
     total: mine ? playing.length : parts.length,
     rate,
     change: (value: number) => {
@@ -47,9 +74,11 @@ export function useNarration(parts: Part[], resetKey: string, currentVisit: () =
       if (!supported || !currentVisit() || !audio) return;
       if (audio.narration()?.owner === owner) audio.toggleReading();
       else {
-        // Keep the running voice bound to its original text across reflow.
-        setPlaying(queue.current.map(({ index, start }) => ({ index, start })));
-        audio.read({ owner, blocks: queue.current.map(p => p.text), active: 0, rate, status: "playing" });
+        const blocks = queue.current.map(p => p.text);
+        const cuts = queue.current.map(speechCut);
+        plan.current = { blocks, cuts };
+        setPlaying(cuts);
+        audio.read({ owner, blocks, active: 0, rate, status: "playing" });
       }
     },
     stop: () => audio?.stopReading(owner),
@@ -86,108 +115,143 @@ function groups(parts: Part[]) {
   return result;
 }
 
-// Only an oversized sentence needs finer breaks. Search word ends first.
-// For unspaced scripts and long identifiers, never divide a grapheme.
-function fittingPrefix(text: string, fits: (prefix: string) => boolean) {
-  function search(ends: number[]) {
-    let lo = 0, hi = ends.length;
+// Read the browser's line breaks from one stable text run. A Range read
+// does not invalidate layout. Segment the run once, never its shrinking tail.
+function splitRun(node: HTMLElement, part: Part, space: number): Part[] {
+  const { text } = part;
+  const style = getComputedStyle(node);
+  const line = parseFloat(style.lineHeight);
+  const lines = Math.max(1, Math.floor((space - parseFloat(style.paddingBottom) + .5) / line));
+  const starts: number[] = [];
+  if (typeof Intl.Segmenter === "function") {
+    for (const chunk of new Intl.Segmenter().segment(text)) starts.push(chunk.index);
+  } else {
+    let offset = 0;
+    for (const glyph of clusters(text)) {
+      if (!offset || text[offset - 1] !== "\u200d") starts.push(offset);
+      offset += glyph.length;
+    }
+  }
+  const source = node.firstChild!;
+  const range = document.createRange();
+  const top = (i: number) => {
+    range.setStart(source, starts[i]);
+    range.setEnd(source, starts[i + 1] ?? text.length);
+    return range.getBoundingClientRect().top;
+  };
+  const chunks: Part[] = [];
+  for (let i = 0; i < starts.length;) {
+    const edge = top(i) + (lines - .5) * line;
+    let lo = i + 1, hi = starts.length;
     while (lo < hi) {
       const mid = (lo + hi) >>> 1;
-      if (fits(text.slice(0, ends[mid]))) lo = mid + 1;
+      if (top(mid) < edge) lo = mid + 1;
       else hi = mid;
     }
-    return ends[lo - 1];
+    const start = starts[i];
+    chunks.push({ ...part, start, text: text.slice(start, starts[lo]) });
+    i = lo;
   }
-
-  const words = Array.from(text.matchAll(/\S+\s*/gu), m => m.index + m[0].length);
-  const end = search(words);
-  if (end || typeof Intl.Segmenter !== "function") return end ?? words[0];
-  const token = text.slice(0, words[0]);
-  const glyphs = Array.from(new Intl.Segmenter().segment(token), g => g.index + g.segment.length);
-  return search(glyphs) ?? glyphs[0];
+  return chunks;
 }
 
-// Measure plain text only, at the actual column width and font size. No
-// off-page actions, duplicate entity cards or clipping of the visible page.
+// Batch the probes. Read layout once for all paragraphs, and once more
+// for individual sentences only if a paragraph overflows the page.
 function paginate(probe: HTMLElement, parts: Part[], general: string, heading: string) {
-  const pages: Part[][] = [];
-  const limit = probe.getBoundingClientRect().height;
   const sample = document.createElement("div");
-  probe.append(sample);
-  function add(tag: string, text: string, className = "") {
+  function add(tag: string, text: string, className = "", parent: HTMLElement = sample) {
     const node = document.createElement(tag);
     node.className = className;
     node.dir = "auto";
     node.textContent = text;
-    sample.append(node);
+    parent.append(node);
     return node;
   }
-  // Size from public prose alone. Never reserve the tallest specialist seen.
-  for (const line of general.split(/[\r\n\u2028\u2029]+/)) if (line.trim()) add("p", line);
-  const natural = sample.getBoundingClientRect().height;
-  // Allow at most one more line for a different sentence break. A point
-  // needs room for its heading too, even when General was only a line.
-  const lineHeight = parseFloat(getComputedStyle(probe).lineHeight) || 0;
-  const floor = parts.some(p => p.point) ? 4 * lineHeight : 0;
-  const height = Math.min(limit, Math.max(floor, natural ? natural + lineHeight : limit));
-  sample.replaceChildren();
-  let page: Part[] = [];
-  const next = () => {
-    if (page.length) pages.push(page);
-    page = [];
-    sample.replaceChildren();
-  };
-  const fits = () => sample.getBoundingClientRect().height <= height + 0.5;
-  for (const group of groups(parts)) {
+
+  // Use the resolved public reading even if it arrived after hydration.
+  // A real paragraph gap belongs in its natural height, not on each page.
+  const baseline = add("div", "");
+  for (const line of general.split(/[\r\n\u2028\u2029]+/)) {
+    if (line.trim()) add("p", line, "", baseline);
+  }
+  const title = parts.some(p => p.point) ? add("h3", heading, "p-eyebrow") : null;
+  const paragraphs = groups(parts).map(group => {
     const point = group[0].point;
-    function paragraph() {
-      if (point && !page.at(-1)?.point) add("h3", heading, "p-eyebrow");
-      return add(point ? "div" : "p", "", point ? "brief-point" : "");
-    }
-    let node = paragraph();
     const text = group.map(p => (p.gap ?? "") + p.text).join("");
-    node.textContent = text;
-    if (page.length && !fits()) {
-      next();
-      node = paragraph();
-      node.textContent = text;
+    return { group, node: add(point ? "div" : "p", text, point ? "brief-point" : "") };
+  });
+  probe.append(sample);
+  const limit = probe.getBoundingClientRect().height;
+  const natural = baseline.getBoundingClientRect().height;
+  const style = getComputedStyle(probe);
+  const lineHeight = parseFloat(style.lineHeight) || 0;
+  const paragraphGap = parseFloat(style.fontSize) || 0;
+  const height = Math.min(limit, natural ? natural + lineHeight : limit);
+  const titleHeight = title?.getBoundingClientRect().height ?? 0;
+  const split = paragraphs.map(({ group, node }) =>
+    group.length > 1 && node.getBoundingClientRect().height > height + .5);
+  const runs = paragraphs.flatMap(({ group, node }, i) => split[i]
+    ? group.map(part => ({ group: [part], node: add("p", part.text) }))
+    : [{ group, node }]);
+
+  const pages: Part[][] = [];
+  let page: Part[] = [];
+  let used = 0;
+  for (const { group, node } of runs) {
+    const first = group[0];
+    const last = page.at(-1);
+    const gap = first.point ? (last?.point ? 0 : titleHeight)
+      : last && last.paragraph !== first.paragraph ? paragraphGap : 0;
+    const size = node.getBoundingClientRect().height;
+    if (page.length && used + gap + size > height + .5) {
+      pages.push(page);
+      page = [];
+      used = 0;
     }
-    if (fits()) {
-      page.push(...group);
+    const inset = page.length ? gap : first.point ? titleHeight : 0;
+    if (size + inset > height + .5 && group.length === 1) {
+      // The last fragment also finishes a page. Reusing the already laid
+      // out run avoids a write/read cycle for every remaining prefix.
+      const fragments = splitRun(node, first, height - inset);
+      for (const fragment of fragments) pages.push([fragment]);
       continue;
     }
-    // An entire paragraph may exceed one page. Prefer sentence boundaries.
-    node.textContent = "";
-    for (let part of group) {
-      node.textContent += (node.textContent ? part.gap ?? "" : "") + part.text;
-      if (page.length && !fits()) {
-        next();
-        node = paragraph();
-        node.textContent = part.text;
-      }
-      while (!fits() && part.text.length > 1) {
-        const { text, start } = part;
-        const n = fittingPrefix(text, prefix => {
-          node.textContent = prefix;
-          return fits();
-        });
-        if (!n || n === text.length) break;
-        page.push({ ...part, text: text.slice(0, n) });
-        next();
-        node = paragraph();
-        part = { ...part, text: text.slice(n), start: start + n };
-        node.textContent = part.text;
-      }
-      page.push(part);
-    }
+    page.push(...group);
+    used += inset + size;
   }
-  next();
+  if (page.length) pages.push(page);
   sample.remove();
   return { parts, pages, height };
 }
 
+type SpeechCut = { index: number; start: number; end: number };
+function speechCut({ index, start, text }: Part): SpeechCut {
+  return { index, start, end: start + text.length };
+}
+
+// A browser voice need not emit word boundaries. Keep its utterances intact
+// during reflow. A new page starts at the first *whole* utterance on it.
+// This remaps the display only, never cancelling or replaying the voice.
+function spokenPages(pages: Part[][], voice: SpeechCut[], source: Part[]) {
+  const result: Part[][] = [];
+  let cursor = 0;
+  for (const page of pages) {
+    const last = page[page.length - 1];
+    const group: Part[] = [];
+    while (cursor < voice.length) {
+      const { index, start, end } = voice[cursor];
+      if (index > last.index || (index === last.index && start >= last.start + last.text.length)) break;
+      const original = source[index];
+      group.push({ ...original, start, text: original.text.slice(start, end) });
+      cursor++;
+    }
+    if (group.length) result.push(group);
+  }
+  return result;
+}
+
 export function BriefText({
-  parts, narration, pointsHeading, entities, claims, general, multiple, meta, positions,
+  parts, narration, pointsHeading, entities, claims, general, multiple, meta, positions, full, setExpanded,
 }: {
   parts: Part[];
   narration?: ReturnType<typeof useNarration>;
@@ -198,23 +262,29 @@ export function BriefText({
   multiple: boolean;
   meta: LensMeta;
   positions: React.RefObject<Map<string, number>>;
+  full: boolean;
+  setExpanded: (lens?: string) => void;
 }) {
   const probe = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
-  const [full, setFull] = useState(false);
   const [measured, setMeasured] = useState<ReturnType<typeof paginate>>();
   const layout = measured?.parts === parts ? measured : undefined;
   const [cursor, setCursor] = useState(0);
   const leaf = useRef<HTMLDivElement>(null);
-  const pages = layout?.pages.length ? layout.pages : [parts];
+  const voice = narration?.voice;
+  const pages = useMemo(() => {
+    if (!layout?.pages.length) return [parts];
+    return voice ? spokenPages(layout.pages, voice, parts) : layout.pages;
+  }, [layout, voice, parts]);
   const count = pages.length;
   const page = Math.min(cursor, count - 1);
-  const active = narration?.spoken;
-  const queue = narration?.queue;
+  const active = narration && voice?.[narration.active];
+  const resumeAt = useRef<SpeechCut | null>(null);
+  const reflow = narration?.reflow;
 
   useLayoutEffect(() => {
-    if (queue) setCursor(positions.current.get(meta.slug) ?? 0);
-  }, [meta.slug, positions, queue]);
+    if (reflow) setCursor(positions.current.get(meta.slug) ?? 0);
+  }, [meta.slug, positions, reflow]);
 
   useLayoutEffect(() => {
     const el = probe.current!;
@@ -237,20 +307,24 @@ export function BriefText({
   }, [parts, general, pointsHeading]);
 
   useLayoutEffect(() => {
-    if (queue) queue.current = layout?.pages.flat() ?? parts;
-  }, [layout, parts, queue]);
+    if (reflow) reflow(layout?.pages.flat() ?? parts);
+  }, [layout, parts, reflow]);
 
   useLayoutEffect(() => {
-    if (!active || !layout) return;
-    const next = layout.pages.findIndex(group => group.some(part =>
-      part.index === active.index && part.start <= active.start && active.start < part.start + part.text.length));
+    const position = active ?? resumeAt.current;
+    resumeAt.current = active ?? null;
+    if (!position) return;
+    const offset = active ? position.start : position.end - 1;
+    const next = pages.findIndex(group => group.some(part =>
+      part.index === position.index && part.start <= offset && offset < part.start + part.text.length));
     if (next >= 0) setCursor(next);
-  }, [layout, active]);
+  }, [pages, active]);
 
   function turn(delta: number) {
     const next = page + delta;
     if (next < 0 || next >= count) return;
-    if (queue) positions.current.set(meta.slug, next);
+    resumeAt.current = null;
+    if (reflow) positions.current.set(meta.slug, next);
     setCursor(next);
     const el = leaf.current;
     if (el?.animate && !el.matches(":focus-visible") && !el.closest(".p-reduce") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -274,7 +348,8 @@ export function BriefText({
         return { ...segment, text: segment.text.slice(Math.max(0, start - from), Math.max(0, start + text.length - from)) };
       }).filter(segment => segment.text);
     }
-    return <span data-spoken={active?.index === index || undefined}>
+    const highlighted = active?.index === index && (start === active.start || text === parts[index].text);
+    return <span data-spoken={highlighted || undefined}>
       <EntityText text={text} entities={entities} claims={claims} segments={segments} />
     </span>;
   }
@@ -284,13 +359,13 @@ export function BriefText({
     return <>
       {groups(visible.filter(p => !p.point)).map(group => (
         <p key={group[0].index} dir="auto">
-          {group.map((part, i) => <Fragment key={part.index}>{i > 0 && part.gap}{block(part)}</Fragment>)}
+          {group.map((part, i) => <Fragment key={part.index + ":" + part.start}>{i > 0 && !part.start && part.gap}{block(part)}</Fragment>)}
         </p>
       ))}
       {points.length > 0 && <>
         <h3 className="p-eyebrow">{pointsHeading}</h3>
         <ul>
-          {points.map(part => <li className="brief-point" key={part.index} dir="auto">{block(part)}</li>)}
+          {points.map(part => <li className="brief-point" key={part.index + ":" + part.start} dir="auto">{block(part)}</li>)}
         </ul>
       </>}
     </>;
@@ -319,7 +394,7 @@ export function BriefText({
       >{transcript(pages[page])}</div>
     </div>
     {(multiple || count > 1) && <div className="brief-pages">
-      <button type="button" ref={opener} aria-haspopup="dialog" onClick={() => setFull(true)}>
+      <button type="button" ref={opener} aria-haspopup="dialog" onClick={() => setExpanded(meta.slug)}>
         <svg aria-hidden width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinecap="round">
           <path d="M2.5 6V2.5H6M10 2.5h3.5V6m0 4v3.5H10M6 13.5H2.5V10" />
         </svg>
@@ -332,8 +407,24 @@ export function BriefText({
       </div>}
     </div>}
     {note}
-    {full && <ReaderSheet title={`${meta.short} reading`} returnTo={opener} onClose={() => setFull(false)}>
-      <div className="brief-prose">{transcript(parts)}</div>
+    {full && <ReaderSheet title={`${meta.short} reading`} returnTo={opener} onClose={() => setExpanded()}>
+      <div className="brief-prose" onKeyDown={event => {
+        // Escape first dismisses the entity card inside the reading.
+        if (event.key === "Escape" && event.currentTarget.querySelector("[role=tooltip]")) event.preventDefault();
+      }} onClick={event => {
+        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const anchor = (event.target as Element).closest<HTMLAnchorElement>('a[href="#said"]');
+        const quotes = anchor && document.getElementById("said");
+        if (!quotes) return;
+        event.preventDefault();
+        // Restore the document before following the real in-record link.
+        flushSync(() => setExpanded());
+        quotes.tabIndex = -1;
+        quotes.focus({ preventScroll: true });
+        if (location.hash === anchor.hash) quotes.scrollIntoView();
+        else location.hash = anchor.hash;
+      }}>{transcript(parts)}</div>
+      <SelectionAsk />
       {note}
     </ReaderSheet>}
   </div>;
