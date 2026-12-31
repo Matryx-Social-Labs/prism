@@ -190,8 +190,12 @@ export function TimelinePane({ story, carry, places, pending, details }: Props) 
     const traversal = arrivedByTraversal() && (selected ? !!history.state?.prismRecordRow : pending?.current);
     const fromReport = traversal && !onIndex && !selected && report?.key === key &&
       marker?.key === key && marker.href === report.href && Number.isFinite(report.top);
-    const returning = traversal && saved?.key === key &&
-      (!saved.href || members.some(m => saved.href === `/story/${m.id}`));
+    // A retry must still own the clicked row in this exact visible set.
+    // A reclassified member can survive verification but leave the facet.
+    const returning = traversal && saved?.key === key && saved.slug === story.slug &&
+      (!saved.href || members.some(m => saved.href === `/story/${m.id}` &&
+        saved.stamp === m.first_published_at && (!onIndex || m.id !== story.latest.id) &&
+        (!saved.view?.facet || saved.view.facet === m.facet)));
     const previous: Place | undefined = returning ? saved.view : places?.current.get(id);
     if (!ready && previous && Array.isArray(previous.expanded) && (!previous.facet || members.some(m => (!onIndex || m.id !== story.latest.id) && m.facet === previous.facet))) {
       setView({ ...previous, expanded: previous.expanded.filter(event => members.some(m => m.id === event)) });
@@ -199,7 +203,10 @@ export function TimelinePane({ story, carry, places, pending, details }: Props) 
     if (!ready && fromReport && pane.current) {
       const link = memberLink(pane.current, report.href);
       const place = link ? panePlace(key, pane.current, link, report.top) : { key, y: 0 };
-      rememberEntry({ prismPlace: place, prismReportPage: null, prismTimeline: { key, view } });
+      rememberEntry({ prismPlace: place, prismReportPage: null, prismTimeline: { key, slug: story.slug, view } });
+    } else if (!ready && returning && saved.retryPlace?.key === key && saved.retryPlace.href === saved.href) {
+      const { retryPlace, ...timeline } = saved;
+      rememberEntry({ prismPlace: retryPlace, prismTimeline: timeline });
     } else if (!ready && !selected && arrivedByTraversal() && !returning) {
       // A different owner, or input before the fetch finished. Do not let
       // R11 fall back to an unrelated session offset for the same URL.
@@ -211,7 +218,7 @@ export function TimelinePane({ story, carry, places, pending, details }: Props) 
       target?.focus({ preventScroll: true });
     }
     setReady(true);
-  }, [id, key, members, pending, places, selected, onIndex, story.latest.id, ready, view]);
+  }, [id, key, members, pending, places, selected, onIndex, story.latest.id, story.slug, ready, view]);
 
   useLayoutEffect(() => {
     if (!ready || !pane.current) return;
@@ -223,17 +230,18 @@ export function TimelinePane({ story, carry, places, pending, details }: Props) 
       const target = view.anchor ?? initial;
       if (target) align(list, target);
       else list.scrollTop = 0;
-      if (!selected) rememberEntry({ prismTimeline: { key, view } });
+      if (!selected) rememberEntry({ prismTimeline: { key, slug: story.slug, view } });
     }
     anchor.current = visibleAnchor(list);
     if (anchor.current) setDay(anchor.current.day);
     const capture = (event: MouseEvent) => {
       const link = navigationLink(event);
       if (!link) return;
-      const row = list.contains(link);
+      const row = list.contains(link) && members.find(m => link.pathname === `/story/${m.id}`);
       rememberEntry({
         prismTimeline: {
-          key, view: { ...view, anchor: anchor.current }, action: link.dataset.storyAction,
+          key, slug: story.slug, view: { ...view, anchor: anchor.current }, action: link.dataset.storyAction,
+          stamp: row ? row.first_published_at : undefined,
           href: row ? link.pathname : undefined, top: row ? link.getBoundingClientRect().top : undefined,
         },
         prismReportPage: null,
@@ -244,7 +252,7 @@ export function TimelinePane({ story, carry, places, pending, details }: Props) 
       remembered?.set(id, { ...view, anchor: anchor.current });
       document.removeEventListener("click", capture, true);
     };
-  }, [ready, view, places, id, key, selected, pending]);
+  }, [ready, view, places, id, key, selected, pending, members, story.slug]);
 
   function jump(index: number, focus = false) {
     const list = pane.current;

@@ -61,7 +61,18 @@ export function usePendingReturn() {
   const pending = useRef(false);
   useLayoutEffect(() => {
     pending.current = arrivedByTraversal();
-    const stop = () => { pending.current = false; };
+    const stop = (event: Event) => {
+      // Retry continues the same pending navigation. Keep listening during
+      // the next request so unrelated input still cancels it immediately.
+      // Tab, Shift+Tab and WebKit's Option+Tab can reach the button.
+      // Once the walk restarts it unmounts and Tab cancels again.
+      if (event instanceof KeyboardEvent && ["Tab", "Shift", "Alt"].includes(event.key) &&
+          document.querySelector("[data-timeline-retry]")) return;
+      if (event.target instanceof Element && event.target.closest("[data-timeline-retry]") &&
+          (event.type === "pointerdown" || event.type === "touchstart" ||
+            (event instanceof KeyboardEvent && (event.key === "Enter" || event.key === " ")))) return;
+      pending.current = false;
+    };
     const events = ["wheel", "pointerdown", "keydown", "touchstart", "popstate", "pagehide"];
     for (const event of events) window.addEventListener(event, stop, { passive: true });
     return () => { for (const event of events) window.removeEventListener(event, stop); };

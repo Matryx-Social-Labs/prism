@@ -243,7 +243,7 @@ function StoryFocus({ picked, pending, ready, places }: Selection & { places: Re
     <div role="status" className="reader-meta">
       {loading ? "Checking developments…" : verified && ready && <>
         {failed ? "The timeline could not load." : "A complete timeline isn’t available."}
-        {picked.developments <= 100 && <button className="story-action" onClick={retry}>Try again</button>}
+        {picked.developments <= 100 && <button className="story-action" data-timeline-retry onClick={retry}>Try again</button>}
       </>}
     </div>
   </>;

@@ -245,6 +245,36 @@ describe("one direct history entry across verification states", () => {
     history.replaceState(null, "", "/");
   });
 
+  it("keeps the pane intent through repeated failures when the neutral first page lacks the clicked row", async () => {
+    const s = complete();
+    const firstPage = { ...s, developments: [s.latest!], next_before: "more" };
+    fetchTrendingStory.mockResolvedValueOnce(s).mockRejectedValueOnce(new Error("503"))
+      .mockRejectedValueOnce(new Error("503")).mockResolvedValueOnce(s);
+    history.replaceState({}, "", "/trending/s");
+    const view = render(<main><StoryArc s={firstPage} /></main>);
+    await screen.findByRole("radiogroup");
+    fireEvent.click(screen.getByRole("radio", { name: "Oldest first" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reporting · First" }));
+    const a = within(document.getElementById("developments")!).getByRole("link", { name: "First" });
+    a.addEventListener("click", event => event.preventDefault());
+    fireEvent.click(a);
+    const entry = history.state;
+    view.unmount();
+    history.replaceState(entry, "", "/trending/s");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    render(<main><StoryArc s={firstPage} /></main>);
+    for (let i = 0; i < 2; i++) {
+      const retry = await screen.findByRole("button", { name: "Try again" });
+      expect(screen.queryByRole("link", { name: "First" })).toBeNull();
+      expect(document.querySelector("[data-restored-row]")).toBeNull();
+      fireEvent.pointerDown(retry);
+      fireEvent.click(retry);
+    }
+    expect(await screen.findByRole("radio", { name: "Oldest first" })).toBeChecked();
+    expect(screen.getByRole("link", { name: "First" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Reporting · First" })).toHaveAttribute("aria-expanded", "true");
+  });
+
   it.each([true, false])("returns to the same record when the verified pane is available on Back: %s", async verified => {
     const s = complete();
     // On entry the public links work immediately, even while the walk is pending.

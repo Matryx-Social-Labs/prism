@@ -331,6 +331,61 @@ describe("Stories selection", () => {
     }
   });
 
+  it.each(["same", "keyboard", "interrupted", "owner", "missing", "timestamp", "facet"])(
+    "revalidates the clicked member and visible facet on index retry (%s)", async scenario => {
+      const original = { ...detail, developments: rows.map((r, i) => ({ ...r, facet: i === 1 ? "event" : "response" })) };
+      fetchTrendingStory.mockResolvedValueOnce(original).mockRejectedValueOnce(new Error("503"));
+      history.replaceState({}, "", "/trending");
+      const view = render(<main><TrendingPage initial={[picked]} /></main>);
+      try {
+        fireEvent.click(await screen.findByRole("button", { name: "Filter earlier developments" }));
+        fireEvent.click(screen.getByRole("button", { name: "What happened 1" }));
+        fireEvent.click(screen.getByRole("button", { name: "Reporting · 1" }));
+        const link = screen.getByRole("link", { name: "1" });
+        link.addEventListener("click", event => event.preventDefault());
+        fireEvent.click(link);
+        const entry = history.state;
+        view.unmount();
+        history.replaceState(entry, "", "/trending");
+        window.dispatchEvent(new PopStateEvent("popstate"));
+        render(<main><TrendingPage initial={[picked]} /></main>);
+        const retry = await screen.findByRole("button", { name: "Try again" });
+        const updated = structuredClone(original);
+        if (scenario === "owner") updated.id = crypto.randomUUID();
+        const row = updated.developments[1];
+        if (scenario === "missing") row.id = crypto.randomUUID();
+        if (scenario === "timestamp") row.first_published_at = new Date(Date.parse(row.first_published_at) + 1).toISOString();
+        if (scenario === "facet") row.facet = "response";
+        let finish!: (result: unknown) => void;
+        fetchTrendingStory.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+        if (scenario === "keyboard") {
+          screen.getByRole("link", { name: /Open related reporting/ }).focus();
+          await userEvent.keyboard("{Alt>}{Tab}{/Alt}");
+          expect(retry).toHaveFocus();
+          await userEvent.keyboard("{Enter}");
+        } else {
+          await userEvent.click(retry);
+        }
+        if (scenario === "interrupted") fireEvent.keyDown(window, { key: "Tab" });
+        await act(async () => finish(updated));
+        const restored = await screen.findByRole("link", { name: "1" });
+        const disclosure = screen.getByRole("button", { name: "Reporting · 1" });
+        if (scenario === "same" || scenario === "keyboard") {
+          expect(restored).toHaveFocus();
+          expect(restored).toHaveAttribute("data-restored-row");
+          expect(disclosure).toHaveAttribute("aria-expanded", "true");
+          expect(screen.getByRole("button", { name: "What happened 1" })).toHaveAttribute("aria-pressed", "true");
+        } else {
+          expect(restored).not.toHaveFocus();
+          expect(restored).not.toHaveAttribute("data-restored-row");
+          expect(disclosure).toHaveAttribute("aria-expanded", "false");
+        }
+      } finally {
+        history.replaceState(null, "", "/");
+      }
+    },
+  );
+
   it("aborts selection on swipe, ignoring a late result and never walking the provisional group", async () => {
     let finish!: (value: unknown) => void;
     fetchTrendingStory.mockReturnValue(new Promise(resolve => { finish = resolve; }));

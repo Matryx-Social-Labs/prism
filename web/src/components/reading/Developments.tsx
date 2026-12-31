@@ -89,10 +89,12 @@ export function Developments({ slug, developments, nextBefore, facets, total, ow
       rememberEntry({ prismPlace: { key, y: 0 } });
     } else if (marker.href && list.current) {
       const link = memberLink(list.current, marker.href);
-      if (link && timeline?.key === key && timeline.href === marker.href && Number.isFinite(timeline.top)) {
+      if (timeline?.key === key && timeline.href === marker.href && Number.isFinite(timeline.top)) {
+        // The fallback may have only the first page. It may restore an
+        // available link, but must leave the verified pane's anchor intact.
         rememberEntry({
-          prismPlace: windowPlace(key, link, timeline.top),
-          prismReportPage: { key, href: marker.href, top: timeline.top, timelinePlace: marker },
+          prismPlace: link ? windowPlace(key, link, timeline.top) : { key, y: 0 },
+          prismTimeline: { ...timeline, retryPlace: timeline.retryPlace ?? marker },
         });
       } else if (!link && (timeline?.href || history.state?.prismReportPage?.href === marker.href)) {
         rememberEntry({ prismPlace: { key, y: 0 } });

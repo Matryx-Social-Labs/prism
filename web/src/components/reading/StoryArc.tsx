@@ -12,8 +12,7 @@ import type { StoryOutlet, TrendingStoryDetail } from "@/lib/api";
 import { publishers } from "@/lib/coverage";
 import { canonicalUuid } from "@/lib/arc";
 import { TimelinePane } from "./TimelinePane";
-import { arrivedByTraversal, rememberEntry } from "@/lib/nav";
-import { directEntry, usePendingReturn, useSelection } from "./storySelection";
+import { usePendingReturn, useSelection } from "./storySelection";
 import { entityRel } from "@/lib/entities";
 import { framesFromStory } from "@/lib/photos";
 import { Developments } from "./Developments";
@@ -89,16 +88,6 @@ export function StoryArc({ s }: { s: TrendingStoryDetail }) {
     ? s.canonical_slug : null, s.counts.developments, s);
   const story = selection.verified;
 
-  function retry() {
-    // Clicking retry follows an explicit request to reopen this timeline.
-    // Reuse the original pane coordinates only for a confirmed return row.
-    const report = history.state?.prismReportPage;
-    if (arrivedByTraversal() && report?.key === directEntry(s.id) && report.timelinePlace?.href === report.href) {
-      pending.current = true;
-      rememberEntry({ prismPlace: report.timelinePlace, prismReportPage: null });
-    }
-    selection.retry();
-  }
   const photos = framesFromStory(s.photos ?? []);
   const route = (
     <section id="developments" aria-labelledby="developments-title" className="scroll-mt-20">
@@ -107,7 +96,7 @@ export function StoryArc({ s }: { s: TrendingStoryDetail }) {
         {verified && <div role="status" className="reader-meta">
           {selection.loading ? (selection.started && "Checking developments…") : "Showing records without a confirmed timeline."}
           {!selection.loading && s.counts.developments <= 100 && s.counts.developments > 1 &&
-            <button className="story-action" onClick={retry}>Try again</button>}
+            <button className="story-action" data-timeline-retry onClick={selection.retry}>Try again</button>}
         </div>}
         <Developments key={s.id + s.developments[0]?.id} slug={s.canonical_slug}
           developments={s.developments.map(notHere)} nextBefore={s.next_before} facets={s.facets ?? []}
