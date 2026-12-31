@@ -3,9 +3,6 @@ html:has(.audio-dock) {
   --reader-player-height: 84px;
   scroll-padding-bottom: calc(var(--reader-player-height) + env(safe-area-inset-bottom));
 }
-.record-page:has(.ask-inline:focus-within) {
-  padding-bottom: calc(env(safe-area-inset-bottom) + max(var(--reader-player-height, 0px), var(--audio-keyboard, 0px), env(keyboard-inset-height, 0px)));
-}
 html:has(.audio-dock [role=alert]) { --reader-player-height: 132px; }
 body:has(.audio-dock) > footer { padding-bottom: var(--reader-player-height); }
 .audio-controls, :root [data-reader].audio-controls {
@@ -111,10 +108,9 @@ body:has(.audio-dock) > footer { padding-bottom: var(--reader-player-height); }
 }
 .audio-composer progress { flex: 1; min-width: 0; width: 0; }
 /* The Sections menu can cover inline controls. Keep the dock below it. */
-body:not(:has(#record-sections:not([hidden]))):has(.audio-reading button[data-in-view], .ask-inline:focus-within button[data-in-view]) .audio-dock {
+body:not(:has(#record-sections:not([hidden]))):has(.audio-reading button[data-in-view]) .audio-dock {
   display: none;
 }
-.ask-inline:not(:focus-within) > .audio-composer { visibility: hidden; }
 body:has([role=dialog][aria-modal=true], dialog[open]) .audio-dock { display: none; }
 main[data-record] .ask-sheet {
   bottom: max(var(--audio-keyboard, 0px), env(keyboard-inset-height, 0px));
@@ -127,7 +123,7 @@ main[data-record] .ask-sheet {
   }
 }
 :root .ask-sheet [data-reader].audio-composer { margin-inline: 1rem; flex-grow: 0; }
-.ask-sheet:has(.audio-composer) :is(button, input), .ask-inline:has(.audio-composer) button { min-height: 44px; min-width: 44px; }
+.ask-sheet:has(.audio-composer) :is(button, input) { min-height: 44px; min-width: 44px; }
 @media (max-width: 599px) {
   body:has(.reader-nav:not([data-keyboard])) [data-reader].audio-dock { --dock-bottom: calc(86px + env(safe-area-inset-bottom)); }
 }
@@ -138,7 +134,7 @@ main[data-record] .ask-sheet {
   .audio-dock a span { font-size: 11px; }
   .audio-dock .audio-next { display: none; }
 }
-:is(.ask-inline, .ask-sheet):has(.audio-composer) :focus {
+.ask-sheet:has(.audio-composer) :focus {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }

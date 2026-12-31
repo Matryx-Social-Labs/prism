@@ -2,14 +2,15 @@ import { createRef } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { AskBar, Composer } from "@/components/AskBar";
+import { Composer } from "@/components/AskBar";
 import { AskContext } from "@/components/AskContext";
+import { OriginalReports } from "./story/ReportEvidence";
 import { SelectionAsk } from "@/components/SelectionAsk";
 import { Said } from "@/components/Said";
 import { EntityMark } from "@/components/EntityText";
 
 /**
- * The four ways into Ask besides the sheet itself. Each hands the panel a
+ * The ways into Ask besides the sheet itself. Each hands the panel a
  * question (AskContext) and says where it came from; none renders where no
  * panel is mounted, so the landing and the explainer stay as they were.
  */
@@ -21,10 +22,12 @@ describe("Ask entry points", () => {
   it("keeps an editable single line and never submits a composing Enter", () => {
     const submit = vi.fn();
     const change = vi.fn();
-    render(<Composer inline draft={{ text: "क्यों", via: "bar" }} change={change}
+    render(<Composer stop={vi.fn()} draft={{ text: "क्यों", via: "bar" }} change={change}
       input={createRef()} busy={false} submit={submit} />);
-    const input = screen.getByRole("textbox", { name: "Ask about this story" });
+    const input = screen.getByRole("textbox", { name: "Ask" });
     fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
+    fireEvent.keyDown(input, { key: "Enter", repeat: true });
     expect(submit).not.toHaveBeenCalled();
     fireEvent.keyDown(input, { key: "Enter" });
     expect(submit).toHaveBeenCalledOnce();
@@ -34,11 +37,11 @@ describe("Ask entry points", () => {
     const submit = vi.fn();
     const change = vi.fn();
     const user = userEvent.setup();
-    render(<Composer inline draft={{ text: "why?", passage: "context", via: "selection" }}
+    render(<Composer stop={vi.fn()} draft={{ text: "why?", passage: "context", via: "selection" }}
       input={createRef()} busy={false} submit={submit} change={change} />);
     const input = screen.getByRole("textbox");
     input.focus();
-    for (const name of ["Clear passage", "Ask"]) {
+    for (const name of ["Clear passage", "Send question"]) {
       await user.pointer({ target: screen.getByRole("button", { name }), keys: "[MouseLeft>]" });
       expect(input).toHaveFocus();
       expect(submit).not.toHaveBeenCalled();
@@ -47,22 +50,6 @@ describe("Ask entry points", () => {
     }
     expect(change).toHaveBeenCalledExactlyOnceWith({ text: "why?", via: "foot" });
     expect(submit).toHaveBeenCalledOnce();
-  });
-
-  // The design (v2 · AskBar) prints the story's questions under the bar at
-  // the foot of the record; one tap sends it, marked as a chip.
-  it("the bar offers the story's suggested questions and sends one as a chip", async () => {
-    const open = vi.fn();
-    render(<AskContext.Provider value={open}><AskBar suggestions={["Why now?"]} sourceCount={3} /></AskContext.Provider>);
-    await userEvent.click(screen.getByRole("button", { name: "Why now?" }));
-    expect(open).toHaveBeenCalledWith({ prefill: "Why now?", submit: true, via: "chip" });
-  });
-
-  it("opens the conversation from the footer without sending", async () => {
-    const open = vi.fn();
-    render(<AskContext.Provider value={open}><AskBar suggestions={[]} sourceCount={3} /></AskContext.Provider>);
-    await userEvent.click(screen.getByRole("button", { name: "Open conversation" }));
-    expect(open).toHaveBeenCalledWith({ via: "bar" });
   });
 
   it("a quote card offers to ask about the quote, with the quote and speaker in the question", async () => {
@@ -102,9 +89,49 @@ describe("Ask entry points", () => {
   });
 
   it("without a panel mounted, none of the entry points render", () => {
-    render(<><AskBar suggestions={[]} sourceCount={1} /><Said claims={speakers} sourceIndex={new Map([["a1", 1]])} /><SelectionAsk /></>);
+    render(<><Said claims={speakers} sourceIndex={new Map([["a1", 1]])} /><SelectionAsk /></>);
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("button", { name: "Ask about this quote" })).toBeNull();
+  });
+
+  it("offers selection in report inspection only for the actual headline", async () => {
+    const open = vi.fn();
+    const title = "The bridge was inspected in March.";
+    const first = { title, article_id: "a1", source_name: "First", url: "https://example.org/one" };
+    const second = { title, article_id: "a2", source_name: "Second", url: "https://example.org/two" };
+    render(<AskContext.Provider value={open}>
+      <dialog open>
+        <header><button>Close</button></header>
+        <span className="p-row__title">Headline unavailable</span>
+        <OriginalReports sources={[second, first] as never} index={new Map([["a1", 1], ["a2", 3]])} />
+      </dialog>
+      <SelectionAsk sources={[first, first, second] as never} />
+    </AskContext.Provider>);
+    const dialog = screen.getByRole("dialog");
+    const choose = async (text: string) => {
+      const range = document.createRange();
+      range.selectNodeContents(screen.getAllByText(text)[0]);
+      range.getBoundingClientRect = () => new DOMRect(20, 175, 130, 30);
+      const selection = document.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      fireEvent(document, new Event("selectionchange"));
+      await act(async () => { await new Promise(requestAnimationFrame); });
+    };
+    vi.spyOn(dialog, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 100, 320, 420));
+    await choose("Headline unavailable");
+    expect(screen.queryByText("Ask about this")).toBeNull();
+    const row = screen.getByRole("link", { name: /Second/ });
+    row.setAttribute("href", first.url);
+    await choose(title);
+    expect(screen.queryByText("Ask about this")).toBeNull();
+    row.setAttribute("href", second.url);
+    await choose(title);
+    const chip = screen.getByText("Ask about this");
+    expect(dialog).toContainElement(chip);
+    expect(parseFloat(chip.style.top) + 44).toBeLessThan(100);
+    fireEvent.click(chip);
+    expect(open).toHaveBeenCalledWith({ via: "selection", prefill: `About this line from Second: “${title}” — ` });
   });
 
   it("selecting a line of the brief offers to ask about it, quoted into the question", async () => {
