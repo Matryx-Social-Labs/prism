@@ -108,7 +108,10 @@ export function useCorrectionLink(
       const fresh = navigation ? pushed : history.length > length;
       length = history.length;
       pushed = false;
-      if (!fresh || location.hash !== "#history" || (event.newURL && event.newURL !== location.href)) return;
+      if (!fresh || (event.newURL && event.newURL !== location.href)) return;
+      // A link leaving Correction can share its final scroll position.
+      // Resolve that edge too, or the previous heading stays selected.
+      if (location.hash !== "#history" && !event.oldURL?.endsWith("#history")) return;
       cancel = queue("native", currentVisit);
       if (cancel && verified.current) pending.current?.(verified.current);
     };

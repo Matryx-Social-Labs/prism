@@ -461,6 +461,30 @@ describe("returning to a record", () => {
     },
   );
 
+  it("releases Correction for a new About fragment at the same scroll position", async () => {
+    const navigation = new EventTarget();
+    vi.stubGlobal("navigation", navigation);
+    history.replaceState(null, "", path);
+    render(<StoryView event={event({ corrections: [
+      { created_at: origin.last_updated_at, reason: "prism_error", note: origin.title },
+    ] })} />);
+    const article = document.querySelector(".record-page")!;
+    article.getBoundingClientRect = () => new DOMRect(0, -500, 1360, innerHeight + 500);
+    for (const id of ["history", "record-about"]) {
+      const section = document.getElementById(id)!;
+      section.getBoundingClientRect = () => new DOMRect(0, 500, 600, 90);
+      section.scrollIntoView = vi.fn();
+      const oldURL = location.href;
+      history.pushState(null, "", "#" + id);
+      navigation.dispatchEvent(Object.assign(new Event("currententrychange"), { navigationType: "push" }));
+      fireEvent.popState(window);
+      fireEvent(window, new HashChangeEvent("hashchange", { oldURL, newURL: location.href }));
+      await act(async () => { await new Promise(requestAnimationFrame); });
+      expect(section.querySelector("h2, summary")).toHaveFocus();
+      expect(document.querySelector(".record-mast aside [aria-current]")).toHaveAttribute("href", "#" + id);
+    }
+  });
+
   it.each(["push", "traverse", "interrupted", "fallback"])("leaves #ask for a delayed #route (%s)", async mode => {
     const navigation = new EventTarget();
     vi.stubGlobal("navigation", mode === "fallback" ? undefined : navigation);
