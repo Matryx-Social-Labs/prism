@@ -249,13 +249,14 @@ async def test_a_story_absorbed_into_a_running_story_moves_every_record_and_redi
 
 
 async def _story_of_records(s, title_events: list[uuid.UUID], *, scope: str | None = None) -> uuid.UUID:
-    """A persistent story over these records, anchored on the first, written directly."""
+    """A persistent story over these records, anchored on the first, written directly. Its
+    members are its story_events rows only; member_event_ids takes the column default ('[]'),
+    as it will once the writers stop (T-028 phase 5), so no reader here can lean on it."""
     sid = uuid.uuid4()
-    await s.execute(text("INSERT INTO stories (id, slug, label, \"cast\", member_event_ids, hero_event_id, anchor_event_id, "
-                         "scope, status, first_seen_at) VALUES (:i, :sl, 'x', '[]'::jsonb, CAST(:m AS jsonb), :a, :a, :sc, "
+    await s.execute(text("INSERT INTO stories (id, slug, label, \"cast\", hero_event_id, anchor_event_id, "
+                         "scope, status, first_seen_at) VALUES (:i, :sl, 'x', '[]'::jsonb, :a, :a, :sc, "
                          "'dormant', now())"),
-                    {"i": str(sid), "sl": f"fx-{sid.hex[:12]}", "a": str(title_events[0]), "sc": scope,
-                     "m": "[" + ",".join(f'"{e}"' for e in title_events) + "]"})
+                    {"i": str(sid), "sl": f"fx-{sid.hex[:12]}", "a": str(title_events[0]), "sc": scope})
     for e in title_events:
         await s.execute(text("INSERT INTO story_events (event_id, story_id, facet) VALUES (:e, :s, 'event')"),
                         {"e": str(e), "s": str(sid)})
