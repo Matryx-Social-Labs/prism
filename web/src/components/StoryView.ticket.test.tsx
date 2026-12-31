@@ -128,7 +128,8 @@ describe("the record — the header", () => {
 
   it("sends the reader back to /feed — never to /, which is the landing for a first visitor", () => {
     render(<StoryView event={event()} />);
-    for (const a of [...screen.getAllByRole("link", { name: "Back" }), ...screen.getAllByRole("link", { name: /^Today$/ })]) {
+    fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
+    for (const a of [...screen.getAllByRole("link", { name: "Back to Today" }), ...screen.getAllByRole("link", { name: /^Today$/ })]) {
       expect(a).toHaveAttribute("href", "/feed");
     }
   });
@@ -201,6 +202,8 @@ describe("the record — the route", () => {
     render(<StoryView event={event({ story_slug: "s" })} />);
     expect(fetchTrendingStory).toHaveBeenCalledWith("s", { signal: expect.any(AbortSignal) });
     expect(await screen.findByText(story.label)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Back to Stories" })).toHaveAttribute("href", "/trending");
+    expect(screen.queryByRole("link", { name: "The whole story" })).toBeNull();
     expect(screen.queryByText(/Verified record|How it unfold|Open this story|developments/i)).toBeNull();
     const route = await screen.findByRole("region", { name: "Story timeline" });
     const jump = screen.getByRole("button", { name: "Story timeline · Reading 2 of 2" });
@@ -286,8 +289,8 @@ describe("the record — the route", () => {
   it("retains the provisional destination without a banner or chronology", async () => {
     fetchTrendingStory.mockResolvedValue({ ...story, boundary_status: "provisional", indexable: false });
     render(<StoryView event={event({ story_slug: "s" })} />);
-    await waitFor(() => expect(screen.getByRole("link", { name: /Open the grouping/ })).toHaveAttribute("rel", "nofollow"));
     fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
+    await waitFor(() => expect(screen.getByRole("link", { name: /Open the grouping/ })).toHaveAttribute("rel", "nofollow"));
     expectStandalone();
   });
 

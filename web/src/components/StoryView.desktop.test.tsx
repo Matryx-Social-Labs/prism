@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
 
@@ -50,6 +50,31 @@ function hiddenOnDesktop(el: HTMLElement | null): boolean {
 }
 
 describe("the desktop story page", () => {
+  it("measures the article on resize and moves the same navigation below the folded mast", async () => {
+    render(<StoryView event={EVENT} />);
+    const bar = screen.getByRole("progressbar", { name: "Reading progress" });
+    const article = bar.closest("article")!;
+    const brief = document.getElementById("lens-brief")!;
+    let height = innerHeight + 600;
+    article.getBoundingClientRect = () => new DOMRect(0, -300, 800, height);
+    brief.getBoundingClientRect = () => new DOMRect(0, 120, 800, 300);
+    const resize = () => act(async () => {
+      fireEvent.resize(window);
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    });
+    await resize();
+    expect(bar).toHaveAttribute("aria-valuenow", "50");
+    expect(bar).not.toHaveAttribute("aria-live");
+    const nav = screen.getByRole("navigation", { name: "Sections" });
+    expect(nav.closest("#record-sections")).toBeNull();
+    expect(within(nav).getByRole("link", { name: "The brief" })).toHaveAttribute("aria-current", "true");
+    height = innerHeight + 300;
+    await resize();
+    expect(bar).toHaveAttribute("aria-valuenow", "100");
+    fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
+    expect(screen.getAllByRole("navigation", { name: "Sections" })).toHaveLength(1);
+  });
+
   it("replaces the site mast only while the event is mounted and retains navigation in overflow", () => {
     const site = document.createElement("header");
     const main = document.createElement("main");
@@ -62,8 +87,8 @@ describe("the desktop story page", () => {
       const { rerender } = render(<StoryView event={EVENT} />, { container: main });
       expect(site).not.toBeVisible();
       const bar = within(main.querySelector<HTMLElement>(".record-mast")!);
-      expect(bar.getByRole("link", { name: "Prism · Today" })).toBeVisible();
-      expect(bar.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/feed");
+      expect(bar.getByRole("button", { name: "Prism · Back to top" })).toBeVisible();
+      expect(bar.getByRole("link", { name: "Back to Today" })).toHaveAttribute("href", "/feed");
       fireEvent.keyDown(document, { key: "/" });
       expect(bar.getByRole("searchbox")).toHaveFocus();
       expect(bar.getByRole("navigation", { name: "Primary" })).toBeVisible();

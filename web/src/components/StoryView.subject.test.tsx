@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
 
 const fetchTrendingStory = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/story/e1", useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return { ...actual, fetchBrief: vi.fn(async () => null), fetchQuestions: vi.fn(async () => []), fetchTrendingStory };
@@ -63,7 +63,7 @@ describe("the record links its subject", () => {
 });
 
 // Audit A5: a provisional grouping's page asks not to be indexed.
-describe("the foot link to the story's grouping", () => {
+describe("the navigation link to the story's grouping", () => {
   const id = crypto.randomUUID();
   const story = (boundary_status: "provisional" | "verified") => ({
     id: crypto.randomUUID(), slug: "s", canonical_slug: "s", label: "L", cast: [], sector: null, source_count: 3, velocity: 0, status: "active",
@@ -76,6 +76,7 @@ describe("the foot link to the story's grouping", () => {
   it("is nofollow while the boundary is provisional", async () => {
     fetchTrendingStory.mockResolvedValue(story("provisional"));
     render(<StoryView event={event({ id, story_slug: "s" })} trail={TRAIL} />);
+    fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     expect(screen.queryByText("Provisional grouping")).toBeNull();
     expect(await screen.findByRole("link", { name: /Open the grouping/ })).toHaveAttribute("rel", "nofollow");
   });
@@ -86,6 +87,7 @@ describe("the foot link to the story's grouping", () => {
   it("says nothing until the status is known", () => {
     fetchTrendingStory.mockReturnValue(new Promise(() => {}));
     render(<StoryView event={event({ id, story_slug: "s" })} trail={TRAIL} />);
+    fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     expect(screen.getByRole("link", { name: /Open the grouping/ })).not.toHaveAttribute("rel");
   });
 
@@ -93,6 +95,7 @@ describe("the foot link to the story's grouping", () => {
     const related = [{ slug: "other", label: "Other story", shared_cast: [], developments: 2, velocity: 0 }];
     fetchTrendingStory.mockResolvedValue({ ...story("verified"), indexable: false, source_count: 1, related });
     render(<StoryView event={event({ id, story_slug: "s" })} trail={TRAIL} />);
+    fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     expect(await screen.findByRole("link", { name: /The whole story/ })).toHaveAttribute("rel", "nofollow");
     expect(screen.queryByRole("link", { name: /Open this story/ })).toBeNull();
     expect(screen.getByRole("link", { name: "Other story" })).not.toHaveAttribute("rel");
@@ -101,6 +104,7 @@ describe("the foot link to the story's grouping", () => {
   it("is followed when the server marks the story indexable", async () => {
     fetchTrendingStory.mockResolvedValue(story("verified"));
     render(<StoryView event={event({ id, story_slug: "s" })} trail={TRAIL} />);
+    fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     expect(await screen.findByRole("link", { name: /The whole story/ })).not.toHaveAttribute("rel");
   });
 });

@@ -12,7 +12,7 @@ import { useStateNames } from "@/lib/useStateName";
 import { useRouter } from "next/navigation";
 
 import { useReadings } from "@/components/story/useReadings";
-import { ArrowDown, ArrowUpRight, ChevronDown, ReaderIcon, ArrowUp, Dash, ForwardArrow, BackArrow } from "@/components/icons";
+import { ArrowDown, ArrowUpRight, ChevronDown, ReaderIcon, ArrowUp, Dash, ForwardArrow } from "@/components/icons";
 import { loadProfile } from "@/lib/profile";
 import { AskPanel } from "@/components/AskPanel";
 import { UpgradeSheet } from "@/components/UpgradeSheet";
@@ -44,7 +44,7 @@ import { briefParts, BriefText, ListenBox, useNarration } from "@/components/Bri
 import { FollowSignals } from "@/components/FollowSignals";
 import { Impacts } from "@/components/story/Impacts";
 import { lensVars, recordLenses, revealReading, LensBrief, LensLocked, LensSwitch, LensUsed, LensWriting } from "@/components/story/LensBrief";
-import { ReadProgress, jumpTo, type NavItem } from "@/components/story/StoryNav";
+import { jumpTo, type NavItem } from "@/components/story/StoryNav";
 import { StoryActionBar } from "@/components/story/StoryActionBar";
 import { withModifier } from "@/lib/nav";
 import { canonicalUuid, publication } from "@/lib/arc";
@@ -455,8 +455,10 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   return (
     <AskContext.Provider value={openAsk}>
       <article ref={article} data-reader="" className="record-page" style={lensVars(meta)} aria-labelledby="record-title">
-        <ReadProgress />
-        <StoryActionBar items={navItems} reports={sourceCount} onAsk={() => openAsk({ via: "thumb" })} url={`/story/${event.id}`} title={event.title} />
+        <StoryActionBar items={navItems} storyLink={routeSlug ?
+          <Link href={`/trending/${routeSlug}`} prefetch={false} rel={followRel(route?.indexable)}>
+            {routeStory ? "The whole story" : "Open the grouping"}
+          </Link> : null} reports={sourceCount} onAsk={() => openAsk({ via: "thumb" })} url={`/story/${event.id}`} title={event.title} />
         <ArrivalNote className="record-wrap" />
         <header className="record-hero" id="record-top">
           <div className="record-copy">
@@ -676,13 +678,6 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
             <Head id="ask-title" title="Ask about this story" />
             <div className="mt-3"><AskBar suggestions={questions} sourceCount={sourceCount} /></div>
           </section>
-
-          <p className="flex flex-wrap justify-between gap-4 pb-6 pt-7 text-[14.5px] font-semibold">
-            <Link href="/feed" style={{ color: "var(--accent)" }}><BackArrow /> Today</Link>
-            {routeSlug && (
-              <Link href={`/trending/${routeSlug}`} rel={followRel(route?.indexable)} style={{ color: "var(--accent)" }}>{routeStory ? "The whole story" : "Open the grouping"} <ForwardArrow /></Link>
-            )}
-          </p>
         </div>
       </article>
 

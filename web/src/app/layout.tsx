@@ -124,7 +124,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="flex min-h-dvh flex-col antialiased">
         <a
           href="#main-content"
-          className="btn btn-primary btn-sm fixed left-3 top-3 z-[100] -translate-y-20 focus:translate-y-0"
+          className="btn btn-primary fixed left-3 top-3 z-[100] -translate-y-20 focus:translate-y-0 !transition-none"
         >
           Skip to content
         </a>

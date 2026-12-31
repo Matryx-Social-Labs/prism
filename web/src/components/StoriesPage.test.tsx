@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StoriesPage as TrendingPage } from "@/components/StoriesPage";
+import { noteOpened } from "./reading/TimelinePane";
 import type { TrendingStory } from "@/lib/api";
 
 const fetchTrending = vi.hoisted(() => vi.fn());
@@ -300,6 +301,55 @@ describe("Stories selection", () => {
     expect(await screen.findByRole("radio", { name: "Oldest first" })).toBeChecked();
     expect(screen.getByRole("button", { name: "Reporting · 2" })).toHaveAttribute("aria-expanded", "true");
     expect(fetchTrending).not.toHaveBeenCalled();
+  });
+
+  it("counts only strictly later publications from the opened member of this verified owner", async () => {
+    const tied = { ...rows[2], first_published_at: rows[1].first_published_at };
+    const members = [rows[0], rows[1], tied].sort((a, b) =>
+      Date.parse(b.first_published_at) - Date.parse(a.first_published_at) || b.id.localeCompare(a.id));
+    const owner = crypto.randomUUID();
+    fetchTrendingStory.mockResolvedValue({ ...detail, id: owner, indexable: false, developments: members, first: members[2] });
+    noteOpened(owner, members[2].id);
+    render(<TrendingPage initial={[picked]} />);
+    const resume = await screen.findByRole("link", { name: /Resume/ });
+    expect(resume).toHaveAttribute("href", "/story/" + members[2].id);
+    expect(resume).toHaveTextContent("Resume · 1 later");
+    expect(screen.getByRole("link", { name: /All 3/ })).toHaveAttribute("rel", "nofollow");
+    noteOpened(owner, members[0].id);
+    act(() => window.dispatchEvent(new Event("pageshow")));
+    expect(screen.queryByRole("link", { name: /Resume/ })).toBeNull();
+  });
+
+  it("remembers the offset inside each day across pointer and keyboard switches", async () => {
+    fetchTrendingStory.mockResolvedValue(detail);
+    const geometry = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const list = this.closest(".story-scroll");
+      if (!list || !this.matches("li")) return new DOMRect(0, 0, 300, 100);
+      return new DOMRect(0, (this.previousElementSibling ? 500 : 0) - list.scrollTop, 300, 500);
+    });
+    try {
+      render(<TrendingPage initial={[picked, other]} />);
+      const list = await screen.findByRole("region", { name: /Earlier developments/ });
+      list.scrollTop = 170;
+      fireEvent.scroll(list);
+      const first = screen.getByRole("button", { name: "1 Jan 2026" });
+      fireEvent.click(first, { detail: 1 });
+      expect(list.scrollTop).toBe(500);
+      list.scrollTop = 850;
+      fireEvent.scroll(list);
+      fireEvent.keyDown(first, { key: "ArrowLeft" });
+      expect(list.scrollTop).toBe(170);
+      fireEvent.click(first);
+      expect(list.scrollTop).toBe(850);
+      fireEvent.click(row(/Other/));
+      fireEvent.click(row(/CPI/));
+      const day = await screen.findByRole("button", { name: "2 Jan 2026" });
+      expect(history.state.prismTimeline.view).not.toHaveProperty("positions");
+      fireEvent.click(day);
+      expect(screen.getByRole("region", { name: /Earlier developments/ }).scrollTop).toBe(170);
+    } finally {
+      geometry.mockRestore();
+    }
   });
 
   it("anchors the chosen member when the preceding title grows, then reverses order without losing its day", async () => {

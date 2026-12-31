@@ -222,13 +222,13 @@ function Explorer({ stories, picked, select, ready, pending }: Selection & {
 
 function StoryFocus({ picked, pending, ready, places }: Selection & { places: React.RefObject<Places> }) {
   const verified = picked.boundary_status === "verified";
-  const { verified: group, failed, retry, canonical, loading } =
+  const { verified: group, failed, retry, canonical, indexable, loading } =
     useSelection(ready && verified ? picked.slug : null, picked.developments);
   // The ranked page carries no owner UUID. A named hero outside the
   // canonical group is a positive sign this ranked snapshot is stale.
   const hero = canonicalUuid(picked.hero_event_id);
   const story = group && (picked.hero_event_id == null || group.members.some(m => m.id === hero)) ? group : null;
-  const details = <Link className="story-action" data-story-action="details" prefetch={false} rel={followRel(verified)}
+  const details = <Link className="story-action" data-story-action="details" prefetch={false} rel={followRel(indexable ?? verified)}
     href={arcHref({ slug: canonical ?? picked.slug })}>
     <ReaderIcon name={story ? "timeline" : "outlet"} />
     {story ? <span>All {story.members.length}<span className="story-noun"> developments</span></span> : "Open related reporting"} <ForwardArrow />

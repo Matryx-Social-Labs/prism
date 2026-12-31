@@ -20,7 +20,15 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .record-page :is([id], a, button, summary, input) {
   scroll-margin-block: calc(var(--record-top) + 78px) calc(env(safe-area-inset-bottom) + 24px);
 }
-.record-page .sc-progress { background: var(--reader-action); }
+.record-mast .sc-progress {
+  position: absolute;
+  inset: auto 0 0;
+  pointer-events: none;
+  height: 3px;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: var(--reader-action);
+}
 .record-page .p-print > * { animation: none; }
 .record-wrap { max-width: var(--record-width); margin-inline: auto; }
 .record-mast {
@@ -32,14 +40,14 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   border-bottom: 1px solid var(--reader-hair);
   padding: calc(var(--record-top) + var(--reader-unit)) var(--reader-unit) 7px;
 }
-.record-mast .record-wrap, .record-brand, .record-back, .record-menu aside a {
+.record-mast .record-wrap, .record-brand, .record-back, .record-mast aside a, #record-sections > a {
   display: flex;
   align-items: center;
   gap: var(--reader-unit);
   min-height: var(--reader-size-target);
 }
 .record-back { justify-content: center; width: var(--reader-size-target); }
-.record-brand { white-space: nowrap; margin-inline-end: auto; font: 700 23px/1 var(--reader-font-ui); letter-spacing: -.04em; }
+.record-brand { min-width: 0; white-space: nowrap; margin-inline-end: auto; font: 700 23px/1 var(--reader-font-ui); letter-spacing: -.04em; }
 .record-page .record-mast .reader-chip { color: var(--reader-action); background: var(--lens-soft); }
 .record-page .record-mast button.p-btn, .record-menu .reader-icon-button {
   background: var(--reader-ground);
@@ -49,7 +57,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   box-shadow: none;
   border: none;
 }
-.record-menu { position: relative; }
+.record-menu { position: relative; z-index: 1; }
 .record-menu #record-sections {
   position: absolute;
   inset: calc(100% + var(--reader-unit)) 0 auto auto;
@@ -61,22 +69,85 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   max-height: calc(var(--audio-height, 100dvh) - var(--record-top) - 92px - env(safe-area-inset-bottom) - var(--reader-player-height, 0px));
   overflow: auto;
 }
-.record-menu aside a {
+.record-mast aside a, #record-sections > a {
   justify-content: space-between;
   border-radius: var(--reader-control-radius);
   padding: var(--reader-unit) var(--reader-gap);
   font-size: var(--reader-role-row);
 }
-.record-menu aside a:is([aria-current], :hover) {
+.record-mast aside a:is([aria-current], :hover), #record-sections > a:hover {
   color: var(--reader-action);
   background: var(--lens-soft);
 }
-.record-menu aside span { font-family: var(--reader-font-mono); }
+.record-mast aside span { font-family: var(--reader-font-mono); }
+.record-brand > svg { flex: none; }
+.record-mini { display: none; }
+@media (min-width: 1100px) {
+  .record-mini {
+    display: block;
+    max-width: min(41vw, 455px);
+    margin-inline-start: var(--reader-unit);
+    padding-inline-start: var(--reader-section);
+    border-inline-start: 1px solid var(--reader-hair);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font: 600 .875rem/1.5 var(--reader-font-ui);
+    letter-spacing: normal;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .record-mini:not(.p-reduce *) { animation: record-fold 200ms ease-out; }
+}
+@keyframes record-fold { from { opacity: 0; transform: translateY(4px); } }
+
+/* The strip occupies the departing hero's space, never pushing the
+   reading down or altering a restored member's viewport coordinates. */
+@media (width < 1580px) {
+  .record-mast[data-folded=true] { margin-bottom: calc(-1 * var(--reader-size-target)); }
+  .record-page .record-body :is([id], a, button, summary, input):not(dialog *, .p-seg *) {
+    scroll-margin-top: calc(var(--record-top) + 128px);
+  }
+}
+.record-mast > aside nav {
+  display: flex;
+  gap: 6px;
+  max-width: var(--record-width);
+  margin-inline: auto;
+  position: relative;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.record-mast > aside a {
+  flex: none;
+  color: var(--reader-ink-2);
+  font: 600 .875rem/1.3 var(--reader-font-ui);
+  padding: 0 var(--reader-gap);
+}
+.record-mast :is(button, a, input):focus-visible {
+  outline: 2px solid var(--reader-action);
+  outline-offset: -2px;
+}
+@media (min-width: 1580px) {
+  .record-mast > aside {
+    position: absolute;
+    inset: 100% calc(50% + var(--record-width) / 2 + 10px) auto auto;
+    width: 190px;
+    margin: 0;
+  }
+  .record-mast > aside nav {
+    flex-direction: column;
+    max-height: calc(100dvh - var(--record-top) - 100px - var(--reader-player-height, 0px));
+    background: var(--reader-raised);
+    border-radius: var(--reader-control-radius);
+  }
+  .record-mast > aside a { padding-block: var(--reader-unit); }
+}
 .record-site {
   padding: var(--reader-unit);
   border-bottom: 1px solid var(--reader-hair);
   margin-bottom: var(--reader-unit);
 }
+.record-site input { min-height: var(--reader-size-target); }
 .record-site > div { display: grid; gap: var(--reader-unit); }
 .record-site nav { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
 .record-site > div > span { display: none; }

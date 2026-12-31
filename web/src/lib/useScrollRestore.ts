@@ -95,11 +95,13 @@ export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObjec
   const restoring = useRef(false);
   const [resume, setResume] = useState(0);
   useEffect(() => {
-    // Only update an entry we have returned to. A newly captured link owns
-    // its snapshot until the next traversal, including while Next is loading.
+    // A captured link owns its snapshot until traversal, even while Next is loading.
     const pane = paneRef?.current ?? null;
     const returned = ready && arrivedByTraversal() && history.state?.prismPlace?.key === key;
-    let tracking = returned;
+    // A full document departure (address bar, external link) has no
+    // local click to capture. Keep the live pane on its own history entry.
+    let tracking = returned || (ready && !!pane);
+    const href = location.href;
     let idle: ReturnType<typeof setTimeout> | undefined;
     const stopTracking = () => {
       tracking = false;
@@ -112,6 +114,11 @@ export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObjec
       if (latest) rememberEntry({ prismPlace: latest });
       moving.delete(movement);
       movement = undefined;
+    };
+    const leave = () => {
+      if (!returned && pane && tracking && href === location.href) {
+        rememberEntry({ prismPlace: snapshot(key, pane) });
+      } else flush();
     };
     const moved = () => {
       if (!tracking || restoring.current || !arrivedByTraversal()) return;
@@ -149,8 +156,8 @@ export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObjec
     document.addEventListener("click", capture, true);
     window.addEventListener("pageshow", onShow);
     window.addEventListener("popstate", stopTracking);
+    if (tracking) window.addEventListener("pagehide", leave);
     if (returned) {
-      window.addEventListener("pagehide", flush);
       window.addEventListener("scroll", moved, { passive: true });
       pane?.addEventListener("scroll", moved, { passive: true });
     }
@@ -159,7 +166,7 @@ export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObjec
       document.removeEventListener("click", capture, true);
       window.removeEventListener("pageshow", onShow);
       window.removeEventListener("popstate", stopTracking);
-      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("pagehide", leave);
       window.removeEventListener("scroll", moved);
       pane?.removeEventListener("scroll", moved);
     };

@@ -395,6 +395,24 @@ describe("useScrollRestore — traversal held per URL", () => {
 });
 
 describe("the selected row on a traversal", () => {
+  it("captures a fresh bounded timeline on pagehide without a local link or a session fallback", () => {
+    const pane = document.createElement("div");
+    const ref = { current: pane };
+    history.replaceState({ router: true }, "");
+    const view = renderHook(() => useScrollRestore(KEY, true, ref));
+    pane.scrollTop = 850;
+    scrollTo(220);
+    window.dispatchEvent(new Event("pagehide"));
+    expect(history.state).toMatchObject({ router: true, prismPlace: { key: KEY, y: 220, inner: 850 } });
+    view.unmount();
+    pane.scrollTop = 0;
+    scrollTo(0);
+    back();
+    renderHook(() => useScrollRestore(KEY, true, ref));
+    expect(pane.scrollTop).toBe(850);
+    expect(window.scrollY).toBe(220);
+  });
+
   it("keeps the page and bounded timeline independent, accounts for insertions and stops on input", () => {
     const pane = document.createElement("div");
     const row = document.createElement("a");
@@ -414,6 +432,8 @@ describe("the selected row on a traversal", () => {
       row.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }));
       expect(history.state.prismPlace).toBeUndefined();
       row.click();
+      window.dispatchEvent(new Event("pagehide"));
+      expect(history.state.prismPlace.href).toBe(row.pathname);
       expect(history.state.router).toBe(true);
       unmount();
       pane.scrollTop = 0;
