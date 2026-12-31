@@ -1,16 +1,22 @@
 "use client";
 
 import { Ago } from "@/components/Ago";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePublisher } from "./ReaderAudio";
 import { clock as mmss, PODCAST_CLIPS, clipKey } from "@/lib/readerAudio";
 export { clipShift, PODCAST_CLIPS } from "@/lib/readerAudio";
 import type { ClipOut } from "@/lib/api";
-import { ArrowUpRight, Headphones, Pause, Play } from "@/components/icons";
+import { clipTranscript } from "./clipTranscript";
+import { detectScript, textAttrs } from "@/lib/languages";
+import { ReaderSheet } from "./story/Sheet";
+import { SectionHead } from "./SectionHead";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Headphones, Pause, Play } from "@/components/icons";
+import "./clips.css";
 
 /** The record only projects the shared transport onto its own clips. */
 export function Clips({ eventId, clips }: { eventId: string; clips: ClipOut[] }) {
   const { audio, player } = usePublisher();
+  const rail = useRef<HTMLOListElement>(null);
   // On return Next resolves the fragment before the record's client-only
   // rows above it have settled. Yield immediately to the reader.
   useEffect(() => {
@@ -18,6 +24,10 @@ export function Clips({ eventId, clips }: { eventId: string; clips: ClipOut[] })
     const target = document.getElementById("heard");
     const record = target?.closest("article");
     if (!target || !record) return;
+    // Reveal the playing card once on return. Queue advance must never
+    // move a reader who has since browsed elsewhere on the rail.
+    const current = rail.current?.querySelector<HTMLElement>('[data-active="true"]');
+    if (current && rail.current) rail.current.scrollTo({ left: current.offsetLeft, behavior: "instant" });
     const controller = new AbortController();
     const observer = new ResizeObserver(() => {
       if (!controller.signal.aborted && location.hash === "#heard") target.scrollIntoView({ block: "start" });
@@ -34,140 +44,270 @@ export function Clips({ eventId, clips }: { eventId: string; clips: ClipOut[] })
     observer.observe(record);
     return stop;
   }, [audio, eventId]);
+  const [edges, setEdges] = useState({ first: true, last: false });
+  useEffect(() => {
+    const list = rail.current;
+    if (!list || clips.length < 2) return;
+    const update = () => setEdges({
+      first: list.scrollLeft < 1,
+      last: list.scrollLeft + list.clientWidth >= list.scrollWidth - 1,
+    });
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(list);
+    list.addEventListener("scroll", update);
+    return () => {
+      observer.disconnect();
+      list.removeEventListener("scroll", update);
+    };
+  }, [clips.length, eventId]);
+  const queue = useMemo(() => clips.filter(canPlay), [clips]);
   if (!PODCAST_CLIPS || !clips.length) return null;
   const playing = player?.event === eventId ? player.queue[player.index] : null;
   const active = playing ? clips.findIndex(c => clipKey(eventId, c) === clipKey(eventId, playing)) : -1;
-  const current = clips[active] ?? clips[0];
-  return (
-    <div>
-      <ol className="sc-rail lg:mx-0 lg:px-0" aria-label="Podcast clips">
-        {clips.map((c, i) => {
-          const on = active === i && !!player?.playing;
-          const elapsed = (audio?.position(eventId, c) ?? c.start_s) - c.start_s;
-          return (
-            <ClipCard
-              key={clipKey(eventId, c)}
-              clip={c}
-              active={current === c}
-              playing={on}
-              progress={Math.min(1, Math.max(0, elapsed / (c.end_s - c.start_s)))}
-              onToggle={() => on ? audio?.pause() : audio?.select(eventId, clips, c)}
-            />
-          );
-        })}
-      </ol>
-      <Transcript
-        clip={current}
-        time={active >= 0 && player ? player.time : null}
-        playing={active >= 0 && !!player?.playing}
-        freeRun={active >= 0 && !!player?.freeRun}
-        onKeepListening={() => audio?.keepListening()}
-      />
-    </div>
-  );
-}
-
-function ClipCard({ clip, active, playing, progress, onToggle }: { clip: ClipOut; active: boolean; playing: boolean; progress: number; onToggle: () => void }) {
-  const label = `${playing ? "Pause" : "Play"} the clip from ${clip.show.name}`;
-  const secs = Math.max(0, Math.round(clip.end_s - clip.start_s));
-  return (
-    <li className="clip p-card flex w-[272px] flex-none snap-start flex-col gap-3 sm:w-[296px]" data-active={active || undefined} style={active ? { borderColor: "var(--line-strong)" } : undefined}>
-      <div className="flex items-center gap-3">
-        <button type="button" onClick={onToggle} aria-label={label} aria-pressed={playing} className="clip-play">
-          {playing ? <Pause size={16} /> : <Play size={16} />}
-        </button>
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 text-[14.5px] font-semibold leading-[1.3]">
-            <ShowArt show={clip.show} size={18} />
-            <span className="truncate">{clip.show.name}</span>
-          </p>
-          <p className="truncate text-[13px] leading-[1.3]" style={{ color: "var(--ink-3)" }}>{clip.show.publisher} · <Ago iso={clip.published_at} /></p>
-        </div>
-        <span className="p-count">{mmss(secs)}</span>
-      </div>
-      <p className="line-clamp-2 text-[14px] leading-[1.45]" style={{ color: "var(--ink-2)" }}>{clip.episode_title}</p>
-      <div className="clip-progress mt-auto" aria-hidden><span style={{ width: `${progress * 100}%` }} /></div>
-    </li>
-  );
-}
-
-/** How long the reader's own scroll keeps the window from following the voice. */
-const HANDS_OFF_MS = 4000;
-
-/**
- * The transcript window: the words of the clip in view, a few lines tall,
- * scrolling on its own to keep the word being spoken in the middle — the
- * whole transcript stands in ink and the words already said step back. A
- * reader who scrolls it takes the wheel for a few seconds. Never the whole
- * transcript spilled down the page (founder, 2026-09-21; Particle does this
- * well).
- */
-function Transcript({ clip, time, playing, freeRun, onKeepListening }: { clip: ClipOut; time: number | null; playing: boolean; freeRun: boolean; onKeepListening: () => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  const handsOff = useRef(0);
-  const words = clip.words?.length ? clip.words : null;
-  const said = time == null || !words ? -1 : words.reduce((k, [, s], i) => (time >= s ? i : k), -1);
-
-  useEffect(() => {
-    const el = box.current;
-    if (!el || said < 0 || Date.now() < handsOff.current) return;
-    const w = el.querySelector<HTMLElement>(`[data-i="${said}"]`);
-    if (!w) return;
-    // Measured against the window itself, not offsetTop (whose parent is the
-    // card, so it overshot to the end on a phone, 2026-09-21).
-    const wr = w.getBoundingClientRect();
-    const br = el.getBoundingClientRect();
-    const target = el.scrollTop + (wr.top - br.top) - el.clientHeight / 2 + wr.height / 2;
-    if (Math.abs(el.scrollTop - target) > 8) el.scrollTo({ top: target, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  }, [said]);
-
-  return (
-    <div className="p-card mt-3 !p-0">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2.5 text-[12.5px]" style={{ borderColor: "var(--line)", color: "var(--ink-3)" }}>
-        <span className="font-semibold" style={{ color: "var(--ink-2)" }}>{clip.show.name}</span>
-        <span className="font-mono text-[11px]">Transcript {mmss(clip.start_s)}–{mmss(clip.end_s)}</span>
-        <span className="clip-links ml-auto flex flex-wrap items-center gap-3">
-          {clip.episode_url && (
-            <a href={clip.episode_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 whitespace-nowrap font-semibold underline-offset-4 hover:underline" style={{ color: "var(--ink-2)" }}>Full episode <ArrowUpRight size={12} /></a>
-          )}
-          {playing && !freeRun && (
-            <button type="button" onClick={onKeepListening} className="whitespace-nowrap font-semibold underline-offset-4 hover:underline" style={{ color: "var(--accent)" }}>Keep listening</button>
-          )}
-          {freeRun && <span className="whitespace-nowrap">Playing on</span>}
-        </span>
-      </div>
-      <div
-        ref={box}
-        onWheel={() => { handsOff.current = Date.now() + HANDS_OFF_MS; }}
-        onTouchMove={() => { handsOff.current = Date.now() + HANDS_OFF_MS; }}
-        className="clip-window relative max-h-[150px] overflow-y-auto px-4 py-3 text-[15px] leading-[1.55]"
-        style={{ color: time != null ? "var(--ink)" : "var(--ink-2)" }}
-        aria-live="off"
-      >
-        {words
-          ? words.map(([w], i) => (
-              <span key={i} data-i={i} className={i <= said ? "clip-word-said" : "clip-word"}>
-                {w}{i < words.length - 1 ? " " : ""}
-              </span>
-            ))
-          : clip.text}
-      </div>
-    </div>
-  );
-}
-
-function ShowArt({ show, size }: { show: ClipOut["show"]; size: number }) {
-  const [broken, setBroken] = useState(false);
-  if (!show.art_url || broken) {
-    return (
-      <span className="monogram inline-flex items-center justify-center" style={{ width: size, height: size }} aria-hidden>
-        <Headphones size={Math.round(size * 0.55)} />
-      </span>
-    );
+  const shows = new Set(clips.map(c => c.show.slug)).size;
+  function browse(step: number) {
+    const list = rail.current;
+    if (!list) return;
+    const stops = Array.from(list.children, card => Math.min((card as HTMLElement).offsetLeft, list.scrollWidth - list.clientWidth));
+    const left = step > 0 ? stops.find(x => x > list.scrollLeft + 1) : stops.reverse().find(x => x < list.scrollLeft - 1);
+    if (left != null) list.scrollTo({ left });
   }
   return (
+    <div className="podcasts">
+      <SectionHead id="heard-title" title="From podcasts" right={clips.length > 1 && !(edges.first && edges.last) && (
+        <div className="pod-nav">
+          <button type="button" aria-label="Previous podcast card" aria-disabled={edges.first} onClick={() => browse(-1)}><ArrowLeft /></button>
+          <button type="button" aria-label="Next podcast card" aria-disabled={edges.last} onClick={() => browse(1)}><ArrowRight /></button>
+        </div>
+      )} />
+      <div className="pod-info">
+        <span>{shows} {shows === 1 ? "show" : "shows"} · Original episodes</span>
+        {active >= 0 && clips.length > 1 && (
+          <button type="button" title="Return to active clip" onClick={() => rail.current?.children[active].scrollIntoView({ block: "nearest", inline: "start" })}>
+            {player?.error ? "Unavailable" : player?.playing ? "Playing" : "Paused"} · {active + 1} of {clips.length}
+          </button>
+        )}
+      </div>
+      <ol className="pod-rail" aria-label="Podcast clips" key={eventId} ref={rail}
+        onKeyDown={event => {
+          const target = event.target as HTMLElement;
+          if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented ||
+            !target.matches("button, a") || target.closest("dialog, .pod-text")) return;
+          const card = target.closest("li");
+          const next = event.key === "ArrowRight" ? card?.nextElementSibling
+            : event.key === "ArrowLeft" ? card?.previousElementSibling
+            : event.key === "Home" ? event.currentTarget.firstElementChild
+            : event.key === "End" ? event.currentTarget.lastElementChild : null;
+          if (!next) return;
+          event.preventDefault();
+          next.querySelector<HTMLElement>("button, a, [tabindex]")?.focus();
+        }}>
+        {clips.map((clip, i) => (
+          <ClipCard key={canPlay(clip) ? clipKey(eventId, clip) : i}
+            eventId={eventId} clip={clip} queue={queue} audio={audio} current={i === active ? player : null}
+            time={audio?.position(eventId, clip) ?? clip.start_s} />
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function canPlay(clip: ClipOut) {
+  return !!clip.audio_url?.trim() && clip.start_s >= 0 && clip.end_s > clip.start_s && Number.isFinite(clip.end_s);
+}
+
+type Publisher = ReturnType<typeof usePublisher>;
+const ClipCard = memo(function ClipCard({ clip, eventId, audio, queue, current, time }: {
+  clip: ClipOut; eventId: string; queue: ClipOut[]; audio: Publisher["audio"]; current: Publisher["player"]; time: number;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  // Scrubbing an inactive card previews a starting point. Only Play or
+  // choosing an actual word can replace the publisher in the shared player.
+  const [preview, setPreview] = useState<number>();
+  const opener = useRef<HTMLButtonElement>(null);
+  const transcript = useMemo(() => clipTranscript(clip), [clip]);
+  if (current && preview !== undefined) setPreview(undefined);
+  const playable = canPlay(clip);
+  const { show, episode_title: title, start_s: start, end_s: end } = clip;
+  const play = (at?: number) => audio?.select(eventId, queue, clip, at);
+  const position = Math.min(preview ?? time, end);
+  const seek = (at: number) => current && !current.error ? audio?.seek(at) : setPreview(at);
+  const toggle = playable && (
+    <button type="button" className="pod-play" onClick={() => current?.playing ? audio?.pause() : play(preview)}
+      aria-label={`${current?.playing ? "Pause" : current?.error ? "Retry" : "Play"} the clip from ${show.name} · ${title}`}>
+      {current?.playing ? <Pause /> : <Play />}
+    </button>
+  );
+  const transcriptProps = {
+    transcript, title, time: current || preview != null || time > start ? position : null,
+    playing: !!current?.playing && time < end, onPlay: playable ? play : undefined,
+  };
+  return (
+    <li className="pod-card" data-active={!!current} aria-label={title}>
+      <div className="pod-head">
+        <ShowArt key={show.art_url} show={show} />
+        <div>
+          <strong {...textAttrs(detectScript(show.name))}>{show.name}</strong>
+          <h3 {...textAttrs(detectScript(title))}>{title}</h3>
+        </div>
+        {toggle}
+      </div>
+      <p className="pod-credit">
+        {show.publisher && <><bdi {...textAttrs(detectScript(show.publisher))}>{show.publisher}</bdi> · </>}
+        <Ago iso={clip.published_at} />
+      </p>
+      <div className="pod-info">
+        <span className="pod-clock" dir="ltr"><span className="sr-only">Transcript </span>{mmss(start)}–{mmss(end)}</span>
+        {clip.episode_url && (
+          <a href={clip.episode_url} target="_blank" rel="noopener noreferrer">Full episode <ArrowUpRight size={14} /></a>
+        )}
+      </div>
+      {transcript.text ? (
+        <Transcript {...transcriptProps} onExpand={() => setExpanded(true)} opener={opener} />
+      ) : <p>Transcript unavailable</p>}
+      {playable ? (
+        <div className="pod-timeline" dir="ltr">
+          <div>
+            <input type="range" min={start} max={end} step="any" value={position}
+              disabled={!!current?.error}
+              title={transcript.markers.length ? "Shift + Left or Right to seek by sentence" : undefined}
+              aria-label={`Seek in ${title}`} aria-valuetext={`${mmss(position)} of ${mmss(end)}`}
+              onChange={event => seek(event.target.valueAsNumber)}
+              onKeyDown={event => {
+                if (!transcript.markers.length || !event.shiftKey || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+                event.preventDefault();
+                const marks = transcript.markers;
+                seek(event.key === "ArrowLeft"
+                  ? marks.filter(t => t < position).at(-1) ?? start
+                  : marks.find(t => t > position) ?? end);
+              }} />
+            <span aria-hidden>
+              {transcript.markers.map(mark => <i key={mark} style={{ left: `${100 * (mark - start) / (end - start)}%` }} />)}
+            </span>
+          </div>
+          <span className="pod-clock">{mmss(position)}</span>
+        </div>
+      ) : <p>Audio unavailable</p>}
+      {current?.error && <p>Audio unavailable. Press play to retry.</p>}
+      {current?.freeRun ? <p>Full episode mode</p> : current?.playing && (
+        <button type="button" onClick={() => audio?.keepListening()}>Keep listening</button>
+      )}
+      {expanded && (
+        <ReaderSheet title="Full transcript" returnTo={opener} onClose={() => setExpanded(false)}>
+          <div className="pod-head"><h3 {...textAttrs(detectScript(title))}>{title}</h3>{toggle}</div>
+          <Transcript {...transcriptProps} />
+        </ReaderSheet>
+      )}
+    </li>
+  );
+});
+
+function ShowArt({ show }: { show: ClipOut["show"] }) {
+  const [broken, setBroken] = useState(false);
+  if (!show.art_url || broken) return <span className="pod-art" aria-hidden><Headphones /></span>;
+  return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={show.art_url} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" className="rounded-[6px] object-cover" style={{ width: size, height: size }} onError={() => setBroken(true)} />
+    <img src={show.art_url} alt="" loading="lazy" referrerPolicy="no-referrer" className="pod-art" onError={() => setBroken(true)} />
+  );
+}
+
+function Transcript({ transcript, time, title, playing, onPlay, onExpand, opener }: {
+  transcript: ReturnType<typeof clipTranscript>; time: number | null; title: string; playing: boolean;
+  onPlay?: (at: number) => void; onExpand?: () => void; opener?: React.RefObject<HTMLButtonElement | null>;
+}) {
+  const { cues, tail, text } = transcript;
+  const box = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const [held, hold] = useState(false);
+  const [selected, select] = useState<number | null>(null);
+  const choosing = selected !== null;
+  const said = time === null ? -1 : cues.reduce((last, cue, i) => cue.start <= time ? i : last, -1);
+
+  // Only direct keyboard or pointer selection can move word focus.
+  useLayoutEffect(() => {
+    if (selected !== null) box.current?.querySelectorAll("button")[selected]?.focus();
+  }, [selected]);
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || choosing || held) return;
+    if (said < 0) {
+      el.scrollTop = 0;
+      return;
+    }
+    const word = el.querySelector<HTMLElement>('[data-said="true"]');
+    if (word) {
+      const offset = word.getBoundingClientRect().top - el.getBoundingClientRect().top;
+      el.scrollTop += offset + (word.offsetHeight - el.clientHeight) / 2;
+    }
+  }, [said, held, choosing]);
+
+  function choose() {
+    const el = box.current;
+    if (held && el) {
+      const top = el.getBoundingClientRect().top;
+      const visible = Array.from(el.querySelectorAll("[data-said]")).findIndex(word => word.getBoundingClientRect().top >= top);
+      if (visible >= 0) return select(visible);
+    }
+    select(Math.max(0, said));
+  }
+
+  function done() {
+    select(null);
+    toggle.current?.focus();
+  }
+  return (
+    <>
+      <div className="pod-tools">
+        {onPlay && !!cues.length && (
+          <button type="button" ref={toggle} aria-pressed={choosing}
+            onClick={() => choosing ? done() : choose()}>
+            {choosing ? "Done" : "Seek by word"}
+          </button>
+        )}
+        {playing && !!cues.length && !choosing && (
+          <button type="button" aria-label={held ? "Follow audio" : "Stop following audio"}
+            onClick={() => hold(!held)}>{held ? "Follow" : "Unfollow"}</button>
+        )}
+        {onExpand && <button type="button" ref={opener} aria-haspopup="dialog" onClick={onExpand}>Full text</button>}
+      </div>
+      <div className="pod-text" ref={box} tabIndex={choosing ? undefined : 0} data-choosing={choosing}
+        role="region" aria-label={`Transcript · ${title}`} {...textAttrs(detectScript(text))}
+        onWheel={() => hold(true)} onTouchMove={() => hold(true)} onPointerDown={() => !choosing && hold(true)}
+        onKeyDown={event => {
+          if (!choosing) {
+            if (["ArrowDown", "ArrowUp", "Home", "End", "PageUp", "PageDown", " "].includes(event.key)) hold(true);
+            return;
+          }
+          const next: Record<string, number> = {
+            Home: 0, End: cues.length - 1, ArrowLeft: selected - 1, ArrowRight: selected + 1,
+            ArrowUp: selected - 1, ArrowDown: selected + 1,
+          };
+          if (event.key === "Escape") {
+            event.preventDefault();
+            done();
+          } else if (event.key in next) {
+            event.preventDefault();
+            select(Math.max(0, Math.min(next[event.key], cues.length - 1)));
+          }
+        }}>
+        {cues.map(({ before, word, start, end }, i) => (
+          <Fragment key={i}>
+            {before}
+            {choosing ? (
+              <button type="button" tabIndex={selected === i ? 0 : -1} onFocus={() => select(i)}
+                aria-label={`Play from ${word} at ${mmss(start)}`}
+                onClick={() => { done(); hold(false); onPlay?.(start); }}>{word}</button>
+            ) : (
+              <span className={i <= said ? "clip-word-said" : "clip-word"} data-said={i === said}
+                aria-current={i === said && time !== null && time < end ? "time" : undefined}>{word}</span>
+            )}
+          </Fragment>
+        ))}
+        {tail}
+      </div>
+    </>
   );
 }
 
