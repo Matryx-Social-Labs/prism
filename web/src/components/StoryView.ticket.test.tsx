@@ -565,8 +565,9 @@ describe("the record — the section nav reads in page order", () => {
     const nav = screen.getByRole("complementary", { name: "On this story" });
     const hrefs = [...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"));
     expect(hrefs).toEqual(["#lens-brief", "#route", "#sources", "#changed", "#said", "#so-what", "#ask"]);
-    // and the sections themselves come in that order on the page
+    // The legacy Ask link opens the masthead action, not a duplicate section.
+    expect(document.getElementById("ask")).toHaveAttribute("aria-haspopup", "dialog");
     const ids = [...document.querySelectorAll("section[id]")].map((s) => s.id).filter((id) => hrefs.includes(`#${id}`));
-    expect(ids).toEqual(["lens-brief", "route", "sources", "changed", "said", "so-what", "ask"]);
+    expect(ids).toEqual(["lens-brief", "route", "sources", "changed", "said", "so-what"]);
   });
 });

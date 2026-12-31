@@ -2,14 +2,10 @@
 
 import { createContext, useContext } from "react";
 
-// How the rest of the record opens Ask: the persistent bar, a selection, a
-// quote card, an entity card. One panel; these only decide what it opens
-// with. `via` is the analytics label, never the question text.
+// Entry points may prepare a draft. Only the composer can submit it.
 export type AskVia = "bar" | "foot" | "thumb" | "selection" | "quote" | "entity" | "chip";
 export interface AskOpen {
   prefill?: string;
-  /** Send `prefill` at once instead of leaving it in the input to edit. */
-  submit?: boolean;
   via: AskVia;
 }
 
@@ -20,10 +16,14 @@ export function useAsk(): ((o: AskOpen) => void) | null {
   return useContext(AskContext);
 }
 
-export type Draft = { text: string; passage?: string; via: AskVia };
+export type Draft = { text: string; previous?: string; passage?: string; via: AskVia };
 
 export function questionOf({ text, passage }: Draft) {
   return [passage, text.trim()].filter(Boolean).join(" ").trim();
 }
 
 export const emptyDraft: Draft = { text: "", via: "foot" };
+
+export function suggest(draft: Draft, text: string): Draft {
+  return { ...draft, text, via: "chip", previous: draft.previous ?? (draft.text.trim() ? draft.text : undefined) };
+}

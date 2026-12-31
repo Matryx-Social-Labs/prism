@@ -2,14 +2,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "@/components/icons";
 import { PrismMark } from "@/components/PrismMark";
-import { ReaderButton } from "@/components/reader/Actions";
+import { Orb, type Phase } from "@/components/AskBar";
 import { ShareButton } from "@/components/ShareButton";
 import { cameFromInside } from "@/lib/nav";
 import { SectionMenu, type NavItem } from "./StoryNav";
 
-export function StoryActionBar({ items, reports, onAsk, url, title }: {
+export function StoryActionBar({ items, reports, askOpen, phase, onAsk, url, title }: {
   items: NavItem[];
   reports: number;
+  askOpen: boolean;
+  phase: Phase;
   onAsk: () => void;
   url: string;
   title: string;
@@ -30,8 +32,11 @@ export function StoryActionBar({ items, reports, onAsk, url, title }: {
         <Link href="/feed" aria-label="Prism · Today" className="record-brand">
           <PrismMark size={24} /> <span>Prism</span>
         </Link>
-        <ReaderButton icon="discuss" variant="chip" label="Ask Prism" onClick={onAsk}
-          aria-label={`Ask Prism · ${reports} ${reports === 1 ? "report" : "reports"}`} />
+        <button id="ask" type="button" className="reader-action reader-chip" onClick={onAsk}
+          aria-expanded={askOpen} aria-haspopup="dialog" aria-controls={askOpen ? "ask-conversation" : undefined}
+          aria-label={`Ask Prism · ${reports} ${reports === 1 ? "report" : "reports"}`}>
+          <Orb phase={phase} /><span className="reader-label">Ask Prism</span>
+        </button>
         <ShareButton url={url} title={title} />
         <SectionMenu items={items} />
       </div>

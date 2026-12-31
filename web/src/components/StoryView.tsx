@@ -16,7 +16,7 @@ import { ArrowDown, ArrowUpRight, ChevronDown, ReaderIcon, ArrowUp, Dash, Forwar
 import { loadProfile } from "@/lib/profile";
 import { AskPanel } from "@/components/AskPanel";
 import { UpgradeSheet } from "@/components/UpgradeSheet";
-import { AskBar } from "@/components/AskBar";
+import type { Phase } from "@/components/AskBar";
 import { AskContext, type AskOpen } from "@/components/AskContext";
 import { SelectionAsk } from "@/components/SelectionAsk";
 import { CoverageBar, CoverageLegend, MonogramStack, languageNames, languagesOf } from "@/components/Coverage";
@@ -220,7 +220,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
     ...(clips.length > 0 ? [{ id: "heard", label: "From podcasts", count: clips.length }] : []),
     ...(xposts.length > 0 ? [{ id: "on-x", label: "Posts on X", count: xposts.length }] : []),
     ...(event.impacts.length > 0 ? [{ id: "so-what", label: "Why it matters", count: event.impacts.length }] : []),
-    { id: "ask", label: "Ask" },
+    { id: "ask", label: "Ask", onActivate: () => openAsk({ via: "bar" }) },
   ];
 
   const [expanded, setExpanded] = useState<string>();
@@ -228,14 +228,24 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
     if (expanded && expanded !== lens && expanded !== pair?.lens) setExpanded(undefined);
   }, [expanded, lens, pair?.lens]);
   const [askOpen, setAskOpen] = useState(false);
+  const [askPhase, setAskPhase] = useState<Phase>("breathing");
   // What opened Ask and with what (AskContext); the nonce makes a repeat new.
   const [askRequest, setAskRequest] = useState<(AskOpen & { nonce: number }) | null>(null);
   const openAsk = useCallback((o: AskOpen) => {
     setExpanded(undefined);
-    setAskRequest({ ...o, nonce: Date.now() });
+    setAllSources(false);
+    setAskRequest(last => ({ ...o, nonce: (last?.nonce ?? 0) + 1 }));
     setAskOpen(true);
   }, []);
   const [allSources, setAllSources] = useState(false);
+  useEffect(() => {
+    const linked = () => {
+      if (location.hash === "#ask" && currentVisit()) openAsk({ via: "bar" });
+    };
+    linked();
+    window.addEventListener("hashchange", linked);
+    return () => window.removeEventListener("hashchange", linked);
+  }, [currentVisit, openAsk]);
 
   // Only a deliberate switch can reveal text. Never pull a reader back
   // after they scroll or navigate while a request is in flight.
@@ -457,7 +467,8 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
     <AskContext.Provider value={openAsk}>
       <article ref={article} data-reader="" className="record-page" style={lensVars(meta)} aria-labelledby="record-title">
         <ReadProgress />
-        <StoryActionBar items={navItems} reports={sourceCount} onAsk={() => openAsk({ via: "thumb" })} url={`/story/${event.id}`} title={event.title} />
+        <StoryActionBar items={navItems} reports={sourceCount} askOpen={askOpen} phase={askPhase}
+          onAsk={() => openAsk({ via: "thumb" })} url={`/story/${event.id}`} title={event.title} />
         <ArrivalNote className="record-wrap" />
         <header className="record-hero">
           <div className="record-copy">
@@ -688,12 +699,6 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
             <div className="mt-2 max-w-[420px]"><ReportProblem context={{ sources: news, versions, updated: event.last_updated_at }} path={`/story/${event.id}`} /></div>
           </section>
 
-          {/* ── Ask: the heading, the bar, the story's questions ── */}
-          <section id="ask" className="record-section" aria-labelledby="ask-title">
-            <Head id="ask-title" title="Ask about this story" />
-            <div className="mt-3"><AskBar suggestions={questions} sourceCount={sourceCount} /></div>
-          </section>
-
           <p className="flex flex-wrap justify-between gap-4 pb-6 pt-7 text-[14.5px] font-semibold">
             <Link href="/feed" style={{ color: "var(--accent)" }}><BackArrow /> Today</Link>
             {routeSlug && (
@@ -710,11 +715,13 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
         suggestedQuestions={questions}
         open={askOpen}
         onOpenChange={setAskOpen}
+        onPhaseChange={setAskPhase}
+        lensStyle={lensVars(meta)}
         launcher={false}
         request={askRequest}
         sources={event.sources}
       />
-      {(!expanded || (expanded !== lens && expanded !== pair?.lens)) && <SelectionAsk />}
+      {(!expanded || (expanded !== lens && expanded !== pair?.lens)) && <SelectionAsk sources={event.sources} />}
       {/* The lens wall a free account meets: Plus in place, then the lens re-asked. */}
       <UpgradeSheet
         open={upgradeOpen}

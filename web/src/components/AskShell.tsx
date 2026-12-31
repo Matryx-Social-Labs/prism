@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Composer, Orb, progress, type Phase } from "./AskBar";
-import type { Draft } from "./AskContext";
+import { suggest, type Draft } from "./AskContext";
 import { OutletIcon } from "./Coverage";
 import { reportUrl } from "@/lib/images";
 import { istStamp } from "@/lib/dateline";
 import { coverageSources, fallbackCode, indexSources } from "@/lib/sources";
 import Link from "next/link";
-import { Close, ForwardArrow } from "@/components/icons";
+import { ArrowDown, ChevronRight, Close, ForwardArrow } from "@/components/icons";
 import type { AskCitation, AskLimit, AskStructure, SourceRef } from "@/lib/api";
 
 type Citation = AskCitation & { report?: SourceRef };
@@ -190,25 +190,30 @@ function Answer({ turn, onUpgrade }: { turn: Turn; onUpgrade: (value: UpgradeAsk
   </>;
 }
 
-export function AskShell({ turns, phase, suggestions, sources, input, fallback, onClose, onUpgrade,
+export function AskShell({ turns, phase, suggestions, sources, input, lensStyle, onClose, onUpgrade,
   upgrading, change, draft, submit, stop }: {
   turns: Turn[]; phase: Phase; suggestions: string[]; sources: SourceRef[];
-  input: RefObject<HTMLInputElement | null>; fallback: RefObject<HTMLInputElement | null>;
+  input: RefObject<HTMLInputElement | null>; lensStyle?: React.CSSProperties;
   onClose: () => void; onUpgrade: (value: UpgradeAsk) => void; upgrading: boolean;
   change: (next: Draft) => void; draft: Draft; submit: (next: Draft) => void; stop: () => void;
 }) {
   const opener = useRef<Element | null>(null);
   const panel = useRef<HTMLElement>(null);
   const thread = useRef<HTMLDivElement>(null);
-  const follow = useRef(true);
+  const [showReports, setShowReports] = useState(false);
+  const [away, setAway] = useState(false);
   const [phone, setPhone] = useState(true);
   const last = turns.at(-1);
   const busy = phase !== "breathing";
   const missing = last && !busy && !last.error && !last.limit && !last.citations.length;
-  const chips = !last || (missing && !last.structure?.followups.length) ? suggestions : last.structure?.followups ?? [];
-  const index = indexSources(sources);
-  const { news: reports } = coverageSources(sources.filter((s, i) =>
-    index.get(s.article_id) === i + 1 && s.title?.trim()));
+  const related = last?.structure?.followups;
+  const prompts = !last || (missing && !related?.length) ? suggestions : related ?? [];
+  const chips = Array.from(new Set(prompts)).filter(q => q.trim() && q !== last?.question);
+  const reports = useMemo(() => {
+    const index = indexSources(sources);
+    return coverageSources(sources.filter((s, i) =>
+      index.get(s.article_id) === i + 1 && s.title?.trim())).news;
+  }, [sources]);
 
   useLayoutEffect(() => {
     const media = window.matchMedia("(min-width: 520px)");
@@ -217,12 +222,13 @@ export function AskShell({ turns, phase, suggestions, sources, input, fallback, 
     media.addEventListener("change", sync);
     opener.current ??= document.activeElement;
     const origin = opener.current;
-    // The floating input remounts after the conversation closes.
+    const mast = document.getElementById("ask");
+    // Transient entry actions (selection, quote, menu) can disappear on open.
     const restore = () => {
       const main = document.getElementById("main-content");
       if (document.activeElement !== document.body && document.activeElement !== main) return;
       const target = origin instanceof HTMLElement && origin.isConnected && origin !== document.body && origin !== main
-        ? origin : fallback.current;
+        && !origin.closest("[hidden], [inert]") ? origin : mast;
       target?.focus({ preventScroll: true });
     };
     input.current?.focus({ preventScroll: true });
@@ -230,7 +236,7 @@ export function AskShell({ turns, phase, suggestions, sources, input, fallback, 
       media.removeEventListener("change", sync);
       requestAnimationFrame(restore);
     };
-  }, [input, fallback]);
+  }, [input]);
 
   useLayoutEffect(() => {
     if (!phone) return;
@@ -267,42 +273,46 @@ export function AskShell({ turns, phase, suggestions, sources, input, fallback, 
 
   useLayoutEffect(() => {
     const el = thread.current!;
-    if (last && follow.current) el.scrollTop = el.scrollHeight;
-  }, [last]);
+    if (last && !away) el.scrollTop = el.scrollHeight;
+  }, [last, away]);
 
   return <>
     {phone && <div aria-hidden="true" className="p-scrim" onClick={onClose} />}
-    <section role="dialog" ref={panel} aria-label="Ask about this story" aria-modal={phone}
-      data-reader="" className="ask-sheet ask-conversation">
-      <header className="flex items-center justify-between gap-1">
-        <h2 className="font-semibold">Ask Prism</h2>
-        <button type="button" aria-label="Close" onClick={onClose}><Close /></button>
+    <section role="dialog" ref={panel} id="ask-conversation" aria-label="Ask Prism" aria-modal={phone}
+      data-reader="" className="ask-sheet ask-conversation" style={lensStyle}>
+      <header className="flex items-center gap-2">
+        <Orb />
+        <h2 className="flex-1 font-bold">Ask Prism</h2>
+        <button type="button" aria-label="Done · Close conversation" onClick={onClose}>
+          <span>Done</span><Close />
+        </button>
       </header>
-      <div ref={thread} className="ask-thread" onScroll={e => {
-        const el = e.currentTarget;
-        follow.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 40;
-      }}>
-        {!last && <div className="grid justify-items-center gap-3 text-center">
-          <Orb size={64} />
-          <p>What would you like to know?</p>
-        </div>}
+      <div ref={thread} className="ask-thread" role="region" aria-label="Conversation" tabIndex={0}
+        onScroll={e => {
+          const el = e.currentTarget;
+          if (last) setAway(el.scrollHeight - el.scrollTop - el.clientHeight > 40);
+        }}>
         <p className="ask-note">Ask about this record. Plus can also search reports from related developments in the story.</p>
+        {!last && <h3>{draft.passage ? "Ask about this passage" : "What would you like to know?"}</h3>}
         {turns.map(t => <div key={t.id} className="grid min-w-0 gap-3">
           <p dir="auto" className="ask-question">{t.question}</p>
+          {t.streaming && <div role="status" className="flex items-center gap-3">
+            <Orb phase={phase} size={t.text ? 20 : 64} />{progress[phase]}
+          </div>}
           <Answer turn={t} onUpgrade={onUpgrade} />
         </div>)}
-        {!busy && !!chips.length && <div aria-label={last ? "Follow-up questions" : "Suggested questions"} className="grid gap-2">
+        {!busy && !!chips.length && <div aria-label={last ? "Follow-up questions" : "Suggested questions"} className="grid gap-1.5">
           {missing && <strong>Related questions</strong>}
-          {chips.map(q => <button key={q} type="button" className="ask-suggestion" dir="auto" onClick={() => {
-            follow.current = true;
-            input.current?.focus({ preventScroll: true });
-            void submit({ text: q, via: "chip", passage: draft.passage });
-          }}>{q}</button>)}
+          {chips.map(q => <button key={q} type="button" className="ask-suggestion" dir="auto"
+            onMouseDown={e => e.preventDefault()} onClick={() => {
+              change(suggest(draft, q));
+              input.current?.focus({ preventScroll: true });
+            }}>{q}<ChevronRight size={15} /></button>)}
         </div>}
-        {!busy && reports.length > 0 && <details>
+        {!busy && reports.length > 0 && <details onToggle={e => setShowReports(e.currentTarget.open)}>
           <summary>Add a report headline</summary>
           <p className="ask-note">The headline is part of your question. Ask still searches across reports.</p>
-          {reports.map(s => <div key={s.article_id} className="ask-preview grid gap-1">
+          {showReports && reports.map(s => <div key={s.article_id} className="ask-preview grid gap-1">
             <strong dir="auto">{s.title}</strong>
             <Outlet name={s.source_name} report={s} />
             {reportUrl(s.url) && <a href={s.url} target="_blank" rel="noopener noreferrer">Open original <ForwardArrow /></a>}
@@ -314,11 +324,12 @@ export function AskShell({ turns, phase, suggestions, sources, input, fallback, 
           </div>)}
         </details>}
       </div>
-      <div role="status" className="ask-note flex items-center gap-2">
-        <Orb phase={phase} />{progress[phase]}
-      </div>
+      {last && away && <button type="button" className="ask-latest" onClick={() => {
+        thread.current?.focus({ preventScroll: true });
+        setAway(false);
+      }}>Latest <ArrowDown /></button>}
       <Composer draft={busy ? { text: "", via: "foot" } : draft} change={change} busy={busy}
-        input={input} stop={stop} submit={() => { follow.current = true; void submit(draft); }} />
+        input={input} stop={stop} submit={() => { setAway(false); setShowReports(false); submit(draft); }} />
     </section>
   </>;
 }

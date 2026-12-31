@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { askQuestion, type AskLimit, type SourceRef } from "@/lib/api";
 import { canonicalUuid } from "@/lib/arc";
 import { track } from "@/lib/analytics";
 import { loadSession } from "@/lib/session";
 import { isReadingVisit, useReadingOwner } from "@/lib/readingNavigation";
-import { emptyDraft, questionOf, useAsk, type AskOpen, type Draft } from "./AskContext";
-import { Composer, type Phase } from "./AskBar";
+import { emptyDraft, questionOf, suggest, useAsk, type AskOpen, type Draft } from "./AskContext";
+import type { Phase } from "./AskBar";
+import { Close } from "./icons";
 import { AskShell, type Turn, type UpgradeAsk } from "./AskShell";
 import { UpgradeSheet } from "./UpgradeSheet";
 
@@ -19,6 +19,8 @@ interface Props {
   open?: boolean;
   onOpenChange?: (v: boolean) => void;
   launcher?: boolean;
+  onPhaseChange?: (phase: Phase) => void;
+  lensStyle?: React.CSSProperties;
   request?: (AskOpen & { nonce: number }) | null;
   sources?: SourceRef[];
 }
@@ -36,16 +38,10 @@ export function AskPanel(props: Props) {
 }
 
 function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpenChange, request,
-  sourceCount, suggestedQuestions, sources = [], launcher = true }: Props & {
+  onPhaseChange, lensStyle, sourceCount, suggestedQuestions, sources = [], launcher = true }: Props & {
     owner?: string; consumed: React.RefObject<number | undefined>; reset: () => void;
   }) {
   const ask = useAsk();
-  // The floating field belongs to the record for audio clearance and
-  // focus order, but shares the panel's draft and request lifecycle.
-  const [host, setHost] = useState<Element | null>(null);
-  useLayoutEffect(() => {
-    if (ask) setHost(document.querySelector(".record-page .ask-prompts"));
-  }, [ask]);
   const [shown, show] = useState(false);
   const open = controlled ?? shown;
   const setOpen = onOpenChange ?? show;
@@ -58,7 +54,7 @@ function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpe
   const active = useRef<AbortController | null>(null);
   const sequence = useRef(0);
   const field = useRef<HTMLInputElement>(null);
-  const floating = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => { onPhaseChange?.(phase); }, [onPhaseChange, phase]);
   const latest = useRef({ turns, draft, open, setOpen, reset });
   useLayoutEffect(() => { latest.current = { turns, draft, open, setOpen, reset }; });
 
@@ -101,18 +97,11 @@ function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpe
     if (request.prefill) {
       const { via, prefill } = request;
       const attached = via === "selection" || via === "quote" || via === "entity";
-      const next = attached ? { ...draft, via, passage: prefill.trim() } : { via, text: prefill };
-      if (active.current) {
-        if (request.submit) return;
-        stop();
-      }
-      change(next);
-      if (request.submit) void submit(next);
+      if (active.current) stop();
+      change(current => attached ? { ...current, via, passage: prefill.trim() } : suggest(current, prefill));
     }
     field.current?.focus({ preventScroll: true });
-    // Only a new entry action can send. Lens and suggestion changes cannot.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [request?.nonce]);
+  }, [request, consumed]);
 
   function stop() {
     active.current?.abort();
@@ -124,16 +113,7 @@ function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpe
   async function submit(next: Draft) {
     if (active.current || (ask && !isReadingVisit(eventId, owner))) return;
     const question = questionOf(next);
-    if (!question) {
-      if (!open) setOpen(true);
-      return;
-    }
-    if (Array.from(question).length > 500 ||
-      (!next.text.trim() && next.passage && next.via !== "quote" && next.via !== "entity")) {
-      setOpen(true);
-      field.current?.focus();
-      return;
-    }
+    if (!question || Array.from(question).length > 500) return;
     const controller = new AbortController();
     active.current = controller;
     const current = () => active.current === controller && !controller.signal.aborted &&
@@ -201,15 +181,22 @@ function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpe
   };
   return <>
     <style>{styles}</style>
-    {host && !open && createPortal(<Composer inline draft={draft} change={change} busy={false} input={floating}
-      submit={() => void submit(draft.via === "foot" ? { ...draft, via: "bar" } : draft)} />, host)}
+    {!open && draft.passage && <div data-reader="" className="ask-inline flex items-center">
+      <button type="button" aria-label={`Resume Ask Prism · ${draft.passage}`} className="min-w-0 flex-1 px-2" onClick={() => setOpen(true)}>
+        <span dir="auto" className="truncate">{draft.passage}</span>
+      </button>
+      <button type="button" aria-label="Clear passage" onClick={() => {
+        change({ text: draft.text, via: "foot" });
+        document.getElementById("ask")?.focus({ preventScroll: true });
+      }}><Close /></button>
+    </div>}
     {launcher && !open && <button type="button" onClick={() => setOpen(true)}
       className="p-btn p-btn--primary fixed bottom-5 right-5 z-[45] hidden lg:inline-flex">
       Ask about this story <span>{sourceCount} report{sourceCount === 1 ? "" : "s"}</span>
     </button>}
     {open && <AskShell turns={turns} phase={phase} sources={sources} suggestions={suggestedQuestions}
       onClose={close} onUpgrade={setUpgrade} upgrading={!!upgrade} draft={draft} change={change}
-      input={field} fallback={floating} stop={stop} submit={submit} />}
+      input={field} lensStyle={lensStyle} stop={stop} submit={submit} />}
     <UpgradeSheet open={!!upgrade} onClose={() => {
       setUpgrade(null);
       field.current?.focus({ preventScroll: true });
@@ -222,7 +209,7 @@ function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpe
 // beside the conversation, including its perspective and evidence controls.
 const styles = `
 .record-page .p-ent + [role=tooltip] > button,
-:is(.ask-conversation, .ask-inline, .ask-prompts) :is(button, input, a, summary) {
+:is(.ask-conversation, .ask-inline) :is(button, input, a, summary) {
   min-width: var(--reader-size-target);
   min-height: var(--reader-size-target);
   white-space: normal;
@@ -238,7 +225,7 @@ const styles = `
 /* WebKit can restore the Ask chip after touch without :focus-visible. */
 .record-mast .reader-chip:focus,
 .record-page .p-ent + [role=tooltip] > button:focus,
-:is(.ask-conversation, .ask-inline, .ask-prompts) :focus {
+:is(.ask-conversation, .ask-inline) :focus {
   outline: var(--reader-stroke-focus) solid var(--reader-focus);
   outline-offset: var(--reader-stroke-offset);
 }
@@ -253,29 +240,37 @@ const styles = `
   background: var(--reader-raised);
   box-shadow: var(--reader-elevation-raised);
 }
-:root .ask-inline[data-reader]:focus-within {
-  bottom: calc(max(env(safe-area-inset-bottom), var(--audio-keyboard, 0px)) + var(--reader-unit));
-  z-index: 26;
+body:has(dialog[open], [role=dialog][aria-modal=true]) .ask-inline { display: none; }
+.record-page:has(~ .ask-inline) { margin-bottom: 4rem; }
+.record-page:has(~ .ask-inline) :focus { scroll-margin-bottom: calc(4rem + var(--reader-player-height, 0px)); }
+.record-mast #ask { font-weight: 600; border: 0; }
+.record-mast #ask [data-orb] > svg { display: block; }
+@container record-bar (width < 355px) {
+  .record-mast #ask { padding-inline: 0; width: var(--reader-size-target); flex: none; }
+  .record-mast #ask .reader-label { display: none; }
 }
-.ask-inline:not(:focus-within) > .audio-composer { position: absolute; visibility: hidden; }
-.ask-inline .ask-passage { padding-inline: var(--reader-space-3); }
-.record-page:has(.ask-inline) { margin-bottom: 5rem; }
-.record-page:has(.ask-inline) :focus { scroll-margin-bottom: calc(5rem + var(--reader-player-height, 0px)); }
 .ask-field {
   display: flex;
   align-items: center;
   gap: var(--reader-unit);
   border: var(--reader-panel-edge) solid var(--reader-hair);
   border-radius: 26px;
-  padding: var(--reader-space-1) var(--reader-space-1) var(--reader-space-1) var(--reader-space-4);
-  background: var(--reader-raised);
+  padding: 3px var(--reader-space-1) 3px var(--reader-space-4);
+  background: var(--reader-ground);
   position: relative;
 }
 .ask-field input { border-radius: var(--reader-field-radius); padding-inline: var(--reader-space-1); font: 400 1rem/1.4 var(--reader-font-ui); flex: 1; width: 0; background: transparent; }
 .ask-field input::placeholder { color: var(--reader-ink-2); }
-.ask-field button { flex: none; border-radius: 50%; color: var(--reader-raised); background: var(--reader-ink); }
-.ask-field button:disabled { opacity: .5; }
-.ask-field:focus-within { border-color: var(--reader-focus); }
+.ask-field button { flex: none; color: var(--reader-action); font-weight: 600; }
+.ask-field button[type=submit] { border-radius: 50%; color: var(--reader-raised); background: var(--reader-action); }
+.ask-field button:disabled { background: var(--lens-soft, var(--reader-lens-reader-surface)); color: var(--reader-action); cursor: default; }
+.ask-field:has(input:focus) { outline: var(--reader-stroke-focus) solid var(--reader-action); outline-offset: 1px; }
+.ask-conversation .ask-field input:focus { outline: none; }
+.ask-conversation .ask-field button[type=button] { font-size: var(--reader-role-meta); }
+.ask-thread:focus-visible { outline-offset: calc(-1 * var(--reader-stroke-focus)); }
+.ask-conversation .audio-composer { --reader-action: var(--lens, var(--reader-lens-reader-ink)); }
+.p-reduce .ask-conversation, .p-reduce .ask-field:focus-within::after { animation: none !important; }
+
 @media (prefers-reduced-motion: no-preference) {
   .ask-field:focus-within::after {
     pointer-events: none;
@@ -307,9 +302,31 @@ body:has(.ask-conversation) .audio-dock { display: none; }
   background: var(--reader-raised);
   box-shadow: var(--reader-elevation-raised);
   overflow-wrap: anywhere;
-  padding-bottom: max(var(--reader-unit), env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--reader-space-3) + env(safe-area-inset-bottom));
+  --reader-action: var(--lens, var(--reader-lens-reader-ink));
+  --accent: var(--reader-action);
+  font: 500 .9375rem/1.48 var(--reader-font-ui);
 }
-.ask-conversation header { padding-inline: var(--reader-space-4) var(--reader-unit); }
+.ask-conversation header {
+  padding: var(--reader-unit) var(--reader-space-4);
+  border-bottom: var(--reader-stroke-hairline) solid var(--reader-hair);
+}
+.ask-conversation header button { color: var(--reader-action); font: 600 .875rem/1.32 var(--reader-font-ui); }
+.ask-conversation header button svg { display: none; }
+@container ask-panel (width < 9rem) {
+  .ask-conversation header { padding-inline: var(--reader-unit); gap: var(--reader-space-1); }
+  .ask-conversation header button svg { display: block; }
+  .ask-conversation header button span { display: none; }
+}
+.ask-conversation .ask-latest {
+  margin: var(--reader-space-1) auto;
+  background: var(--reader-ink);
+  color: var(--reader-raised);
+  border-radius: var(--reader-control-radius);
+  padding-inline: var(--reader-space-4);
+}
+.ask-thread h3 { font: 500 1.8125rem/1.12 var(--reader-font-record); margin-block: .625rem 1.375rem; }
+
 /* Keep vertical spacing inside the scroll area. With the keyboard up the
    thread must be able to yield its full height to the editable controls. */
 .ask-thread { overflow-y: auto; overscroll-behavior: contain; flex: 1; min-height: 0; padding-inline: var(--reader-space-4); }
@@ -324,30 +341,53 @@ body:has(.ask-conversation) .audio-dock { display: none; }
   font-size: var(--reader-role-row);
   text-align: start;
 }
-.ask-conversation .ask-suggestion { justify-content: start; color: var(--reader-action); }
-.ask-question { justify-self: end; max-width: 92%; background: var(--reader-lens-reader-surface); }
+.ask-conversation .ask-suggestion {
+  justify-content: space-between;
+  font: 500 .875rem/1.32 var(--reader-font-ui);
+  padding: .625rem .875rem;
+  border-radius: .875rem;
+  color: var(--reader-ink);
+}
+.ask-conversation .ask-suggestion svg { flex: none; }
+.ask-question { justify-self: end; max-width: 92%; background: var(--lens-soft, var(--reader-lens-reader-surface)); }
 .ask-mark { padding: 0; color: var(--reader-action); font-family: var(--reader-font-mono); }
 .ask-preview { font-size: var(--reader-role-meta); margin-block: var(--reader-space-2); }
 .ask-preview strong { font-size: var(--reader-role-body); }
 .ask-note { font: 400 var(--reader-role-meta)/1.4 var(--reader-font-ui); color: var(--reader-ink-2); }
-.ask-conversation > .ask-note { margin: var(--reader-unit) var(--reader-space-4); }
-.ask-foot { padding-inline: var(--reader-unit); }
-.ask-foot [role=alert], .ask-inline [role=alert] { font-size: var(--reader-role-meta); }
-:is(.ask-inline, .ask-foot) > .audio-composer { margin-bottom: var(--reader-unit); }
+.ask-foot { border-top: var(--reader-stroke-hairline) solid var(--reader-hair); padding: .625rem var(--reader-space-3) 0; }
+.ask-foot [role=alert] { font-size: var(--reader-role-meta); }
+.ask-foot > .audio-composer { margin-bottom: var(--reader-unit); }
 .ask-passage { padding: var(--reader-space-1); font-size: var(--reader-role-meta); }
 .ask-passage p { min-height: var(--reader-size-target); max-height: min(5rem, calc(var(--audio-height, 100dvh) * .16)); }
 /* On a short phone sheet keep room for a complete thread control even
    while the audio row, passage and length warning are all present. */
-@container ask-panel (height < 22rem) and (width >= 18rem) {
-  .ask-conversation > .ask-note:has([data-orb=breathing]) {
-    position: absolute;
-    inset: 0 var(--reader-size-row) auto auto;
-    min-height: var(--reader-size-target);
-    margin: 0;
-  }
-  .ask-thread [data-orb=breathing] { display: none; }
+@container ask-panel (height < 22rem) {
+  .ask-conversation header { padding-block: 0; }
+  .ask-conversation .ask-foot { padding-top: var(--reader-space-1); }
   .ask-thread > :first-child { margin-top: var(--reader-unit); }
   .ask-foot > .audio-composer { margin-bottom: var(--reader-space-1); }
+}
+@container ask-panel (height < 320px) {
+  .ask-foot:has(.audio-composer + .ask-passage) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: center;
+  }
+  .ask-foot > :is(.ask-field, [role=alert]) { grid-column: 1 / -1; }
+  :root .ask-foot [data-reader].audio-composer { margin: 0; padding: 0; }
+  .ask-foot .audio-composer:has(+ .ask-passage) span { display: none; }
+  .ask-foot .ask-passage { padding-block: 0; }
+  .ask-conversation:has(.ask-latest) header h2 { visibility: hidden; }
+  .ask-conversation .ask-latest {
+    position: absolute;
+    top: 0;
+    left: var(--reader-size-target);
+    margin: 0;
+    font-size: var(--reader-role-meta);
+  }
+}
+@media (min-width: 520px) and (prefers-reduced-motion: no-preference) {
+  .ask-conversation.ask-sheet { animation-name: askIn; }
 }
 @media (min-width: 520px) {
   .record-page:has(~ .ask-conversation) { margin-right: max(42%, 240px); }
@@ -363,7 +403,7 @@ body:has(.ask-conversation) .audio-dock { display: none; }
 }
 @media (min-width: 520px) and (max-width: 760px) {
   .record-page:has(~ .ask-conversation) .record-mast .record-wrap { gap: 0; }
-  .record-page:has(~ .ask-conversation) .record-mast :is(.record-brand span, .reader-chip svg, .p-btn svg) { display: none; }
+  .record-page:has(~ .ask-conversation) .record-mast :is(.record-brand span, .p-btn svg) { display: none; }
   .record-page:has(~ .ask-conversation) .record-mast :is(.reader-chip, .p-btn) { padding-inline: var(--reader-space-1); }
   .ask-thread { padding-inline: var(--reader-unit); }
   .ask-thread :is(th, td) { padding-inline: var(--reader-space-1); }

@@ -9,6 +9,7 @@ export interface NavItem {
   id: string;
   label: string;
   count?: number;
+  onActivate?: () => void;
 }
 
 /** Where a section's head lands under the sticky chrome when jumped to. */
@@ -89,7 +90,7 @@ export function ReadProgress() {
 
 /** One contents menu in the record bar, including at phone widths. */
 export function SectionMenu({ items }: { items: NavItem[] }) {
-  const active = useScrollSpy(items.map((n) => n.id));
+  const active = useScrollSpy(items.filter(n => !n.onActivate).map((n) => n.id));
   const { root, trigger, open, setOpen } = useDisclosure();
   const searchRequested = useRef(false);
   // The normal desktop search lives in this disclosure on the record.
@@ -122,13 +123,14 @@ export function SectionMenu({ items }: { items: NavItem[] }) {
         {open && <div className="record-site"><HeaderNav /></div>}
         <aside aria-label="On this story">
           <nav aria-label="Sections">
-            {items.map(({ id, label, count }) => (
+            {items.map(({ id, label, count, onActivate }) => (
               <a key={id} href={`#${id}`} aria-current={active === id ? "true" : undefined}
                 onClick={(event) => {
                   if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
                   event.preventDefault();
                   setOpen(false);
-                  jumpTo(id);
+                  if (onActivate) onActivate();
+                  else jumpTo(id);
                 }}>
                 {label}
                 {count != null && <span>{count}</span>}
