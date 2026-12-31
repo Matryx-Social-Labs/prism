@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { BottomTabBar } from "@/components/BottomTabBar";
-import { ReaderMain, SiteHeader } from "@/components/SiteHeader";
+import { ReaderMain, SiteHeader, SkipToContent } from "@/components/SiteHeader";
 
 const mockPathname = vi.fn<() => string>();
 vi.mock("next/navigation", () => ({ usePathname: () => mockPathname() }));
@@ -183,6 +183,26 @@ describe("reader opt-in", () => {
       }
     },
   );
+
+  it("skips in place without replacing the current history owner", () => {
+    at("/trending");
+    render(<><SkipToContent /><ReaderMain>Content</ReaderMain></>);
+    const link = screen.getByRole("link", { name: "Skip to content" });
+    const main = screen.getByRole("main");
+    main.scrollIntoView = vi.fn();
+    expect(link).toHaveAttribute("href", "#main-content");
+    const previous = history.state;
+    const entry = { prismInternal: true, prismPlace: { inner: 850 }, prismStoriesList: { group: "sports" } };
+    try {
+      history.replaceState(entry, "");
+      expect(fireEvent.click(link)).toBe(false);
+      expect(main).toHaveFocus();
+      expect(main.scrollIntoView).toHaveBeenCalledOnce();
+      expect(history.state).toEqual(entry);
+    } finally {
+      history.replaceState(previous, "");
+    }
+  });
 
   it("gives the feed a focusable, scoped skip target", () => {
     at("/feed");

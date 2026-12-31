@@ -12,7 +12,7 @@ import { useStateNames } from "@/lib/useStateName";
 import { useRouter } from "next/navigation";
 
 import { useReadings } from "@/components/story/useReadings";
-import { ArrowDown, ArrowUpRight, ChevronDown, ReaderIcon, ArrowUp, Dash, ForwardArrow, BackArrow } from "@/components/icons";
+import { ArrowDown, ArrowUpRight, ChevronDown, ReaderIcon, ArrowUp, Dash, ForwardArrow } from "@/components/icons";
 import { loadProfile } from "@/lib/profile";
 import { AskPanel } from "@/components/AskPanel";
 import { UpgradeSheet } from "@/components/UpgradeSheet";
@@ -44,10 +44,10 @@ import { briefParts, BriefText, ListenBox, useNarration } from "@/components/Bri
 import { FollowSignals } from "@/components/FollowSignals";
 import { Impacts } from "@/components/story/Impacts";
 import { lensVars, recordLenses, revealReading, LensBrief, LensLocked, LensSwitch, LensUsed, LensWriting } from "@/components/story/LensBrief";
-import { ReadProgress, jumpTo, type NavItem } from "@/components/story/StoryNav";
+import { jumpTo, useSectionEntry, type NavItem } from "@/components/story/StoryNav";
 import { StoryActionBar } from "@/components/story/StoryActionBar";
 import { withModifier } from "@/lib/nav";
-import { canonicalUuid, publication } from "@/lib/arc";
+import { canonicalUuid, isStorySlug, publication } from "@/lib/arc";
 import { billingDay, istTime, newsTime, shortDate } from "@/lib/dateline";
 import { entityHref, entityRel } from "@/lib/entities";
 import { stateByCode, stateBySlug, stateName } from "@/lib/regions";
@@ -84,17 +84,20 @@ type RecordProps = { event: EventDetail; checkedAt?: string | null; trail?: Trai
 export function StoryView(props: RecordProps) {
   const { event } = props;
   const owner = useReadingOwner();
+  const sectionEntry = useSectionEntry(event.id);
   // Never reuse private readings across owners, revisions or a change to
   // the source positions that bind the evidence on this record.
   const revision = JSON.stringify([event.id, owner, event.last_updated_at, event.story_slug,
     event.available_lenses, event.sources.map(s => s.article_id)]);
-  return <RecordVisit key={revision} {...props} owner={owner} />;
+  return <RecordVisit key={revision} {...props} owner={owner} sectionEntry={sectionEntry} />;
 }
+
+type VisitProps = RecordProps & { owner?: string; sectionEntry: ReturnType<typeof useSectionEntry> };
 
 // Back and Forward can overtake a slow Next response. Hide the stale tree
 // immediately. A tree that was already visible is just departing. Only a
 // newly committed wrong record needs a corrective navigation.
-function RecordVisit(props: RecordProps & { owner?: string }) {
+function RecordVisit(props: VisitProps) {
   const path = useRecordPath();
   const router = useRouter();
   const expected = `/story/${props.event.id}`;
@@ -124,7 +127,7 @@ function RecordVisit(props: RecordProps & { owner?: string }) {
   return <RecordPage {...props} />;
 }
 
-function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { owner?: string }) {
+function RecordPage({ event, checkedAt, trail, hubs, owner, sectionEntry }: VisitProps) {
   // Keep citation numbers in API order, including gaps left by duplicate reports.
   const evidence = useMemo(() => reportEvidence(event.sources), [event.sources]);
   const { index: sourceIndex, outlets: outletCount } = evidence;
@@ -221,6 +224,10 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
     { id: "record-about", label: "About this record" },
     { id: "ask", label: "Ask" },
   ];
+
+  useEffect(() => {
+    if (sectionEntry.current && route !== undefined && currentVisit()) sectionEntry.current(navItems);
+  });
 
   const [expanded, setExpanded] = useState<string>();
   useLayoutEffect(() => {
@@ -455,8 +462,10 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   return (
     <AskContext.Provider value={openAsk}>
       <article ref={article} data-reader="" className="record-page" style={lensVars(meta)} aria-labelledby="record-title">
-        <ReadProgress />
-        <StoryActionBar items={navItems} reports={sourceCount} onAsk={() => openAsk({ via: "thumb" })} url={`/story/${event.id}`} title={event.title} />
+        <StoryActionBar items={navItems} linked={isStorySlug(event.story_slug)} storyLink={routeSlug ?
+          <Link href={`/trending/${routeSlug}`} prefetch={false} rel={followRel(route?.indexable)}>
+            {routeStory ? "The whole story" : "Open the grouping"}
+          </Link> : null} reports={sourceCount} onAsk={() => openAsk({ via: "thumb" })} url={`/story/${event.id}`} title={event.title} />
         <ArrivalNote className="record-wrap" />
         <header className="record-hero" id="record-top">
           <div className="record-copy">
@@ -676,13 +685,6 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
             <Head id="ask-title" title="Ask about this story" />
             <div className="mt-3"><AskBar suggestions={questions} sourceCount={sourceCount} /></div>
           </section>
-
-          <p className="flex flex-wrap justify-between gap-4 pb-6 pt-7 text-[14.5px] font-semibold">
-            <Link href="/feed" style={{ color: "var(--accent)" }}><BackArrow /> Today</Link>
-            {routeSlug && (
-              <Link href={`/trending/${routeSlug}`} rel={followRel(route?.indexable)} style={{ color: "var(--accent)" }}>{routeStory ? "The whole story" : "Open the grouping"} <ForwardArrow /></Link>
-            )}
-          </p>
         </div>
       </article>
 

@@ -40,12 +40,16 @@
   background: var(--reader-lens-reader-surface);
   color: var(--reader-action);
 }
+/* Dim stale titles with the secondary text token. Group opacity also
+   washed out the selected story, its counts and keyboard focus. */
+.story-index a.p-row--stale { opacity: 1; }
+.story-index a.p-row--stale:not([aria-current]) { color: var(--reader-ink-2); }
 .story-index-meta { display: none; }
 @media (max-width: 819px) {
   .story-index a { grid-template-columns: minmax(0,1fr); }
   .story-name { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
 }
-#story-focus { min-height: 66svh; }
+#story-focus { min-height: 66svh; container-type: inline-size; }
 #story-label {
   font: 500 clamp(1.5rem, 3vw, 2.125rem)/1.14 var(--reader-font-record);
   letter-spacing: -.025em;
@@ -58,6 +62,13 @@
   gap: 14px;
   padding-block: 16px 8px;
   font: 500 clamp(1.25rem, 2vw, 1.625rem)/1.18 var(--reader-font-record);
+}
+/* At large text sizes leave the publisher a whole line. */
+@container (max-width: 17rem) {
+  .story-latest { flex-direction: column; align-items: stretch; }
+  .story-latest .story-photo { width: 100%; }
+  .story-latest .story-photo img { max-height: 36svh; object-fit: contain; }
+  .story-controls .reader-rows { flex-wrap: wrap; }
 }
 .story-latest strong { color: var(--reader-action); margin-inline-end: 6px; }
 .story-latest .story-counts { margin-bottom: 4px; }
@@ -152,6 +163,7 @@
   .story-controls .reader-choice { flex: 1; }
 }
 .story-scroll {
+  overflow-x: hidden;
   overflow-y: auto;
   height: clamp(250px, 45svh, 540px);
   scrollbar-width: thin;
@@ -166,7 +178,7 @@
   align-items: start;
   border-inline-start: 1px solid var(--reader-hair);
   padding: 6px 0 6px 20px;
-  font: 400 1.0625rem/1.53 var(--reader-font-ui);
+  font: 500 1rem/1.4 var(--reader-font-ui);
 }
 .story-rows li::before {
   content: "";
@@ -191,7 +203,7 @@
 .story-direct [aria-labelledby="stands-title"] { flex-wrap: wrap; gap: 12px; }
 .story-direct [aria-labelledby="stands-title"] li { min-width: 0; }
 @container (min-width: 490px) {
-  .story-rows li { grid-template-columns: 114px minmax(0, 1fr) auto; }
+  .story-rows li { grid-template-columns: 114px minmax(0, 1fr) auto; padding-block: 4px; }
   .story-rows li > :is(a, div) { grid-column: 2; }
   .story-rows time { padding-top: 13px; }
   .story-rows button { grid-column: 3; }

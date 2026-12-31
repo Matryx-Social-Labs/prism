@@ -50,6 +50,7 @@ export function useSelection(slug: string | null, total: number, page?: Trending
     retry: () => retry(n => n + 1),
     failed: active?.failed,
     canonical: story?.slug ?? slug,
+    indexable: story?.indexable,
     verified: story?.kind === "verified" && story.slug === slug && story.members.length === total &&
       (!page || matchesPage(page, story)) ? story : null,
   };

@@ -258,10 +258,10 @@ describe("story timeline ownership", () => {
 describe("the record's phone bar", () => {
   it("is an arrow back to Today and the lockup", () => {
     render(<StoryView event={event()} />);
-    const back = screen.getByRole("link", { name: "Back" });
+    const back = screen.getByRole("link", { name: "Back to Today" });
     expect(back).toHaveAttribute("href", "/feed");
     expect(back).not.toHaveTextContent("Today");
-    expect(back.parentElement).toContainElement(screen.getAllByRole("link", { name: "Prism · Today" })[0]);
+    expect(back.parentElement).toContainElement(screen.getByRole("button", { name: "Prism · Back to top" }));
   });
 
   it("goes really back, not to /feed, when the reader came from inside Prism", async () => {

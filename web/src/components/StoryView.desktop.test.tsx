@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
+import { resizeObservers } from "../../vitest.setup";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/story/e1", useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/api", async () => {
@@ -50,6 +51,119 @@ function hiddenOnDesktop(el: HTMLElement | null): boolean {
 }
 
 describe("the desktop story page", () => {
+  it("measures the article on resize and moves the same navigation below the folded mast", async () => {
+    render(<StoryView event={EVENT} />);
+    const bar = screen.getByRole("progressbar", { name: "Reading progress" });
+    expect(bar).toHaveAttribute("aria-valuenow", "0");
+    const article = bar.closest("article")!;
+    const brief = document.getElementById("lens-brief")!;
+    let height = innerHeight + 600;
+    article.getBoundingClientRect = () => new DOMRect(0, -300, 800, height);
+    brief.getBoundingClientRect = () => new DOMRect(0, 120, 800, 300);
+    const resize = () => act(async () => {
+      fireEvent.resize(window);
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    });
+    await resize();
+    expect(bar).toHaveAttribute("aria-valuenow", "50");
+    expect(bar).not.toHaveAttribute("aria-live");
+    const nav = screen.getByRole("navigation", { name: "Sections" });
+    expect(nav.closest("#record-sections")).toBeNull();
+    expect(within(nav).getByRole("link", { name: "The brief" })).toHaveAttribute("aria-current", "true");
+    height = innerHeight + 300;
+    await resize();
+    expect(bar).toHaveAttribute("aria-valuenow", "100");
+    height = innerHeight - 100;
+    await resize();
+    expect(bar).toHaveAttribute("aria-valuenow", "100");
+    expect(bar.style.transform).toBe("scaleX(1)");
+    height = innerHeight + 600;
+    await resize();
+    expect(bar).toHaveAttribute("aria-valuenow", "50");
+
+    const more = screen.getByRole("button", { name: "Sections and navigation" });
+    within(nav).getByRole("link", { name: "The brief" }).focus();
+    brief.getBoundingClientRect = () => new DOMRect(0, 400, 800, 300);
+    await resize();
+    expect(more).toHaveFocus();
+    fireEvent.click(more);
+    screen.getByRole("link", { name: "The brief" }).focus();
+    brief.getBoundingClientRect = () => new DOMRect(0, 120, 800, 300);
+    await resize();
+    expect(more).toHaveFocus();
+    expect(screen.getAllByRole("navigation", { name: "Sections" })).toHaveLength(1);
+    fireEvent.keyDown(more, { key: "Escape" });
+    expect(more).toHaveFocus();
+  });
+
+  it("keeps pointer targets still and recenters on both keyboard and pointer exits to More", async () => {
+    render(<StoryView event={EVENT} />);
+    const article = screen.getByRole("progressbar").closest("article")!;
+    article.getBoundingClientRect = () => new DOMRect(0, -300, 800, innerHeight + 600);
+    document.getElementById("lens-brief")!.getBoundingClientRect = () => new DOMRect(0, 120, 800, 300);
+    fireEvent.scroll(window);
+    const nav = await screen.findByRole("navigation", { name: "Sections" });
+    const brief = within(nav).getByRole("link", { name: "The brief" });
+    const coverage = within(nav).getByRole("link", { name: /Coverage/ });
+    Object.defineProperties(nav, { clientWidth: { value: 300 }, scrollWidth: { value: 600 } });
+    Object.defineProperties(brief, { offsetLeft: { value: 120 }, offsetWidth: { value: 100 } });
+    Object.defineProperties(coverage, { offsetLeft: { value: 320 }, offsetWidth: { value: 100 } });
+
+    // jsdom has no pointer/keyboard modality for :focus-visible.
+    const more = screen.getByRole("button", { name: "Sections and navigation" });
+    let keyboard = false;
+    for (const element of [brief, coverage, more]) {
+      const matches = element.matches.bind(element);
+      vi.spyOn(element, "matches").mockImplementation(q => q === ":focus-visible" ? keyboard : matches(q));
+    }
+    coverage.focus();
+    expect(nav.scrollLeft).toBe(0);
+    keyboard = true;
+    brief.focus();
+    expect(nav.scrollLeft).toBe(20);
+    coverage.focus();
+    expect(nav.scrollLeft).toBe(220);
+    more.focus();
+    expect(more).toHaveFocus();
+    expect(brief).toHaveAttribute("aria-current", "true");
+    expect(nav.scrollLeft).toBe(20);
+    coverage.focus();
+    expect(nav.scrollLeft).toBe(220);
+    keyboard = false;
+    more.focus();
+    expect(more).toHaveFocus();
+    expect(nav.scrollLeft).toBe(20);
+  });
+
+  it.each(["settled", "wheel", "keyboard", "session"])("corrects just one shift above an explicit jump (%s)", reason => {
+    render(<StoryView event={EVENT} />);
+    const about = document.getElementById("record-about")!;
+    const scroll = vi.fn();
+    about.scrollIntoView = scroll;
+    let top = 500;
+    about.getBoundingClientRect = () => new DOMRect(0, top, 320, 80);
+    fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
+    fireEvent.click(screen.getByRole("link", { name: "About this record" }));
+    expect(about.querySelector("summary")).toHaveFocus();
+    expect(scroll).toHaveBeenCalledOnce();
+    const reflow = () => act(() => {
+      for (const observer of resizeObservers) {
+        if (!observer.disconnected) observer.cb([], {} as ResizeObserver);
+      }
+    });
+    reflow();
+    expect(scroll).toHaveBeenCalledOnce();
+    if (reason === "wheel") fireEvent.wheel(window);
+    if (reason === "keyboard") fireEvent.keyDown(window, { key: "ArrowUp" });
+    if (reason === "session") window.dispatchEvent(new Event("prism-session"));
+    top += 179;
+    reflow();
+    top += 40;
+    reflow();
+    expect(scroll).toHaveBeenCalledTimes(reason === "settled" ? 2 : 1);
+    if (reason === "settled") expect(scroll).toHaveBeenLastCalledWith({ block: "start", behavior: "instant" });
+  });
+
   it("replaces the site mast only while the event is mounted and retains navigation in overflow", () => {
     const site = document.createElement("header");
     const main = document.createElement("main");
@@ -62,8 +176,8 @@ describe("the desktop story page", () => {
       const { rerender } = render(<StoryView event={EVENT} />, { container: main });
       expect(site).not.toBeVisible();
       const bar = within(main.querySelector<HTMLElement>(".record-mast")!);
-      expect(bar.getByRole("link", { name: "Prism · Today" })).toBeVisible();
-      expect(bar.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/feed");
+      expect(bar.getByRole("button", { name: "Prism · Back to top" })).toBeVisible();
+      expect(bar.getByRole("link", { name: "Back to Today" })).toHaveAttribute("href", "/feed");
       fireEvent.keyDown(document, { key: "/" });
       expect(bar.getByRole("searchbox")).toHaveFocus();
       expect(bar.getByRole("navigation", { name: "Primary" })).toBeVisible();
