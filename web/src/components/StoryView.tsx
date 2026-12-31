@@ -22,7 +22,7 @@ import { SelectionAsk } from "@/components/SelectionAsk";
 import { CoverageBar, CoverageLegend, MonogramStack, languagesOf } from "@/components/Coverage";
 import { monitoredText } from "@/lib/coverage";
 import { confidenceWords } from "@/lib/reading";
-import { EntityText } from "@/components/EntityText";
+import { EntityMark } from "@/components/EntityText";
 import { StatusPill } from "@/components/StatusPill";
 import { ReportProblem } from "@/components/ReportProblem";
 import { ArrivalNote, ReaderQuestion } from "@/components/story/ReaderPrompts";
@@ -44,12 +44,11 @@ import { briefParts, BriefText, ListenBox, useNarration } from "@/components/Bri
 import { FollowSignals } from "@/components/FollowSignals";
 import { Impacts } from "@/components/story/Impacts";
 import { lensVars, recordLenses, revealReading, LensBrief, LensLocked, LensSwitch, LensUsed, LensWriting } from "@/components/story/LensBrief";
-import { jumpTo, useSectionEntry, type NavItem } from "@/components/story/StoryNav";
+import { jumpTo, useCorrectionLink, useSectionEntry, type NavItem } from "@/components/story/StoryNav";
 import { StoryActionBar } from "@/components/story/StoryActionBar";
-import { withModifier } from "@/lib/nav";
 import { canonicalUuid, isStorySlug, publication } from "@/lib/arc";
-import { billingDay, istTime, newsTime, shortDate } from "@/lib/dateline";
-import { entityHref, entityRel } from "@/lib/entities";
+import { billingDay, istTime, newsTime } from "@/lib/dateline";
+import { entityHref, entityRel, markEntities } from "@/lib/entities";
 import { stateByCode, stateBySlug, stateName } from "@/lib/regions";
 import { subjectTrail, type TrailStep } from "@/lib/sectors";
 import { firstReportedAt, followRel, recordCoverage } from "@/lib/seo";
@@ -66,6 +65,110 @@ function regionName(code: string): string {
   }
 }
 
+
+// Let prose wrap naturally. Keep a few words with a name only when its
+// touch target crosses a previous one, then reserve full rows if needed.
+function RecordLead({ text, entities, claims }: {
+  text: string;
+  entities: EventDetail["entities"];
+  claims: EventDetail["claims"];
+}) {
+  const paragraph = useRef<HTMLParagraphElement>(null);
+  const missed = useRef<Element | null>(null);
+  const segments = useMemo(() => markEntities(text, entities), [text, entities]);
+  useLayoutEffect(() => {
+    const box = paragraph.current!;
+    const links = Array.from(box.querySelectorAll<HTMLElement>(".p-ent"));
+    // Leads with a detected script already reserve full rows in CSS.
+    if (links.length < 2 || box.parentElement?.lang) return;
+    const phrases = links.map(link => link.closest(".record-phrase"));
+    const reset = () => {
+      delete box.dataset.wrap;
+      for (const phrase of phrases) phrase?.removeAttribute("data-keep");
+    };
+    const bounds = () => links.map(link => link.getBoundingClientRect());
+    const crosses = (r: DOMRect, i: number, rects: DOMRect[]) => rects.some((other, j) =>
+      j < i && other.bottom > r.top && other.top < r.bottom && other.right > r.left && other.left < r.right);
+    const fit = () => {
+      reset();
+      const natural = bounds();
+      const crossed = phrases.filter((_, i) => crosses(natural[i], i, natural));
+      if (!crossed.length) return;
+      if (crossed.includes(null)) {
+        box.dataset.wrap = "dense";
+        return;
+      }
+      for (const phrase of crossed) phrase?.setAttribute("data-keep", "");
+      // A phrase that pushes a name to another line defeats the purpose.
+      const grouped = bounds();
+      if (grouped.some(crosses) || grouped.some((r, i) => r.bottom > natural[i].bottom + 1)) {
+        reset();
+        box.dataset.wrap = "dense";
+      }
+    };
+    fit();
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
+    observer.observe(box);
+    for (const link of links) observer.observe(link);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      reset();
+    };
+  }, [segments]);
+
+  // Chromium can emulate a hover from mouseout on the previous
+  // element, before either mouseover or click on a snapped touch.
+  const allowHover = () => !missed.current;
+  const words = [];
+  let consumed = 0;
+  let phrase = "";
+  for (const [i, { text, entity }] of segments.entries()) {
+    const next = segments[i + 1];
+    if (!entity) {
+      const plain = text.slice(consumed);
+      phrase = i > 0 && next?.entity ? plain.match(/(?:^|\s)(\S+\s+(?:\S+\s+)?)$/u)?.[1] ?? "" : "";
+      words.push(plain.slice(0, plain.length - phrase.length));
+      continue;
+    }
+    // Closing punctuation travels with the name but stays outside the link.
+    const suffix = next && !next.entity ? next.text.match(/^[\p{Pe}\p{Pf}\p{Po}]+/u)?.[0] ?? "" : "";
+    consumed = suffix.length;
+    const mark = <EntityMark key={i} allowHover={allowHover} label={text} entity={entity} claims={claims} />;
+    const term = suffix ? <span key={i} className="record-term">{mark}{suffix}</span> : mark;
+    words.push(phrase ? <span key={i} className="record-phrase">{phrase}{term}</span> : term);
+    phrase = "";
+  }
+  const clearMiss = () => { missed.current = null; };
+  return (
+    <p ref={paragraph}
+      onPointerOver={clearMiss}
+      onPointerCancel={clearMiss}
+      onKeyDown={clearMiss}
+      onPointerDown={e => {
+        clearMiss();
+        const target = e.target as Element;
+        if (e.pointerType !== "touch" || !target.matches(".p-ent")) return;
+        // Suppress touch focus before the first tap opens the card. As on
+        // the photo, Chromium can snap a tap outside the link onto it.
+        e.preventDefault();
+        if (!target.contains(document.elementFromPoint(e.clientX, e.clientY))) missed.current = target;
+      }}
+      onClickCapture={e => {
+        if (e.target === missed.current) {
+          clearMiss();
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}>
+      {words}
+    </p>
+  );
+}
 
 /** Registered-source facts from the event's own report list (one per report). */
 function outletsOf(sources: EventDetail["sources"]): OutletRef[] {
@@ -232,6 +335,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, initialRecord, secti
     { id: "record-about", label: "About this record" },
   ];
 
+  useCorrectionLink(sectionEntry, !askOpen && notes.length > 0, route !== undefined ? navItems : undefined, currentVisit);
   useEffect(() => {
     // A same-record link from Ask needs the full-width article before anchoring.
     if (!askOpen && sectionEntry.pending.current && route !== undefined && currentVisit()) {
@@ -509,17 +613,13 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, initialRecord, secti
             {!firstReported && byline && <p className="record-byline">{byline}</p>}
             {showSummary && (
               <div className="record-dek" {...textAttrs(detectScript(summary))}
-                onPointerDown={(e) => {
-                  // Touch focus before click would turn the first tap into a follow.
-                  if (e.pointerType === "touch" && (e.target as Element).matches(".p-ent")) e.preventDefault();
-                }}
                 onKeyDown={(e) => {
                   if (e.key !== "Escape") return;
                   // Return to the word before the card removes its focused action.
                   const card = (e.target as Element).closest('[role="tooltip"]');
                   if (card?.previousElementSibling instanceof HTMLElement) card.previousElementSibling.focus({ preventScroll: true });
                 }}>
-                <EntityText as="p" text={summary} entities={cast} claims={claims} />
+                <RecordLead text={summary} entities={cast} claims={claims} />
               </div>
             )}
             <div className="record-counts">
@@ -538,16 +638,6 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, initialRecord, secti
                 aria-label={`Story timeline · Reading ${position}`}>
                 <ReaderIcon name="timeline" size={17} /> Timeline · {position}
               </button>}
-              {notes.length > 0 && (
-                <a href="#history" onClick={(click) => {
-                  // A native fragment entry would lose the original list's Back marker.
-                  if (click.defaultPrevented || click.button !== 0 || withModifier(click)) return;
-                  click.preventDefault();
-                  jumpTo("history");
-                }}>
-                  <StatusPill status="corrected" label={Number.isFinite(Date.parse(notes[0].created_at)) ? `Corrected ${shortDate(notes[0].created_at)}` : "Corrected"} />
-                </a>
-              )}
             </div>
           </div>
           <PhotoDeck hero sources={sources} />
@@ -709,7 +799,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, initialRecord, secti
         sourceCount={sourceCount}
         suggestedQuestions={questions}
         open={askOpen}
-        onSectionEntry={sectionEntry.fromAsk}
+        onSectionEntry={sectionEntry.queue}
         onOpenChange={setAskOpen}
         onPhaseChange={setAskPhase}
         lensStyle={lensVars(meta)}

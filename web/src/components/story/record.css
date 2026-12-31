@@ -256,7 +256,41 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   min-width: var(--reader-size-target);
   min-height: var(--reader-size-target);
 }
-.record-counts { margin-top: var(--reader-unit); row-gap: 0; }
+/* A link needs half a target on either side of its center. Leave room
+   for the adjacent text too. 1lh preserves the script floor on the dek.
+   Override the global script rules only inside the linked prose. */
+.record-dek p:has(.p-ent) {
+  --lead-step: calc((var(--reader-size-target) + 1.4em) / 2);
+  --pad: max(0px, (var(--reader-size-target) - var(--lead-step)) / 2);
+  line-height: max(1lh, var(--lead-step)) !important;
+}
+.record-dek p[data-wrap="dense"], .record-dek p:has(.p-ent):not(:lang(en)) {
+  /* Keep 44 whole hit positions even at a fractional row boundary. */
+  --lead-step: calc(var(--reader-size-target) + 1px);
+}
+.record-dek p:has(.p-ent) :is(.record-phrase, .record-term, span:has(> .p-ent), .p-ent) {
+  line-height: inherit !important;
+}
+.record-dek .p-ent {
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+  padding-block: var(--pad);
+  margin-block: calc(-1 * var(--pad));
+  background-clip: content-box;
+}
+.record-dek .record-phrase[data-keep] { display: inline-block; max-width: 100%; }
+/* Keep the name and punctuation in one inline flow for native selection.
+   Reserve one em at the paragraph edge and align only the last line to it. */
+.record-dek p:has(.record-term) { container-type: inline-size; }
+.record-dek .record-term { display: inline-block; max-width: 100%; }
+.record-dek .record-term > span { max-width: calc(100cqi - 1em); }
+.record-dek .record-term .p-ent { display: inline-block; text-align-last: end; }
+.record-dek [role="tooltip"] { margin-top: var(--reader-space-3); }
+.record-counts { margin-top: var(--reader-space-5); row-gap: 0; }
+@container opening (width <= 750px) {
+  .record-counts { margin-top: var(--reader-space-3); }
+}
 .record-counts :is(button, a) {
   min-width: var(--reader-size-target);
   min-height: var(--reader-size-target);
@@ -390,6 +424,14 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .record-hero :is(button, a, summary):focus-visible {
   outline: var(--reader-stroke-focus) solid var(--reader-focus);
   outline-offset: var(--reader-stroke-offset);
+}
+.record-hero .record-dek .p-ent:focus-visible { outline: none; }
+.record-dek .p-ent:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: var(--pad) 0;
+  outline: var(--reader-stroke-focus) solid var(--reader-focus);
+  outline-offset: 1px;
 }
 .record-art .reader-sheet:has(.photo-viewer) { width: 100%; height: 100dvh; }
 .record-art .reader-sheet:has(.photo-viewer)::backdrop { background: transparent; }
@@ -1162,7 +1204,6 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .record-languages li > button { color: var(--reader-action); }
 .record-languages .p-row__title { display: block; overflow: visible; -webkit-line-clamp: unset; }
 
-.record-counts a[href="#history"] { display: inline-flex; min-height: 44px; align-items: center; }
 .record-context .record-feedback :is(input,select,textarea) { min-width: 0; max-width: 100%; min-height: 44px; }
 .record-context > details { max-width: 100%; min-width: 0; }
 .record-context .record-feedback label { min-width: 0; }

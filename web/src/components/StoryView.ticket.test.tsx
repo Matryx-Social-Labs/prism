@@ -84,10 +84,14 @@ describe("the record — the header", () => {
     expect(document.querySelector(".record-provenance")!.textContent).toMatch(/1 of the 27 outlets Prism reads · 2 reports.* · checked 5m ago/);
   });
 
-  it("marks a corrected record in its header and prints the correction", () => {
+  it("keeps the dated correction and reason inline without adding a hero action", () => {
     render(<StoryView event={event({ corrections: [{ created_at: "2026-09-24T06:00:00Z", reason: "prism_error", note: "The headline named the wrong district." }] })} />);
-    expect(screen.getByText("Corrected 24 Sept")).toBeInTheDocument();
-    expect(screen.getByText("The headline named the wrong district.")).toBeInTheDocument();
+    expect(document.querySelector(".record-hero")).not.toHaveTextContent(/Corrected/);
+    const correction = within(document.getElementById("history")!);
+    expect(correction.getByRole("heading", { name: "Correction" })).toBeVisible();
+    expect(correction.getByText("24 Sept")).toHaveAttribute("datetime", "2026-09-24T06:00:00Z");
+    expect(correction.getByText(/Prism corrected its own error/)).toBeVisible();
+    expect(correction.getByText("The headline named the wrong district.")).toBeVisible();
   });
 
   it("retains current corrections across a failed refresh, a retry and a partial overlapping log", async () => {
@@ -98,7 +102,7 @@ describe("the record — the header", () => {
       versions: [], corrections: [next, tied, { ...first, note: "Other record", event_id: earlier }],
     });
     render(<StoryView event={event({ corrections: [first, next] })} />);
-    expect(screen.getByRole("link", { name: "Corrected" })).toHaveAttribute("href", "#history");
+    expect(document.querySelector(".record-hero a[href='#history']")).toBeNull();
     fireEvent.click(screen.getByText("About this record", { selector: "summary" }));
     fireEvent.click(screen.getByRole("button", { name: "Compare earlier readings" }));
     const retry = await screen.findByRole("button", { name: "Retry earlier versions" });
@@ -421,6 +425,89 @@ describe("returning to a record", () => {
     }
   });
 
+  it.each(["push", "fallback", "traverse", "interrupted", "owner", "input", "marked"])(
+    "honors only deliberate native corrections after timeline verification (%s)", async mode => {
+      const navigation = new EventTarget();
+      vi.stubGlobal("navigation", mode === "fallback" ? undefined : navigation);
+      history.replaceState(null, "", path);
+      let finish!: (value: unknown) => void;
+      fetchTrendingStory.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+      render(<StoryView event={{ ...origin, corrections: [
+        { created_at: origin.last_updated_at, reason: "prism_error", note: origin.title },
+      ] }} />);
+      const section = document.getElementById("history")!;
+      section.scrollIntoView = vi.fn();
+      const marker = mode === "marked" ? { prismRecordRow: { target: earlier } } : { prismInternal: true };
+      history.pushState(marker, "", path + "#history");
+      navigation.dispatchEvent(Object.assign(new Event("currententrychange"), {
+        navigationType: mode === "traverse" ? "traverse" : "push",
+      }));
+      fireEvent.popState(window);
+      fireEvent(window, new HashChangeEvent("hashchange"));
+      if (mode === "interrupted") fireEvent.wheel(window);
+      if (mode === "owner") fireEvent(window, new Event("prism-session"));
+      const field = document.createElement("input");
+      if (mode === "input") {
+        section.appendChild(field);
+        act(() => field.focus());
+      }
+      await act(async () => finish(full));
+      await act(async () => { await new Promise(requestAnimationFrame); });
+      const arrived = mode === "push" || mode === "fallback";
+      expect(section.scrollIntoView).toHaveBeenCalledTimes(arrived ? 1 : 0);
+      if (arrived) expect(section.querySelector("h2")).toHaveFocus();
+      if (mode === "input") expect(field).toHaveFocus();
+      expect(history.state).toEqual(marker);
+    },
+  );
+
+  it.each(["navigation", "fallback"])("keeps the last of two queued native links (%s)", async mode => {
+    const navigation = new EventTarget();
+    vi.stubGlobal("navigation", mode === "fallback" ? undefined : navigation);
+    history.replaceState(null, "", path);
+    render(<StoryView event={event({ corrections: [
+      { created_at: origin.last_updated_at, reason: "prism_error", note: origin.title },
+    ] })} />);
+    const section = document.getElementById("history")!;
+    section.scrollIntoView = vi.fn();
+    // Browsers can commit both entries before delivering either hashchange.
+    const changes = ["record-about", "history"].map(id => {
+      const oldURL = location.href;
+      history.pushState(null, "", "#" + id);
+      navigation.dispatchEvent(Object.assign(new Event("currententrychange"), { navigationType: "push" }));
+      fireEvent.popState(window);
+      return new HashChangeEvent("hashchange", { oldURL, newURL: location.href });
+    });
+    for (const change of changes) fireEvent(window, change);
+    await act(async () => { await new Promise(requestAnimationFrame); });
+    expect(section.querySelector("h2")).toHaveFocus();
+    expect(section.scrollIntoView).toHaveBeenCalledOnce();
+  });
+
+  it("releases Correction for a new About fragment at the same scroll position", async () => {
+    const navigation = new EventTarget();
+    vi.stubGlobal("navigation", navigation);
+    history.replaceState(null, "", path);
+    render(<StoryView event={event({ corrections: [
+      { created_at: origin.last_updated_at, reason: "prism_error", note: origin.title },
+    ] })} />);
+    const article = document.querySelector(".record-page")!;
+    article.getBoundingClientRect = () => new DOMRect(0, -500, 1360, innerHeight + 500);
+    for (const id of ["history", "record-about"]) {
+      const section = document.getElementById(id)!;
+      section.getBoundingClientRect = () => new DOMRect(0, 500, 600, 90);
+      section.scrollIntoView = vi.fn();
+      const oldURL = location.href;
+      history.pushState(null, "", "#" + id);
+      navigation.dispatchEvent(Object.assign(new Event("currententrychange"), { navigationType: "push" }));
+      fireEvent.popState(window);
+      fireEvent(window, new HashChangeEvent("hashchange", { oldURL, newURL: location.href }));
+      await act(async () => { await new Promise(requestAnimationFrame); });
+      expect(section.querySelector("h2, summary")).toHaveFocus();
+      expect(document.querySelector(".record-mast aside [aria-current]")).toHaveAttribute("href", "#" + id);
+    }
+  });
+
   it.each(["push", "traverse", "interrupted", "fallback"])("leaves #ask for a delayed #route (%s)", async mode => {
     const navigation = new EventTarget();
     vi.stubGlobal("navigation", mode === "fallback" ? undefined : navigation);
@@ -625,14 +712,20 @@ describe("returning to a record", () => {
     expect(window.scrollY).toBe(0);
   });
 
-  it("jumps to a correction without creating an entry or dropping the Back marker", () => {
+  it("jumps to a correction without creating an entry or dropping the Back marker", async () => {
     history.replaceState({ prismInternal: true }, "", path);
     const length = history.length;
     render(<StoryView event={event({ corrections: [{ created_at: event().last_updated_at, reason: "prism_error", note: event().title }] })} />);
-    const link = screen.getByRole("link", { name: /^Corrected/ });
+    fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
+    const link = screen.getByRole("link", { name: "Correction" });
     expect(link).toHaveAttribute("href", "#history");
     const section = document.getElementById("history")!;
     section.scrollIntoView = vi.fn();
+    const article = document.querySelector(".record-page")!;
+    article.classList.add("p-reduce");
+    let end = 900;
+    article.getBoundingClientRect = () => new DOMRect(0, 0, 320, innerHeight + end);
+    section.getBoundingClientRect = () => new DOMRect(0, 1200, 320, 110);
     const modified = vi.fn((e: MouseEvent) => {
       const handled = e.defaultPrevented;
       e.preventDefault();
@@ -643,11 +736,26 @@ describe("returning to a record", () => {
     expect(modified).toHaveReturnedWith(false);
     expect(section.scrollIntoView).not.toHaveBeenCalled();
     expect(fireEvent.click(link)).toBe(false);
-    expect(section).toHaveFocus();
+    expect(section.querySelector("h2")).toHaveFocus();
+    // Instant activation selects the heading before the first scroll event.
+    expect(document.querySelector(".record-mast aside [aria-current]")).toHaveAttribute("href", "#history");
     expect(section.scrollIntoView).toHaveBeenCalledOnce();
     expect(location.pathname + location.search + location.hash).toBe(path);
     expect(history.length).toBe(length);
     expect(history.state.prismInternal).toBe(true);
+    // The dock can extend the document after the clip has changed height.
+    const grow = (delta: number) => act(() => {
+      end += delta;
+      for (const observer of resizeObservers) if (!observer.disconnected) observer.cb([], {} as ResizeObserver);
+    });
+    grow(44);
+    grow(84);
+    grow(0);
+    expect(section.scrollIntoView).toHaveBeenCalledTimes(3);
+    fireEvent.wheel(window);
+    grow(50);
+    expect(section.scrollIntoView).toHaveBeenCalledTimes(3);
+    await act(async () => { await new Promise(requestAnimationFrame); });
   });
 
   it("keeps coverage current after a jump when the brief and sources share a top edge", () => {

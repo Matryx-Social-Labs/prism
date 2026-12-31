@@ -5,6 +5,7 @@
  */
 import { describe, expect, it, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { resizeObservers } from "../../vitest.setup";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
 import { newsArticleLd } from "@/lib/seo";
@@ -49,8 +50,23 @@ it("keeps the first touch for the lead entity card and restores its word on Esca
   const down = (pointerType: string) => fireEvent(word, Object.assign(
     new Event("pointerdown", { bubbles: true, cancelable: true }), { pointerType },
   ));
-  expect(down("touch")).toBe(false);
-  expect(down("mouse")).toBe(true);
+  let hit: Element = word.closest("p")!;
+  Object.defineProperty(document, "elementFromPoint", { value: () => hit, configurable: true });
+  try {
+    // A browser-adjusted touch can send both mouseover and click to
+    // the nearest anchor even though the finger landed on plain text.
+    expect(down("touch")).toBe(false);
+    fireEvent.mouseOver(word);
+    expect(fireEvent.click(word)).toBe(false);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    hit = word;
+    expect(down("touch")).toBe(false);
+    expect(down("mouse")).toBe(true);
+    fireEvent.mouseOver(word);
+    expect(screen.getByRole("tooltip")).toBeVisible();
+  } finally {
+    Reflect.deleteProperty(document, "elementFromPoint");
+  }
   fireEvent.focus(word);
   const action = screen.getByRole("link", { name: /All stories about/ });
   act(() => action.focus());
@@ -118,6 +134,47 @@ describe("the record's first-reported time", () => {
     render(<StoryView event={event([SRC("a1", "thehindu", null)])} />);
     expect(screen.queryByLabelText(/First reported/)).toBeNull();
   });
+});
+
+it("keeps the copy and link order when a multiline name needs more space", async () => {
+  const entities = ["First", "Second"].map(name => ({ name, entity_type: "company", role: "", indexable: false }));
+  const summary = "First went on to meet Second, then First left.";
+  const { container } = render(<StoryView event={{ ...event([]), entities, summary }} />);
+  const lead = container.querySelector<HTMLElement>(".record-dek p")!;
+  const links = Array.from(lead.querySelectorAll("a"));
+  expect(lead.textContent).toBe(summary);
+  expect(links.map(link => link.textContent)).toEqual(["First", "Second"]);
+  const phrase = lead.querySelector<HTMLElement>(".record-phrase")!;
+  const term = links[1].closest(".record-term")!;
+  expect(term.textContent).toBe("Second,");
+  expect(links[1].textContent).toBe("Second");
+  expect(phrase).not.toHaveAttribute("data-keep");
+  let clearance = "group";
+  links[0].getBoundingClientRect = () => new DOMRect(0, 0, 68, 78);
+  links[1].getBoundingClientRect = () => {
+    const kept = phrase.hasAttribute("data-keep");
+    if (clearance === "extra line" && kept) return new DOMRect(0, 100, 44, 44);
+    const clear = clearance === "natural" || (clearance === "group" && kept);
+    return new DOMRect(clear ? 70 : 0, 68, 44, 44);
+  };
+  const resize = () => act(async () => {
+    for (const entry of resizeObservers) if (!entry.disconnected) entry.cb([], {} as ResizeObserver);
+    await new Promise(requestAnimationFrame);
+  });
+  await resize();
+  expect(phrase).toHaveAttribute("data-keep");
+  expect(lead.dataset.wrap).toBeUndefined();
+  for (const mode of ["dense", "extra line"]) {
+    clearance = mode;
+    await resize();
+    expect(lead.dataset.wrap).toBe("dense");
+    expect(phrase).not.toHaveAttribute("data-keep");
+  }
+  clearance = "natural";
+  await resize();
+  expect(lead.dataset.wrap).toBeUndefined();
+  expect(phrase).not.toHaveAttribute("data-keep");
+  expect(lead.textContent).toBe(summary);
 });
 
 describe("the record's publication and revision clocks", () => {
