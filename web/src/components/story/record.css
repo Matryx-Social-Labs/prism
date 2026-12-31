@@ -164,6 +164,10 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   text-wrap: pretty;
 }
 .record-dek:lang(en) { letter-spacing: -.01em; }
+/* Lift only an active card above the reading surface. The wrapper has to
+   include the whole touch target, not just its inline text baseline. */
+.record-hero:has(.record-dek [role="tooltip"]) { position: relative; z-index: 2; }
+.record-dek span:has(> .p-ent) { display: inline-block; max-width: 100%; }
 .record-dek :is(.p-ent, [role="tooltip"] a, [role="tooltip"] button) {
   display: inline-flex;
   align-items: center;
@@ -204,12 +208,12 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   place-items: center;
 }
 /* Keep the loading target full-size, then contain the entire original. */
-.record-photo-frame > img {
+.record-photo-frame img {
   max-height: var(--frame-height);
   object-fit: contain;
   box-shadow: 0 6px 24px color-mix(in srgb, var(--reader-hair) 65%, transparent);
 }
-.record-photo-frame > img.is-ready { width: auto; height: auto; }
+.record-photo-frame img.is-ready { width: auto; height: auto; }
 /* Clip the wash to the outside of the frame. Only small edge bands are
    filtered. One pixel of underlap avoids fractional seams behind the original. */
 .record-wash {
@@ -234,7 +238,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .wash-top canvas { mask-image: linear-gradient(transparent, rgb(0 0 0 / 20%) 45%, black 65%); }
 .record-wash .wash-bottom { top: calc(100% - 28px); }
 .wash-bottom canvas { mask-image: linear-gradient(black 24%, transparent 90%); }
-.record-photo-frame:has(.record-wash:not([hidden])) > img { box-shadow: none; }
+.record-photo-frame:has(.record-wash:not([hidden])) img { box-shadow: none; }
 @container opening (width > 750px) {
   .record-wash {
     clip-path: polygon(-145px 0, 1px 0, 1px calc(100% - 1px), 100% calc(100% - 1px),
@@ -298,8 +302,9 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .record-photo-link :is(svg, .monogram) { flex: none; }
 .record-photo-link:hover { text-decoration: underline; }
 .record-photos { margin-inline-start: auto; }
-/* One viewer stop for both the frame and its compact control. */
-.record-photos::before { content: ""; position: absolute; inset: 0; cursor: zoom-in; }
+/* The label forwards only an actual photo hit to the viewer button. */
+.record-photo-frame label { display: contents; cursor: zoom-in; }
+.record-art > figure:focus-visible .record-photo-frame,
 .record-hero :is(button, a, summary):focus-visible {
   outline: var(--reader-stroke-focus) solid var(--reader-focus);
   outline-offset: var(--reader-stroke-offset);
@@ -342,9 +347,9 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   .record-art {
     grid-area: 1 / 1;
     margin-inline-start: calc(50% + var(--reader-space-3));
-    align-self: stretch;
+    align-self: start;
   }
-  .record-art > figure { height: 100%; align-content: space-between; padding-bottom: 38px; }
+  .record-art > figure { padding-bottom: 38px; }
   .record-photo-frame { --frame-height: min((50cqw - var(--reader-space-3)) * .5625, 470px); }
   .record-photos { margin-inline-start: 0; }
   .record-art > figure > figcaption {

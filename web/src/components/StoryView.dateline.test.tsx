@@ -4,7 +4,7 @@
  * date and the structured one cannot disagree. Absolute, on the IST clock.
  */
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
 import { newsArticleLd } from "@/lib/seo";
@@ -32,6 +32,24 @@ const event = (sources: ReturnType<typeof SRC>[]) => ({
 }) as unknown as EventDetail;
 
 beforeEach(() => localStorage.clear());
+
+it("keeps the first touch for the lead entity card and restores its word on Escape", () => {
+  const e = event([SRC("a1", "reuters", null)]);
+  const entity = { name: e.sources[0].source_name, entity_type: "company", role: "", indexable: false };
+  render(<StoryView event={{ ...e, summary: entity.name, entities: [entity] }} />);
+  const word = document.querySelector<HTMLElement>(".record-dek .p-ent")!;
+  const down = (pointerType: string) => fireEvent(word, Object.assign(
+    new Event("pointerdown", { bubbles: true, cancelable: true }), { pointerType },
+  ));
+  expect(down("touch")).toBe(false);
+  expect(down("mouse")).toBe(true);
+  fireEvent.focus(word);
+  const action = screen.getByRole("link", { name: /All stories about/ });
+  act(() => action.focus());
+  fireEvent.keyDown(action, { key: "Escape" });
+  expect(screen.queryByRole("tooltip")).toBeNull();
+  expect(word).toHaveFocus();
+});
 
 describe("the record's first-reported time", () => {
   it("prints the earliest report's time in IST, the instant the JSON-LD publishes", () => {

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { resizeObservers } from "../../vitest.setup";
 import { PhotoDeck } from "@/components/PhotoDeck";
 import type { DeckPhoto } from "@/lib/photos";
 
@@ -91,19 +92,29 @@ describe("PhotoDeck", () => {
   it("samples only a fitted image and reuses the bounded wash without another request", () => {
     render(<PhotoDeck hero frames={FRAMES} />);
     const image = screen.getByAltText("Photo: The Hindu");
-    const frame = image.parentElement!;
+    const frame = image.closest(".record-photo-frame")!;
     const wash = frame.querySelector(".record-wash")!;
     const drawImage = vi.fn();
     for (const canvas of wash.querySelectorAll("canvas")) {
       Object.defineProperty(canvas, "getContext", { value: () => ({ canvas, drawImage }) });
     }
-    Object.defineProperties(image, { naturalWidth: { value: 960 }, naturalHeight: { value: 540 } });
-    const bounds = vi.spyOn(frame, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 320, 320));
-    fireEvent.load(image);
+    Object.defineProperties(image, {
+      naturalWidth: { value: 960 }, naturalHeight: { value: 540 }, complete: { value: false, configurable: true },
+    });
+    const resize = () => resizeObservers.at(-1)!.cb([], {} as ResizeObserver);
+    const bounds = vi.spyOn(frame, "getBoundingClientRect");
+    bounds.mockReturnValue(new DOMRect(0, 0, 320, 180));
+    resize(); // Decodable header but the response body has not finished.
     expect(wash).toHaveAttribute("hidden");
     expect(drawImage).not.toHaveBeenCalled();
-    bounds.mockReturnValue(new DOMRect(0, 0, 320, 180));
+    Object.defineProperty(image, "complete", { value: true });
     fireEvent.load(image);
+    expect(drawImage).toHaveBeenCalledTimes(3);
+    bounds.mockReturnValue(new DOMRect(0, 0, 320, 320));
+    resize();
+    expect(wash).toHaveAttribute("hidden");
+    bounds.mockReturnValue(new DOMRect(0, 0, 320, 180));
+    resize();
     fireEvent.load(image);
     expect(wash).not.toHaveAttribute("hidden");
     expect(drawImage).toHaveBeenCalledTimes(3);
@@ -112,6 +123,25 @@ describe("PhotoDeck", () => {
       expect(width * height).toBeLessThanOrEqual(16);
     }
     expect(frame.querySelectorAll("img")).toHaveLength(1);
+  });
+
+  it("opens from the photo or the viewer control, leaving empty figure space inert", () => {
+    render(<PhotoDeck hero frames={FRAMES} />);
+    const figure = screen.getByRole("figure");
+    const image = screen.getByAltText("Photo: The Hindu");
+    const opener = screen.getByRole("button", { name: /Open photo viewer/ });
+    fireEvent.click(figure);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(opener).toHaveAccessibleName("Open photo viewer · 3 photos");
+    expect(image.closest("label")).toHaveAttribute("for", opener.id);
+    Object.defineProperty(document, "elementFromPoint", { value: () => null, configurable: true });
+    try {
+      fireEvent.click(image);
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+      expect(figure).toHaveFocus();
+    } finally {
+      Reflect.deleteProperty(document, "elementFromPoint");
+    }
   });
 
   it("retains the direct credit, frame and viewer access when the hero fails", () => {

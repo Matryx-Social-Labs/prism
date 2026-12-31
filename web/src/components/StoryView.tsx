@@ -452,7 +452,17 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
             <h1 id="record-title" {...textAttrs(headlineLang(event.title))}>{event.title}</h1>
             {!firstReported && byline && <p className="record-byline">{byline}</p>}
             {showSummary && (
-              <div className="record-dek" {...textAttrs(detectScript(summary))}>
+              <div className="record-dek" {...textAttrs(detectScript(summary))}
+                onPointerDown={(e) => {
+                  // Touch focus before click would turn the first tap into a follow.
+                  if (e.pointerType === "touch" && (e.target as Element).matches(".p-ent")) e.preventDefault();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== "Escape") return;
+                  // Return to the word before the card removes its focused action.
+                  const card = (e.target as Element).closest('[role="tooltip"]');
+                  if (card?.previousElementSibling instanceof HTMLElement) card.previousElementSibling.focus({ preventScroll: true });
+                }}>
                 <EntityText as="p" text={summary} entities={cast} claims={claims} />
               </div>
             )}

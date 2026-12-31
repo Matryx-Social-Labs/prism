@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { OutletIcon } from "@/components/Coverage";
 import { PhotoImg } from "@/components/PhotoImg";
 import { ArrowLeft, ArrowRight, ArrowUpRight, ReaderIcon } from "@/components/icons";
@@ -21,7 +21,9 @@ function Gallery({ photos, hero }: { photos: DeckPhoto[]; hero: boolean }) {
   const [selection, select] = useState({ index: 0, direction: 0 });
   const [open, setOpen] = useState<"view" | "return" | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const viewerId = useId();
   const opener = useRef<HTMLButtonElement>(null);
+  const heroReturn = useRef<HTMLElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const viewer = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -73,7 +75,7 @@ function Gallery({ photos, hero }: { photos: DeckPhoto[]; hero: boolean }) {
         (strip?.children[(next + n) % n] as HTMLElement | undefined)?.focus({ preventScroll: true });
       }}>
       {hero ? (
-        <figure aria-label="Photographs from the reports">
+        <figure tabIndex={-1} aria-label="Photographs from the reports">
           <div className="record-photo-frame" ref={frameRef}>
             {failedSrc === current.image_url ? (
               <button type="button" aria-label="Retry photo" onClick={() => {
@@ -85,7 +87,18 @@ function Gallery({ photos, hero }: { photos: DeckPhoto[]; hero: boolean }) {
             ) : (
               <>
                 {/* Keep WebKit from pinning a failed speculative preload. */}
-                <PhotoImg src={current.image_url} alt={`Photo: ${current.source_name}`} priority onFailure={setFailedSrc} />
+                <label htmlFor={viewerId} onClick={(event) => {
+                  const button = opener.current!;
+                  const rect = button.getBoundingClientRect();
+                  if (button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))) return;
+                  // Activating a label scrolls its control into view. When the
+                  // pill is offscreen, keep the visible photo as the return point.
+                  event.preventDefault();
+                  heroReturn.current = event.currentTarget.closest("figure");
+                  setOpen("view");
+                }}>
+                  <PhotoImg src={current.image_url} alt={`Photo: ${current.source_name}`} priority onFailure={setFailedSrc} />
+                </label>
                 <PhotoWash key={current.image_url} />
               </>
             )}
@@ -97,9 +110,12 @@ function Gallery({ photos, hero }: { photos: DeckPhoto[]; hero: boolean }) {
               <span>Via <bdi>{current.source_name}</bdi></span>
               <ArrowUpRight size={14} />
             </a>
-            <button ref={opener} type="button" className="record-photos"
+            <button id={viewerId} ref={opener} type="button" className="record-photos"
               aria-label={n > 1 ? `Open photo viewer · ${n} photos` : "Open photo viewer"}
-              aria-haspopup="dialog" onClick={() => setOpen("view")}>
+              aria-haspopup="dialog" onClick={(event) => {
+                heroReturn.current = event.currentTarget;
+                setOpen("view");
+              }}>
               <ReaderIcon name="photographs" size={17} />
               {n > 1 && `${n} photos`}
             </button>
@@ -107,7 +123,7 @@ function Gallery({ photos, hero }: { photos: DeckPhoto[]; hero: boolean }) {
         </figure>
       ) : <Stage {...shared} opener={opener} onOpen={() => setOpen("view")} />}
       {open && (
-        <ReaderSheet title="Report photographs" onClose={() => setOpen("return")} returnTo={opener}>
+        <ReaderSheet title="Report photographs" onClose={() => setOpen("return")} returnTo={hero ? heroReturn : opener}>
           <div ref={viewer}><Stage {...shared} /></div>
         </ReaderSheet>
       )}
@@ -127,7 +143,8 @@ function PhotoWash() {
     let painted = false;
     const fit = () => {
       const w = image.naturalWidth, h = image.naturalHeight;
-      if (!w || !h) return;
+      // Dimensions can arrive in the first chunk, before pixels are usable.
+      if (!image.complete || !w || !h) return;
       // Letterboxing keeps the neutral surround. Fit never changes the
       // original's size, crop, position or motion.
       const { width, height } = frame.getBoundingClientRect();
