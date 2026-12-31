@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { ReaderAudioProvider } from "./ReaderAudio";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
 
@@ -264,5 +265,61 @@ describe("the record's phone bar", () => {
     cameFromInside.mockReturnValue(false);
     expect(routerBack).toHaveBeenCalledTimes(1);
     expect(followed).toHaveReturnedWith(true);
+  });
+});
+
+describe("brief narration", () => {
+  function setupSpeech() {
+    const speak = vi.fn();
+    const cancel = vi.fn();
+    vi.stubGlobal("SpeechSynthesisUtterance", class {});
+    vi.stubGlobal("speechSynthesis", { speak, cancel });
+    return { speak, cancel };
+  }
+  const page = (changes?: Partial<EventDetail>) =>
+    <ReaderAudioProvider><StoryView event={event(changes)} /></ReaderAudioProvider>;
+  const listen = () => userEvent.click(screen.getByRole("button", { name: "Listen to this read aloud" }));
+
+  it("cancels the previous voice on lens choice, revision, owner and history departure", async () => {
+    const { speak, cancel } = setupSpeech();
+    const { rerender } = render(page());
+    expect(speak).not.toHaveBeenCalled();
+    await listen();
+    await userEvent.keyboard("2");
+    expect(cancel).toHaveBeenCalledTimes(1);
+    await screen.findByText(CYBER_BRIEF);
+    await listen();
+    rerender(page({ last_updated_at: "2026-07-02T00:00:00Z" }));
+    expect(cancel).toHaveBeenCalledTimes(2);
+    await listen();
+    localStorage.setItem("prism.session.v1", JSON.stringify({ userId: "1", email: "a@example.test" }));
+    fireEvent(window, new Event("prism-session"));
+    expect(cancel).toHaveBeenCalledTimes(3);
+    await listen();
+    history.pushState(null, "", "/feed");
+    fireEvent(window, new PopStateEvent("popstate"));
+    expect(cancel).toHaveBeenCalledTimes(4);
+    for (const [u] of speak.mock.calls) u.onend();
+    expect(speak).toHaveBeenCalledTimes(4);
+  });
+
+  it("exposes speech failure, retry and stop without losing the reading", async () => {
+    const { speak } = setupSpeech();
+    speak.mockImplementationOnce(() => { throw Error(); });
+    render(page());
+    await listen();
+    expect(screen.getByText(/Couldn’t read aloud/)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Retry narration" }));
+    await userEvent.click(screen.getByRole("button", { name: "Stop narration" }));
+    speak.mock.calls[1][0].onerror();
+    expect(record().getByText(READER_BRIEF)).toBeVisible();
+    expect(record().getByRole("button", { name: /Listen/ })).toBeEnabled();
+  });
+
+  it("keeps the text readable when speech is unavailable", async () => {
+    vi.stubGlobal("speechSynthesis", undefined);
+    render(page());
+    expect(await record().findByText(/isn’t supported/)).toBeVisible();
+    expect(record().getByText(READER_BRIEF)).toBeVisible();
   });
 });

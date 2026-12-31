@@ -1,105 +1,48 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LensMeta } from "@/lib/lenses";
 import type { EntityOut, SpeakerClaims } from "@/lib/api";
 import { EntityText } from "@/components/EntityText";
 import { Pause, Play } from "@/components/icons";
 import { markBlocks } from "@/lib/entities";
+import { Speed, useReadingAudio } from "./ReaderAudio";
 
-// Read-along for a lens brief (Design System v2 · LensBrief + BriefPlayer).
-// Uses the browser's built-in Web Speech API (speechSynthesis) — no server
-// TTS, no dependency, no model call. The brief is spoken one sentence at a
-// time so the active sentence can be highlighted in place (real read-along),
-// which also sidesteps Chrome's ~15s cutoff on long single utterances. The
-// text sits in the lens block; the player sits beneath it.
-
-function pickVoice(synth: SpeechSynthesis): SpeechSynthesisVoice | null {
-  const voices = synth.getVoices();
-  if (!voices.length) return null; // not loaded yet: browser default
-  const pool = voices.filter((v) => v.lang?.toLowerCase().startsWith("en"));
-  const from = pool.length ? pool : voices;
-  return (
-    from.find((v) => /natural|samantha|siri|google/i.test(v.name)) ??
-    from.find((v) => v.localService) ??
-    from[0]
-  );
-}
-
-type Status = "idle" | "playing" | "paused";
-
-export interface Narration {
-  supported: boolean;
-  status: Status;
-  /** Index into the blocks being spoken; -1 when silent. */
-  active: number;
-  total: number;
-  toggle: () => void;
-  stop: () => void;
-}
-
-/** Speaks `blocks` one at a time. A new `resetKey` (another lens) stops it. */
-export function useNarration(blocks: string[], resetKey: string): Narration {
-  const synthRef = useRef<SpeechSynthesis | null>(null);
+export function useNarration(blocks: string[], resetKey: string, currentVisit: () => boolean) {
+  const { audio, reading } = useReadingAudio();
+  const owner = useMemo(() => Symbol(resetKey), [resetKey]);
   const [supported, setSupported] = useState(false);
-  const [status, setStatus] = useState<Status>("idle");
-  const [active, setActive] = useState(-1);
+  const [rate, setRate] = useState(1);
+  const mine = reading?.owner === owner ? reading : null;
 
-  useEffect(() => {
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      synthRef.current = window.speechSynthesis;
-      setSupported(true);
-    }
-    return () => synthRef.current?.cancel();
-  }, []);
+  useLayoutEffect(() => {
+    setSupported(!!audio && typeof window.speechSynthesis?.speak === "function" &&
+      typeof window.speechSynthesis.cancel === "function" && typeof window.SpeechSynthesisUtterance === "function");
+    const leave = () => { if (!currentVisit()) audio?.stopReading(owner); };
+    window.addEventListener("popstate", leave);
+    return () => {
+      window.removeEventListener("popstate", leave);
+      audio?.stopReading(owner);
+    };
+  }, [audio, currentVisit, owner]);
 
-  useEffect(() => {
-    synthRef.current?.cancel();
-    setStatus("idle");
-    setActive(-1);
-  }, [resetKey]);
-
-  function play() {
-    const synth = synthRef.current;
-    if (!synth) return;
-    synth.cancel();
-    const voice = pickVoice(synth);
-    blocks.forEach((text, i) => {
-      const u = new SpeechSynthesisUtterance(text);
-      if (voice) u.voice = voice;
-      u.rate = 1;
-      u.onstart = () => setActive(i);
-      if (i === blocks.length - 1) {
-        u.onend = () => {
-          setStatus("idle");
-          setActive(-1);
-        };
-      }
-      synth.speak(u);
-    });
-    setStatus("playing");
-  }
-
-  function toggle() {
-    const synth = synthRef.current;
-    if (!synth) return;
-    if (status === "idle") play();
-    else if (status === "playing") {
-      synth.pause(); // ponytail: pause/resume is flaky on iOS Safari; stop still works
-      setStatus("paused");
-    } else {
-      synth.resume();
-      setStatus("playing");
-    }
-  }
-
-  function stop() {
-    synthRef.current?.cancel();
-    setStatus("idle");
-    setActive(-1);
-  }
-
-  return { supported, status, active, total: blocks.length, toggle, stop };
+  return {
+    supported,
+    status: mine?.status ?? "idle",
+    active: mine && mine.status !== "failed" ? mine.active : -1,
+    total: blocks.length,
+    rate,
+    change: (value: number) => {
+      setRate(value);
+      if (mine) audio?.readingSpeed(value);
+    },
+    toggle: () => {
+      if (!supported || !currentVisit() || !audio) return;
+      if (audio.narration()?.owner === owner) audio.toggleReading();
+      else audio.read({ owner, blocks, active: 0, rate, status: "playing" });
+    },
+    stop: () => audio?.stopReading(owner),
+  };
 }
 
 /**
@@ -129,7 +72,7 @@ export function BriefText({
   // once, purely, so the server and the client mark the same words.
   const marked = useMemo(() => markBlocks([...briefSentences, ...points], entities), [briefSentences, points, entities]);
   const pro = meta.slug !== "reader";
-  const spoken = { color: "var(--ink)", background: "var(--accent-soft)", borderRadius: "2px", boxDecorationBreak: "clone" as const, WebkitBoxDecorationBreak: "clone" as const };
+  const spoken = { background: "var(--reader-lens-reader-surface)", boxDecorationBreak: "clone" as const, WebkitBoxDecorationBreak: "clone" as const };
   const square = (top: number) => <span aria-hidden className="h-1.5 w-1.5 shrink-0" style={{ marginTop: top, background: pro ? "var(--lens)" : "var(--ink)" }} />;
 
   return (
@@ -176,25 +119,39 @@ export function BriefText({
   );
 }
 
-/** The player beneath the lens block: Listen · Pause · Resume · Stop, and where it is, counted. */
-export function ListenBox({ narration: n }: { narration: Narration }) {
-  if (!n.supported || n.total === 0) return null;
+export function ListenBox({ narration: n }: { narration: ReturnType<typeof useNarration> }) {
+  const box = useRef<HTMLDivElement>(null);
+  const active = n.status !== "idle";
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || !active) return;
+    const update = () => {
+      const bounds = el.getBoundingClientRect();
+      el.toggleAttribute("data-in-view", bounds.bottom > 0 && bounds.top < window.innerHeight);
+    };
+    update();
+    const observer = new IntersectionObserver(update);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      el.removeAttribute("data-in-view");
+    };
+  }, [active]);
+  if (!n.total) return null;
+  const playing = n.status === "playing";
+  const label = playing ? "Pause" : n.status === "paused" ? "Resume" : n.status === "failed" ? "Retry" : "Listen";
   return (
-    <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-[var(--r-md)] border p-3" style={{ borderColor: "var(--line)", background: "var(--surface)" }}>
-      <button
-        type="button"
-        onClick={n.toggle}
-        aria-label={n.status === "playing" ? "Pause narration" : n.status === "paused" ? "Resume narration" : "Listen to this read aloud"}
-        className="p-btn p-btn--secondary p-btn--sm"
-      >
-        {n.status === "playing" ? <Pause size={14} /> : <Play size={14} />}
-        {n.status === "playing" ? "Pause" : n.status === "paused" ? "Resume" : "Listen"}
-      </button>
-      {n.status !== "idle" && (
-        <button type="button" onClick={n.stop} aria-label="Stop narration" className="p-btn p-btn--ghost p-btn--sm">Stop</button>
-      )}
-      <span className="p-count ml-auto">
-        {n.status === "idle" ? `${n.total} ${n.total === 1 ? "sentence" : "sentences"} · read aloud` : `${Math.max(0, n.active) + 1} / ${n.total}`}
+    <div ref={box} className="audio-controls audio-reading" role="group" aria-label="Brief narration">
+      {n.supported && <>
+        <button type="button" onClick={n.toggle} aria-label={label === "Listen" ? "Listen to this read aloud" : `${label} narration`}>
+          {playing ? <Pause size={16} /> : <Play size={16} />}{label}
+        </button>
+        <Speed label="Narration speed" rate={n.rate} change={n.change} />
+        <button type="button" disabled={n.status === "idle"} onClick={n.stop} aria-label="Stop narration">Stop</button>
+      </>}
+      <span aria-live={n.status === "failed" ? "polite" : "off"}>
+        {!n.supported ? "Read aloud isn’t supported in this browser." : n.status === "failed" ? "Couldn’t read aloud." :
+          n.active < 0 ? `${n.total} ${n.total === 1 ? "sentence" : "sentences"}` : `${n.active + 1} / ${n.total}`}
       </span>
     </div>
   );

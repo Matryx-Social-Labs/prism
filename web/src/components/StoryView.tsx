@@ -31,7 +31,7 @@ import { StoryRoute, useStoryRoute } from "@/components/StoryRoute";
 import { RelatedRoutes } from "@/components/RelatedRoutes";
 import { FollowUps } from "@/components/FollowUps";
 import { Said } from "@/components/Said";
-import { Clips } from "@/components/Clips";
+import { Clips, PODCAST_CLIPS } from "@/components/Clips";
 import { visibleXPosts, XPosts } from "@/components/XPosts";
 import { SectionHead as Head } from "@/components/SectionHead";
 import { OutletReports, RecordReports } from "@/components/story/ReportEvidence";
@@ -201,7 +201,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   const reports = sources.map((s) => (reportUrl(s.url) ? s : { ...s, url: null }))
     .sort((a, b) => (b.published_at ? Date.parse(b.published_at) : 0) - (a.published_at ? Date.parse(a.published_at) : 0));
 
-  const clips = event.clips ?? [];
+  const clips = PODCAST_CLIPS ? event.clips ?? [] : [];
   // Gated here, not inside the component: a section head with nothing under it
   // would advertise the kill switch.
   const xposts = visibleXPosts(event.x_posts);
@@ -233,6 +233,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   // as a dead button. Keys never scroll ("layout never moves").
   function pickLens(slug: string, scroll = true) {
     if (!currentVisit()) return;
+    if (slug !== lens) narration.stop();
     setComparing(false);
     choose(slug);
     if (!scroll) return;
@@ -262,7 +263,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   const { brief, points: lensPointsRaw } = primary;
   const briefSentences = useMemo(() => (brief ? sentences(brief) : []), [brief]);
   const narrationBlocks = useMemo(() => [...briefSentences, ...(lensPointsRaw ?? [])], [briefSentences, lensPointsRaw]);
-  const narration = useNarration(narrationBlocks, `${lens}|${brief ?? ""}`);
+  const narration = useNarration(narrationBlocks, JSON.stringify([lens, selected.slug, narrationBlocks]), currentVisit);
 
   // A place links its state's hub only when the hub asks to be indexed (audit
   // 02, P1-1); other places stay plain. The cast links out (audit H29 — these
@@ -619,7 +620,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
                 sub={`${new Set(clips.map((c) => c.show.name)).size} ${plural(new Set(clips.map((c) => c.show.name)).size, "show", "shows")}`}
                 hint="News podcasts that discussed this story, in the hosts' own words. Plays the publisher's audio from the clip; the transcript is of that stretch only."
               />
-              <div className="mt-3"><Clips clips={clips} /></div>
+              <div className="mt-3"><Clips eventId={event.id} clips={clips} /></div>
             </section>
           )}
 
@@ -666,9 +667,6 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
             <Head id="ask-title" title="Ask about this story" />
             <div className="mt-3"><AskBar suggestions={questions} sourceCount={sourceCount} /></div>
           </section>
-          {/* The clip that is playing docks here on a desk (Clips portals its
-              bar into this slot), riding the foot of the viewport. */}
-          <div id="story-foot-slot" className="z-20 hidden pt-3 empty:hidden lg:sticky lg:bottom-4 lg:block" />
 
           <p className="flex flex-wrap justify-between gap-4 pb-6 pt-7 text-[14.5px] font-semibold">
             <Link href="/feed" style={{ color: "var(--accent)" }}><BackArrow /> Today</Link>

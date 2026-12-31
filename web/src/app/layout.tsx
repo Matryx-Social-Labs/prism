@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { ReaderAudioProvider } from "@/components/ReaderAudio";
 import { NavMemory } from "@/components/NavMemory";
 import { RouteProgress } from "@/components/RouteProgress";
 import { UsageBeacon } from "@/components/UsageBeacon";
@@ -17,6 +18,7 @@ import "@prism/tokens/tokens.css";
 // Opt in on a server-rendered wrapper. The existing pre-paint theme applies before hydration.
 import "@prism/tokens/reader.css";
 import "./reader-navigation.css";
+import "./reader-audio.css";
 
 // THREE VOICES (Design System v2, tokens/typography.css). A word in the wrong
 // voice is a bug. Every family sets a variable named --font-<family> on <html>;
@@ -131,7 +133,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <NavMemory />
         <RouteProgress />
         <SiteHeader />
-        <ReaderMain>{children}</ReaderMain>
+        <ReaderAudioProvider><ReaderMain>{children}</ReaderMain></ReaderAudioProvider>
         <SiteFooter />
       </body>
     </html>

@@ -1,5 +1,6 @@
 "use client";
 
+import { ComposerAudio } from "./ReaderAudio";
 import Link from "next/link";
 import { Close, ForwardArrow } from "@/components/icons";
 import type { AskCitation, AskLimit, AskStructure } from "@/lib/api";
@@ -279,6 +280,7 @@ export function AskShell({
         )}
       </div>
 
+      {!chrome && <ComposerAudio />}
       <form onSubmit={onForm} className="grid gap-2 border-t px-5 pb-[calc(env(safe-area-inset-bottom)+14px)] pt-3" style={{ borderColor: "var(--line)" }}>
         <div className="flex gap-2">
           <input
