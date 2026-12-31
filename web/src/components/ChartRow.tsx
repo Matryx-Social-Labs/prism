@@ -51,6 +51,7 @@ export function rowSubject(it: FeedItem, pageCode: string | null): string | null
 export function ChartRow({
   item,
   lead = false,
+  indexable = item.indexable,
   lastOpened = false,
   primaryLang = "en",
   pageCode = null,
@@ -59,6 +60,7 @@ export function ChartRow({
 }: {
   item: FeedItem;
   lead?: boolean;
+  indexable?: boolean;
   /** The row the reader last opened carries a small mark on return. */
   lastOpened?: boolean;
   primaryLang?: string;
@@ -75,7 +77,7 @@ export function ChartRow({
   const subject = rowSubject(item, pageCode);
   const when = item.latest_published_at ?? item.last_updated_at;
   const langs = languagesOf(outlets);
-  const langTag = langs.length > 1 ? langs.map((l) => l.toUpperCase()).join("·") : item.headline_lang && item.headline_lang !== primaryLang ? langNative(item.headline_lang) : null;
+  const langTag = !labelUpdated && langs.length > 1 ? langs.map((l) => l.toUpperCase()).join("·") : item.headline_lang && item.headline_lang !== primaryLang ? langNative(item.headline_lang) : null;
   const photo = feedPhoto(item);
   const thumb = photo && <FeedPhoto photo={photo} kind={lead ? "lead" : "row"} />;
   const meta: React.ReactNode[] = [];
@@ -88,7 +90,7 @@ export function ChartRow({
     <li className={lead ? "sm:col-span-2" : undefined}>
       <Link
         href={`/story/${item.id}`}
-        rel={followRel(item.indexable)}
+        rel={followRel(indexable)}
         aria-current={lastOpened ? "true" : undefined}
         className={`p-row editorial-row ${lead && photo ? "editorial-bleed" : ""} ${lead ? "p-row--lead" : ""} ${single ? "p-row--single" : ""} h-full`}
         style={{ padding: lead ? "18px 20px 16px" : "14px 16px 12px", gap: 10 }}

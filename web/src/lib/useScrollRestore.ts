@@ -50,6 +50,7 @@ type Place = {
   y: number;
   href?: string;
   occurrence?: number;
+  todayTarget?: string;
   top?: number;
   inner?: number;
   movement?: string;
@@ -151,7 +152,16 @@ export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObjec
       if (movement) moving.delete(movement);
       const row = (pane ?? document.querySelector("main"))?.contains(link) &&
         /^\/(story|trending)\/[^/]+$/.test(link.pathname) ? link : undefined;
-      rememberEntry({ prismPlace: snapshot(key, pane, row) });
+      const place = snapshot(key, pane, row);
+      if (row?.closest(".today-front") && key.startsWith("feed:")) {
+        const origin = row.closest<HTMLElement>("[data-today-origin]")?.dataset.todayOrigin;
+        place.todayTarget = origin || row.id || "record";
+        if (origin) {
+          const top = document.getElementById(origin)?.dataset.returnTop;
+          if (top && Number.isFinite(Number(top))) place.top = Number(top);
+        }
+      }
+      rememberEntry({ prismPlace: place });
     };
     document.addEventListener("click", capture, true);
     window.addEventListener("pageshow", onShow);
@@ -226,7 +236,8 @@ export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObjec
 
     const pane = paneRef?.current ?? null;
     const root = pane ?? document.querySelector("main");
-    let selected: HTMLAnchorElement | undefined;
+    const todayTarget = key.startsWith("feed:") && typeof place.todayTarget === "string" ? place.todayTarget : null;
+    let selected: HTMLElement | undefined;
     let settled = false;
     restoring.current = true;
     const assert = () => {
@@ -234,10 +245,16 @@ export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObjec
       let y = place.y;
       let inner = place.inner ?? 0;
       if (root && place.href && place.top !== undefined) {
-        if (!selected?.isConnected) {
+        const origin = todayTarget && todayTarget !== "record" ? document.getElementById(todayTarget) : null;
+        const exact = root.contains(origin) ? origin : null;
+        if (!selected?.isConnected || (exact && selected !== exact)) {
           const rows = matchingLinks(root, place.href);
-          selected = rows[place.occurrence ?? 0] ?? rows[0];
-          if (selected) {
+          const next = todayTarget
+            ? exact ?? rows[0] ?? root.querySelector<HTMLElement>(".today-front .p-row--lead") ?? root.querySelector<HTMLElement>(".today-front section[tabindex]")
+            : rows[place.occurrence ?? 0] ?? rows[0];
+          if (next && next !== selected) {
+            selected?.removeAttribute("data-restored-row");
+            selected = next;
             selected.dataset.restoredRow = "";
             selected.focus({ preventScroll: true });
           }
@@ -257,6 +274,7 @@ export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObjec
       window.removeEventListener("popstate", stop);
       window.removeEventListener("pagehide", stop);
       observer.disconnect();
+      actionChanges?.disconnect();
       clearTimeout(timer);
       for (const ev of STOP_EVENTS) window.removeEventListener(ev, stop);
     };
@@ -267,7 +285,26 @@ export function useScrollRestore(key: string, ready: boolean, paneRef?: RefObjec
     };
     // <html> height is viewport-locked in some layouts; <body> tracks content.
     const observer = new ResizeObserver(assert);
-    const timer = setTimeout(stop, SETTLE_MS);
+    // A verified lead action can arrive without changing the card's dimensions.
+    const timelineId = todayTarget?.startsWith("today-timeline-") ? todayTarget.slice("today-timeline-".length) : null;
+    const checking = () => timelineId && root?.querySelector<HTMLElement>(".today-lead [data-today-verifying]")?.dataset.todayVerifying === timelineId;
+    let waitingForProof = false;
+    const actionChanges = timelineId ? new MutationObserver(() => {
+      assert();
+      if (waitingForProof && !checking()) stop();
+    }) : null;
+    const lead = actionChanges && root?.querySelector(".today-lead");
+    if (actionChanges && lead) actionChanges.observe(lead, {
+      subtree: true, childList: true, attributes: true, attributeFilter: ["data-today-verifying"],
+    });
+    const timer = setTimeout(() => {
+      if (checking()) {
+        // Ordinary geometric restoration ends on time. Only the originating
+        // action may still arrive; input and navigation cancel that wait too.
+        waitingForProof = true;
+        observer.disconnect();
+      } else stop();
+    }, SETTLE_MS);
     for (const ev of STOP_EVENTS) window.addEventListener(ev, stop, { passive: true });
     window.addEventListener("popstate", stop);
     window.addEventListener("pagehide", stop);

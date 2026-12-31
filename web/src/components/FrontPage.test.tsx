@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FrontPage } from "@/components/FrontPage";
 import type { FeedItem } from "@/lib/api";
@@ -373,8 +373,7 @@ describe("FrontPage — activation nudges (monetisation audit 04)", () => {
 
   it("ends Today with the dated edition link", async () => {
     render(<FrontPage days={[{ date: "2026-12-14", read: true, multi_outlet: 1, read_from: null, read_to: null, records: 1, settled: true, whole_day: true, indexable: true }]} archiveToday="2026-12-15" />);
-    await screen.findByText("That’s the end of today’s list.");
-    expect(screen.getByRole("link", { name: /Stories from/ })).toHaveAttribute("href", "/feed/2026-12-14");
+    expect(await screen.findByRole("link", { name: /Stories from/ })).toHaveAttribute("href", "/feed/2026-12-14");
     expect(screen.queryByRole("link", { name: "Continue free" })).toBeNull();
   });
 });
@@ -464,4 +463,19 @@ describe("Today filtered slices", () => {
     expect(screen.getByText("Offered")).toBeVisible();
     expect(fetchFeed).toHaveBeenCalledTimes(1);
   });
+});
+
+it("holds the first personalized response while Details is open and focuses the applied record", async () => {
+  loadProfile.mockReturnValue({ languages: ["hi"] });
+  let complete!: (rows: FeedItem[]) => void;
+  fetchFeed.mockReturnValue(new Promise(resolve => { complete = resolve; }));
+  render(<FrontPage initial={[item({ id: "first", title: "Public lead", source_count: 9 }), item({ id: "second", title: "Runner" })]} />);
+  await userEvent.click(screen.getByRole("button", { name: "Details for Runner" }));
+  await act(async () => complete([item({ id: "next", title: "Requested lead" })]));
+  expect(screen.getByRole("dialog")).toBeVisible();
+  expect(screen.getByText("Public lead")).toBeVisible();
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+  await userEvent.click(screen.getByRole("button", { name: "Show updated list" }));
+  expect(screen.getByText("Requested lead").closest("a")).toHaveFocus();
+  expect(screen.queryByRole("link", { name: /Stories from/ })).toBeNull();
 });

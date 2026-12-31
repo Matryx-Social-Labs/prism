@@ -92,6 +92,11 @@ export function SectorStrip({
 
   const navigation = (
     <nav
+      onFocus={paging ? event => {
+        const chip = event.target.closest<HTMLElement>(".chip");
+        const nav = event.currentTarget;
+        if (chip) nav.scrollLeft += chip.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - chip.offsetWidth) / 2;
+      } : undefined}
       ref={strip} data-start={paging && edges.start || undefined} data-end={paging && edges.end || undefined}
       aria-label="Subjects"
       className={
