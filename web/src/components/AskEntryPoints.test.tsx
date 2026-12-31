@@ -1,7 +1,8 @@
+import { createRef } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { AskBar } from "@/components/AskBar";
+import { AskBar, Composer } from "@/components/AskBar";
 import { AskContext } from "@/components/AskContext";
 import { SelectionAsk } from "@/components/SelectionAsk";
 import { Said } from "@/components/Said";
@@ -17,13 +18,16 @@ const speakers = [{ speaker: "Priya Rao", role: "engineer", claims: [claim] }] a
 const entity = { name: "Priya Rao", kind: "person", role: null } as never;
 
 describe("Ask entry points", () => {
-  it("the bar sends what is typed, marked as sent from the bar", async () => {
-    const open = vi.fn();
-    render(<AskContext.Provider value={open}><AskBar suggestions={["Why now?"]} sourceCount={3} /></AskContext.Provider>);
+  it("keeps an editable single line and never submits a composing Enter", () => {
+    const submit = vi.fn();
+    const change = vi.fn();
+    render(<Composer inline draft={{ text: "क्यों", via: "bar" }} change={change}
+      input={createRef()} busy={false} submit={submit} />);
     const input = screen.getByRole("textbox", { name: "Ask about this story" });
-    await userEvent.type(input, "Who paid?{Enter}");
-    expect(open).toHaveBeenCalledWith({ prefill: "Who paid?", submit: true, via: "bar" });
-    expect(input).toHaveValue("");
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(submit).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(submit).toHaveBeenCalledOnce();
   });
 
   // The design (v2 · AskBar) prints the story's questions under the bar at
@@ -35,11 +39,11 @@ describe("Ask entry points", () => {
     expect(open).toHaveBeenCalledWith({ prefill: "Why now?", submit: true, via: "chip" });
   });
 
-  it("the bar sends nothing for an empty question", async () => {
+  it("opens the conversation from the footer without sending", async () => {
     const open = vi.fn();
     render(<AskContext.Provider value={open}><AskBar suggestions={[]} sourceCount={3} /></AskContext.Provider>);
-    await userEvent.click(screen.getByRole("button", { name: "Ask" }));
-    expect(open).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Open conversation" }));
+    expect(open).toHaveBeenCalledWith({ via: "bar" });
   });
 
   it("a quote card offers to ask about the quote, with the quote and speaker in the question", async () => {
