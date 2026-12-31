@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { feedCoverage } from "@/lib/coverage";
 import { Ago } from "@/components/Ago";
 import type { FeedItem } from "@/lib/api";
-import { CoverageBar, MonogramStack, coverageText, languagesOf, publishers } from "@/components/Coverage";
+import { CoverageBar, MonogramStack, languagesOf } from "@/components/Coverage";
 import { HeardOn } from "@/components/Clips";
 import { FeedPhoto, feedPhoto } from "@/components/PhotoImg";
 import { detectScript, headlineLang, langNative, textAttrs } from "@/lib/languages";
@@ -54,6 +55,7 @@ export function ChartRow({
   primaryLang = "en",
   pageCode = null,
   draw = false,
+  labelUpdated = false,
 }: {
   item: FeedItem;
   lead?: boolean;
@@ -64,10 +66,12 @@ export function ChartRow({
   pageCode?: string | null;
   /** Draw the coverage bar in once (a page's hero row only — Design System v2 · Motion). */
   draw?: boolean;
+  labelUpdated?: boolean;
 }) {
-  const single = (item.outlets?.length ? publishers(item.outlets).length : item.source_count) === 1;
   const markers = lensMarkers(item);
   const outlets = item.outlets ?? [];
+  const coverage = feedCoverage(outlets, item.source_count);
+  const single = coverage.count === 1;
   const subject = rowSubject(item, pageCode);
   const when = item.latest_published_at ?? item.last_updated_at;
   const langs = languagesOf(outlets);
@@ -76,7 +80,7 @@ export function ChartRow({
   const thumb = photo && <FeedPhoto photo={photo} kind={lead ? "lead" : "row"} />;
   const meta: React.ReactNode[] = [];
   if (subject) meta.push(<span key="s" className="p-meta__subject">{subject}</span>);
-  if (when) meta.push(<Ago key="t" iso={when} className="p-meta__prov" />);
+  if (when) meta.push(<span key="t" className="p-meta__prov">{labelUpdated && "Updated "}<Ago iso={when} /></span>);
   if (langTag) meta.push(<span key="l" className="p-meta__prov">{langTag}</span>);
   if (lastOpened) meta.push(<span key="r" className="p-meta__prov" aria-label="Read">read</span>);
 
@@ -105,7 +109,7 @@ export function ChartRow({
           <MonogramStack outlets={outlets} size={24} />
           <span className="inline-flex flex-wrap items-center gap-2.5">
             <CoverageBar outlets={outlets} fallbackCount={item.source_count} draw={draw} />
-            <span className="p-count">{coverageText(outlets, item.source_count)}{single && langs.length <= 1 && " · one source so far"}</span>
+            <span className="p-count">{coverage.label}{single && langs.length <= 1 && " · one source so far"}</span>
           </span>
           <HeardOn shows={item.clip_shows} />
           {markers.map((m) => (

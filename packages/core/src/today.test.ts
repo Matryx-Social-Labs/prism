@@ -15,6 +15,13 @@ describe("todaySections", () => {
     rec("p4", 9), rec("ka1", 8, { regions: ["IN", "IN-KA"] }), rec("b2", 7, { sector: "business", subject_path: "business.markets" }), rec("w2", 6, { regions: ["GB"] }), rec("u1", 5, { sector: null, subject_path: null, regions: [] }),
   ];
 
+  it.each([0, 1, 4, 5, 6])("places each of %i candidates into exactly one slot", (count) => {
+    const page = items.slice(0, count);
+    const { lead, next, sections } = todaySections(page, { state: null });
+    expect(next).toHaveLength(Math.min(4, Math.max(0, count - 1)));
+    expect([...(lead ? [lead] : []), ...next, ...sections.flatMap(s => s.all)]).toEqual(page);
+  });
+
   it("leads with the most reported, then the next four, and never repeats a record", () => {
     const t = todaySections(items, { state: null });
     expect(t.lead?.id).toBe("p1");

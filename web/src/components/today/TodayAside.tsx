@@ -4,7 +4,6 @@ import Link from "next/link";
 import type { OutletRef, TrendingStory } from "@/lib/api";
 import { CoverageBar, CoverageLegend } from "@/components/Coverage";
 import { Reveal } from "@/components/Reveal";
-import { StatusPill } from "@/components/StatusPill";
 import { Ago } from "@/components/Ago";
 import { headlineLang, textAttrs } from "@/lib/languages";
 import { followRel } from "@/lib/seo";
@@ -49,10 +48,6 @@ export function TodayAside({ developing }: { developing: TrendingStory[] }) {
         <h2 id="how-to-read" className="p-eyebrow">How to read a story</h2>
         <CoverageBar outlets={KEY} size="lg" width={220} />
         <CoverageLegend outlets={KEY} withCounts={false} />
-        <div className="flex flex-wrap gap-1.5">
-          <StatusPill status="verified" />
-          <StatusPill status="provisional" />
-        </div>
         <p style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>A dashed row has one source so far.</p>
       </section>
     </aside>
