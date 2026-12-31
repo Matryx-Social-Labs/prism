@@ -737,10 +737,16 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   .record-mast .record-wrap { gap: 0; }
   .record-mast .record-back { flex: none; }
 }
-@container record-bar (width < 302px) {
+/* Reserve a full target for each action when text outgrows the mast. */
+@container record-bar (width < 302px) or (width < 17em) {
   .record-brand { min-width: var(--reader-size-target); justify-content: center; }
   .record-brand span { display: none; }
   .record-menu #record-sections { max-width: 96cqw; }
+}
+@container record-bar (width < 17em) {
+  .record-mast .reader-chip .reader-label { display: none; }
+  .record-mast .reader-chip svg { display: block; }
+  .record-page .record-mast button.p-btn { flex: 0 1 auto; width: auto; padding-inline: var(--reader-unit); }
 }
 @media (min-width: 600px) {
   .record-body { padding: 36px var(--reader-section); }

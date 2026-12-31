@@ -136,6 +136,10 @@ describe("PhotoDeck", () => {
     expect(image.closest("label")).toHaveAttribute("for", opener.id);
     Object.defineProperty(document, "elementFromPoint", { value: () => null, configurable: true });
     try {
+      fireEvent(image, Object.assign(new Event("pointerdown", { bubbles: true }), { pointerType: "touch" }));
+      fireEvent.click(image, { detail: 1 });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      fireEvent.pointerDown(image);
       fireEvent.click(image);
       fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
       expect(figure).toHaveFocus();

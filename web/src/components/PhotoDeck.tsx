@@ -24,6 +24,7 @@ function Gallery({ photos, hero }: { photos: DeckPhoto[]; hero: boolean }) {
   const viewerId = useId();
   const opener = useRef<HTMLButtonElement>(null);
   const heroReturn = useRef<HTMLElement>(null);
+  const missedPhoto = useRef(false);
   const frameRef = useRef<HTMLDivElement>(null);
   const viewer = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -87,16 +88,25 @@ function Gallery({ photos, hero }: { photos: DeckPhoto[]; hero: boolean }) {
             ) : (
               <>
                 {/* Keep WebKit from pinning a failed speculative preload. */}
-                <label htmlFor={viewerId} onClick={(event) => {
-                  const button = opener.current!;
-                  const rect = button.getBoundingClientRect();
-                  if (button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))) return;
-                  // Activating a label scrolls its control into view. When the
-                  // pill is offscreen, keep the visible photo as the return point.
-                  event.preventDefault();
-                  heroReturn.current = event.currentTarget.closest("figure");
-                  setOpen("view");
-                }}>
+                <label htmlFor={viewerId}
+                  onPointerDown={(event) => {
+                    // Chromium can snap a nearby touch to the photo on click.
+                    missedPhoto.current = event.pointerType === "touch" &&
+                      !event.currentTarget.contains(document.elementFromPoint(event.clientX, event.clientY));
+                  }}
+                  onClick={(event) => {
+                    if (missedPhoto.current && event.detail) {
+                      event.preventDefault();
+                      return;
+                    }
+                    const button = opener.current!;
+                    const rect = button.getBoundingClientRect();
+                    if (button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))) return;
+                    // Native label activation would scroll to the offscreen pill.
+                    event.preventDefault();
+                    heroReturn.current = event.currentTarget.closest("figure");
+                    setOpen("view");
+                  }}>
                   <PhotoImg src={current.image_url} alt={`Photo: ${current.source_name}`} priority onFailure={setFailedSrc} />
                 </label>
                 <PhotoWash key={current.image_url} />
