@@ -74,7 +74,7 @@ describe("PhotoDeck", () => {
 
   it("keeps the strip in the viewer and returns the selected report to the opening", () => {
     render(<PhotoDeck hero frames={FRAMES} />);
-    const opener = screen.getByRole("button", { name: "Open photo viewer" });
+    const opener = screen.getByRole("button", { name: "Open photo viewer · 3 photos" });
     expect(opener).toHaveTextContent("3 photos");
     expect(screen.queryByRole("button", { name: /Photo 2/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Show photo from/ })).toBeNull();
@@ -100,7 +100,7 @@ describe("PhotoDeck", () => {
     expect(screen.getByRole("link")).toHaveAttribute("href", FRAMES[0].url);
     fireEvent.click(retry);
     expect(screen.getByAltText("Photo: The Hindu")).toHaveAttribute("src", FRAMES[0].image_url);
-    expect(screen.getByRole("button", { name: "Open photo viewer" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Open photo viewer · 3 photos" })).toHaveFocus();
   });
 
   it("requires a named source and both URLs and excludes duplicate images", () => {

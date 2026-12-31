@@ -202,7 +202,9 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   place-items: center;
 }
 .record-photo { position: relative; max-width: 100%; }
-.record-photo > img { width: auto; height: auto; max-height: var(--frame-height); object-fit: contain; }
+.record-photo:has(> img:not(.is-ready)) { width: 100%; height: 100%; }
+.record-photo > img { max-height: var(--frame-height); object-fit: contain; }
+.record-photo > img.is-ready { width: auto; height: auto; }
 .record-photo-frame button {
   position: relative;
   z-index: 2;

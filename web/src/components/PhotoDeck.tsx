@@ -105,8 +105,9 @@ function Gallery({ photos, hero }: { photos: DeckPhoto[]; hero: boolean }) {
               <span>Via <bdi>{current.source_name}</bdi></span>
               <ArrowUpRight size={14} />
             </a>
-            <button ref={opener} type="button" className="record-photos" aria-label="Open photo viewer"
-              aria-description={`Photo ${i + 1} of ${n}: ${current.source_name}`} aria-haspopup="dialog" onClick={() => setOpen("view")}>
+            <button ref={opener} type="button" className="record-photos"
+              aria-label={n > 1 ? `Open photo viewer · ${n} photos` : "Open photo viewer"}
+              aria-haspopup="dialog" onClick={() => setOpen("view")}>
               <ReaderIcon name="photographs" size={17} />
               {n > 1 && `${n} photos`}
             </button>
