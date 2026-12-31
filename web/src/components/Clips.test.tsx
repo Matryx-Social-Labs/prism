@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClipOut } from "@/lib/api";
 import { clipTranscript } from "./clipTranscript";
+import { jumpTo } from "./story/StoryNav";
 import { ReaderAudioProvider } from "./ReaderAudio";
 import { ReaderAudio } from "@/lib/readerAudio";
 import { Clips, HeardOn, clipShift } from "@/components/Clips";
@@ -176,6 +177,163 @@ describe("individual podcast transcripts", () => {
     expect(clipTranscript(clip({ text: twice, words: [repeated, three] })).cues).toEqual([]);
   });
 
+  it("preserves both supplied credits but only one queue position for duplicate media bounds", async () => {
+    const alternate = { ...first, episode_title: second.episode_title };
+    const { rerender } = render(record([first, alternate, second]));
+    const items = screen.getAllByRole("listitem");
+    expect(items).toHaveLength(3);
+    await userEvent.click(within(items[1]).getByText("rupee"));
+    fireEvent.loadedMetadata(audioEl());
+    expect(items[1]).toHaveAttribute("data-active", "true");
+    expect(screen.getByRole("region", { name: "Now playing" })).toHaveTextContent(first.show.name);
+    rerender(record([second, { ...first }, { ...alternate }]));
+    expect(screen.getAllByRole("listitem")[2]).toHaveAttribute("data-active", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Playback queue" }));
+    const queue = within(screen.getByRole("dialog"));
+    expect(queue.getAllByRole("listitem")).toHaveLength(2);
+    expect(queue.getAllByRole("listitem")[0]).toHaveTextContent(alternate.episode_title);
+    await userEvent.click(queue.getByRole("button", { name: "Close" }));
+    // Removing the selected credit must not relabel the other card as playing.
+    rerender(record([first, second]));
+    expect(screen.queryByRole("button", { name: /Pause the clip/ })).toBeNull();
+    await userEvent.click(within(screen.getAllByRole("listitem")[0]).getByText("fell"));
+    expect(screen.getByRole("link", { name: `Return to ${first.show.name} · ${first.episode_title}` })).toBeVisible();
+    expect(elements).toHaveLength(1);
+  });
+
+  it("switches the active credit in both directions while playing and paused without reloading", async () => {
+    const alternate = {
+      ...first, show: { ...show, name: show.publisher }, episode_url: second.audio_url, episode_title: second.episode_title,
+    };
+    render(record([first, alternate, second]));
+    const cards = screen.getAllByRole("listitem");
+    const expectActive = (index: number, credit: ClipOut) => {
+      const card = within(cards[index]);
+      expect(card.getByRole("button", { name: /Pause the clip/ })).toBeVisible();
+      expect(card.getByRole("link")).toHaveAttribute("href", credit.episode_url);
+      expect(cards[index].querySelector('[aria-current="time"]')).not.toBeNull();
+      expect(cards[1 - index].querySelector('[aria-current="time"]')).toBeNull();
+      expect(screen.getByRole("link", { name: `Return to ${credit.show.name} · ${credit.episode_title}` })).toBeVisible();
+      expect(elements).toHaveLength(1);
+    };
+    await userEvent.click(within(cards[0]).getByText("rupee"));
+    const media = audioEl();
+    fireEvent.loadedMetadata(media);
+    await userEvent.click(within(cards[1]).getByText("fell"));
+    expect(media.currentTime).toBe(120.6);
+    expectActive(1, alternate);
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("button", { name: "Pause" }));
+    await userEvent.click(within(cards[0]).getByText("sharply"));
+    expect(media.currentTime).toBe(121);
+    expectActive(0, first);
+    await userEvent.click(within(cards[1]).getByRole("button", { name: /Play the clip/ }));
+    expect(media.currentTime).toBe(121);
+    expectActive(1, alternate);
+    await userEvent.click(within(cards[2]).getByRole("button", { name: /Play the clip/ }));
+    expect(cards[0].querySelector('[aria-current="time"]')).toBeNull();
+    expect(cards[1].querySelector('[aria-current="time"]')).toHaveTextContent("sharply");
+  });
+
+  it("retains the selected credit on reordered replay after playing another interval", () => {
+    const alternate = { ...first, episode_title: second.episode_title };
+    const next = clip({ start_s: 200, end_s: 260 });
+    const audio = new ReaderAudio();
+    audio.select("e1", [first, alternate, next], alternate, 121);
+    audio.move(0, 1);
+    audio.select("e1", [alternate, first, next], next);
+    expect(audio.playback()).toMatchObject({ index: 0, queue: [next, alternate] });
+    audio.next();
+    expect(audio.playback()).toMatchObject({ index: 1, queue: [next, alternate], time: 121 });
+    audio.select("e2", [first, next], first);
+    expect(audio.playback()).toMatchObject({ event: "e2", index: 0, queue: [first, next], time: 120 });
+    audio.close();
+  });
+
+  it("uses the artwork fallback when the image failed before hydration", () => {
+    const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+    try {
+      render(record([clip({ show: { ...show, art_url: first.episode_url } })]));
+      expect(screen.queryByRole("presentation")).toBeNull();
+      expect(screen.getByText(show.name)).toBeVisible();
+    } finally {
+      complete.mockRestore();
+    }
+  });
+
+  it("seeks directly to the tapped occurrence in either view, reusing the shifted media clock", async () => {
+    const words = first.words!;
+    const repeat = clip({ text: "the rupee fell the", words: [...words.slice(0, 3), ["the", 121, 121.2]] });
+    render(record([repeat]));
+    await userEvent.click(screen.getAllByText("the")[1]);
+    const media = audioEl();
+    Object.defineProperty(media, "duration", { value: 930 });
+    fireEvent.loadedMetadata(media);
+    expect(media.currentTime).toBe(151);
+    media.currentTime = 151.4;
+    fireEvent.timeUpdate(media);
+    expect(document.querySelector('[aria-current="time"]')).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Transcript · Ep/ }));
+    const sheet = within(screen.getByRole("dialog"));
+    expect(sheet.getByText(/2:00–3:00/)).toBeVisible();
+    await userEvent.click(sheet.getByText("rupee"));
+    expect(media.currentTime).toBeCloseTo(150.2);
+    expect(elements).toHaveLength(1);
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
+    await userEvent.click(sheet.getByRole("button", { name: "Close" }));
+  });
+
+  it("never plays a drag, cancelled contact, selection or silent cue", async () => {
+    render(record([first, clip({ audio_url: "" })]));
+    const [word, silent] = screen.getAllByText("rupee");
+    await userEvent.click(silent);
+    fireEvent.pointerDown(word, { clientX: 1, clientY: 1 });
+    fireEvent.pointerMove(word, { clientX: 1, clientY: 21, buttons: 1 });
+    fireEvent.click(word, { clientX: 1, clientY: 1 });
+    fireEvent.pointerDown(word);
+    fireEvent.pointerCancel(word);
+    fireEvent.click(word);
+    const selection = window.getSelection()!;
+    selection.selectAllChildren(word);
+    try {
+      fireEvent.pointerDown(word);
+      fireEvent.click(word);
+      expect(elements).toHaveLength(0);
+    } finally {
+      selection.removeAllRanges();
+    }
+    await userEvent.click(word);
+    expect(elements).toHaveLength(1);
+  });
+
+  it("leaves visible lines still and follows only across the transcript edge, respecting manual hold", async () => {
+    render(record([first]));
+    const box = screen.getByRole("region");
+    Object.defineProperty(box, "clientHeight", { value: 120 });
+    Object.defineProperty(box, "scrollHeight", { value: 460 });
+    const bounds = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const top = this.matches("[data-said]") ? (this.textContent === "Monday" ? 144 : 72) - box.scrollTop : 0;
+      return new DOMRect(0, top, 230, 20);
+    });
+    const motion = vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
+    try {
+      await userEvent.click(screen.getByRole("button", { name: /Play the clip/ }));
+      const media = audioEl();
+      fireEvent.loadedMetadata(media);
+      expect(box.scrollTop).toBe(0);
+      fireEvent.wheel(box, { deltaY: 24 });
+      media.currentTime = 121.75;
+      fireEvent.timeUpdate(media);
+      expect(box.scrollTop).toBe(0);
+      await userEvent.click(screen.getByRole("button", { name: "Follow audio" }));
+      expect(box.scrollTop).toBe(114);
+      expect(media.currentTime).toBe(121.75);
+    } finally {
+      motion.mockRestore();
+      bounds.mockRestore();
+    }
+  });
+
   it("positions the paused word after the dialog opens and exposes errors and retry inside it", async () => {
     render(record([first]));
     await userEvent.click(screen.getByRole("button", { name: /Play the clip/ }));
@@ -184,14 +342,15 @@ describe("individual podcast transcripts", () => {
     media.currentTime = 121.3;
     fireEvent.timeUpdate(media);
     fireEvent.pause(media);
+    const height = vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(800);
     const bounds = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
       const top = this.matches('[aria-current="time"]') && this.closest("dialog[open]") ? 400 : 0;
       return new DOMRect(0, top, 240, 24);
     });
     try {
-      await userEvent.click(screen.getByRole("button", { name: "Full text" }));
+      await userEvent.click(screen.getByRole("button", { name: /^Transcript ·/ }));
       const sheet = within(screen.getByRole("dialog"));
-      expect(sheet.getByRole("region").scrollTop).toBe(400);
+      expect(sheet.getByRole("region").scrollTop).toBe(370);
       await userEvent.click(sheet.getByRole("button", { name: /Play the clip/ }));
       fireEvent.error(media);
       expect(sheet.getByRole("alert")).toHaveTextContent(/Audio unavailable/);
@@ -203,6 +362,7 @@ describe("individual podcast transcripts", () => {
       expect(audioEl().currentTime).toBe(121.3);
       expect(sheet.queryByRole("alert")).toBeNull();
     } finally {
+      height.mockRestore();
       bounds.mockRestore();
       await userEvent.click(screen.getByRole("button", { name: "Close" }));
     }
@@ -219,7 +379,7 @@ describe("individual podcast transcripts", () => {
     fireEvent.timeUpdate(media);
     const slider = within(two).getByRole("slider");
     fireEvent.change(slider, { target: { value: "142" } });
-    await userEvent.click(within(two).getByRole("button", { name: "Full text" }));
+    await userEvent.click(within(two).getByRole("button", { name: /^Transcript ·/ }));
     expect(within(screen.getByRole("dialog")).getByRole("region")).toHaveTextContent(second.text);
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.getByRole("region", { name: "Now playing" })).not.toHaveTextContent(first.text);
@@ -259,6 +419,7 @@ describe("individual podcast transcripts", () => {
     const toggle = screen.getByRole("button", { name: "Seek by word" });
     await userEvent.click(toggle);
     expect(screen.getByRole("button", { name: /^Play from the / })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Play from rupee at 2:00.2" })).toHaveAttribute("tabindex", "-1");
     await userEvent.keyboard("{End}{ArrowLeft}{Escape}");
     expect(toggle).toHaveFocus();
     expect(elements).toHaveLength(0);
@@ -269,7 +430,7 @@ describe("individual podcast transcripts", () => {
     expect(media.currentTime).toBeCloseTo(150.6);
     expect(screen.getByText("fell")).toHaveAttribute("aria-current", "time");
     expect(toggle).toHaveFocus();
-    fireEvent.wheel(screen.getByRole("region", { name: /^Transcript/ }));
+    fireEvent.wheel(screen.getByRole("region", { name: /^Transcript/ }), { deltaY: 1 });
     const follow = screen.getByRole("button", { name: "Follow audio" });
     expect(follow).toHaveTextContent("Follow audio");
     await userEvent.click(follow);
@@ -330,6 +491,46 @@ describe("HeardOn", () => {
 });
 
 describe("Clips — the now-playing bar", () => {
+  it("lets a section jump own its focus scroll but still clears the dock on keyboard focus and resize", () => {
+    vi.useFakeTimers();
+    const scroll = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    render(
+      <main>
+        {record([clip()])}
+        <section id="said"><h2>Quotes</h2></section>
+        <button>Next section</button>
+      </main>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Play the clip/ }));
+    const dock = screen.getByRole("region", { name: "Now playing" });
+    const heading = screen.getByRole("heading", { name: "Quotes" });
+    const next = screen.getByRole("button", { name: "Next section" });
+    const section = document.getElementById("said")!;
+    section.scrollIntoView = vi.fn();
+    vi.spyOn(dock, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 600, 320, 64));
+    for (const el of [heading, next]) {
+      vi.spyOn(el, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 580, 120, 44));
+    }
+
+    jumpTo("said", true);
+    vi.advanceTimersToNextFrame();
+    expect(heading).toHaveFocus();
+    expect(section.scrollIntoView).toHaveBeenCalledWith({ block: "start", behavior: "smooth" });
+    expect(scroll).not.toHaveBeenCalled();
+
+    // A later viewport change must still protect the very same heading.
+    fireEvent(window, new Event("resize"));
+    vi.advanceTimersToNextFrame();
+    vi.advanceTimersToNextFrame();
+    expect(scroll).toHaveBeenCalledWith(0, 36);
+    scroll.mockClear();
+
+    next.focus();
+    section.dispatchEvent(new CustomEvent("prism-section-jump", { bubbles: true }));
+    vi.advanceTimersToNextFrame();
+    expect(scroll).toHaveBeenCalledWith(0, 36);
+  });
+
   it("preserves the active playhead across records, interruption and return until closed", async () => {
     const { rerender } = render(record([clip()]));
     expect(elements).toHaveLength(0);
