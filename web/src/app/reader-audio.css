@@ -125,7 +125,7 @@ main[data-record] .ask-sheet {
 :root .ask-sheet [data-reader].audio-composer { margin-inline: 1rem; flex-grow: 0; }
 .ask-sheet:has(.audio-composer) :is(button, input) { min-height: 44px; min-width: 44px; }
 @media (max-width: 599px) {
-  body:has(.reader-nav:not([data-keyboard])) [data-reader].audio-dock { --dock-bottom: calc(86px + env(safe-area-inset-bottom)); }
+  body:has(.reader-nav:not([data-keyboard])) [data-reader].audio-dock { --dock-bottom: calc(var(--reader-nav-obstruction, 86px) + env(safe-area-inset-bottom)); }
 }
 @media (min-width: 1024px) {
   body:has(.reader-nav) [data-reader].audio-dock { inset-inline-start: calc(230px + env(safe-area-inset-left)); }

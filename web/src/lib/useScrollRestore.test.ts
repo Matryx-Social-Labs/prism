@@ -560,3 +560,45 @@ it("keeps the last frame for the outgoing entry when traversal beats the idle sa
     vi.useRealTimers();
   }
 });
+
+it("returns a Today sheet navigation to the opener at the pre-sheet offset", () => {
+  const main = document.createElement("main");
+  const page = document.createElement("div");
+  page.className = "today-front";
+  main.append(page);
+  const opener = document.createElement("button");
+  opener.id = "today-details-a";
+  opener.dataset.returnTop = "225";
+  const action = document.createElement("a");
+  action.href = "/story/a";
+  action.dataset.todayOrigin = opener.id;
+  action.onclick = event => event.preventDefault();
+  page.append(opener, action);
+  document.body.append(main);
+  try {
+    const key = "feed:all:today:all:scrollY";
+    const first = renderHook(() => useScrollRestore(key, true));
+    action.click();
+    expect(history.state.prismPlace).toMatchObject({ todayTarget: opener.id, top: 225, href: "/story/a" });
+    first.unmount();
+    action.remove();
+    back();
+    renderHook(() => useScrollRestore(key, true));
+    expect(opener).toHaveFocus();
+  } finally {
+    main.remove();
+  }
+});
+
+it.each(["wheel", "touchstart", "keydown"])("respects %s on Today before the returned slice is ready", event => {
+  const key = "feed:all:today:all:scrollY";
+  history.replaceState({ prismPlace: { key, y: 400 } }, "");
+  back();
+  const interrupted = { current: false };
+  const hook = renderHook(({ ready }) => useScrollRestore(key, ready, undefined, interrupted), { initialProps: { ready: false } });
+  window.dispatchEvent(new Event(event));
+  expect(interrupted.current).toBe(true);
+  scrollTo(125);
+  hook.rerender({ ready: true });
+  expect(window.scrollY).toBe(125);
+});

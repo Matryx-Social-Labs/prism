@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { NAV_ITEMS } from "@/lib/sectors";
-import { ForwardArrow } from "@/components/icons";
+import { ArrowLeft, ArrowRight, ForwardArrow } from "@/components/icons";
 
 /**
  * The subject nav, on every list surface. Six subjects and All; pill chips in
@@ -17,6 +18,7 @@ export function SectorStrip({
   allLabel = "All stories",
   responsiveRail = false,
   counts,
+  paging = false,
 }: {
   active: string | null;
   /** When present, chips call this instead of navigating — the chart re-sorts in place. */
@@ -27,7 +29,29 @@ export function SectorStrip({
   responsiveRail?: boolean;
   /** Stories per subject on the current page, printed after the name. */
   counts?: Record<string, number>;
+  paging?: boolean;
 }) {
+  const strip = useRef<HTMLElement>(null);
+  const [edges, setEdges] = useState({ start: false, end: false });
+  useEffect(() => {
+    const node = strip.current;
+    if (!paging || !node) return;
+    const update = () => {
+      const start = node.scrollLeft > 1;
+      const end = node.scrollLeft + node.clientWidth < node.scrollWidth - 1;
+      setEdges(previous => previous.start === start && previous.end === end ? previous : { start, end });
+    };
+    if (active) node.querySelector('[aria-current]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(node);
+    node.addEventListener("scroll", update, { passive: true });
+    update();
+    return () => { observer?.disconnect(); node.removeEventListener("scroll", update); };
+  }, [active, paging]);
+  const page = (direction: number) => {
+    const node = strip.current;
+    if (node) node.scrollBy({ left: direction * node.clientWidth * .7, behavior: "instant" });
+  };
   const item = (slug: string | null, code: string, name: string, href: string) => {
     const on = active === slug;
     const n = counts?.[slug ?? "all"];
@@ -68,6 +92,12 @@ export function SectorStrip({
 
   const navigation = (
     <nav
+      onFocus={paging ? event => {
+        const chip = event.target.closest<HTMLElement>(".chip");
+        const nav = event.currentTarget;
+        if (chip) nav.scrollLeft += chip.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - chip.offsetWidth) / 2;
+      } : undefined}
+      ref={strip} data-start={paging && edges.start || undefined} data-end={paging && edges.end || undefined}
       aria-label="Subjects"
       className={
         responsiveRail
@@ -80,6 +110,15 @@ export function SectorStrip({
     </nav>
   );
 
+  if (paging) return <div className="today-subject-pages">
+    {navigation}
+    {(edges.start || edges.end) && <div className="today-subject-arrows">
+      <button type="button" aria-label="Previous subjects" aria-disabled={!edges.start}
+        onClick={() => { if (edges.start) page(-1); }}><ArrowLeft size={16} /></button>
+      <button type="button" aria-label="More subjects" aria-disabled={!edges.end}
+        onClick={() => { if (edges.end) page(1); }}><ArrowRight size={16} /></button>
+    </div>}
+  </div>;
   if (!responsiveRail) return navigation;
 
   return (

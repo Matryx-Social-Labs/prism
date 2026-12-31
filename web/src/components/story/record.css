@@ -151,13 +151,25 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   .record-mast > aside a { padding-block: var(--reader-unit); }
 }
 .record-site {
+  container-type: inline-size;
   padding: var(--reader-unit);
   border-bottom: 1px solid var(--reader-hair);
   margin-bottom: var(--reader-unit);
 }
 .record-site input { min-height: var(--reader-size-target); }
 .record-site > div { display: grid; gap: var(--reader-unit); }
-.record-site nav { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+.record-site nav[aria-label="Primary"] {
+  max-inline-size: 100cqi;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--reader-space-2);
+}
+.record-site nav[aria-label="Primary"] a {
+  flex: 1 1 calc(50% - var(--reader-space-2));
+  min-inline-size: max-content;
+  min-block-size: var(--reader-control-min-target);
+  white-space: nowrap;
+}
 .record-site > div > span { display: none; }
 .record-site form { display: flex; width: 100%; min-height: var(--reader-size-target); }
 .record-site > div > div { justify-content: space-between; }

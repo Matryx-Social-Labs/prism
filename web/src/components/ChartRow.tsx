@@ -51,6 +51,7 @@ export function rowSubject(it: FeedItem, pageCode: string | null): string | null
 export function ChartRow({
   item,
   lead = false,
+  indexable = item.indexable,
   lastOpened = false,
   primaryLang = "en",
   pageCode = null,
@@ -59,6 +60,7 @@ export function ChartRow({
 }: {
   item: FeedItem;
   lead?: boolean;
+  indexable?: boolean;
   /** The row the reader last opened carries a small mark on return. */
   lastOpened?: boolean;
   primaryLang?: string;
@@ -75,7 +77,7 @@ export function ChartRow({
   const subject = rowSubject(item, pageCode);
   const when = item.latest_published_at ?? item.last_updated_at;
   const langs = languagesOf(outlets);
-  const langTag = langs.length > 1 ? langs.map((l) => l.toUpperCase()).join("·") : item.headline_lang && item.headline_lang !== primaryLang ? langNative(item.headline_lang) : null;
+  const langTag = !labelUpdated && langs.length > 1 ? langs.map((l) => l.toUpperCase()).join("·") : item.headline_lang && item.headline_lang !== primaryLang ? langNative(item.headline_lang) : null;
   const photo = feedPhoto(item);
   const thumb = photo && <FeedPhoto photo={photo} kind={lead ? "lead" : "row"} />;
   const meta: React.ReactNode[] = [];
@@ -84,40 +86,44 @@ export function ChartRow({
   if (langTag) meta.push(<span key="l" className="p-meta__prov">{langTag}</span>);
   if (lastOpened) meta.push(<span key="r" className="p-meta__prov" aria-label="Read">read</span>);
 
+  const caption = <>
+    <div className="editorial-copy flex items-start gap-3.5">
+      <div className="grid min-w-0 flex-1 gap-1.5">
+        <div className="p-meta">{meta.flatMap((m, i) => (i ? [<span key={`d${i}`} className="p-meta__sep" />, m] : [m]))}</div>
+        <h2 className="p-row__title" {...textAttrs(headlineLang(item.title, item.headline_lang))}>{item.title}</h2>
+        {item.summary && <p className="p-row__sum" {...textAttrs(detectScript(item.summary))}>{item.summary}</p>}
+      </div>
+      {!lead && thumb}
+    </div>
+    {/* The foot wraps rather than truncates: the count is the legend for the
+        bar and must never be cut to "3 out…"; the lens dot drops to its own
+        line on a narrow phone. */}
+    <div className="p-row__foot">
+      <MonogramStack outlets={outlets} size={24} />
+      <span className="inline-flex flex-wrap items-center gap-2.5">
+        <CoverageBar outlets={outlets} fallbackCount={item.source_count} draw={draw} />
+        <span className="p-count">{coverage.label}{single && langs.length <= 1 && " · one source so far"}</span>
+      </span>
+      <HeardOn shows={item.clip_shows} />
+      {markers.map((m) => (
+        <span key={m.key} className={`lensdot ${m.className} ml-auto`}>
+          <i /> {m.label}
+        </span>
+      ))}
+    </div>
+  </>;
+
   return (
     <li className={lead ? "sm:col-span-2" : undefined}>
       <Link
         href={`/story/${item.id}`}
-        rel={followRel(item.indexable)}
+        rel={followRel(indexable)}
         aria-current={lastOpened ? "true" : undefined}
         className={`p-row editorial-row ${lead && photo ? "editorial-bleed" : ""} ${lead ? "p-row--lead" : ""} ${single ? "p-row--single" : ""} h-full`}
         style={{ padding: lead ? "18px 20px 16px" : "14px 16px 12px", gap: 10 }}
       >
         {lead && thumb}
-        <div className="editorial-copy flex items-start gap-3.5">
-          <div className="grid min-w-0 flex-1 gap-1.5">
-            <div className="p-meta">{meta.flatMap((m, i) => (i ? [<span key={`d${i}`} className="p-meta__sep" />, m] : [m]))}</div>
-            <h2 className="p-row__title" {...textAttrs(headlineLang(item.title, item.headline_lang))}>{item.title}</h2>
-            {item.summary && <p className="p-row__sum" {...textAttrs(detectScript(item.summary))}>{item.summary}</p>}
-          </div>
-          {!lead && thumb}
-        </div>
-        {/* The foot wraps rather than truncates: the count is the legend for the
-            bar and must never be cut to "3 out…"; the lens dot drops to its own
-            line on a narrow phone. */}
-        <div className="p-row__foot">
-          <MonogramStack outlets={outlets} size={24} />
-          <span className="inline-flex flex-wrap items-center gap-2.5">
-            <CoverageBar outlets={outlets} fallbackCount={item.source_count} draw={draw} />
-            <span className="p-count">{coverage.label}{single && langs.length <= 1 && " · one source so far"}</span>
-          </span>
-          <HeardOn shows={item.clip_shows} />
-          {markers.map((m) => (
-            <span key={m.key} className={`lensdot ${m.className} ml-auto`}>
-              <i /> {m.label}
-            </span>
-          ))}
-        </div>
+        {labelUpdated && lead && photo ? <div className="today-caption">{caption}</div> : caption}
       </Link>
     </li>
   );
