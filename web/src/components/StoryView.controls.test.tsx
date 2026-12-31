@@ -480,6 +480,45 @@ describe("brief narration", () => {
       expect(screen.getByRole("textbox", { name: "Ask" })).toHaveValue("Why? ४२");
     });
 
+    it("fits both pairs of actions beside expanded Compare and releases the dock on dismissal", async () => {
+      setupSpeech();
+      render(page());
+      const { action } = await selectPassage();
+      await userEvent.click(action);
+      await userEvent.keyboard("Why? ४२{Escape}");
+      await userEvent.click(screen.getByRole("button", { name: "Compare perspectives" }));
+      await listen();
+      const bar = document.querySelector<HTMLElement>(".ask-inline")!;
+      const dock = document.querySelector<HTMLElement>(".audio-dock")!;
+      vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(520);
+      Object.defineProperties(bar, { offsetTop: { value: 268 }, offsetHeight: { value: 44 } });
+      Object.defineProperties(dock, { offsetTop: { value: 250 }, offsetHeight: { value: 62 } });
+      const rect = (selector: string, box: DOMRect) =>
+        vi.spyOn(document.querySelector(selector)!, "getBoundingClientRect").mockReturnValue(box);
+      rect(".record-mast", new DOMRect(0, 0, 520, 60));
+      rect(".record-counts", new DOMRect(16, 121, 488, 44));
+      rect(".brief-head", new DOMRect(16, 193, 488, 145));
+      rect("#lens-brief .p-seg", new DOMRect(16, 345, 488, 50));
+      rect("#lens-brief > [role=group]", new DOMRect(16, 410, 488, 54));
+      rect(".brief-head [aria-expanded=true]", new DOMRect(360, 244, 144, 44));
+      rect(".audio-reading button", new DOMRect(136, 294, 64, 44));
+      act(() => {
+        for (const o of resizeObservers) if (!o.disconnected) o.cb([], {} as ResizeObserver);
+      });
+      fireEvent.scroll(window);
+      for (const row of [bar, dock]) {
+        expect(row).toHaveAttribute("data-compact");
+        expect(row).not.toHaveAttribute("data-flow");
+        expect(parseInt(row.style.left) + 88).toBeLessThan(360);
+      }
+      expect(Math.abs(parseInt(bar.style.left) - parseInt(dock.style.left))).toBeGreaterThanOrEqual(88);
+      await userEvent.click(screen.getByRole("button", { name: "Clear passage" }));
+      expect(dock).not.toHaveAttribute("data-compact");
+      expect(dock.style.left).toBe("");
+      expect(dock.style.transform).toBe("");
+      expect(screen.getByRole("button", { name: "Close comparison" })).toBeVisible();
+    });
+
     it("fits the measured name boxes before exposing the next sentence", async () => {
       const entities = ["The reader", "The cyber"].map(name => ({
         name, entity_type: "person", slug: name.split(" ")[1],

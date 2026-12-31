@@ -48,9 +48,45 @@ function passageSlot(rows: DOMRect[], floor: number, bottom: number, height: num
   }
 }
 
-function shift(element: HTMLElement, delta: number) {
+// On short screens the individual actions can leave usable space inside a
+// wrapped row. Try the bottom edge and the space immediately above each
+// obstacle. Include the other floating control in the same collision test.
+function compactSlots(blocked: DOMRect[], floor: number, bottom: number, width: number, size: number, pair: boolean) {
+  function* slots(boxes: DOMRect[], gap: number) {
+    const edges = [bottom, ...boxes.filter(b => b.top < bottom).map(b => b.top - gap)].sort((a, b) => b - a);
+    for (const edge of edges) {
+      const y = Math.floor(edge - size);
+      if (y < floor) break;
+      let x = gap;
+      for (const box of boxes) {
+        if (box.bottom + gap <= y || box.top >= y + size + gap) continue;
+        if (box.left - gap >= x + 2 * size) yield new DOMRect(x, y, 2 * size, size);
+        x = Math.max(x, Math.ceil(box.right + gap));
+      }
+      if (x + 2 * size <= width - gap) yield new DOMRect(x, y, 2 * size, size);
+    }
+  }
+  blocked.sort((a, b) => a.left - b.left);
+  for (const gap of [8, 1]) {
+    for (const passage of slots(blocked, gap)) {
+      if (!pair) return { passage };
+      const both = [...blocked, passage].sort((a, b) => a.left - b.left);
+      for (const dock of slots(both, gap)) return { passage, dock };
+    }
+  }
+}
+
+function position(el: HTMLElement, delta: number, slot?: DOMRect) {
   const value = delta ? `translateY(${Math.round(delta)}px)` : "";
-  if (element.style.transform !== value) element.style.transform = value;
+  if (el.style.transform !== value) el.style.transform = value;
+  el.toggleAttribute("data-compact", !!slot);
+  const left = slot ? `${slot.left}px` : "";
+  if (el.style.left !== left) el.style.left = left;
+}
+
+function inFlow(el: HTMLElement) {
+  position(el, 0);
+  el.setAttribute("data-flow", "");
 }
 
 // Only the saved state needs to follow the reading controls. Translate the
@@ -65,9 +101,15 @@ function usePassagePosition(visible: boolean) {
     if (!visible || !bar || !article || !brief || !mast) return;
 
     let rows: NodeListOf<Element>;
+    let targets: NodeListOf<Element>;
+    let labels: NodeListOf<Element>;
+    let fullDockHeight = 0;
+    let narration = false;
     let transport: HTMLElement | null;
     let playbackAlert: HTMLElement | null;
     const place = () => {
+      bar.removeAttribute("data-flow");
+      transport?.removeAttribute("data-flow");
       const height = bar.offsetHeight;
       if (!height) return;
       const floor = mast.getBoundingClientRect().bottom + 1;
@@ -81,36 +123,69 @@ function usePassagePosition(visible: boolean) {
       // Keep the companion transport clear when the inline Pause leaves view.
       // A playback error sits directly above the dock, outside its border box.
       const warning = playbackAlert?.offsetHeight ?? 0;
-      const dockHeight = (transport?.offsetHeight ?? 0) + warning;
-      const dockHome = (transport?.offsetTop ?? bottom) - warning;
-      const dockTop = dockHeight ? passageSlot(bounds, floor, dockHome + dockHeight, dockHeight) ?? dockHome : bottom;
-      const limit = dockHeight ? dockTop - 8 : bottom;
-      let top = passageSlot(bounds, floor, limit, height);
-      let left = "";
-      let right = "";
-      if (top == null) {
-        // On short screens there can be room between the credit and gallery
-        // actions even when there is no full-width gap. Leave both clickable.
-        const credit = article.querySelector(".record-photo-link")?.getBoundingClientRect();
-        const gallery = article.querySelector(".record-photos")?.getBoundingClientRect();
-        if (credit && gallery && gallery.left - credit.right >= 2 * height + 16) {
-          left = `${Math.ceil(credit.right) + 8}px`;
-          right = `${Math.ceil(window.innerWidth - gallery.left) + 8}px`;
-          top = Math.max(floor, Math.min(bottom - height, credit.top));
-        } else {
-          top = floor;
+      const dockHeight = transport?.offsetHeight ?? 0;
+      const player = dockHeight ? transport : null;
+      if (player && !player.hasAttribute("data-compact")) fullDockHeight = dockHeight;
+      const dockBottom = player ? player.offsetTop + dockHeight : bottom;
+      const dockTop = player ? passageSlot(bounds, floor, dockBottom, fullDockHeight + warning) : bottom;
+      const top = dockTop == null ? undefined : passageSlot(bounds, floor, player ? dockTop - 8 : bottom, height);
+      if (dockTop != null && top != null) {
+        if (player) position(player, dockTop + warning + fullDockHeight - dockBottom);
+        position(bar, top - home);
+        return;
+      }
+
+      const visibleBoxes = (elements: NodeListOf<Element>) =>
+        Array.from(elements, el => el.getBoundingClientRect()).filter(box => box.height && box.bottom >= floor && box.top < bottom);
+      const blocked = visibleBoxes(targets);
+      const limit = Math.min(bottom, dockBottom);
+      const width = document.documentElement.clientWidth;
+      // The podcast player has its own queue and attribution. Keep it at
+      // full size. Only a narration dock can collapse to Pause and End.
+      if (player && !narration) {
+        if (dockTop == null) inFlow(player);
+        else {
+          blocked.push(new DOMRect(0, dockTop, width, dockHeight + warning));
+          position(player, dockTop + warning + dockHeight - dockBottom);
         }
       }
-      if (bar.style.left !== left) bar.style.left = left;
-      if (bar.style.right !== right) bar.style.right = right;
-      if (transport && dockHeight) shift(transport, dockTop - dockHome);
-      shift(bar, top - home);
+      const pair = !!player && narration;
+      const fit = (boxes: DOMRect[]) => compactSlots(boxes, floor, limit, width, height, pair);
+      const preferred = [...blocked, ...visibleBoxes(labels)];
+      let slots = fit(preferred) ?? fit(blocked);
+      if (!slots) {
+        // A taller mast can leave a spare strip below its last action.
+        const lower = Math.max(0, ...Array.from(mast.children, el => el.getBoundingClientRect().bottom)) + 1;
+        if (lower + height < floor) slots = compactSlots([], lower, Math.min(limit, floor - 1), width, height, pair);
+      }
+      if (slots) {
+        position(bar, slots.passage.top - home, slots.passage);
+        if (player && slots.dock) position(player, slots.dock.bottom - dockBottom, slots.dock);
+      } else {
+        // If even one target row cannot fit, keep the controls in document
+        // order instead of painting over another action. Prioritize Pause.
+        inFlow(bar);
+        if (player && narration) {
+          const single = compactSlots(blocked, floor, limit, width, height, false)?.passage;
+          if (single) position(player, single.bottom - dockBottom, single);
+          else inFlow(player);
+        }
+      }
     };
     const refresh = () => {
       rows = article.querySelectorAll(
-        ".record-counts, .record-art > figure > figcaption, #lens-brief :is(.brief-head, .p-seg, .brief-pages), #lens-brief > [role=group]",
+        ".record-counts, .record-art > figure > figcaption, .record-photo-frame button, #lens-brief :is(.brief-head, .p-seg, .brief-pages), " +
+        "#lens-brief > [role=group], #lens-brief > [role=group] + p",
+      );
+      targets = article.querySelectorAll(
+        ".record-counts :is(a,button), .record-art > figure :is(a,button), #lens-brief .p-seg, " +
+        "#lens-brief :is(.brief-head, .brief-pages, [role=group]) :is(button,select), #lens-brief > [role=group] + p",
+      );
+      labels = article.querySelectorAll(
+        ".brief-head h2, .audio-reading > span:not(.sr-only), #lens-brief > [role=group] > span",
       );
       transport = document.querySelector<HTMLElement>(".audio-dock");
+      narration = !!transport?.querySelector(".audio-composer");
       playbackAlert = transport?.querySelector<HTMLElement>("[role=alert]") ?? null;
       place();
     };
@@ -126,7 +201,10 @@ function usePassagePosition(visible: boolean) {
       observer.disconnect();
       window.removeEventListener("scroll", place);
       window.removeEventListener("resize", place);
-      transport?.style.removeProperty("transform");
+      if (transport) {
+        position(transport, 0);
+        transport.removeAttribute("data-flow");
+      }
     };
   }, [visible]);
   return ref;
@@ -302,6 +380,7 @@ function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpe
     {!open && draft.passage && <div ref={passageBar} data-reader="" className="ask-inline flex items-center">
       <button type="button" aria-label={`Resume Ask Prism · ${draft.passage}`} className="min-w-0 flex-1 px-2" onClick={() => setOpen(true)}>
         <span dir="auto" className="truncate">{draft.passage}</span>
+        <span className="ask-resume" aria-hidden="true">Ask</span>
       </button>
       <button type="button" aria-label="Clear passage" onClick={() => {
         change(clearPassage(draft));
@@ -358,6 +437,24 @@ const styles = `
   background: var(--reader-raised);
   box-shadow: var(--reader-elevation-raised);
 }
+:root [data-reader]:is(.ask-inline,.audio-dock)[data-flow] { position: static; }
+.ask-inline .ask-resume, .ask-inline[data-compact] .truncate { display: none; }
+.ask-inline[data-compact] .ask-resume { display: inline; font: 600 var(--reader-role-meta)/1 var(--reader-font-ui); }
+:root [data-reader]:is(.ask-inline,.audio-dock)[data-compact] {
+  right: auto;
+  z-index: 31;
+  width: calc(2 * var(--reader-size-target));
+  box-shadow: inset 0 0 0 var(--reader-panel-edge) var(--reader-hair), var(--reader-elevation-raised);
+  padding: 0;
+  border: 0;
+  gap: 0;
+}
+:root .ask-inline[data-compact] button, :root .audio-dock[data-compact] .audio-composer {
+  padding: 0;
+  gap: 0;
+}
+.audio-dock[data-compact] .audio-composer span { position: absolute; clip-path: inset(50%); }
+.audio-dock[data-compact] .audio-composer progress { position: absolute; bottom: 2px; left: 10%; width: 80%; }
 .ask-inline, body:has(.ask-inline) .audio-dock { transition-property: none; }
 body:has(dialog[open], [role=dialog][aria-modal=true]) .ask-inline { display: none; }
 .record-page:has(~ .ask-inline) { margin-bottom: 4rem; }
