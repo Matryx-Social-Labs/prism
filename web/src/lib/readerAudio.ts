@@ -19,6 +19,12 @@ export function clipKey(event: string, clip: ClipOut) {
   return JSON.stringify([event, clip.audio_url, clip.start_s, clip.end_s]);
 }
 
+// Attribution can differ even for an identical recording and interval.
+export function clipCreditKey(source: string, clip: ClipOut) {
+  const { slug, name, publisher } = clip.show;
+  return JSON.stringify([source, slug, name, publisher, clip.episode_url, clip.episode_title]);
+}
+
 type Playback = {
   event: string;
   queue: ClipOut[];
@@ -44,7 +50,7 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 /** One per mounted reader layout. No media, storage or browser work on construction. */
 export class ReaderAudio {
   private listeners = new Set<() => void>();
-  private positions = new Map<string, number>();
+  private positions = new Map<string, { time: number; credit: string }>();
   private player: Playback | null = null;
   private reading: Reading | null = null;
   private utterance?: SpeechSynthesisUtterance;
@@ -72,7 +78,13 @@ export class ReaderAudio {
     const key = clipKey(event, clip);
     const p = this.player;
     if (p && clipKey(p.event, p.queue[p.index]) === key) return p.time;
-    return this.positions.get(key) ?? clip.start_s;
+    return this.positions.get(key)?.time ?? clip.start_s;
+  }
+
+  // Resume by recording, but only show its bookmark on the credited card.
+  savedPosition(source: string, credit: string) {
+    const saved = this.positions.get(source);
+    return saved?.credit === credit ? saved.time : undefined;
   }
 
   // Preserve the reader's order on return, even if the server changes rank.
@@ -81,13 +93,27 @@ export class ReaderAudio {
     if (!PODCAST_CLIPS) return;
     const p = this.player;
     const key = clipKey(event, clip);
-    const byKey = new Map(clips.map(c => [clipKey(event, c), c]));
-    if (!byKey.has(key)) return;
-    const same = p?.event === event && p.queue.length === byKey.size &&
-      p.queue.every(c => byKey.has(clipKey(event, c)));
-    const queue = same ? p.queue.map(c => byKey.get(clipKey(event, c))!) : [...byKey.values()];
-    const index = queue.findIndex(c => clipKey(event, c) === key);
-    if (same && p.index === index && !p.error) {
+    // Keep the queue order and each chosen credit, but only resolve them
+    // against the currently supplied rows. A deliberate selection wins.
+    const prior = p?.event === event ? p.queue : [];
+    const preferred = new Map(prior.map(item => [clipKey(event, item), item]));
+    const previous = [...preferred.keys()];
+    preferred.set(key, clip);
+    const byKey = new Map<string, ClipOut>();
+    for (const item of clips) {
+      const source = clipKey(event, item);
+      const choice = preferred.get(source);
+      if (!byKey.has(source) || (choice && clipCreditKey(source, item) === clipCreditKey(source, choice))) {
+        byKey.set(source, item);
+      }
+    }
+    const selected = byKey.get(key);
+    if (!selected) return;
+    const same = previous.length === byKey.size && previous.every(source => byKey.has(source));
+    const queue = same ? previous.map(source => byKey.get(source)!) : [...byKey.values()];
+    const index = queue.indexOf(selected);
+    if (p && previous[p.index] === key && !p.error) {
+      if (!same || prior.some((item, i) => item !== queue[i])) this.update({ queue, index });
       if (at !== undefined) this.seek(at);
       if (!p.playing) this.resume();
       return;
@@ -275,7 +301,8 @@ export class ReaderAudio {
     this.shift = undefined;
     if (!el || !p) return;
     const clip = p.queue[p.index];
-    this.positions.set(clipKey(p.event, clip), Math.min(clip.end_s, p.time));
+    const source = clipKey(p.event, clip);
+    this.positions.set(source, { time: Math.min(clip.end_s, p.time), credit: clipCreditKey(source, clip) });
     this.volume = el.volume;
     el.onplay = el.onloadedmetadata = el.onseeked = el.onplaying = el.ontimeupdate = el.onpause = el.onended = el.onerror = null;
     el.pause();

@@ -192,7 +192,61 @@ describe("individual podcast transcripts", () => {
     expect(queue.getAllByRole("listitem")).toHaveLength(2);
     expect(queue.getAllByRole("listitem")[0]).toHaveTextContent(alternate.episode_title);
     await userEvent.click(queue.getByRole("button", { name: "Close" }));
+    // Removing the selected credit must not relabel the other card as playing.
+    rerender(record([first, second]));
+    expect(screen.queryByRole("button", { name: /Pause the clip/ })).toBeNull();
+    await userEvent.click(within(screen.getAllByRole("listitem")[0]).getByText("fell"));
+    expect(screen.getByRole("link", { name: `Return to ${first.show.name} · ${first.episode_title}` })).toBeVisible();
     expect(elements).toHaveLength(1);
+  });
+
+  it("switches the active credit in both directions while playing and paused without reloading", async () => {
+    const alternate = {
+      ...first, show: { ...show, name: show.publisher }, episode_url: second.audio_url, episode_title: second.episode_title,
+    };
+    render(record([first, alternate, second]));
+    const cards = screen.getAllByRole("listitem");
+    const expectActive = (index: number, credit: ClipOut) => {
+      const card = within(cards[index]);
+      expect(card.getByRole("button", { name: /Pause the clip/ })).toBeVisible();
+      expect(card.getByRole("link")).toHaveAttribute("href", credit.episode_url);
+      expect(cards[index].querySelector('[aria-current="time"]')).not.toBeNull();
+      expect(cards[1 - index].querySelector('[aria-current="time"]')).toBeNull();
+      expect(screen.getByRole("link", { name: `Return to ${credit.show.name} · ${credit.episode_title}` })).toBeVisible();
+      expect(elements).toHaveLength(1);
+    };
+    await userEvent.click(within(cards[0]).getByText("rupee"));
+    const media = audioEl();
+    fireEvent.loadedMetadata(media);
+    await userEvent.click(within(cards[1]).getByText("fell"));
+    expect(media.currentTime).toBe(120.6);
+    expectActive(1, alternate);
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("button", { name: "Pause" }));
+    await userEvent.click(within(cards[0]).getByText("sharply"));
+    expect(media.currentTime).toBe(121);
+    expectActive(0, first);
+    await userEvent.click(within(cards[1]).getByRole("button", { name: /Play the clip/ }));
+    expect(media.currentTime).toBe(121);
+    expectActive(1, alternate);
+    await userEvent.click(within(cards[2]).getByRole("button", { name: /Play the clip/ }));
+    expect(cards[0].querySelector('[aria-current="time"]')).toBeNull();
+    expect(cards[1].querySelector('[aria-current="time"]')).toHaveTextContent("sharply");
+  });
+
+  it("retains the selected credit on reordered replay after playing another interval", () => {
+    const alternate = { ...first, episode_title: second.episode_title };
+    const next = clip({ start_s: 200, end_s: 260 });
+    const audio = new ReaderAudio();
+    audio.select("e1", [first, alternate, next], alternate, 121);
+    audio.move(0, 1);
+    audio.select("e1", [alternate, first, next], next);
+    expect(audio.playback()).toMatchObject({ index: 0, queue: [next, alternate] });
+    audio.next();
+    expect(audio.playback()).toMatchObject({ index: 1, queue: [next, alternate], time: 121 });
+    audio.select("e2", [first, next], first);
+    expect(audio.playback()).toMatchObject({ event: "e2", index: 0, queue: [first, next], time: 120 });
+    audio.close();
   });
 
   it("uses the artwork fallback when the image failed before hydration", () => {

@@ -146,6 +146,14 @@ export function ComposerAudio() {
   );
 }
 
+// Only an explicit return should move the rail. Playback and queue
+// advancement must leave a reader browsing another card alone.
+export function revealPlayingClip(section: HTMLElement) {
+  const rail = section.querySelector<HTMLElement>(".pod-rail");
+  const active = rail?.querySelector<HTMLElement>('[data-active="true"]');
+  if (rail && active) rail.scrollTo({ left: active.offsetLeft, behavior: "instant" });
+}
+
 function Dock({ path }: { path: string }) {
   const { audio, player: p } = usePublisher();
   const { reading } = useReadingAudio();
@@ -212,6 +220,7 @@ function Dock({ path }: { path: string }) {
     </div>
   );
   if (!p || !clip) return null;
+  const sourcePath = `/story/${p.event}`;
   const elapsed = p.time - clip.start_s;
   const duration = p.end - clip.start_s;
   const toggle = p.playing ? audio.pause : audio.resume;
@@ -228,7 +237,19 @@ function Dock({ path }: { path: string }) {
     <div data-reader="">
       <div data-reader="" className="audio-dock audio-controls" role="region" aria-label="Now playing">
         {play}
-        <Link href={`/story/${p.event}#heard`} prefetch={false} aria-label={`Return to ${clip.show.name} · ${clip.episode_title}`}>
+        <Link href={`${sourcePath}#heard`} prefetch={false} aria-label={`Return to ${clip.show.name} · ${clip.episode_title}`}
+          onNavigate={event => {
+            if (path !== sourcePath) return;
+            const section = document.getElementById("heard");
+            if (!section) return;
+            revealPlayingClip(section);
+            // A repeated fragment has no new destination. Reveal it now
+            // without a second navigation that could undo manual scrolling.
+            if (location.hash === "#heard" && !location.search) {
+              event.preventDefault();
+              section.scrollIntoView({ block: "start", behavior: "instant" });
+            }
+          }}>
           <strong className="truncate">{clip.show.name}</strong>
           <span dir="ltr">{clock(elapsed)} / {clock(duration)}</span>
         </Link>

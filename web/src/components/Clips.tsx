@@ -2,8 +2,8 @@
 
 import { Ago } from "@/components/Ago";
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { usePublisher } from "./ReaderAudio";
-import { clock as mmss, PODCAST_CLIPS, clipKey } from "@/lib/readerAudio";
+import { revealPlayingClip, usePublisher } from "./ReaderAudio";
+import { clock as mmss, PODCAST_CLIPS, clipCreditKey, clipKey } from "@/lib/readerAudio";
 export { clipShift, PODCAST_CLIPS } from "@/lib/readerAudio";
 import type { ClipOut } from "@/lib/api";
 import { clipTranscript } from "./clipTranscript";
@@ -23,10 +23,7 @@ export function Clips({ eventId, clips }: { eventId: string; clips: ClipOut[] })
     const target = document.getElementById("heard");
     const record = target?.closest("article");
     if (!target || !record) return;
-    // Reveal the playing card once on return. Queue advance must never
-    // move a reader who has since browsed elsewhere on the rail.
-    const current = rail.current?.querySelector<HTMLElement>('[data-active="true"]');
-    if (current && rail.current) rail.current.scrollTo({ left: current.offsetLeft, behavior: "instant" });
+    revealPlayingClip(target);
     const controller = new AbortController();
     const observer = new ResizeObserver(() => {
       if (!controller.signal.aborted && location.hash === "#heard") target.scrollIntoView({ block: "start" });
@@ -69,7 +66,7 @@ export function Clips({ eventId, clips }: { eventId: string; clips: ClipOut[] })
     const seen = new Map<string, number>();
     const cards = clips.map(clip => {
       const source = clipKey(eventId, clip);
-      const key = creditKey(source, clip);
+      const key = clipCreditKey(source, clip);
       const occurrence = seen.get(key) ?? 0;
       seen.set(key, occurrence + 1);
       return { clip, source, credit: key, key: key + occurrence, transcript: clipTranscript(clip) };
@@ -89,9 +86,8 @@ export function Clips({ eventId, clips }: { eventId: string; clips: ClipOut[] })
   if (!PODCAST_CLIPS || !clips.length) return null;
   const playing = player?.event === eventId ? player.queue[player.index] : null;
   const source = playing && clipKey(eventId, playing);
-  const credit = playing && source && creditKey(source, playing);
-  const exact = credit ? cards.findIndex(card => card.credit === credit) : -1;
-  const active = source && exact < 0 ? cards.findIndex(card => card.source === source) : exact;
+  const credit = playing && source && clipCreditKey(source, playing);
+  const active = credit ? cards.findIndex(card => card.credit === credit) : -1;
   const current = cards[active];
 
   function browse(step: number) {
@@ -149,7 +145,7 @@ export function Clips({ eventId, clips }: { eventId: string; clips: ClipOut[] })
         {cards.map((card, i) => (
           <ClipCard key={card.key} card={card} held={held.has(card.key)} setHold={setHold}
             eventId={eventId} queue={queue} audio={audio} current={i === active ? player : null}
-            time={audio?.position(eventId, card.clip) ?? card.clip.start_s} />
+            saved={card.source !== source ? audio?.savedPosition(card.source, card.credit) : undefined} />
         ))}
       </ol>
     </div>
@@ -162,19 +158,15 @@ function cueTime(start: number) {
   return mmss(Math.floor(start)) + (fraction ? "." + fraction : "");
 }
 
-function creditKey(source: string, clip: ClipOut) {
-  return JSON.stringify([source, clip.show.slug, clip.episode_url, clip.episode_title]);
-}
-
 function canPlay(clip: ClipOut) {
   return !!clip.audio_url?.trim() && clip.start_s >= 0 && clip.end_s > clip.start_s && Number.isFinite(clip.end_s);
 }
 
 type Publisher = ReturnType<typeof usePublisher>;
-const ClipCard = memo(function ClipCard({ card, held, setHold, eventId, audio, queue, current, time }: {
-  card: { key: string; source: string; clip: ClipOut; transcript: ReturnType<typeof clipTranscript> };
+const ClipCard = memo(function ClipCard({ card, held, setHold, eventId, audio, queue, current, saved }: {
+  card: { key: string; clip: ClipOut; transcript: ReturnType<typeof clipTranscript> };
   held: boolean; setHold: (key: string, pause: boolean) => void;
-  eventId: string; queue: ClipOut[]; audio: Publisher["audio"]; current: Publisher["player"]; time: number;
+  eventId: string; queue: ClipOut[]; audio: Publisher["audio"]; current: Publisher["player"]; saved?: number;
 }) {
   const [expanded, setExpanded] = useState(false);
   // Scrubbing an inactive card previews a starting point. Only Play or
@@ -185,11 +177,8 @@ const ClipCard = memo(function ClipCard({ card, held, setHold, eventId, audio, q
   if (current && preview !== undefined) setPreview(undefined);
   const playable = canPlay(clip);
   const { show, episode_title: title, start_s: start, end_s: end } = clip;
-  const play = (at?: number) => {
-    // Keep the chosen credit if the transport collapses duplicate identities.
-    const selected = queue.map(item => clipKey(eventId, item) === card.source ? clip : item);
-    audio?.select(eventId, selected, clip, at);
-  };
+  const play = (at?: number) => audio?.select(eventId, queue, clip, at);
+  const time = current?.time ?? saved ?? start;
   const position = Math.min(preview ?? time, end);
   const seek = (at: number) => current && !current.error ? audio?.seek(at) : setPreview(at);
   const toggle = playable && (
