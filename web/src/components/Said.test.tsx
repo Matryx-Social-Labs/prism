@@ -30,6 +30,15 @@ const claim = (
 const index = (sp: SpeakerClaims) =>
   new Map(sp.claims.map((c, i) => [c.article_id, i + 1]));
 
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+});
+afterAll(() => {
+  Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+  Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+});
+
 afterEach(() => window.localStorage.clear());
 
 describe("the quote card and the language its words were printed in", () => {
@@ -152,6 +161,8 @@ describe("one quote, every outlet that carried it", () => {
     const share = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { share });
     render(<Said claims={[sp]} sourceIndex={sources} eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: /Expand statement/ }));
+    await userEvent.click(screen.getByText("Inspect report", { selector: "summary" }));
     await userEvent.click(screen.getByRole("button", { name: /share this quote/i }));
     expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: `${window.location.origin}/story/e1/quote/w?s=quote` }));
     vi.unstubAllGlobals();
@@ -204,14 +215,6 @@ describe("the quote's direction", () => {
 });
 
 describe("the full speaker collection", () => {
-  beforeAll(() => {
-    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
-    HTMLDialogElement.prototype.close = function () { this.open = false; };
-  });
-  afterAll(() => {
-    Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
-    Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
-  });
   it("adds a passage to another edition only when its words ID matches", async () => {
     const editions = ["same", "different", ""].map((id, i) => ({
       id, source_name: `Desk ${i}`, article_id: String(i), published_at: null,
@@ -227,20 +230,45 @@ describe("the full speaker collection", () => {
         expect(root.getByRole("link", { name: edition.source_name })).toHaveAttribute("href", expected);
       }
     }
-    check(within(screen.getByRole("article")));
-    await userEvent.click(screen.getByRole("button", { name: "View all statements" }));
+    expect(screen.queryByText(/^Also in/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "View all" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Read full quote/ }));
+    await userEvent.click(screen.getByText("Inspect report", { selector: "summary" }));
     check(within(screen.getByRole("dialog")));
   });
 
-  it("starts with two statements and reveals the next four without changing their order", async () => {
+  it("keeps reported-only speech out of quotation counts and returns focus to its opener", async () => {
+    const group: SpeakerClaims = { speaker: "Speaker", languages: ["ur"], claims: [claim("Words", "ur", "Desk", { speech: "reported" })] };
+    render(<Said claims={[group]} sourceIndex={index(group)} eventId="record" />);
+    expect(screen.getByRole("heading", { name: "Reported speech 1" })).toBeVisible();
+    expect(screen.queryByRole("blockquote")).toBeNull();
+    const opener = screen.getByRole("button", { name: /Read full statement/ });
+    await userEvent.click(opener);
+    expect(within(screen.getByRole("dialog", { name: "Reported speech" })).getByText("Words")).toHaveAttribute("dir", "auto");
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(opener).toHaveFocus();
+  });
+
+  it("uses the reported count and title throughout a reported-only collection", async () => {
+    const sp = { speaker: "Speaker", languages: ["en"], claims: ["First", "Second"].map(words =>
+      claim(words, "en", "Desk", { speech: "reported" })) };
+    render(<Said claims={[sp]} sourceIndex={index(sp)} eventId="record" />);
+    expect(screen.getByRole("heading", { name: "Reported speech 2" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "View all" }));
+    const sheet = within(screen.getByRole("dialog", { name: "Reported speech" }));
+    expect(sheet.getAllByText("reported")).toHaveLength(2);
+    expect(sheet.queryByRole("blockquote")).toBeNull();
+    expect(sheet.queryByText(/outlets?/)).toBeNull();
+  });
+
+  it("starts with two statements and opens the complete speaker collection", async () => {
     const sp = { speaker: "Speaker", languages: ["en"], claims: Array.from({ length: 7 }, (_, i) => claim(String(i + 1), "en")) };
     const { container } = render(<Said claims={[sp]} sourceIndex={index(sp)} eventId="record" />);
     const words = () => Array.from(container.querySelectorAll("blockquote"), quote => quote.textContent);
     expect(words()).toEqual(["“1”", "“2”"]);
-    await userEvent.click(screen.getByRole("button", { name: "Show 4 more" }));
-    expect(words()).toEqual(["“1”", "“2”", "“3”", "“4”", "“5”", "“6”"]);
-    await userEvent.click(screen.getByRole("button", { name: "Show 1 more" }));
-    expect(words().at(-1)).toBe("“7”");
+    expect(screen.queryByText(/Only words found|outlets|languages|How it was checked/i)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "All 7 quotes by Speaker" }));
+    expect(within(screen.getByRole("dialog")).getAllByRole("blockquote")).toHaveLength(7);
   });
 
   it("filters server groups independently and retains legacy positions for every rendering", async () => {
@@ -250,13 +278,14 @@ describe("the full speaker collection", () => {
       claim("Rendering", "ur", "Desk", { id: undefined, utterance: "u", translated: true, speech: "reported" }),
     ] }];
     const { unmount } = render(<Said claims={claims} sourceIndex={index(claims[1])} eventId="record" />);
-    await userEvent.click(screen.getByRole("button", { name: "View all statements" }));
-    const collection = within(screen.getByRole("dialog", { name: "Who said what" }));
+    await userEvent.click(screen.getByRole("button", { name: "View all" }));
+    const collection = within(screen.getByRole("dialog", { name: "All quotes" }));
     await userEvent.selectOptions(collection.getByLabelText("Speaker"), "1");
     expect(collection.queryByText("“First”")).toBeNull();
     expect(collection.getByText("Rendering")).toHaveAttribute("dir", "auto");
     expect(collection.getByText("reported")).toBeVisible();
     expect(collection.getByText(/translation/)).toBeVisible();
+    for (const summary of collection.getAllByText("Inspect report", { selector: "summary" })) await userEvent.click(summary);
     expect(collection.getAllByRole("link", { name: "How it was checked" })[1]).toHaveAttribute("href", "/story/record/quote/1-1");
     unmount();
     render(<Said claims={[{ ...group, claims: [] }]} sourceIndex={new Map()} eventId="record" />);

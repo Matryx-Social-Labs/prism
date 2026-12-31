@@ -56,7 +56,7 @@ import { stateByCode, stateBySlug, stateName } from "@/lib/regions";
 import { subjectTrail, type TrailStep } from "@/lib/sectors";
 import { firstReportedAt, followRel, recordCoverage } from "@/lib/seo";
 import { SubjectTrail } from "@/components/reading/parts";
-import { isReported, quoteOutlets, saidCount } from "@/lib/quotes";
+import { isReported } from "@/lib/quotes";
 import { sentences } from "@/lib/sentences";
 
 import "./story/record.css";
@@ -136,10 +136,11 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   // `?? []` is load-bearing: the web and the API deploy from two pipelines and
   // /events is cached 60s, so a new page meets an old payload for a window.
   const claims = event.claims ?? [];
-  const quoteCount = claims.reduce((n, sp) => n + sp.claims.length, 0);
+  const statementCount = claims.reduce((n, sp) => n + sp.claims.length, 0);
   // Quotes and reported words are counted apart (founder decision 28 Sep): the
   // header's stat counts the quotes, or the reported words when there are none.
   const reportedCount = claims.reduce((n, sp) => n + sp.claims.filter(isReported).length, 0);
+  const quoteCount = statementCount - reportedCount;
   const { news, feeds } = coverageSources(sources);
   const outlets = outletsOf(feeds);
   const languages = languagesOf(news.filter((s) => s.publisher || s.language).map((s) => ({ language: s.language ?? null })));
@@ -212,7 +213,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
     ...(reports.length > 1 ? [{ id: "changed", label: "Latest reports", count: reports.length }] : []),
     // Only when there is something to jump to: 55% of stories have no attributed
     // quote, and a permanent "0" would advertise absence on every other page.
-    ...(quoteCount > 0 ? [{ id: "said", label: "Who said what", count: quoteCount }] : []),
+    ...(statementCount > 0 ? [{ id: "said", label: quoteCount ? "Quotes" : "Reported speech", count: quoteCount || reportedCount }] : []),
     ...(clips.length > 0 ? [{ id: "heard", label: "From podcasts", count: clips.length }] : []),
     ...(xposts.length > 0 ? [{ id: "on-x", label: "Posts on X", count: xposts.length }] : []),
     ...(event.impacts.length > 0 ? [{ id: "so-what", label: "Why it matters", count: event.impacts.length }] : []),
@@ -300,8 +301,6 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
     reportOpener.current = from;
     setAllSources(true);
   }
-  const saidOutlets = quoteOutlets(claims.flatMap((sp) => sp.claims), (id) => outletOf(id)?.publisher);
-  const saidLangs = new Set(claims.flatMap((sp) => sp.claims.map((c) => c.lang)).filter(Boolean)).size;
 
   function lensFacts(lens: string, facts: Extract<BriefResult, { state: "ok" }>["facts"]) {
     if (!facts) return null;
@@ -466,10 +465,10 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
               {position && <button type="button" onClick={() => jumpTo("route")}>
                 <ReaderIcon name="timeline" size={17} /> Timeline · {position} of {developments}
               </button>}
-              {quoteCount > 0 && (
+              {statementCount > 0 && (
                 <button type="button" onClick={() => jumpTo("said")}>
-                  {quoteCount > reportedCount
-                    ? `${quoteCount - reportedCount} ${plural(quoteCount - reportedCount, "quote", "quotes")}`
+                  {quoteCount > 0
+                    ? `${quoteCount} ${plural(quoteCount, "quote", "quotes")}`
                     : `${reportedCount} reported`}
                 </button>
               )}
@@ -593,21 +592,12 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
             </section>
           )}
 
-          {/* ── Who said what ── */}
-          {quoteCount > 0 && (
+          {statementCount > 0 && (
             <section id="said" data-askable className="record-section" aria-labelledby="said-title">
-              <Head
-                id="said-title"
-                title="Who said what"
-                // One speaker's card already counts the same; the strip is for the section.
-                sub={claims.length > 1 ? `${saidCount(claims.flatMap((sp) => sp.claims))} · ${saidOutlets} ${plural(saidOutlets, "outlet", "outlets")}${saidLangs > 1 ? ` · ${saidLangs} languages` : ""}` : undefined}
-                hint="Only words found exactly in the report are shown, attributed and linked to the line they came from."
-              />
-              <div className="mt-3">
-                <RecordReports.Provider value={{ reports: reportMap, openSheet: openReportSheet }}>
-                  <Said key={event.id} claims={claims} sourceIndex={sourceIndex} outletOf={outletOf} eventId={event.id} />
-                </RecordReports.Provider>
-              </div>
+              <RecordReports.Provider value={{ reports: reportMap, openSheet: openReportSheet }}>
+                <Said key={event.id} claims={claims} sourceIndex={sourceIndex} outletOf={outletOf} eventId={event.id}
+                  totalQuotes={quoteCount} />
+              </RecordReports.Provider>
             </section>
           )}
 
