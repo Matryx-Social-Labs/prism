@@ -271,7 +271,7 @@ export function SectionMenu({ children, storyLink, onAsk }: {
   storyLink: React.ReactNode;
   onAsk: () => void;
 }) {
-  const { root, trigger, open, setOpen } = useDisclosure();
+  const { root, trigger, open, setOpen, dismiss } = useDisclosure();
   const searchRequested = useRef(false);
   const focused = useRef<HTMLElement | null>(null);
   const hasStory = !!storyLink;
@@ -314,7 +314,8 @@ export function SectionMenu({ children, storyLink, onAsk }: {
         {open && <a href="#ask" aria-haspopup="dialog" onClick={event => {
           if (event.defaultPrevented || event.button !== 0 || withModifier(event)) return;
           event.preventDefault();
-          setOpen(false);
+          // Give Ask a persistent return target before the shortcut unmounts.
+          dismiss();
           onAsk();
         }}>Ask</a>}
       </div>

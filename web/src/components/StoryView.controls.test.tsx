@@ -344,6 +344,8 @@ describe("brief narration", () => {
     expect(more).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByRole("textbox", { name: "Ask" })).toHaveValue("Draft ४२");
     expect(screen.getByRole("textbox", { name: "Ask" })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(more).toHaveFocus());
   });
 
   it("keeps keyboard clearance when narration ends in the conversation", async () => {
