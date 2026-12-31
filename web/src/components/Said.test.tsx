@@ -212,6 +212,26 @@ describe("the full speaker collection", () => {
     Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
     Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
   });
+  it("adds a passage to another edition only when its words ID matches", async () => {
+    const editions = ["same", "different", ""].map((id, i) => ({
+      id, source_name: `Desk ${i}`, article_id: String(i), published_at: null,
+      url: `https://example.test/report?edition=${i}#section`,
+    }));
+    const sp = { speaker: "Speaker", languages: ["en"], claims: [
+      claim("Words", "en", "Lead", { id: "same", also_in: editions }),
+    ] };
+    render(<Said claims={[sp]} sourceIndex={index(sp)} eventId="record" />);
+    function check(root: ReturnType<typeof within>) {
+      for (const edition of editions) {
+        const expected = edition.id === "same" ? "https://example.test/report?edition=0#:~:text=Words" : edition.url;
+        expect(root.getByRole("link", { name: edition.source_name })).toHaveAttribute("href", expected);
+      }
+    }
+    check(within(screen.getByRole("article")));
+    await userEvent.click(screen.getByRole("button", { name: "View all statements" }));
+    check(within(screen.getByRole("dialog")));
+  });
+
   it("starts with two statements and reveals the next four without changing their order", async () => {
     const sp = { speaker: "Speaker", languages: ["en"], claims: Array.from({ length: 7 }, (_, i) => claim(String(i + 1), "en")) };
     const { container } = render(<Said claims={[sp]} sourceIndex={index(sp)} eventId="record" />);

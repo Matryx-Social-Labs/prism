@@ -396,3 +396,11 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .record-speakers:has(> article:only-child) { grid-template-columns: minmax(0, 1fr); }
 
 #said { --t-quote: italic 400 21px/1.34 var(--font-record); }
+
+#said :is(button, a, summary) {
+  min-width: var(--reader-size-target);
+  min-height: var(--reader-size-target);
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

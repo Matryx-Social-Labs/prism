@@ -3,7 +3,7 @@
 import { RecordReports, ReportCitation } from "@/components/story/ReportEvidence";
 import { reportUrl } from "@/lib/images";
 import { Ago } from "@/components/Ago";
-import { useContext, useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useAsk } from "@/components/AskContext";
 import type { ClaimOut, SpeakerClaims } from "@/lib/api";
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown } from "@/components/icons";
@@ -13,6 +13,7 @@ import { detectScript, langName, langNative, textAttrs } from "@/lib/languages";
 import { loadProfile } from "@/lib/profile";
 import { isReported, quoteAddress, quoteOutlets, saidCount, saidWords, unitsForReader } from "@/lib/quotes";
 import { ShareButton } from "@/components/ShareButton";
+import { SelectField } from "@/components/ui";
 import { ReaderSheet } from "@/components/story/Sheet";
 import { istTime, shortDate } from "@/lib/dateline";
 
@@ -69,12 +70,15 @@ function AlsoIn({ claim, sourceIndex, outletOf, full }: Pick<SaidProps, "sourceI
         const n = sourceIndex.get(a.article_id);
         const outlet = outletOf?.(a.article_id);
         const url = record ? record.reports.get(a.article_id)?.url : a.url;
+        // The server also groups near-matches. Only a matching words ID
+        // establishes that the lead's text fragment belongs to this edition.
+        const href = reportUrl(url) && (a.id && a.id === claim.id ? quoteLink(url, claim.quote_text) : url);
         return (
           <div key={a.article_id} className="flex flex-wrap items-center gap-1">
             {i > 0 && " · "}
             {n != null && <ReportCitation articleId={a.article_id} number={n} />}{" "}
             {outlet && <OutletIcon {...outlet} code={outlet.code ?? ""} name={a.source_name} size={16} />}
-            {reportUrl(url) ? <a href={quoteLink(url, claim.quote_text)} target="_blank" rel="noopener noreferrer" className="underline">{a.source_name}</a> : <span>{a.source_name}</span>}
+            {href ? <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center underline">{a.source_name}</a> : <span>{a.source_name}</span>}
             {full && a.published_at && <time dateTime={a.published_at}>{shortDate(a.published_at)} {istTime(a.published_at)} IST</time>}
           </div>
         );
@@ -126,7 +130,6 @@ type SaidProps = {
 export function Said({ claims, ...props }: SaidProps) {
   const [prefer, setPrefer] = useState<readonly string[]>([]);
   const [filter, setFilter] = useState<number | "all" | null>(null);
-  const selectId = useId();
   const rail = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement>(null);
   useEffect(() => setPrefer(loadProfile()?.languages ?? []), []);
@@ -178,12 +181,11 @@ export function Said({ claims, ...props }: SaidProps) {
       </div>}
       <div ref={rail} className={props.eventId ? "record-speakers" : "grid gap-3"}>{cards(false)}</div>
       {filter !== null && <ReaderSheet title="Who said what" onClose={() => setFilter(null)} returnTo={opener}>
-        <label htmlFor={selectId} className="block text-sm font-semibold">Speaker</label>
-        <select id={selectId} className="reader-action reader-chip w-full" value={filter}
-          onChange={event => setFilter(event.target.value === "all" ? "all" : Number(event.target.value))}>
-          <option value="all">All speakers</option>
-          {groups.map(({ sp, si }) => <option key={si} value={si}>{sp.speaker}{sp.role && ` · ${sp.role}`}</option>)}
-        </select>
+        <SelectField label="Speaker" value={String(filter)}
+          onChange={value => setFilter(value === "all" ? "all" : Number(value))}
+          options={[{ value: "all", label: "All speakers" }, ...groups.map(({ sp, si }) => ({
+            value: String(si), label: sp.role ? `${sp.speaker} · ${sp.role}` : sp.speaker,
+          }))]} />
         <div className="mt-3 grid gap-3">{cards(true)}</div>
       </ReaderSheet>}
     </div>
@@ -230,14 +232,14 @@ function SpeakerCard({ sp, si, prefer, sourceIndex, outletOf, eventId, full, onM
           {isReported(c) && <ReportedLabel claim={c} />}
           {href && n != null ? (
             <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`Source ${n}: ${c.source_name}`}
-              className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold lg:min-h-[32px]" style={{ color: "var(--accent)" }}>
+              className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold" style={{ color: "var(--accent)" }}>
               {credit} <ArrowUpRight size={13} />
             </a>
           ) : <span className="inline-flex items-center gap-1.5">{credit}</span>}
           {c.published_at && (full ? <time dateTime={c.published_at}>{shortDate(c.published_at)} {istTime(c.published_at)} IST</time> : <Ago iso={c.published_at} className="font-mono text-[11px] font-normal" />)}
           {full && permalink && <a className="reader-action reader-text" href={permalink}>How it was checked</a>}
           {permalink && (
-            <span className="inline-flex min-h-[44px] items-center lg:min-h-[32px]"><ShareButton url={permalink} label={isReported(c) ? "Share this statement" : undefined} title={`${saidWords(c)} — ${sp.speaker}`} compact /></span>
+            <ShareButton url={permalink} label={isReported(c) ? "Share this statement" : undefined} title={`${saidWords(c)} — ${sp.speaker}`} compact />
           )}
           {ask && (
             <button
@@ -246,7 +248,7 @@ function SpeakerCard({ sp, si, prefer, sourceIndex, outletOf, eventId, full, onM
                 onAsk();
                 ask({ prefill: `About ${isReported(c) ? "what the report says" : "the quote"} ${saidWords(c, 161)} by ${sp.speaker}: what else did they say on this story, and does any report contradict it?`, via: "quote" });
               }}
-              className="min-h-[44px] font-semibold lg:min-h-[32px]"
+              className="min-h-[44px] font-semibold"
               style={{ color: "var(--ink-2)" }}
             >
               {isReported(c) ? "Ask about this" : "Ask about this quote"}
@@ -259,7 +261,7 @@ function SpeakerCard({ sp, si, prefer, sourceIndex, outletOf, eventId, full, onM
             link opens the article on the quote. */}
         {(c.context_before || c.context_after) && (
           <details className="group mt-1.5">
-            <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 text-[13px] font-semibold lg:min-h-[32px]" style={{ color: "var(--accent)" }}>
+            <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 text-[13px] font-semibold" style={{ color: "var(--accent)" }}>
               In the report
               <ChevronDown className="transition-transform group-open:rotate-180" />
             </summary>
@@ -274,7 +276,7 @@ function SpeakerCard({ sp, si, prefer, sourceIndex, outletOf, eventId, full, onM
     );
   }
   return (
-    <article className="p-card grid gap-3.5 p-4 sm:p-[18px]">
+    <article className="p-card grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3.5 p-4 sm:p-[18px]">
       <header className="flex items-center gap-2.5">
         <span
           aria-hidden
