@@ -425,6 +425,42 @@ describe("returning to a record", () => {
     }
   });
 
+  it.each(["push", "fallback", "traverse", "interrupted", "owner", "input", "marked"])(
+    "honors only deliberate native corrections after timeline verification (%s)", async mode => {
+      const navigation = new EventTarget();
+      vi.stubGlobal("navigation", mode === "fallback" ? undefined : navigation);
+      history.replaceState(null, "", path);
+      let finish!: (value: unknown) => void;
+      fetchTrendingStory.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+      render(<StoryView event={{ ...origin, corrections: [
+        { created_at: origin.last_updated_at, reason: "prism_error", note: origin.title },
+      ] }} />);
+      const section = document.getElementById("history")!;
+      section.scrollIntoView = vi.fn();
+      const marker = mode === "marked" ? { prismRecordRow: { target: earlier } } : { prismInternal: true };
+      history.pushState(marker, "", path + "#history");
+      navigation.dispatchEvent(Object.assign(new Event("currententrychange"), {
+        navigationType: mode === "traverse" ? "traverse" : "push",
+      }));
+      fireEvent.popState(window);
+      fireEvent(window, new HashChangeEvent("hashchange"));
+      if (mode === "interrupted") fireEvent.wheel(window);
+      if (mode === "owner") fireEvent(window, new Event("prism-session"));
+      const field = document.createElement("input");
+      if (mode === "input") {
+        section.appendChild(field);
+        act(() => field.focus());
+      }
+      await act(async () => finish(full));
+      await act(async () => { await new Promise(requestAnimationFrame); });
+      const arrived = mode === "push" || mode === "fallback";
+      expect(section.scrollIntoView).toHaveBeenCalledTimes(arrived ? 1 : 0);
+      if (arrived) expect(section.querySelector("h2")).toHaveFocus();
+      if (mode === "input") expect(field).toHaveFocus();
+      expect(history.state).toEqual(marker);
+    },
+  );
+
   it.each(["push", "traverse", "interrupted", "fallback"])("leaves #ask for a delayed #route (%s)", async mode => {
     const navigation = new EventTarget();
     vi.stubGlobal("navigation", mode === "fallback" ? undefined : navigation);
@@ -629,7 +665,7 @@ describe("returning to a record", () => {
     expect(window.scrollY).toBe(0);
   });
 
-  it("jumps to a correction without creating an entry or dropping the Back marker", () => {
+  it("jumps to a correction without creating an entry or dropping the Back marker", async () => {
     history.replaceState({ prismInternal: true }, "", path);
     const length = history.length;
     render(<StoryView event={event({ corrections: [{ created_at: event().last_updated_at, reason: "prism_error", note: event().title }] })} />);
@@ -638,6 +674,10 @@ describe("returning to a record", () => {
     expect(link).toHaveAttribute("href", "#history");
     const section = document.getElementById("history")!;
     section.scrollIntoView = vi.fn();
+    const article = document.querySelector(".record-page")!;
+    let end = 900;
+    article.getBoundingClientRect = () => new DOMRect(0, 0, 320, innerHeight + end);
+    section.getBoundingClientRect = () => new DOMRect(0, 1200, 320, 110);
     const modified = vi.fn((e: MouseEvent) => {
       const handled = e.defaultPrevented;
       e.preventDefault();
@@ -653,6 +693,19 @@ describe("returning to a record", () => {
     expect(location.pathname + location.search + location.hash).toBe(path);
     expect(history.length).toBe(length);
     expect(history.state.prismInternal).toBe(true);
+    // The dock can extend the document after the clip has changed height.
+    const grow = (delta: number) => act(() => {
+      end += delta;
+      for (const observer of resizeObservers) if (!observer.disconnected) observer.cb([], {} as ResizeObserver);
+    });
+    grow(44);
+    grow(84);
+    grow(0);
+    expect(section.scrollIntoView).toHaveBeenCalledTimes(3);
+    fireEvent.wheel(window);
+    grow(50);
+    expect(section.scrollIntoView).toHaveBeenCalledTimes(3);
+    await act(async () => { await new Promise(requestAnimationFrame); });
   });
 
   it("keeps coverage current after a jump when the brief and sources share a top edge", () => {

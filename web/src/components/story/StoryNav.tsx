@@ -15,6 +15,7 @@ export interface NavItem {
 /** Where a section's head lands under the sticky chrome when jumped to. */
 const SPY_LINE = 160;
 const SECTION_JUMP = "prism-section-jump";
+const editing = () => document.activeElement?.closest("input, textarea, select, [contenteditable]");
 const INPUT = ["keydown", "pointerdown", "touchstart", "wheel"];
 
 function stopOnInput(stop: (event: Event) => void, signal: AbortSignal, arrivingHash?: string) {
@@ -48,22 +49,23 @@ export function jumpTo(id: string, heading = false, entry?: "instant" | "ask"): 
 // request above the keyed reader so an identity change cannot replay it.
 export function useSectionEntry(eventId: string) {
   const pending = useRef<((items: NavItem[]) => void) | null>(null);
-  const queue = useCallback((intent: "initial" | "link" | "return") => {
-    const fromAsk = intent !== "initial";
+  const queue = useCallback((intent: "initial" | "link" | "return" | "native", currentVisit?: () => boolean) => {
+    const fromAsk = intent === "link" || intent === "return";
     const hash = location.hash;
     const valid = () => location.pathname === `/story/${eventId}` && location.hash === hash &&
-      (fromAsk || !arrivedByTraversal()) && !history.state?.prismRecordRow;
+      (intent !== "initial" || !arrivedByTraversal()) && !history.state?.prismRecordRow &&
+      (!currentVisit || (currentVisit() && !editing()));
     if (!hash || hash === "#ask" || !valid()) return;
 
     const controller = new AbortController();
     let frame = 0;
     const stop = () => {
-      pending.current = null;
+      if (pending.current === accept) pending.current = null;
       controller.abort();
       cancelAnimationFrame(frame);
     };
     stopOnInput(stop, controller.signal, fromAsk ? hash : undefined);
-    pending.current = items => {
+    const accept = (items: NavItem[]) => {
       pending.current = null;
       const item = items.find(item => "#" + item.id === hash);
       if (!item) return stop();
@@ -78,10 +80,46 @@ export function useSectionEntry(eventId: string) {
       if (document.fonts?.status === "loading") void document.fonts.ready.then(place);
       else place();
     };
+    pending.current = accept;
     return stop;
   }, [eventId]);
   useLayoutEffect(() => queue("initial"), [queue]);
-  return { pending, fromAsk: queue };
+  return { pending, queue };
+}
+
+// A native fragment push also emits popstate. Only a fresh destination
+// owns focus. Traversals may have a saved offset anywhere in the record.
+export function useCorrectionLink(
+  { pending, queue }: ReturnType<typeof useSectionEntry>, enabled: boolean,
+  items: NavItem[] | undefined, currentVisit: () => boolean,
+) {
+  const verified = useRef(items);
+  useLayoutEffect(() => { verified.current = items; });
+  useEffect(() => {
+    if (!enabled) return;
+    const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+    let length = history.length;
+    let pushed = false;
+    let cancel: (() => void) | undefined;
+    const changed = (event: Event & { navigationType?: string }) => {
+      pushed = event.navigationType === "push" && !editing();
+    };
+    const follow = (event: HashChangeEvent) => {
+      const fresh = navigation ? pushed : history.length > length;
+      length = history.length;
+      pushed = false;
+      if (!fresh || location.hash !== "#history" || (event.newURL && event.newURL !== location.href)) return;
+      cancel = queue("native", currentVisit);
+      if (cancel && verified.current) pending.current?.(verified.current);
+    };
+    navigation?.addEventListener("currententrychange", changed);
+    window.addEventListener("hashchange", follow);
+    return () => {
+      cancel?.();
+      navigation?.removeEventListener("currententrychange", changed);
+      window.removeEventListener("hashchange", follow);
+    };
+  }, [enabled, pending, queue, currentVisit]);
 }
 
 // Keep a keyboard reader's chosen link visible even when a different
@@ -110,8 +148,16 @@ export function useRecordNavigation(items: NavItem[]) {
     const article = bar.closest("article")!;
     const hero = article.querySelector("#record-top");
     const targets = key.split(" ").map(id => article.querySelector<HTMLElement>(`#${id}`)).filter(el => el !== null);
-    // The split can release its width before the hero, reading and survey
-    // resize. Follow those displacements only on an explicit exit from Ask.
+    // A correction near the end can move twice as the clip changes height
+    // and the dock adds bottom padding. Its heading may not move at all
+    // in document coordinates when the last reachable pixel changes.
+    const destination = (target: HTMLElement) => {
+      const top = target.getBoundingClientRect().top + window.scrollY;
+      if (target.id !== "history") return top;
+      const margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+      const end = article.getBoundingClientRect().bottom + window.scrollY - window.innerHeight;
+      return Math.max(0, Math.min(top - margin, end));
+    };
     let jump: { target: HTMLElement; top: number; fromAsk: boolean; controller: AbortController } | undefined;
     let scrolling = false;
     const cancel = () => {
@@ -124,9 +170,9 @@ export function useRecordNavigation(items: NavItem[]) {
       const { target, top } = jump;
       if (!target.isConnected || !target.contains(document.activeElement) ||
           (jump.fromAsk && location.hash !== "#" + target.id)) return cancel();
-      const next = target.getBoundingClientRect().top + window.scrollY;
+      const next = destination(target);
       if (Math.abs(next - top) <= 1) return;
-      if (jump.fromAsk) jump.top = next;
+      if (jump.fromAsk || target.id === "history") jump.top = next;
       else cancel();
       target.scrollIntoView({ behavior: "instant", block: "start" });
     };
@@ -137,7 +183,7 @@ export function useRecordNavigation(items: NavItem[]) {
       if (!(target instanceof HTMLElement) || !targets.includes(target) || !focus || !target.contains(focus)) return;
       const controller = new AbortController();
       const fromAsk = event instanceof CustomEvent && event.detail === "ask";
-      jump = { target, top: target.getBoundingClientRect().top + window.scrollY, fromAsk, controller };
+      jump = { target, top: destination(target), fromAsk, controller };
       focus.addEventListener("blur", cancel, { signal: controller.signal });
       window.addEventListener("resize", cancel, { signal: controller.signal });
       const smooth = event instanceof CustomEvent && event.detail === "smooth";
@@ -222,7 +268,7 @@ export function useRecordNavigation(items: NavItem[]) {
       schedule();
     });
     article.addEventListener(SECTION_JUMP, anchor);
-    observer.observe(article);
+    observer.observe(article, { box: "border-box" });
     if (hero) observer.observe(hero);
     document.addEventListener("focusin", onFocus);
     window.addEventListener("scroll", onScroll, { passive: true });

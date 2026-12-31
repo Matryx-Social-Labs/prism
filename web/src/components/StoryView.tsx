@@ -44,7 +44,7 @@ import { briefParts, BriefText, ListenBox, useNarration } from "@/components/Bri
 import { FollowSignals } from "@/components/FollowSignals";
 import { Impacts } from "@/components/story/Impacts";
 import { lensVars, recordLenses, revealReading, LensBrief, LensLocked, LensSwitch, LensUsed, LensWriting } from "@/components/story/LensBrief";
-import { jumpTo, useSectionEntry, type NavItem } from "@/components/story/StoryNav";
+import { jumpTo, useCorrectionLink, useSectionEntry, type NavItem } from "@/components/story/StoryNav";
 import { StoryActionBar } from "@/components/story/StoryActionBar";
 import { canonicalUuid, isStorySlug, publication } from "@/lib/arc";
 import { billingDay, istTime, newsTime } from "@/lib/dateline";
@@ -291,6 +291,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, initialRecord, secti
     { id: "record-about", label: "About this record" },
   ];
 
+  useCorrectionLink(sectionEntry, !askOpen && notes.length > 0, route !== undefined ? navItems : undefined, currentVisit);
   useEffect(() => {
     // A same-record link from Ask needs the full-width article before anchoring.
     if (!askOpen && sectionEntry.pending.current && route !== undefined && currentVisit()) {
@@ -758,7 +759,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, initialRecord, secti
         sourceCount={sourceCount}
         suggestedQuestions={questions}
         open={askOpen}
-        onSectionEntry={sectionEntry.fromAsk}
+        onSectionEntry={sectionEntry.queue}
         onOpenChange={setAskOpen}
         onPhaseChange={setAskPhase}
         lensStyle={lensVars(meta)}
