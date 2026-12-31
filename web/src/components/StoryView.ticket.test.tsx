@@ -462,7 +462,7 @@ describe("returning to a record", () => {
   });
 
   it.each(["anchored", "scrolled", "marked"])("only restores a section jump still owned by Ask (%s)", async mode => {
-    const navigation = Object.assign(new EventTarget(), { currentEntry: { key: "ask" } });
+    const navigation = Object.assign(new EventTarget(), { currentEntry: { key: "ask", url: path + "#ask" } });
     vi.stubGlobal("navigation", navigation);
     history.replaceState(null, "", path + "#ask");
     render(<StoryView event={event()} />);
@@ -472,7 +472,7 @@ describe("returning to a record", () => {
     brief.getBoundingClientRect = () => new DOMRect(0, mode === "scrolled" ? 20 : 128, 390, 300);
     async function move(key: string, navigationType: "push" | "traverse", state: object | null = null) {
       const from = navigation.currentEntry;
-      navigation.currentEntry = { key };
+      navigation.currentEntry = { key, url: path + "#" + key };
       history.replaceState(state, "", path + "#" + key);
       navigation.dispatchEvent(Object.assign(new Event("currententrychange"), { navigationType, from }));
       fireEvent.popState(window);
@@ -483,7 +483,7 @@ describe("returning to a record", () => {
     expect(brief.querySelector("h2")).toHaveFocus();
     await move("ask", "traverse");
     expect(screen.getByRole("textbox", { name: "Ask" })).toHaveFocus();
-    const marker = mode === "marked" ? { prismInternal: true } : null;
+    const marker = mode === "marked" ? { prismRecordRow: { target: earlier } } : null;
     await move("lens-brief", "traverse", marker);
     expect(brief.scrollIntoView).toHaveBeenCalledTimes(mode === "anchored" ? 2 : 1);
     expect(history.state).toEqual(marker);

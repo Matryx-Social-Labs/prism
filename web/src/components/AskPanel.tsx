@@ -34,7 +34,9 @@ let adoption: { eventId: string; owner: string; sid: string | null; turns: Turn[
 // section at its jump position (which can be clamped by the document end).
 function stillAnchored(id: string) {
   const section = document.getElementById(id);
-  if (!section?.contains(document.activeElement)) return false;
+  if (!section || (document.activeElement !== section && document.activeElement !== section.querySelector("h2, summary"))) {
+    return false;
+  }
   const margin = parseFloat(getComputedStyle(section).scrollMarginTop);
   const delta = section.getBoundingClientRect().top - margin;
   const remaining = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
@@ -277,10 +279,12 @@ function Conversation({ eventId, owner, consumed, reset, onSectionEntry, open: c
     let pushed = false;
     let anchor: { key: string; id: string } | undefined;
     let cancelEntry: (() => void) | undefined;
-    const entryChanged = (event: Event & { navigationType?: string; from?: { key: string } }) => {
+    const entryChanged = (event: Event & { navigationType?: string; from?: { key: string; url?: string } }) => {
       pushed = event.navigationType === "push";
-      if (anchor && location.hash === "#ask" && event.navigationType !== "replace" &&
-          (event.from?.key !== anchor.key || !stillAnchored(anchor.id))) anchor = undefined;
+      if (location.hash !== "#ask" || event.navigationType === "replace") return;
+      // Capture the entry we are leaving before opening Ask changes the width.
+      const id = event.from?.url?.split("#")[1];
+      anchor = id && event.from && stillAnchored(id) ? { key: event.from.key, id } : undefined;
     };
     navigation?.addEventListener("currententrychange", entryChanged);
     const traverse = (event: Event) => {
@@ -297,13 +301,12 @@ function Conversation({ eventId, owner, consumed, reset, onSectionEntry, open: c
       else if (latest.current.open) {
         latest.current.close();
         const key = navigation?.currentEntry?.key;
-        // Forward can restore the old split geometry too. Only realign our
-        // own untouched entry, never a marked or manually scrolled visit.
-        const returning = anchor && anchor.key === key && "#" + anchor.id === location.hash && !history.state;
+        // Restore only that exact anchor. A manual offset belongs to the
+        // browser, and a saved timeline row has its own restoration path.
+        const returning = anchor && anchor.key === key && "#" + anchor.id === location.hash;
         if ((fresh || returning) && onSectionEntry && location.hash) {
-          anchor = key ? { key, id: location.hash.slice(1) } : undefined;
           cancelEntry = onSectionEntry(fresh ? "link" : "return");
-          return;
+          if (cancelEntry) return;
         }
         const destination = document.getElementById(location.hash.slice(1));
         if (destination?.closest(".record-page")) requestAnimationFrame(() => {
