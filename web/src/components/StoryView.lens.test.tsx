@@ -216,6 +216,42 @@ describe("lens flip", () => {
     expect(screen.queryByText(/Private|cyber take|markets take/)).toBeNull();
   });
 
+  it("never generates during hydration when General is missing and a profile is offered", async () => {
+    localStorage.setItem("prism.profile.v1", JSON.stringify({ lens: "cyber" }));
+    vi.mocked(fetchBrief).mockResolvedValue(ok("reader", null, { pending: true }));
+    render(<StoryView event={{ ...EVENT, lens_briefs: {} }} />);
+    await screen.findByText(/No General reading available/);
+    expect(vi.mocked(fetchBrief).mock.calls.map(([, lens, , generate]) => [lens, generate])).toEqual([["reader", false]]);
+    expect(track).not.toHaveBeenCalledWith("Lens", expect.anything());
+  });
+
+  it.each(["absent", "failed", "limit", "signin"])("retains both readings during a comparison replacement (%s)", async reason => {
+    let finish!: (answer: BriefResult) => void;
+    vi.mocked(fetchBrief).mockResolvedValueOnce(ok("markets", MARKETS_BRIEF))
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    render(<StoryView event={EVENT} />);
+    await userEvent.click(screen.getByRole("button", { name: "Compare perspectives" }));
+    const markets = screen.getByRole("button", { name: "Compare with Markets" });
+    await userEvent.click(markets);
+    const original = await screen.findByText(MARKETS_BRIEF);
+    const cyber = screen.getByRole("button", { name: "Compare with Cyber" });
+    await userEvent.click(cyber);
+    expect(original).toBeVisible();
+    expect(markets).toHaveAttribute("aria-pressed", "true");
+    expect(cyber).toHaveAttribute("aria-busy", "true");
+    await act(async () => finish(reason === "absent" ? ok("cyber", null) : reason === "failed" ? { state: "failed" } :
+      { state: reason === "limit" ? "limit" : "signin_required", used: 3, limit: 3 }));
+    expect(original).toBeVisible();
+    expect(screen.getByText(READER_BRIEF)).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("Cyber");
+    expect(vi.mocked(fetchQuestions).mock.calls.map(call => call[1])).toEqual(["reader"]);
+    vi.mocked(fetchBrief).mockResolvedValueOnce(ok("cyber", CYBER_BRIEF));
+    await userEvent.click(cyber);
+    expect(await screen.findByText(CYBER_BRIEF)).toBeVisible();
+    expect(original).not.toBeInTheDocument();
+    expect(document.querySelectorAll(".is-flipping")).toHaveLength(1);
+  });
+
   it.each([[], ["unknown"], undefined])("fails closed on absent or unknown offerings (%j)", async available_lenses => {
     render(<StoryView event={{ ...EVENT, available_lenses } as EventDetail} />);
     await userEvent.keyboard("2");
@@ -351,6 +387,37 @@ describe("intentional navigation", () => {
     expect(vi.mocked(fetchBrief).mock.calls.map(([id, lens]) => [id, lens])).toEqual([
       [origin, "cyber"], [target, "cyber"], [origin, "cyber"],
     ]);
+  });
+
+  it.each(["pending", "success", "gate", "membership"])("invalidates late %s before Back unmounts the outgoing record", async reason => {
+    const { rerender, previous } = await leave();
+    let finish!: () => void;
+    if (reason === "membership") {
+      vi.mocked(fetchTrendingStory).mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve(group); }));
+    } else {
+      vi.mocked(fetchBrief).mockImplementationOnce(() => new Promise(resolve => {
+        finish = () => resolve(reason === "pending" ? ok("cyber", null, { pending: true }) :
+          reason === "success" ? ok("cyber", CYBER_BRIEF) : { state: "signin_required", used: 3, limit: 3 });
+      }));
+    }
+    await act(async () => rerender(<StoryView event={next} />));
+    const count = reason === "membership" ? 1 : 2;
+    expect(fetchBrief).toHaveBeenCalledTimes(count);
+    const questions = vi.mocked(fetchQuestions).mock.calls.at(-1)!;
+    history.replaceState(previous, "", "/story/" + origin);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(questions[4]?.aborted).toBe(true);
+    if (count === 2) expect(vi.mocked(fetchBrief).mock.calls[1][4]?.aborted).toBe(true);
+    await act(async () => { finish(); });
+    expect(fetchBrief).toHaveBeenCalledTimes(count);
+    expect(vi.mocked(fetchQuestions).mock.calls.at(-1)).toBe(questions);
+    expect(track.mock.calls.filter(([event]) => event === "Lens")).toHaveLength(1);
+    expect(history.state.prismReading).toBe(previous.prismReading);
+    vi.mocked(fetchBrief).mockResolvedValueOnce(ok("cyber", CYBER_BRIEF));
+    rerender(<StoryView event={first} />);
+    expect(await screen.findByText(CYBER_BRIEF)).toBeVisible();
+    expect(fetchBrief).toHaveBeenCalledTimes(count + 1);
+    expect(fetchBrief).toHaveBeenLastCalledWith(origin, "cyber", undefined, false, expect.any(AbortSignal));
   });
 
   it.each(["unsupported", "old payload", "different story", "different slug", "missing origin", "missing target",

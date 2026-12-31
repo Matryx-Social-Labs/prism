@@ -42,6 +42,26 @@ function syncOwner() {
 
 function cancel() { pending = undefined; }
 
+// Next may keep the outgoing record mounted while loading a history entry.
+// End its work synchronously, independently of the destination's pending intent.
+export function watchReadingVisit(user: string | undefined, leave: () => void, resume: () => void) {
+  const path = location.pathname;
+  const checkOwner = () => { if (currentOwner() !== user) leave(); };
+  const controller = new AbortController();
+  const { signal } = controller;
+  // A section fragment can traverse history without leaving this record.
+  window.addEventListener("popstate", () => {
+    if (location.pathname !== path) leave();
+  }, { signal });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted && location.pathname === path && currentOwner() === user) resume();
+  }, { signal });
+  window.addEventListener("pagehide", leave, { signal });
+  window.addEventListener("storage", checkOwner, { signal });
+  window.addEventListener("prism-session", checkOwner, { signal });
+  return () => controller.abort();
+}
+
 if (typeof window !== "undefined") {
   window.addEventListener("prism-session", syncOwner);
   window.addEventListener("storage", syncOwner);
@@ -76,7 +96,7 @@ function connects(story: Story, current: string, other: string) {
 // Called only by Next's same-tab onNavigate on a labelled timeline link.
 export function carryReading(story: Story, event: string, target: string, lens: string, user?: string) {
   const origin = canonicalUuid(event);
-  if (syncOwner() !== user || !origin || !connects(story, origin, target)) return;
+  if (syncOwner() !== user || !origin || location.pathname !== `/story/${origin}` || !connects(story, origin, target)) return;
   const intent = { origin, event: target, story: story.id, slug: story.slug, lens };
   pending = intent;
   window.setTimeout(() => { if (pending === intent) cancel(); }, 30000);
@@ -85,8 +105,8 @@ export function carryReading(story: Story, event: string, target: string, lens: 
 export function takeReading(event: string, user?: string) {
   if (syncOwner() !== user) return;
   const intent = pending;
+  if (!intent || location.pathname !== `/story/${intent.event}` || intent.event !== event) return;
   cancel();
-  if (!intent || location.pathname !== `/story/${intent.event}`) return;
   if ("origin" in intent) {
     if (!arrivedByTraversal() && !location.search && intent.event === canonicalUuid(event)) return intent;
   } else if (arrivedByTraversal() && intent.event === event) {

@@ -43,7 +43,7 @@ import { BriefText, ListenBox, useNarration } from "@/components/BriefPlayer";
 import { FollowSignals } from "@/components/FollowSignals";
 import { ChangeTimeline } from "@/components/story/ChangeTimeline";
 import { Impacts } from "@/components/story/Impacts";
-import { lensVars, LensBrief, LensLocked, LensSwitch, LensUsed, LensWriting } from "@/components/story/LensBrief";
+import { lensVars, ReadingArea, LensBrief, LensLocked, LensSwitch, LensUsed, LensWriting } from "@/components/story/LensBrief";
 import { ReadProgress, jumpTo, type NavItem } from "@/components/story/StoryNav";
 import { StoryActionBar } from "@/components/story/StoryActionBar";
 import { withModifier } from "@/lib/nav";
@@ -112,7 +112,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   const languages = languagesOf(news.filter((s) => s.publisher || s.language).map((s) => ({ language: s.language ?? null })));
 
   const route = useStoryRoute(event.story_slug, event.id);
-  const { offered, primary, pair, request, notice, choose, flipped, questions } = useReadings(event, owner, route);
+  const { offered, primary, pair, request, notice, choose, scan, questions } = useReadings(event, owner, route);
   const lens = primary.lens;
   const meta = offered.find(m => m.slug === lens)!;
   const pending = offered.find(m => m.slug === request?.lens);
@@ -345,7 +345,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
     const intro = lens === "reader" ? `Written by software${sourceCount ? ` from ${sourceCount} ${reportWord}` : ""}.`
       : m.plain ? `The same reports, read for ${m.plain}.` : m.tagline;
     return (
-      <LensBrief key={lens} meta={m} flip={!main || flipped} paired={comparing} intro={intro}>
+      <LensBrief key={lens} meta={m} flip={scan === lens} paired={comparing} intro={intro}>
         {lensFacts(lens, answer.facts)}
         {brief ? (
           <BriefText sentences={main ? briefSentences : sentences(brief)} points={points} active={main ? narration.active : -1}
@@ -360,7 +360,8 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   }
 
   const readingStatus = request && pending && notice && (
-    <div className="grid min-w-0 gap-2 py-3" role="status" style={lensVars(pending)}>
+    <div className={notice.state === "loading" && brief ? "sr-only" : "grid min-w-0 gap-2 py-3"} role="status" style={lensVars(pending)}>
+      {gated && <p className="reader-meta">{pending.short} reading</p>}
       {notice.state === "limit" ? (
         <LensUsed used={notice.used} limit={notice.limit} onPlus={() => setUpgradeOpen(true)} onReader={() => pickLens("reader")} />
       ) : notice.state === "signin_required" ? (
@@ -439,7 +440,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
           <div className="record-overview">
             <section id="lens-brief" data-askable aria-label="The brief" className="mx-auto max-w-[var(--reading)]">
               <h2 className="record-heading">The brief</h2>
-              <LensSwitch lenses={offered} value={selected.slug}
+              <LensSwitch lenses={offered} value={selected.slug} busy={!request?.compare && notice?.state === "loading" ? request?.lens : undefined}
                 isLocked={slug => gated && request?.lens === slug} onPick={pickLens} />
               {offered.length > 1 && brief && (
                 <div className="flex flex-wrap items-center gap-2">
@@ -452,22 +453,22 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
                     <span className="reader-meta">Compare with</span>
                     {offered.filter(m => m.slug !== lens).map(m => (
                       <ReaderButton key={m.slug} variant="chip" label={m.short} aria-label={`Compare with ${m.short}`}
-                        aria-pressed={(pair?.lens ?? request?.lens) === m.slug} onClick={() => choose(m.slug, true)} />
+                        aria-pressed={pair?.lens === m.slug} pendingLabel={m.short}
+                        state={request?.compare && request.lens === m.slug && notice?.state === "loading" ? "pending" : "ready"}
+                        onClick={() => choose(m.slug, true)} />
                     ))}
                   </div>}
                 </div>
               )}
               {comparing && <p className="reader-meta py-2">Both readings use the same reports. Each specialist reading may count toward your allowance.</p>}
-              {!request?.compare && readingStatus}
-              <div id="record-reading" role="tabpanel" aria-label={selected.short}
-                className={comparing && (pair || request?.compare) ? "reading-pair" : "mt-2.5"}>
+              {readingStatus}
+              <ReadingArea label={selected.short} paired={!!pair}>
                 <div className="min-w-0">
                   {reading(primary, true)}
                   {brief && <ListenBox narration={narration} />}
                 </div>
                 {pair && reading(pair, false)}
-                {request?.compare && readingStatus}
-              </div>
+              </ReadingArea>
             </section>
 
             {route && routeTitle && (

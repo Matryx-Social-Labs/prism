@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { Lock, ForwardArrow, ReaderIcon } from "@/components/icons";
 import { LENS_READS } from "@/lib/billing";
 import type { LensMeta } from "@/lib/lenses";
@@ -19,16 +19,37 @@ export function lensVars(meta: LensMeta): React.CSSProperties {
 export function LensSwitch({
   lenses,
   value,
+  busy,
   isLocked,
   onPick,
 }: {
   lenses: LensMeta[];
   value: string;
+  busy?: string;
   isLocked: (slug: string) => boolean;
   onPick: (slug: string) => void;
 }) {
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const root = list.current!;
+    const selected = root.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!selected) return;
+    const position = () => {
+      root.style.setProperty("--tab-x", `${selected.offsetLeft}px`);
+      root.style.setProperty("--tab-y", `${selected.offsetTop}px`);
+      root.style.setProperty("--tab-width", `${selected.offsetWidth}px`);
+      root.style.setProperty("--tab-height", `${selected.offsetHeight}px`);
+      root.style.setProperty("--tab-fill", selected.style.getPropertyValue("--lens-soft"));
+    };
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(root);
+    for (const child of root.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, [value, lenses.length]);
+
   return (
-    <div className="p-seg" role="tablist" aria-label="Reading" onKeyDown={event => {
+    <div ref={list} className="p-seg" role="tablist" aria-label="Reading" onKeyDown={event => {
       // Arrow keys move focus only. Opening a metered reading takes Enter or Space.
       const tabs = Array.from(event.currentTarget.querySelectorAll("button"));
       const i = tabs.indexOf(event.target as HTMLButtonElement);
@@ -48,6 +69,7 @@ export function LensSwitch({
             type="button"
             role="tab"
             aria-selected={on}
+            aria-busy={busy === m.slug}
             tabIndex={on ? 0 : -1}
             aria-controls="record-reading"
             onClick={() => onPick(m.slug)}
@@ -66,14 +88,38 @@ export function LensSwitch({
   );
 }
 
-/**
- * The lens block (Design System v2 · LensBrief): a surface under a 2px rule
- * in the lens's hue, a label and what this reading is, then the body. The
- * flip is the one signature motion: when the reader picks a lens the block
- * mounts again and a scan line in the lens hue sweeps it while the text
- * re-inks behind it, without changing layout. Reduced
- * motion swaps in place (globals.css).
- */
+/** Keep the tallest observed reading at this width. Only the live, authorized
+ * content is measured. No extra copies of the readings or their actions. */
+export function ReadingArea({ label, paired, children }: {
+  label: string; paired: boolean; children: React.ReactNode;
+}) {
+  const area = useRef<HTMLDivElement>(null);
+  const heights = useRef([{ width: 0, height: 0 }, { width: 0, height: 0 }]);
+  useLayoutEffect(() => {
+    const root = area.current!;
+    const content = root.firstElementChild as HTMLElement;
+    const size = heights.current[paired ? 1 : 0];
+    const reserve = () => {
+      if (size.width !== content.offsetWidth) {
+        size.width = content.offsetWidth;
+        size.height = 0;
+      }
+      size.height = Math.max(size.height, content.offsetHeight);
+      root.style.minHeight = `${size.height}px`;
+    };
+    reserve();
+    const observer = new ResizeObserver(reserve);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [paired]);
+
+  return (
+    <div ref={area} id="record-reading" role="tabpanel" aria-label={label}>
+      <div className={paired ? "reading-pair" : undefined}>{children}</div>
+    </div>
+  );
+}
+
 export function LensBrief({
   meta,
   flip,
@@ -82,40 +128,26 @@ export function LensBrief({
   children,
 }: {
   meta: LensMeta;
-  /** Animate on mount: true for every block after the first the reader picked. */
   flip: boolean;
   paired: boolean;
   intro: string;
   children: React.ReactNode;
 }) {
   const title = useId();
-  const ref = useRef<HTMLElement>(null);
-  const [flipping, setFlipping] = useState(false);
   const pro = meta.slug !== "reader";
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!flip || !el || matchMedia("(prefers-reduced-motion: reduce)").matches || el.closest(".p-reduce")) return;
-    const ms = 240;
-    el.style.setProperty("--flip-ms", `${ms}ms`);
-    setFlipping(true);
-    const t = window.setTimeout(() => setFlipping(false), ms + 40);
-    return () => window.clearTimeout(t);
-  }, [flip]);
   return (
     <section
-      ref={ref}
       aria-labelledby={title}
-      className={`p-flip relative grid gap-3 overflow-hidden px-4 pb-[18px] pt-3.5 sm:px-[18px] ${flipping ? "is-flipping" : ""}`}
+      className={`p-flip relative grid gap-3 pb-[18px] pt-3.5 ${flip ? "is-flipping" : ""}`}
       style={{
         ...lensVars(meta),
-        borderTop: `2px solid ${pro ? "var(--lens)" : "var(--ink)"}`,
+        borderTop: `3px solid ${pro ? "var(--lens)" : "var(--ink)"}`,
         background: pro ? "color-mix(in srgb, var(--lens-soft) 55%, var(--surface))" : "var(--surface)",
         borderRadius: "0 0 var(--r-lg) var(--r-lg)",
         color: "var(--ink)",
       }}
     >
-      <span className="p-flip__scan" aria-hidden />
+      <span className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden><span className="p-flip__scan" /></span>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         {pro && <i aria-hidden className="inline-block h-2 w-2 self-center rounded-full" style={{ background: "var(--lens)" }} />}
         <h2 id={title} className="text-[13px] font-semibold leading-none" style={{ color: pro ? "var(--lens)" : "var(--ink)" }}>
