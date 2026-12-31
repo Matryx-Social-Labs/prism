@@ -37,7 +37,7 @@ describe("AskPanel — controlled mode", () => {
 
   it("shows the chat when the parent opens it", () => {
     render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} />);
-    expect(screen.getByText("Ask about this story")).toBeInTheDocument();
+    expect(screen.getByText("Ask Prism")).toBeInTheDocument();
   });
 
   it("asks the parent to close rather than closing itself", async () => {
@@ -55,7 +55,7 @@ describe("AskPanel — controlled mode", () => {
 
   it("states which sources the answers are grounded in", () => {
     render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} />);
-    expect(screen.getByText(/only from this story's 4 reports/i)).toBeInTheDocument();
+    expect(screen.getByText(/Plus can also search reports from related developments/i)).toBeInTheDocument();
   });
 });
 
@@ -102,11 +102,11 @@ describe("AskPanel — submitting", () => {
     await s.started;
     act(() => {
       s.cb().onToken("Because of the contracts [1].");
-      s.cb().onCitations([{ number: 1, source_name: "The Hindu", url: "https://x" } as never]);
+      s.cb().onCitations([{ number: 1, article_id: "a", source_name: "The Hindu", url: "https://x" }]);
       s.cb().onDone();
     });
-    const chips = await screen.findAllByRole("link", { name: "[1]" });
-    expect(chips[0]).toHaveAttribute("href", "https://x");
+    await userEvent.click(screen.getByRole("button", { name: /Inspect report 1/ }));
+    expect(screen.getByText("Open original")).toHaveAttribute("href", "https://x");
   });
 
   it("a second chunk number of the same report opens that report, and stray bold is not shown", async () => {
@@ -116,10 +116,11 @@ describe("AskPanel — submitting", () => {
     await s.started;
     act(() => {
       s.cb().onToken("**Ninety-eight** [1], later [3].");
-      s.cb().onCitations([{ number: 1, numbers: [1, 3], source_name: "The Hindu", url: "https://x" } as never]);
+      s.cb().onCitations([{ number: 1, numbers: [1, 3], article_id: "a", source_name: "The Hindu", url: "https://x" }]);
       s.cb().onDone();
     });
-    expect(await screen.findByRole("link", { name: "[3]" })).toHaveAttribute("href", "https://x");
+    await userEvent.click(screen.getByRole("button", { name: /Inspect report 3/ }));
+    expect(screen.getByText("Open original")).toHaveAttribute("href", "https://x");
     expect(screen.queryByText(/\*\*/)).toBeNull();
   });
 
@@ -134,14 +135,14 @@ describe("AskPanel — submitting", () => {
     act(() => {
       s.cb().onToken("Because ");
       s.cb().onToken("of the contracts.");
-      s.cb().onCitations([{ number: 1, source_name: "The Hindu", url: "https://x" } as never]);
+      s.cb().onCitations([{ number: 1, article_id: "a", source_name: "The Hindu", url: "https://x" }]);
       // Citations are deliberately withheld until the answer finishes, so the
       // reader never sees a half-formed claim with sources attached.
       s.cb().onDone();
     });
     expect(await screen.findByText(/Because of the contracts\./)).toBeInTheDocument();
     // The cited sources under the answer: [n] then the outlet (v2 · AskAnswer).
-    expect(await screen.findByRole("list", { name: "Sources" })).toHaveTextContent(/\[1\]\s*The Hindu/);
+    expect(await screen.findByRole("list", { name: "Sources" })).toHaveTextContent(/\[1\].*The Hindu/);
   });
 
   // REGRESSION: `busy` was read from a render closure, so two taps in one React
@@ -244,14 +245,15 @@ describe("AskPanel — the answer's anatomy", () => {
     act(() => {
       s.cb().onToken("Ninety-eight villages [1].");
       s.cb().onStructure!({ kind: "numbers", columns: ["Figure", "What"], rows: [{ a: "98", b: "villages", n: "[2]" }], gaps: "No report gives the area.", followups: ["Which villages?"] });
-      s.cb().onCitations([{ number: 1, source_name: "The Hindu", url: "https://x" }, { number: 2, source_name: "TOI", url: "https://y" }] as never);
+      s.cb().onCitations([{ number: 1, article_id: "a", source_name: "The Hindu", url: "https://x" }, { number: 2, article_id: "b", source_name: "TOI", url: "https://y" }]);
       s.cb().onDone();
     });
     expect(await screen.findByRole("table", { name: "numbers" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Figure" })).toBeInTheDocument();
     expect(screen.getByText("No report gives the area.")).toBeInTheDocument();
     // The row's citation uses the same chip and opens the same report.
-    expect(screen.getByRole("link", { name: "[2]" })).toHaveAttribute("href", "https://y");
+    await userEvent.click(screen.getByRole("button", { name: /Inspect report 2/ }));
+    expect(screen.getByText("Open original")).toHaveAttribute("href", "https://y");
     await act(async () => s.finish());
     // The story's suggestions are gone; the answer's follow-ups sit above the input instead.
     expect(screen.queryByRole("button", { name: "What led to this?" })).toBeNull();
@@ -261,18 +263,6 @@ describe("AskPanel — the answer's anatomy", () => {
     askQuestion.mockResolvedValue(undefined);
     await userEvent.click(screen.getByRole("button", { name: "Which villages?" }));
     expect(askQuestion).toHaveBeenCalledWith("e1", "Which villages?", null, expect.anything(), expect.anything(), undefined);
-  });
-});
-
-describe("AskPanel — dig deeper", () => {
-  it("offers the analyst's three before the first question, each sent as a question", async () => {
-    askQuestion.mockResolvedValue(undefined);
-    render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} />);
-    const row = screen.getByLabelText("Dig deeper");
-    expect(row).toHaveTextContent("Timeline");
-    await userEvent.click(screen.getByRole("button", { name: "How outlets differ" }));
-    expect(askQuestion).toHaveBeenCalledWith("e1", expect.stringMatching(/Which outlets reported this/), null, expect.anything(), expect.anything(), undefined);
-    expect(screen.queryByLabelText("Dig deeper")).toBeNull();
   });
 });
 
@@ -286,7 +276,142 @@ describe("AskPanel — opened by an entry point", () => {
   it("puts a prefilled question in the input to finish, and does not send it", async () => {
     askQuestion.mockResolvedValue(undefined);
     render(<AskPanel {...PROPS} open onOpenChange={() => {}} launcher={false} request={{ prefill: "About this line: “x” — ", via: "selection", nonce: 2 }} />);
-    expect(await screen.findByDisplayValue(/About this line: “x”/)).toBeInTheDocument();
+    expect(await screen.findByText(/About this line: “x”/)).toBeInTheDocument();
     expect(askQuestion).not.toHaveBeenCalled();
+  });
+});
+
+describe("Ask visit and evidence boundaries", () => {
+  const sid = "00000000-0000-4000-8000-000000000001";
+  const replacement = "00000000-0000-4000-8000-000000000002";
+  const field = () => screen.getByRole("textbox", { name: "Ask" });
+  function send(text: string) {
+    fireEvent.change(field(), { target: { value: text } });
+    fireEvent.keyDown(field(), { key: "Enter" });
+    return askQuestion.mock.calls.at(-1)![3] as AskCallbacks;
+  }
+  function identify(userId?: string) {
+    if (userId) localStorage.setItem("prism.session.v1", JSON.stringify({ userId, email: "u@example.test" }));
+    else localStorage.removeItem("prism.session.v1");
+    act(() => { window.dispatchEvent(new Event("prism-session")); });
+  }
+
+  it("preserves the passage and edited draft through a limit, replaces the failed turn and respects 500 characters", () => {
+    streamController();
+    render(<AskPanel {...PROPS} open request={{ via: "selection", nonce: 1, prefill: "line" }} />);
+    fireEvent.change(field(), { target: { value: "x".repeat(496) } });
+    fireEvent.keyDown(field(), { key: "Enter" });
+    expect(askQuestion).not.toHaveBeenCalled();
+    const first = send("why?");
+    expect(askQuestion.mock.calls[0][1]).toBe("line why?");
+    act(() => first.onError("limit", { status: 429, signin_helps: true }));
+    expect(field()).toHaveValue("why?");
+    expect(screen.getByText("line")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Clear passage" }));
+    const second = send("🙂".repeat(500));
+    expect(askQuestion.mock.calls[1][1]).toBe("🙂".repeat(500));
+    act(() => { first.onToken("late."); second.onToken("First. More"); });
+    expect(screen.queryByText("Limit")).toBeNull();
+    expect(screen.getByText("First.")).toBeVisible();
+    expect(screen.queryByText(/More|late\./)).toBeNull();
+    act(() => { second.onCitations([]); second.onDone(); });
+    expect(screen.getByText("First. More")).toBeVisible();
+    expect(screen.getByText("Related questions")).toBeVisible();
+  });
+
+  it("stops without submitting again when the same control becomes Send", async () => {
+    streamController();
+    render(<AskPanel {...PROPS} open />);
+    const stopped = send("pause here");
+    await userEvent.click(screen.getByRole("button", { name: "Stop answer" }));
+    expect(askQuestion).toHaveBeenCalledOnce();
+    expect(askQuestion.mock.calls[0][4].aborted).toBe(true);
+    expect(field()).toHaveValue("pause here");
+    act(() => { stopped.onSession!(sid); stopped.onToken("Late answer."); stopped.onDone(); });
+    expect(screen.queryByText("Late answer.")).toBeNull();
+    send("new");
+    expect(askQuestion.mock.calls[1][2]).toBeNull();
+  });
+
+  it("keeps the same anonymous conversation on sign-in and accepts only a current replacement session", () => {
+    const path = location.pathname;
+    history.replaceState({}, "", "/story/e1");
+    try {
+      streamController();
+      render(<AskPanel {...PROPS} open />);
+      const first = send("one");
+      act(() => { first.onSession!(sid); first.onToken("Earlier."); first.onDone(); });
+      identify("a");
+      const current = send("two");
+      expect(askQuestion.mock.calls[1][2]).toBe(sid);
+      act(() => {
+        current.onSession!(replacement);
+        first.onSession!(sid);
+        current.onToken("Later.");
+        current.onDone();
+      });
+      expect(screen.getByText("Earlier.")).toBeVisible();
+      expect(screen.getByText("Later.")).toBeVisible();
+      send("three");
+      expect(askQuestion.mock.calls[2][2]).toBe(replacement);
+    } finally {
+      identify();
+      history.replaceState({}, "", path);
+    }
+  });
+
+  it.each(["signout", "account", "event"])("discards old turns, passage, stream and ID after %s", boundary => {
+    identify("a");
+    try {
+      streamController();
+      const request = { via: "entity" as const, nonce: 1, prefill: "entity context" };
+      const { rerender } = render(<AskPanel {...PROPS} open request={request} />);
+      const previous = send("draft");
+      act(() => previous.onSession!(sid));
+      if (boundary === "event") rerender(<AskPanel {...PROPS} eventId="e2" open request={request} />);
+      else identify(boundary === "account" ? "b" : undefined);
+      expect(askQuestion.mock.calls[0][4].aborted).toBe(true);
+      expect(field()).toHaveValue("");
+      expect(screen.queryByText(/entity context/)).toBeNull();
+      const current = send("new");
+      act(() => {
+        previous.onToken("Retired.");
+        previous.onSession!(sid);
+        previous.onError("old error");
+        previous.onDone();
+        current.onToken("Current.");
+        current.onDone();
+      });
+      expect(screen.queryByText(/Retired|old error/)).toBeNull();
+      send("next");
+      expect(askQuestion.mock.calls.slice(1).map(args => args[2])).toEqual([null, null]);
+    } finally { identify(); }
+  });
+
+  it("binds aliases, headlines and direct links to each turn across suggestion changes", async () => {
+    streamController();
+    const sources = [{ article_id: "exact", source_name: "Outlet", title: "Matched headline" }] as never;
+    const { rerender } = render(<AskPanel {...PROPS} open sources={sources} />);
+    const a = send("one");
+    act(() => {
+      a.onToken("First [3].");
+      a.onCitations([{ article_id: "exact", number: 1, numbers: [1, 3], source_name: "Outlet", url: "https://example.test/a" }]);
+      a.onDone();
+    });
+    rerender(<AskPanel {...PROPS} open suggestedQuestions={["new"]} sources={sources} />);
+    const b = send("two");
+    act(() => {
+      b.onToken("Second [3]. Unresolved [9].");
+      b.onCitations([{ article_id: "other", number: 3, source_name: "Outlet", url: "javascript:void(0)" }]);
+      b.onDone();
+    });
+    const marks = screen.getAllByRole("button", { name: /Inspect report/ });
+    expect(marks).toHaveLength(2);
+    await userEvent.click(marks[0]);
+    expect(screen.getByRole("region", { name: "Original report 3" })).toHaveTextContent("Matched headline");
+    expect(screen.getByText("Open original")).toHaveAttribute("href", "https://example.test/a");
+    await userEvent.click(marks[1]);
+    expect(screen.getByRole("region", { name: "Original report 3" })).not.toHaveTextContent("Matched headline");
+    expect(screen.getByText("Original link unavailable")).toBeVisible();
   });
 });

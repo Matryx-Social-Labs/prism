@@ -19,3 +19,11 @@ export const AskContext = createContext<((o: AskOpen) => void) | null>(null);
 export function useAsk(): ((o: AskOpen) => void) | null {
   return useContext(AskContext);
 }
+
+export type Draft = { text: string; passage?: string; via: AskVia };
+
+export function questionOf({ text, passage }: Draft) {
+  return [passage, text.trim()].filter(Boolean).join(" ").trim();
+}
+
+export const emptyDraft: Draft = { text: "", via: "foot" };

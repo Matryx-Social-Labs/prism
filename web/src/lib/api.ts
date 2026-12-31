@@ -11,6 +11,7 @@ export const API_URL =
 
 import { createApiClient, type Schema } from "@prism/api-client";
 
+import { canonicalUuid } from "./arc";
 import { lensSession } from "./lensSession";
 
 // The arrow looks fetch up per call, so Next's patched fetch and a test's stub both apply.
@@ -820,33 +821,56 @@ export async function askQuestion(
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
-
-  while (true) {
-    if (signal?.aborted) {
-      await reader.cancel().catch(() => {});
-      return;
-    }
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-
-    let boundary: number;
-    while ((boundary = buffer.indexOf("\n\n")) !== -1) {
-      const rawEvent = buffer.slice(0, boundary);
-      buffer = buffer.slice(boundary + 2);
-      const dataLine = rawEvent.split("\n").find((l) => l.startsWith("data: "));
-      if (!dataLine) continue;
-      try {
-        const payload = JSON.parse(dataLine.slice(6));
-        if (payload.session_id) callbacks.onSession?.(payload.session_id);
-        else if (payload.type === "token") callbacks.onToken(payload.text);
-        else if (payload.type === "structure") callbacks.onStructure?.(payload as AskStructure);
-        else if (payload.type === "citations") callbacks.onCitations(payload.citations ?? []);
-        else if (payload.type === "done") callbacks.onDone();
-        else if (payload.type === "error") callbacks.onError(payload.message);
-      } catch {
-        // ignore malformed SSE fragments
+  try {
+    while (!signal?.aborted) {
+      const { done, value } = await reader.read();
+      if (signal?.aborted) return;
+      if (done) {
+        callbacks.onError("The answer ended early.");
+        return;
+      }
+      buffer = (buffer + decoder.decode(value, { stream: true })).replace(/\r\n/g, "\n");
+      let boundary: number;
+      while ((boundary = buffer.indexOf("\n\n")) !== -1 && !signal?.aborted) {
+        const raw = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        const data = raw.split("\n").find(line => line.startsWith("data:"));
+        if (!data) continue;
+        let payload;
+        try {
+          payload = JSON.parse(data.slice(5));
+        } catch {
+          continue;
+        }
+        const id = canonicalUuid(payload?.session_id);
+        if (id) callbacks.onSession?.(id);
+        else if (payload?.type === "token" && typeof payload.text === "string") callbacks.onToken(payload.text);
+        else if (payload?.type === "structure" && validStructure(payload)) callbacks.onStructure?.(payload);
+        else if (payload?.type === "citations" && Array.isArray(payload.citations)) {
+          callbacks.onCitations(payload.citations.filter(validCitation));
+        } else if (payload?.type === "done") {
+          callbacks.onDone();
+          return;
+        } else if (payload?.type === "error") {
+          callbacks.onError(typeof payload.message === "string" ? payload.message : "Answer unavailable.");
+          return;
+        }
       }
     }
+  } finally {
+    void reader.cancel().catch(() => {});
   }
+}
+
+function validCitation(c: AskCitation) {
+  return Number.isInteger(c?.number) && c.number > 0 && typeof c.article_id === "string" &&
+    !!c.article_id.trim() && typeof c.source_name === "string" && (c.url == null || typeof c.url === "string") &&
+    (c.numbers === undefined || (Array.isArray(c.numbers) && c.numbers.every(Number.isInteger)));
+}
+
+function validStructure(s: AskStructure) {
+  const strings = (items: unknown) => Array.isArray(items) && items.every(x => typeof x === "string");
+  return [null, "timeline", "who_said", "compare", "numbers"].includes(s.kind) &&
+    strings(s.columns) && strings(s.followups) && (s.gaps == null || typeof s.gaps === "string") &&
+    Array.isArray(s.rows) && s.rows.every(row => row && strings([row.a, row.b, row.n]));
 }

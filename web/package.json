@@ -30,6 +30,7 @@
     "react-dom": "^19.0.0",
     "recharts": "^3.10.1",
     "takumi-js": "2.22.1",
+    "thinking-orbs": "0.3.2",
     "three": "^0.185.1"
   },
   "devDependencies": {
