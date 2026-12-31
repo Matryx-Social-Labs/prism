@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { arrivedByTraversal } from "@/lib/nav";
 import { HeaderNav } from "@/components/HeaderNav";
 import { IconButton } from "@/components/reader/Actions";
 import { useDisclosure } from "@/components/reader/useDisclosure";
@@ -19,13 +20,62 @@ function reduced(): boolean {
 }
 
 /** Scroll a section's head under the chrome; its scroll-margin does the offset. */
-export function jumpTo(id: string, heading = false): void {
+export function jumpTo(id: string, heading = false, instant = false): void {
   const target = document.getElementById(id);
   if (!target) return;
   const focus = heading ? target.querySelector<HTMLElement>("h2, summary") ?? target : target;
   if (focus === target || focus.tagName === "H2") focus.tabIndex = -1;
   focus.focus({ preventScroll: true });
-  target.scrollIntoView({ behavior: reduced() || target.closest(".p-reduce") ? "instant" : "smooth", block: "start" });
+  target.scrollIntoView({ behavior: instant || reduced() || target.closest(".p-reduce") ? "instant" : "smooth", block: "start" });
+}
+
+// Native fragment placement can precede verification. Track the original
+// request above the keyed reader so an identity change cannot replay it.
+export function useSectionEntry(eventId: string) {
+  const pending = useRef<((items: NavItem[]) => void) | null>(null);
+  useLayoutEffect(() => {
+    const hash = location.hash;
+    if (!hash || hash === "#ask" || location.pathname !== `/story/${eventId}` ||
+        arrivedByTraversal() || history.state?.prismRecordRow) return;
+
+    const controller = new AbortController();
+    let frame = 0;
+    const stop = () => {
+      pending.current = null;
+      controller.abort();
+      cancelAnimationFrame(frame);
+    };
+    for (const type of ["keydown", "pointerdown", "touchstart", "wheel", "hashchange", "popstate", "pagehide", "prism-session", "storage"]) {
+      window.addEventListener(type, stop, { signal: controller.signal, passive: true, capture: true });
+    }
+    pending.current = items => {
+      pending.current = null;
+      const item = items.find(item => "#" + item.id === hash);
+      if (!item) return stop();
+      // Allow the newly inserted timeline and the reading fonts to lay out.
+      const place = () => {
+        if (controller.signal.aborted) return;
+        frame = requestAnimationFrame(() => {
+          stop();
+          if (location.pathname === `/story/${eventId}` && location.hash === hash &&
+              !arrivedByTraversal() && !history.state?.prismRecordRow) jumpTo(item.id, true, true);
+        });
+      };
+      if (document.fonts?.status === "loading") void document.fonts.ready.then(place);
+      else place();
+    };
+    return stop;
+  }, [eventId]);
+  return pending;
+}
+
+// Keep a keyboard reader's chosen link visible even when a different
+// section becomes current. Never scroll the surrounding document.
+function centerLink(rail: HTMLElement) {
+  const link = rail.querySelector<HTMLElement>("a:focus") ?? rail.querySelector<HTMLElement>("[aria-current]");
+  if (!link) return;
+  if (rail.scrollWidth > rail.clientWidth) rail.scrollLeft = link.offsetLeft - (rail.clientWidth - link.offsetWidth) / 2;
+  if (rail.scrollHeight > rail.clientHeight) rail.scrollTop = link.offsetTop - (rail.clientHeight - link.offsetHeight) / 2;
 }
 
 /** One frame measures the article, excluding the site's legal footer.
@@ -48,7 +98,7 @@ export function useRecordNavigation(items: NavItem[]) {
       raf = 0;
       const box = article.getBoundingClientRect();
       const range = box.height - window.innerHeight;
-      const fraction = range > 0 ? Math.max(0, Math.min(1, -box.top / range)) : 0;
+      const fraction = range > 0 ? Math.max(0, Math.min(1, -box.top / range)) : Number(box.height > 0);
       let inReading = false;
       let current = targets[0];
       let nearest = -Infinity;
@@ -63,7 +113,14 @@ export function useRecordNavigation(items: NavItem[]) {
       // At the foot, several destinations can share one scroll position.
       if (fraction === 1) current = chosen && chosen.getBoundingClientRect().bottom > 0 ? chosen : targets[targets.length - 1];
       setActive(current?.id);
-      setFolded(box.height > 0 && inReading);
+      const fold = box.height > 0 && inReading;
+      // One landmark changes host between More and the persistent strip.
+      // Return focus before React removes a focused link from the old host.
+      const mast = bar.parentElement!;
+      if (mast.dataset.folded !== String(fold) && strip.current?.contains(document.activeElement)) {
+        mast.querySelector<HTMLButtonElement>(".record-menu > button")?.focus({ preventScroll: true });
+      }
+      setFolded(fold);
       bar.style.transform = `scaleX(${fraction})`;
       const value = Math.round(fraction * 100);
       if (value !== percent) {
@@ -100,17 +157,22 @@ export function useRecordNavigation(items: NavItem[]) {
 
   useLayoutEffect(() => {
     const rail = strip.current?.querySelector("nav");
-    const link = rail?.querySelector<HTMLElement>("[aria-current]");
-    if (!folded || !rail || !link) return;
-    // Never use scrollIntoView here: it can also move the article.
-    const center = () => {
-      rail.scrollLeft = link.offsetLeft - (rail.clientWidth - link.offsetWidth) / 2;
-      rail.scrollTop = link.offsetTop - (rail.clientHeight - link.offsetHeight) / 2;
-    };
-    center();
+    if (!folded || !rail) return;
+    const center = () => centerLink(rail);
     const observer = new ResizeObserver(center);
     observer.observe(rail);
-    return () => observer.disconnect();
+    // Text zoom can resize the labels without resizing the rail.
+    for (const link of rail.children) observer.observe(link);
+    rail.addEventListener("focusin", center);
+    return () => {
+      observer.disconnect();
+      rail.removeEventListener("focusin", center);
+    };
+  }, [folded, key]);
+  useLayoutEffect(() => {
+    if (!folded) return;
+    const rail = strip.current?.querySelector("nav");
+    if (rail && !rail.contains(document.activeElement)) centerLink(rail);
   }, [active, folded, key]);
   const sections = (
     <aside ref={strip} aria-label="On this story">
@@ -136,6 +198,14 @@ export function useRecordNavigation(items: NavItem[]) {
 export function SectionMenu({ children, storyLink }: { children: React.ReactNode; storyLink: React.ReactNode }) {
   const { root, trigger, open, setOpen } = useDisclosure();
   const searchRequested = useRef(false);
+  const focused = useRef<HTMLElement | null>(null);
+  const hasStory = !!storyLink;
+  useLayoutEffect(() => {
+    // A failed membership check can retract the pending grouping link.
+    if (open && !hasStory && focused.current && !focused.current.isConnected && document.activeElement === document.body) {
+      trigger.current?.focus({ preventScroll: true });
+    }
+  }, [open, hasStory, trigger]);
   // The normal desktop search lives in this disclosure on the record.
   // Once open, HeaderNav handles the shortcut itself.
   useEffect(() => {
@@ -162,7 +232,7 @@ export function SectionMenu({ children, storyLink }: { children: React.ReactNode
     <div ref={root} className="record-menu" tabIndex={-1}>
       <IconButton ref={trigger} icon="more" label="Sections and navigation" aria-expanded={open}
         aria-controls="record-sections" onClick={() => setOpen(!open)} />
-      <div id="record-sections" hidden={!open}>
+      <div id="record-sections" hidden={!open} onFocus={event => { focused.current = event.target; }}>
         {open && <div className="record-site"><HeaderNav /></div>}
         {storyLink}
         {children}

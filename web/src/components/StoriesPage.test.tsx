@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import userEvent from "@testing-library/user-event";
 import { StoriesPage as TrendingPage } from "@/components/StoriesPage";
 import { noteOpened } from "./reading/TimelinePane";
@@ -260,6 +261,31 @@ describe("Stories selection", () => {
   const detail = { id: crypto.randomUUID(), slug: picked.slug, canonical_slug: picked.slug,
     status: "active", boundary_status: "verified", counts: { developments: 3 },
     developments: rows, next_before: null, latest: rows[0], first: rows[2] };
+
+  it("uses explicit indexing flags for both server links independently of chronology", () => {
+    for (const [boundary, indexable] of [["verified", false], ["provisional", true]] as const) {
+      const html = renderToString(<TrendingPage initial={[{ ...picked, boundary_status: boundary, indexable }]} />);
+      const root = new DOMParser().parseFromString(html, "text/html");
+      const links = root.querySelectorAll(".story-index a, [data-story-action=details]");
+      expect(links).toHaveLength(2);
+      for (const link of links) expect(link.getAttribute("rel")).toBe(indexable ? null : "nofollow");
+    }
+  });
+
+  it("keeps ranked nofollow through pending and failure, then honors the resolved detail", async () => {
+    let fail!: (reason: Error) => void;
+    fetchTrendingStory.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }))
+      .mockResolvedValueOnce({ ...detail, indexable: true });
+    render(<TrendingPage initial={[{ ...picked, indexable: false }]} />);
+    const selector = row(/CPI/);
+    expect(selector).toHaveAttribute("rel", "nofollow");
+    expect(row(/Open related reporting/)).toHaveAttribute("rel", "nofollow");
+    await act(async () => fail(new Error("503")));
+    expect(row(/Open related reporting/)).toHaveAttribute("rel", "nofollow");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("link", { name: /All 3/ })).not.toHaveAttribute("rel");
+    expect(selector).toHaveAttribute("rel", "nofollow");
+  });
 
   it("preserves order, isolates the provisional notice and verifies the final page before showing dates", async () => {
     fetchTrendingStory.mockResolvedValueOnce({ ...detail, developments: rows.slice(0, 2), next_before: "more" })

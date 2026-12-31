@@ -286,6 +286,20 @@ describe("the record — the route", () => {
     expect(screen.getByText("The reader take.")).toBeInTheDocument();
   });
 
+  it("keeps shared Back linked and recovers focus when the grouping check fails", async () => {
+    let fail!: (reason: Error) => void;
+    fetchTrendingStory.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+    render(<StoryView event={event({ story_slug: "s" })} />);
+    const more = screen.getByRole("button", { name: "Sections and navigation" });
+    fireEvent.click(more);
+    screen.getByRole("link", { name: "Open the grouping" }).focus();
+    await act(async () => fail(new Error("503")));
+    expect(more).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Back to Stories" })).toHaveAttribute("href", "/trending");
+    expect(screen.queryByRole("link", { name: "Open the grouping" })).toBeNull();
+    expectStandalone();
+  });
+
   it("retains the provisional destination without a banner or chronology", async () => {
     fetchTrendingStory.mockResolvedValue({ ...story, boundary_status: "provisional", indexable: false });
     render(<StoryView event={event({ story_slug: "s" })} />);
@@ -369,6 +383,35 @@ describe("returning to a record", () => {
   afterEach(() => {
     history.replaceState(null, "", "/");
     arrivedByTraversal();
+  });
+
+  it.each(["fresh", "keyboard", "traversal", "identity"])("honors a delayed #route only on uninterrupted entry (%s)", async mode => {
+    history.replaceState({}, "", path + "#route");
+    if (mode === "traversal") window.dispatchEvent(new PopStateEvent("popstate"));
+    let finish!: (value: unknown) => void;
+    fetchTrendingStory.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const previous = Element.prototype.scrollIntoView;
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      render(<StoryView event={origin} />);
+      expect(document.getElementById("route")).toBeNull();
+      if (mode === "keyboard") fireEvent.keyDown(window, { key: "Tab" });
+      if (mode === "identity") window.dispatchEvent(new Event("prism-session"));
+      await act(async () => finish(full));
+      const heading = await screen.findByRole("heading", { name: "Story timeline" });
+      await act(async () => { await new Promise(resolve => requestAnimationFrame(resolve)); });
+      if (mode === "fresh") {
+        expect(heading).toHaveFocus();
+        expect(scroll).toHaveBeenCalledOnce();
+        expect(scroll.mock.instances[0]).toBe(document.getElementById("route"));
+      } else {
+        expect(heading).not.toHaveFocus();
+        expect(scroll).not.toHaveBeenCalled();
+      }
+    } finally {
+      Element.prototype.scrollIntoView = previous;
+    }
   });
 
   it("waits for verified rows before restoring the expanded target, focus and viewport offset", async () => {

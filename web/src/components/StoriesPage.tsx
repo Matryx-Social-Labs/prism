@@ -189,7 +189,7 @@ function Explorer({ stories, picked, select, ready, pending }: Selection & {
         const verified = story.boundary_status === "verified";
         const title = story.label ?? story.hero_title;
         return <li key={story.slug}>
-          <Link href={arcHref(story)} prefetch={false} rel={followRel(verified)} data-no-progress
+          <Link href={arcHref(story)} prefetch={false} rel={followRel(story.indexable ?? verified)} data-no-progress
             aria-current={story === picked ? "true" : undefined} aria-controls="story-focus" tabIndex={!ready || story === picked ? 0 : -1}
             className={`${story.source_count <= 1 ? "p-row--single" : ""} ${isStale(story) ? "p-row--stale" : ""}`}
             onClick={e => {
@@ -228,8 +228,11 @@ function StoryFocus({ picked, pending, ready, places }: Selection & { places: Re
   // canonical group is a positive sign this ranked snapshot is stale.
   const hero = canonicalUuid(picked.hero_event_id);
   const story = group && (picked.hero_event_id == null || group.members.some(m => m.id === hero)) ? group : null;
-  const details = <Link className="story-action" data-story-action="details" prefetch={false} rel={followRel(indexable ?? verified)}
-    href={arcHref({ slug: canonical ?? picked.slug })}>
+  const slug = canonical ?? picked.slug;
+  // A merged survivor does not inherit the old URL's indexing policy.
+  const follow = indexable ?? (slug === picked.slug ? picked.indexable ?? verified : undefined);
+  const details = <Link className="story-action" data-story-action="details" prefetch={false} rel={followRel(follow)}
+    href={arcHref({ slug })}>
     <ReaderIcon name={story ? "timeline" : "outlet"} />
     {story ? <span>All {story.members.length}<span className="story-noun"> developments</span></span> : "Open related reporting"} <ForwardArrow />
   </Link>;

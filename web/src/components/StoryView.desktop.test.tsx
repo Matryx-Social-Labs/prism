@@ -53,6 +53,7 @@ describe("the desktop story page", () => {
   it("measures the article on resize and moves the same navigation below the folded mast", async () => {
     render(<StoryView event={EVENT} />);
     const bar = screen.getByRole("progressbar", { name: "Reading progress" });
+    expect(bar).toHaveAttribute("aria-valuenow", "0");
     const article = bar.closest("article")!;
     const brief = document.getElementById("lens-brief")!;
     let height = innerHeight + 600;
@@ -71,8 +72,27 @@ describe("the desktop story page", () => {
     height = innerHeight + 300;
     await resize();
     expect(bar).toHaveAttribute("aria-valuenow", "100");
-    fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
+    height = innerHeight - 100;
+    await resize();
+    expect(bar).toHaveAttribute("aria-valuenow", "100");
+    expect(bar.style.transform).toBe("scaleX(1)");
+    height = innerHeight + 600;
+    await resize();
+    expect(bar).toHaveAttribute("aria-valuenow", "50");
+
+    const more = screen.getByRole("button", { name: "Sections and navigation" });
+    within(nav).getByRole("link", { name: "The brief" }).focus();
+    brief.getBoundingClientRect = () => new DOMRect(0, 400, 800, 300);
+    await resize();
+    expect(more).toHaveFocus();
+    fireEvent.click(more);
+    screen.getByRole("link", { name: "The brief" }).focus();
+    brief.getBoundingClientRect = () => new DOMRect(0, 120, 800, 300);
+    await resize();
+    expect(more).toHaveFocus();
     expect(screen.getAllByRole("navigation", { name: "Sections" })).toHaveLength(1);
+    fireEvent.keyDown(more, { key: "Escape" });
+    expect(more).toHaveFocus();
   });
 
   it("replaces the site mast only while the event is mounted and retains navigation in overflow", () => {

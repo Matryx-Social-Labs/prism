@@ -5,6 +5,8 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   --record-width: 1160px;
   --record-gutter: max(var(--reader-section), (100% - var(--record-width)) / 2);
   --record-top: env(safe-area-inset-top, 0px);
+  --mast-inset: var(--reader-unit);
+  --mast-bottom: 7px;
   --ink: var(--reader-ink);
   --ink-2: var(--reader-ink-2);
   --ink-3: var(--reader-ink-2);
@@ -17,7 +19,12 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right));
   padding-bottom: calc(env(safe-area-inset-bottom) + var(--reader-player-height, 0px));
 }
-.record-page :is([id], a, button, summary, input) {
+/* Tab through a nested scroller inside a sticky element can center the
+   document as well. Pin the mast and reserve only its opening row. */
+.record-page:has(> .record-mast) {
+  padding-block-start: calc(var(--record-top) + var(--mast-inset) + var(--reader-size-target) + var(--mast-bottom) + 1px);
+}
+.record-page :is([id], a, button, summary, input):where(:not(.record-mast *)) {
   scroll-margin-block: calc(var(--record-top) + 78px) calc(env(safe-area-inset-bottom) + 24px);
 }
 .record-mast .sc-progress {
@@ -33,12 +40,14 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .record-wrap { max-width: var(--record-width); margin-inline: auto; }
 .record-mast {
   container: record-bar / inline-size;
-  position: sticky;
+  position: fixed;
   top: 0;
+  inset-inline: max(env(safe-area-inset-left), env(safe-area-inset-right));
+  margin-right: inherit;
   z-index: 30;
   background: var(--reader-raised);
   border-bottom: 1px solid var(--reader-hair);
-  padding: calc(var(--record-top) + var(--reader-unit)) var(--reader-unit) 7px;
+  padding: calc(var(--record-top) + var(--mast-inset)) var(--reader-unit) var(--mast-bottom);
 }
 .record-mast .record-wrap, .record-brand, .record-back, .record-mast aside a, #record-sections > a {
   display: flex;
@@ -103,7 +112,6 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 /* The strip occupies the departing hero's space, never pushing the
    reading down or altering a restored member's viewport coordinates. */
 @media (width < 1580px) {
-  .record-mast[data-folded=true] { margin-bottom: calc(-1 * var(--reader-size-target)); }
   .record-page .record-body :is([id], a, button, summary, input):not(dialog *, .p-seg *) {
     scroll-margin-top: calc(var(--record-top) + 128px);
   }
@@ -123,7 +131,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   font: 600 .875rem/1.3 var(--reader-font-ui);
   padding: 0 var(--reader-gap);
 }
-.record-mast :is(button, a, input):focus-visible {
+.record-mast :is(button, a, input):focus-visible, .record-menu > button:focus {
   outline: 2px solid var(--reader-action);
   outline-offset: -2px;
 }
@@ -825,7 +833,8 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 }
 @media (min-width: 600px) {
   .record-body { padding: 36px var(--reader-section); }
-  .record-mast { padding: calc(var(--record-top) + 10px) var(--record-gutter) 9px; }
+  .record-page { --mast-inset: 10px; --mast-bottom: 9px; }
+  .record-mast { padding-inline: var(--record-gutter); }
   .record-page:has(~ .ask-conversation) .record-mast { padding-inline: var(--reader-unit); }
 }
 @media (min-width: 820px) {
@@ -843,7 +852,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   .record-overview > section:nth-child(3) { grid-column: 1 / -1; }
 }
 @media (min-width: 1024px) {
-  .record-mast { padding-block: calc(var(--record-top) + 12px) 13px; }
+  .record-page { --mast-inset: 12px; --mast-bottom: 13px; }
   .record-brand { font-size: 27px; }
   .record-brand svg { width: 28px; height: 28px; }
 }

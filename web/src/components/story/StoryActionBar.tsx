@@ -8,8 +8,9 @@ import { ShareButton } from "@/components/ShareButton";
 import { cameFromInside } from "@/lib/nav";
 import { jumpTo, SectionMenu, type NavItem, useRecordNavigation } from "./StoryNav";
 
-export function StoryActionBar({ items, storyLink, reports, onAsk, url, title }: {
+export function StoryActionBar({ items, linked, storyLink, reports, onAsk, url, title }: {
   items: NavItem[];
+  linked: boolean;
   storyLink: React.ReactNode;
   reports: number;
   onAsk: () => void;
@@ -23,8 +24,8 @@ export function StoryActionBar({ items, storyLink, reports, onAsk, url, title }:
   return (
     <div className="record-mast" data-folded={folded}>
       <div className="record-wrap">
-        <Link href={storyLink ? "/trending" : "/feed"} className="record-back"
-          aria-label={internal ? "Back" : storyLink ? "Back to Stories" : "Back to Today"}
+        <Link href={linked ? "/trending" : "/feed"} className="record-back"
+          aria-label={internal ? "Back" : linked ? "Back to Stories" : "Back to Today"}
           onClick={(event) => {
             if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && cameFromInside()) {
               event.preventDefault();
