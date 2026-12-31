@@ -393,8 +393,17 @@ describe("returning to a record", () => {
     expect(route.querySelector(`a[href="/story/${member.id}"]`)).toHaveFocus();
   });
 
-  it("restores the visible offset of a formerly inline link deep in a newly expanded date", async () => {
-    const anchor = { event: current, story: story.id, target: target.id, top: 370, openerTop: 460, expanded: false };
+  it.each([
+    { scenario: "formerly inline after insertion", innerTop: undefined, expected: 127 },
+    { scenario: "partly above", innerTop: -25, expected: -25 },
+    { scenario: "partly below", innerTop: 520, expected: 520 },
+    { scenario: "fully above", innerTop: -70, expected: 0 },
+    { scenario: "fully below", innerTop: 555, expected: 485 },
+  ])("restores a deep sheet link when $scenario", async ({ innerTop, expected }) => {
+    const anchor = {
+      event: current, story: story.id, target: target.id, top: 370, openerTop: 460,
+      expanded: innerTop !== undefined, innerTop,
+    };
     history.replaceState({ prismRecordRow: anchor }, "", path);
     window.dispatchEvent(new PopStateEvent("popstate"));
     fetchTrendingStory.mockResolvedValueOnce(full);
@@ -409,8 +418,14 @@ describe("returning to a record", () => {
       const sheet = await screen.findByRole("dialog");
       const link = sheet.querySelector<HTMLAnchorElement>(`a[href="/story/${target.id}"]`)!;
       expect(link).toHaveFocus();
-      expect(link.getBoundingClientRect().top).toBe(anchor.top);
-      expect(link.getBoundingClientRect().bottom).toBeLessThanOrEqual(link.parentElement!.getBoundingClientRect().bottom);
+      const pane = link.parentElement!;
+      const bounds = pane.getBoundingClientRect();
+      const row = link.getBoundingClientRect();
+      expect(row.top - bounds.top).toBe(expected);
+      expect(row.bottom).toBeGreaterThan(bounds.top);
+      expect(row.top).toBeLessThan(bounds.bottom);
+      expect(pane.scrollTop).toBe(1529 - bounds.top - expected);
+      expect(document.querySelector(".route-all")!.getBoundingClientRect().top).toBe(anchor.openerTop);
     } finally {
       boxes.mockRestore();
     }

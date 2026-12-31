@@ -266,12 +266,15 @@ function RecordTimeline({ story, carry, options }: { story: Verified } & Reading
     const restore = () => {
       const pane = row.closest<HTMLElement>(".route-page");
       if (pane) {
-        // A newly inserted neighbour may move an inline link into the sheet.
-        // Preserve its viewport position where possible, within the visible day.
+        // Preserve signed offsets even when only part of the link was visible.
+        // Clamp a formerly inline link or one now entirely outside the pane.
         const bounds = pane.getBoundingClientRect();
         const link = row.getBoundingClientRect();
         const offset = returnRow.innerTop ?? returnRow.top - bounds.top;
-        const visible = Math.max(0, Math.min(offset, bounds.height - link.height));
+        const intersects = offset < bounds.height && offset + link.height > 0;
+        const visible = returnRow.innerTop != null && intersects
+          ? offset
+          : Math.max(0, Math.min(offset, bounds.height - link.height));
         pane.scrollTop += link.top - bounds.top - visible;
       }
       const delta = pane && returnRow.openerTop != null
