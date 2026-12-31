@@ -373,7 +373,6 @@ describe("brief narration", () => {
       rect.mockReturnValue(new DOMRect(16, y, 44, 44));
       fireEvent.scroll(window);
       expect(button.hasAttribute("data-in-view")).toBe(visible);
-      if (visible) expect(button.hasAttribute("data-near-foot")).toBe(y === 626);
     }
     rect.mockReturnValue(new DOMRect(16, 340, 44, 44));
     view.height = 370;
@@ -409,10 +408,7 @@ describe("brief narration", () => {
       await userEvent.click(dialog.getByRole("button", { name: "Close" }));
     });
 
-    it.each([true, false])("keeps the real passage through WebKit focus transfer (backward %s)", async backward => {
-      render(page());
-      await userEvent.click(screen.getByRole("button", { name: /Ask Prism ·/ }));
-      await userEvent.keyboard("Why? ४२{Escape}");
+    async function selectPassage() {
       await userEvent.click(screen.getByRole("button", { name: "Reading view" }));
       const dialog = within(screen.getByRole("dialog", { name: "General reading" }));
       dialog.getByRole("button", { name: "Close" }).focus();
@@ -427,6 +423,14 @@ describe("brief narration", () => {
       selection.addRange(range);
       fireEvent(document, new Event("selectionchange"));
       const action = await dialog.findByRole("button", { name: "Ask about this" });
+      return { action, selection };
+    }
+
+    it.each([true, false])("keeps the real passage through WebKit focus transfer (backward %s)", async backward => {
+      render(page());
+      await userEvent.click(screen.getByRole("button", { name: /Ask Prism ·/ }));
+      await userEvent.keyboard("Why? ४२{Escape}");
+      const { action, selection } = await selectPassage();
       vi.spyOn(action, "focus").mockImplementationOnce(() => {
         selection.removeAllRanges();
         HTMLElement.prototype.focus.call(action);
@@ -439,6 +443,41 @@ describe("brief narration", () => {
       expect(screen.getByText(/About this line/)).toHaveTextContent(READER_BRIEF);
       expect(screen.queryByRole("dialog", { name: "General reading" })).toBeNull();
       expect(fetchBrief).not.toHaveBeenCalled();
+    });
+
+    it("keeps a saved passage off the focused picker before and after narration", async () => {
+      setupSpeech();
+      render(page());
+      const { action } = await selectPassage();
+      await userEvent.click(action);
+      await userEvent.keyboard("Why? ४२{Escape}");
+      const bar = document.querySelector<HTMLElement>(".ask-inline")!;
+      Object.defineProperties(bar, { offsetTop: { value: 798 }, offsetHeight: { value: 44 } });
+      const head = vi.spyOn(document.querySelector(".brief-head")!, "getBoundingClientRect");
+      const strip = vi.spyOn(document.querySelector("#lens-brief .p-seg")!, "getBoundingClientRect");
+      const scroll = vi.fn();
+      vi.stubGlobal("scrollBy", scroll);
+      for (const afterStop of [false, true]) {
+        if (afterStop) {
+          await listen();
+          await userEvent.click(screen.getByRole("button", { name: "Stop narration" }));
+        }
+        head.mockReturnValue(new DOMRect(16, 742, 358, 44));
+        strip.mockReturnValue(new DOMRect(16, 794, 330, 50));
+        fireEvent.scroll(window);
+        screen.getByRole("button", { name: "Listen to this read aloud" }).focus();
+        await userEvent.tab();
+        expect(screen.getByRole("tab", { name: "General" })).toHaveFocus();
+        const shift = Number(bar.style.transform.match(/-?\d+/)?.[0] ?? 0);
+        expect(bar.offsetTop + shift + bar.offsetHeight).toBeLessThan(742);
+        head.mockReturnValue(new DOMRect(16, 200, 358, 44));
+        strip.mockReturnValue(new DOMRect(16, 252, 330, 50));
+        fireEvent.scroll(window);
+        expect(bar.style.transform).toBe("");
+      }
+      expect(scroll).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole("button", { name: /Resume Ask Prism/ }));
+      expect(screen.getByRole("textbox", { name: "Ask" })).toHaveValue("Why? ४२");
     });
 
     it("fits the measured name boxes before exposing the next sentence", async () => {

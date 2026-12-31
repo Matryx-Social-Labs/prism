@@ -37,6 +37,101 @@ export function AskPanel(props: Props) {
     owner={owner} consumed={consumed} reset={() => reset(n => n + 1)} />;
 }
 
+// Walk the controls from bottom to top, keeping the normal gap if it fits.
+function passageSlot(rows: DOMRect[], floor: number, bottom: number, height: number) {
+  for (const gap of [8, 1]) {
+    let y = bottom - height;
+    for (const row of rows) {
+      if (row.bottom + gap > y && row.top - gap < y + height) y = row.top - gap - height;
+    }
+    if (y >= floor) return y;
+  }
+}
+
+function shift(element: HTMLElement, delta: number) {
+  const value = delta ? `translateY(${Math.round(delta)}px)` : "";
+  if (element.style.transform !== value) element.style.transform = value;
+}
+
+// Only the saved state needs to follow the reading controls. Translate the
+// floating elements without changing layout, scroll, or keyboard focus.
+function usePassagePosition(visible: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const bar = ref.current;
+    const article = bar?.parentElement?.querySelector(".record-page");
+    const brief = article?.querySelector("#lens-brief");
+    const mast = article?.querySelector(".record-mast");
+    if (!visible || !bar || !article || !brief || !mast) return;
+
+    let rows: NodeListOf<Element>;
+    let transport: HTMLElement | null;
+    let playbackAlert: HTMLElement | null;
+    const place = () => {
+      const height = bar.offsetHeight;
+      if (!height) return;
+      const floor = mast.getBoundingClientRect().bottom + 1;
+      // offsetTop stays at the CSS position even when translated.
+      const home = bar.offsetTop;
+      const bottom = home + height;
+      const bounds = Array.from(rows, el => el.getBoundingClientRect())
+        .filter(box => box.height && box.bottom >= floor && box.top < bottom)
+        .sort((a, b) => b.top - a.top);
+
+      // Keep the companion transport clear when the inline Pause leaves view.
+      // A playback error sits directly above the dock, outside its border box.
+      const warning = playbackAlert?.offsetHeight ?? 0;
+      const dockHeight = (transport?.offsetHeight ?? 0) + warning;
+      const dockHome = (transport?.offsetTop ?? bottom) - warning;
+      const dockTop = dockHeight ? passageSlot(bounds, floor, dockHome + dockHeight, dockHeight) ?? dockHome : bottom;
+      const limit = dockHeight ? dockTop - 8 : bottom;
+      let top = passageSlot(bounds, floor, limit, height);
+      let left = "";
+      let right = "";
+      if (top == null) {
+        // On short screens there can be room between the credit and gallery
+        // actions even when there is no full-width gap. Leave both clickable.
+        const credit = article.querySelector(".record-photo-link")?.getBoundingClientRect();
+        const gallery = article.querySelector(".record-photos")?.getBoundingClientRect();
+        if (credit && gallery && gallery.left - credit.right >= 2 * height + 16) {
+          left = `${Math.ceil(credit.right) + 8}px`;
+          right = `${Math.ceil(window.innerWidth - gallery.left) + 8}px`;
+          top = Math.max(floor, Math.min(bottom - height, credit.top));
+        } else {
+          top = floor;
+        }
+      }
+      if (bar.style.left !== left) bar.style.left = left;
+      if (bar.style.right !== right) bar.style.right = right;
+      if (transport && dockHeight) shift(transport, dockTop - dockHome);
+      shift(bar, top - home);
+    };
+    const refresh = () => {
+      rows = article.querySelectorAll(
+        ".record-counts, .record-art > figure > figcaption, #lens-brief :is(.brief-head, .p-seg, .brief-pages), #lens-brief > [role=group]",
+      );
+      transport = document.querySelector<HTMLElement>(".audio-dock");
+      playbackAlert = transport?.querySelector<HTMLElement>("[role=alert]") ?? null;
+      place();
+    };
+    refresh();
+    const observer = new ResizeObserver(refresh);
+    // The fixed-size Clear button tracks visibility without observing our own width changes.
+    for (const node of [bar.lastElementChild, mast, article, brief, article.querySelector(".record-hero"), brief.querySelector(".brief-head")]) {
+      if (node) observer.observe(node, { box: "border-box" });
+    }
+    window.addEventListener("scroll", place, { passive: true });
+    window.addEventListener("resize", place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", place);
+      window.removeEventListener("resize", place);
+      transport?.style.removeProperty("transform");
+    };
+  }, [visible]);
+  return ref;
+}
+
 function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpenChange, request,
   onPhaseChange, lensStyle, sourceCount, suggestedQuestions, sources = [], launcher = true }: Props & {
     owner?: string; consumed: React.RefObject<number | undefined>; reset: () => void;
@@ -48,6 +143,7 @@ function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpe
   const [upgrade, setUpgrade] = useState<UpgradeAsk | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, change] = useState<Draft>(emptyDraft);
+  const passageBar = usePassagePosition(!open && !!draft.passage);
   const [phase, progress] = useState<Phase>("breathing");
   const session = useRef<string | null>(null);
   const active = useRef<AbortController | null>(null);
@@ -203,7 +299,7 @@ function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpe
   }
   return <>
     <style>{styles}</style>
-    {!open && draft.passage && <div data-reader="" className="ask-inline flex items-center">
+    {!open && draft.passage && <div ref={passageBar} data-reader="" className="ask-inline flex items-center">
       <button type="button" aria-label={`Resume Ask Prism · ${draft.passage}`} className="min-w-0 flex-1 px-2" onClick={() => setOpen(true)}>
         <span dir="auto" className="truncate">{draft.passage}</span>
       </button>
@@ -254,7 +350,7 @@ const styles = `
 :root .ask-inline[data-reader] {
   position: fixed;
   inset-inline: max(var(--reader-unit), env(safe-area-inset-left), env(safe-area-inset-right));
-  bottom: calc(env(safe-area-inset-bottom) + var(--reader-unit) + var(--reader-player-height, 0px));
+  bottom: max(calc(env(safe-area-inset-bottom) + var(--reader-unit)), var(--audio-keyboard, 0px), env(keyboard-inset-height, 0px));
   z-index: 24;
   max-width: 36rem;
   margin: auto;
@@ -262,6 +358,7 @@ const styles = `
   background: var(--reader-raised);
   box-shadow: var(--reader-elevation-raised);
 }
+.ask-inline, body:has(.ask-inline) .audio-dock { transition-property: none; }
 body:has(dialog[open], [role=dialog][aria-modal=true]) .ask-inline { display: none; }
 .record-page:has(~ .ask-inline) { margin-bottom: 4rem; }
 .record-page:has(~ .ask-inline) :focus { scroll-margin-bottom: calc(4rem + var(--reader-player-height, 0px)); }
@@ -312,10 +409,6 @@ html:has(.ask-conversation[aria-modal=true]) { overflow: hidden; }
    targets as well as its paint while the composer owns transport. */
 :root body:has(.ask-conversation) [data-reader].audio-dock { display: none; }
 .record-page:has(~ .ask-conversation .audio-composer) .audio-reading:has(select) { visibility: hidden; }
-:root body:has(.audio-reading button[data-near-foot]) .ask-inline[data-reader] {
-  bottom: auto;
-  top: calc(env(safe-area-inset-top) + var(--reader-player-height));
-}
 :root main[data-record] .ask-conversation.ask-sheet, .ask-conversation {
   position: fixed;
   container: ask-panel / size;

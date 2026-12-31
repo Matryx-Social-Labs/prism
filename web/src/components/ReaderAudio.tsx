@@ -100,24 +100,20 @@ export function usePauseTarget(active: boolean) {
         box.bottom <= bottom &&
         box.left >= left && box.right <= left + (view?.width ?? window.innerWidth);
       button.toggleAttribute("data-in-view", visible);
-      // Reserve the dock and a passage with safe-area clearance below.
-      // In landscape, switch ends only if mast + passage fit above too.
-      const fitsAbove = box.top - top >= 3 * box.height;
-      button.toggleAttribute("data-near-foot", visible && fitsAbove && bottom - box.bottom < 4 * box.height);
     };
     measure();
     const observer = typeof IntersectionObserver === "function" ? new IntersectionObserver(measure, { threshold: 1 }) : null;
     observer?.observe(button);
     const controller = new AbortController();
     for (const source of [window, view]) {
-      source?.addEventListener("scroll", measure, { passive: true, signal: controller.signal });
+      // Resolve the dock's visibility before the saved passage measures its space.
+      source?.addEventListener("scroll", measure, { capture: true, passive: true, signal: controller.signal });
       source?.addEventListener("resize", measure, { signal: controller.signal });
     }
     return () => {
       observer?.disconnect();
       controller.abort();
       button.removeAttribute("data-in-view");
-      button.removeAttribute("data-near-foot");
     };
   }, [active]);
   return target;
