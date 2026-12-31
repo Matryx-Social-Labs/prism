@@ -54,11 +54,15 @@ function RankedRow({ item, preferredLens, read, latest, sectionTitle }: { sectio
           setDetails(true);
         }}><ReaderIcon name="more" /></button>
       {details && <ReaderSheet title="Brief and reporting" returnTo={trigger} onClose={() => setDetails(false)}>
+        <p className="today-preview-meta">{subject}{subject && published && " · "}{published && <>Updated <Ago iso={published} /></>}</p>
         <h3 className="today-preview-title" {...textAttrs(headlineLang(item.title, item.headline_lang))}>{item.title}</h3>
-        {item.summary && <p>{item.summary}</p>}
-        <p>{coverage.label}{published && <> · Updated <Ago iso={published} /></>}</p>
-        {languages.length > 0 && <p>{languages.join(" · ").toUpperCase()}</p>}
+        {item.summary && <p className="today-preview-summary">{item.summary}</p>}
         <RecordShortcuts item={item} current={latest} includeOpen />
+        <div className="today-preview-reporting">
+          <p><MonogramStack outlets={outlets} size={20} /> {coverage.label}</p>
+          {languages.length > 0 && <p>{languages.join(" · ").toUpperCase()}</p>}
+          {photo && <p>Photo via <bdi>{photo.credit.name}</bdi></p>}
+        </div>
       </ReaderSheet>}
     </li>
   );
@@ -179,8 +183,8 @@ function RecordShortcuts({ item, current = item, includeOpen = false }: { item: 
     else actions[(index + (event.key === "ArrowDown" ? 1 : -1) + actions.length) % actions.length].focus();
   }}>
     {includeOpen && <Link rel={rel} href={href} prefetch={false}>Open record</Link>}
-    {brief && <Link className="today-brief" id={includeOpen ? undefined : `today-brief-${item.id}`} rel={rel} prefetch={false} href={href + "#lens-brief"}>Brief</Link>}
-    {verified && <Link className="today-timeline" id={includeOpen ? undefined : `today-timeline-${item.id}`} rel={rel} prefetch={false} href={href + "#route"}>Story timeline</Link>}
+    {brief && <Link className="today-brief" id={includeOpen ? undefined : `today-brief-${item.id}`} rel={rel} prefetch={false} href={href + "#lens-brief"}><ReaderIcon name="report" size={16} />Brief</Link>}
+    {verified && <Link className="today-timeline" id={includeOpen ? undefined : `today-timeline-${item.id}`} rel={rel} prefetch={false} href={href + "#route"}><ReaderIcon name="timeline" size={16} />Story timeline</Link>}
     <ShareButton compact label={`Share ${item.title}`} title={item.title} url={href} />
   </div>;
 }
