@@ -6,7 +6,7 @@ import { cancelReadingIntent, carryReading, useReadingOwner, useRecordPath } fro
 import { coverageSources, reportEvidence } from "@/lib/sources";
 import { reportUrl } from "@/lib/images";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type BriefResult, type CyberLens, type EventDetail, type FinanceLens, type OutletRef } from "@/lib/api";
+import { type BriefResult, type CyberLens, type EventDetail, type FinanceLens, type OutletRef, type RecordVersion } from "@/lib/api";
 import { headlineByline } from "@/lib/headline";
 import { useStateNames } from "@/lib/useStateName";
 import { useRouter } from "next/navigation";
@@ -152,6 +152,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   const comparison = offered.find(m => m.slug === pair?.lens);
   const gated = notice?.state === "limit" || notice?.state === "signin_required";
   const selected = pending && gated && !request?.compare ? pending : meta;
+  const [versions, setVersions] = useState<RecordVersion[] | null>(null);
   const [comparing, setComparing] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const router = useRouter();
@@ -650,14 +651,14 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
 
           {/* ── Corrections and every earlier version, kept ── */}
           <section id="history" className="record-section" aria-labelledby="history-title">
-            <Head id="history-title" title="Corrections" hint="A correction says what was wrong and why. Every earlier headline and summary of this story is kept." />
-            <div className="mt-3"><RecordHistory eventId={event.id} corrections={event.corrections ?? []} /></div>
+            <Head id="history-title" title="Corrections" hint="Editorial notes and earlier readings of this record." />
+            <div className="mt-3"><RecordHistory eventId={event.id} corrections={event.corrections} current={{ title: event.title, summary: event.summary, brief: event.lens_briefs?.reader, updated: event.last_updated_at }} onVersions={setVersions} /></div>
           </section>
 
           {/* ── Something wrong: structured reports, never comments ── */}
           <section id="report" className="record-section" aria-labelledby="report-title">
-            <Head id="report-title" title="Something wrong?" hint="Say what, and it arrives with this story's address filled in. A correction is welcome." />
-            <div className="mt-2 max-w-[420px]"><ReportProblem path={`/story/${event.id}`} /></div>
+            <Head id="report-title" title="Report a problem" hint="Review your note and any attached report before sending." />
+            <div className="mt-2 max-w-[420px]"><ReportProblem context={{ sources: news, versions, updated: event.last_updated_at }} path={`/story/${event.id}`} /></div>
           </section>
 
           {/* ── Ask: the heading, the bar, the story's questions ── */}

@@ -11,7 +11,7 @@ afterEach(() => fetchVersions.mockReset());
 
 describe("RecordHistory — corrections always, versions on request", () => {
   it("prints each correction with its date and reason in words, and loads nothing until asked", () => {
-    render(<RecordHistory eventId="e1" corrections={[{ created_at: "2026-09-24T06:00:00Z", reason: "prism_error", note: "The headline named the wrong district." }]} />);
+    render(<RecordHistory current={{ title: "Current headline" }} onVersions={vi.fn()} eventId="e1" corrections={[{ created_at: "2026-09-24T06:00:00Z", reason: "prism_error", note: "The headline named the wrong district." }]} />);
     const list = screen.getByRole("list", { name: "Corrections" });
     expect(within(list).getByText("Corrected")).toBeInTheDocument();
     expect(within(list).getByText("24 Sept")).toHaveAttribute("dateTime", "2026-09-24T06:00:00Z");
@@ -20,21 +20,38 @@ describe("RecordHistory — corrections always, versions on request", () => {
     expect(fetchVersions).not.toHaveBeenCalled();
   });
 
-  it("shows every earlier headline and free brief when asked", async () => {
+  it("compares a public earlier reading with the current record when asked", async () => {
     fetchVersions.mockResolvedValue({ corrections: [], versions: [{ replaced_at: "2026-09-23T06:00:00Z", title: "Old headline", summary: null, brief: "First point. Second point." }] });
-    render(<RecordHistory eventId="e1" corrections={[]} />);
-    await userEvent.click(screen.getByRole("button", { name: "Earlier versions of this story" }));
+    render(<RecordHistory current={{ title: "Current headline" }} onVersions={vi.fn()} eventId="e1" corrections={[]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Compare earlier readings" }));
     expect(await screen.findByText("Old headline")).toBeInTheDocument();
-    expect(screen.getByText("Second point.")).toBeInTheDocument();
-    // The whole list is served, so each version carries its number, counted from the first.
-    expect(within(screen.getByRole("list", { name: "Earlier versions" })).getByText("v1")).toBeInTheDocument();
+    expect(screen.getByText(/Second point/)).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Current reading" })).getByText("Current headline")).toBeVisible();
     expect(fetchVersions).toHaveBeenCalledWith("e1");
   });
 
-  it("says so when a record never changed", async () => {
+  it("distinguishes an empty snapshot list from a claim that the record never changed", async () => {
     fetchVersions.mockResolvedValue({ corrections: [], versions: [] });
-    render(<RecordHistory eventId="e1" corrections={[]} />);
-    await userEvent.click(screen.getByRole("button", { name: "Earlier versions of this story" }));
-    expect(await screen.findByText(/has not changed since it was first written/)).toBeInTheDocument();
+    render(<RecordHistory current={{ title: "Current headline" }} onVersions={vi.fn()} eventId="e1" corrections={[]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Compare earlier readings" }));
+    expect(await screen.findByText(/No earlier snapshots/)).toBeInTheDocument();
+  });
+
+  it("labels the server window and keeps unserved fields out of the reading", async () => {
+    const versions = Array.from({ length: 50 }, (_, i) => ({
+      replaced_at: new Date(Date.UTC(2026, 0, 1, 0, 0, 50 - i)).toISOString(),
+      title: String(i), summary: "Available summary", brief: null, specialist: "Restricted text",
+    }));
+    fetchVersions.mockResolvedValue({ corrections: [], versions });
+    render(<RecordHistory current={{ title: "Current headline" }} onVersions={vi.fn()} eventId="e1" />);
+    expect(screen.getByText("Correction information is unavailable.")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Compare earlier readings" }));
+    expect(await screen.findByText("Showing the latest 50 earlier snapshots.")).toBeVisible();
+    await userEvent.selectOptions(screen.getByLabelText("Earlier snapshot"), "49");
+    expect(within(screen.getByRole("region", { name: "Earlier reading" })).getByText("49")).toBeVisible();
+    expect(screen.queryByText("Restricted text")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Hide earlier readings" }));
+    expect(screen.queryByRole("region", { name: "Earlier reading" })).toBeNull();
+    expect(fetchVersions).toHaveBeenCalledTimes(1);
   });
 });

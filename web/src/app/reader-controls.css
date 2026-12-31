@@ -398,3 +398,19 @@ html:has([data-reader] .reader-sheet[open]) { overflow: hidden; }
 @keyframes reader-load { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 @keyframes reader-sheet { from { transform: translateY(100%); } }
 @keyframes reader-feedback { from { opacity: 0; } }
+
+.record-feedback {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.record-feedback :is(input, textarea, select, button, a) {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+}
+.record-feedback select { appearance: none; }
+.record-feedback a { display: inline-flex; align-items: center; }
+.record-feedback :focus-visible, .record-feedback:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
