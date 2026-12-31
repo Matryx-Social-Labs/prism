@@ -81,11 +81,48 @@ function useMediaSession(audio: ReaderAudio | null, clip: ClipOut | undefined) {
   }, [audio, clip]);
 }
 
+// Only yield the fixed transport when a whole pause button fits between
+// the sticky mast and the keyboard. A single intersecting pixel is not enough.
+export function usePauseTarget(active: boolean) {
+  const target = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const button = target.current;
+    if (!active || !button) return;
+    const view = window.visualViewport;
+    const mast = button.closest(".record-page")?.querySelector(".record-mast");
+    const measure = () => {
+      const box = button.getBoundingClientRect();
+      const top = view?.offsetTop ?? 0;
+      const left = view?.offsetLeft ?? 0;
+      button.toggleAttribute("data-in-view",
+        box.width >= 44 && box.height >= 44 &&
+        box.top >= Math.max(top, mast?.getBoundingClientRect().bottom ?? 0) &&
+        box.bottom <= top + (view?.height ?? window.innerHeight) &&
+        box.left >= left && box.right <= left + (view?.width ?? window.innerWidth));
+    };
+    measure();
+    const observer = typeof IntersectionObserver === "function" ? new IntersectionObserver(measure, { threshold: 1 }) : null;
+    observer?.observe(button);
+    const controller = new AbortController();
+    for (const source of [window, view]) {
+      source?.addEventListener("scroll", measure, { passive: true, signal: controller.signal });
+      source?.addEventListener("resize", measure, { signal: controller.signal });
+    }
+    return () => {
+      observer?.disconnect();
+      controller.abort();
+      button.removeAttribute("data-in-view");
+    };
+  }, [active]);
+  return target;
+}
+
 // Both Ask entry points render this inside their own focus and scroll scope.
 // No transcript, route change or draft state lives in a transport.
-export function ComposerAudio() {
+export function ComposerAudio({ inline = false }: { inline?: boolean }) {
   const { audio, player } = usePublisher();
   const { reading } = useReadingAudio();
+  const target = usePauseTarget(inline && !!(player || reading));
   if (!audio || (!player && !reading)) return null;
   const playing = reading ? reading.status === "playing" : player?.playing;
   const toggle = reading ? audio.toggleReading : playing ? audio.pause : audio.resume;
@@ -96,7 +133,7 @@ export function ComposerAudio() {
   const label = reading ? "narration" : "podcast";
   return (
     <div data-reader="" className="audio-controls audio-composer" role="group" aria-label={reading ? "Narration" : "Podcast"}>
-      <button type="button" aria-label={`${playing ? "Pause" : "Play"} ${label}`} onClick={toggle}
+      <button ref={target} type="button" aria-label={`${playing ? "Pause" : "Play"} ${label}`} onClick={toggle}
         onMouseDown={e => e.preventDefault()}>{playing ? <Pause /> : <Play />}</button>
       <progress value={reading ? reading.active + 1 : elapsed} max={reading?.blocks.length ?? duration} aria-label={`${label} progress`} />
       <span dir="ltr">{failed ? "Unavailable" : reading ? `${reading.active + 1} / ${reading.blocks.length}` : clock(elapsed)}</span>
@@ -116,8 +153,10 @@ function Dock({ path }: { path: string }) {
   const canQueue = !!p && !reading;
   useLayoutEffect(() => { setQueue(false); announce(""); }, [path, canQueue]);
   const visible = !!(reading || p);
+  // The field and keyboard can outlive the last utterance or transport.
+  const record = path.startsWith("/story/");
   useLayoutEffect(() => {
-    if (!visible) return;
+    if (!visible && !record) return;
     const root = document.documentElement.style;
     const view = window.visualViewport;
     // The visual viewport can shrink without a layout resize. Keep keyboard
@@ -128,7 +167,9 @@ function Dock({ path }: { path: string }) {
       frame = requestAnimationFrame(() => {
         const el = document.activeElement;
         if (!(el instanceof HTMLElement) || !el.closest("main") || el.closest('dialog, [role="dialog"]')) return;
-        const dock = document.querySelector(".audio-dock")?.getBoundingClientRect();
+        const inline = el.closest(".ask-inline");
+        if (!visible && !inline) return;
+        const dock = !inline ? document.querySelector(".audio-dock")?.getBoundingClientRect() : null;
         const bounds = el.getBoundingClientRect();
         const bottom = dock?.height ? dock.top : view ? view.height + view.offsetTop : window.innerHeight;
         if (bounds.top >= 0 && bounds.top < window.innerHeight && bounds.bottom > bottom) {
@@ -146,17 +187,18 @@ function Dock({ path }: { path: string }) {
     };
     resize();
     document.addEventListener("focusin", reveal);
-    view?.addEventListener("resize", resize);
+    const viewport = view ?? window;
+    viewport.addEventListener("resize", resize);
     view?.addEventListener("scroll", resize);
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener("focusin", reveal);
-      view?.removeEventListener("resize", resize);
+      viewport.removeEventListener("resize", resize);
       view?.removeEventListener("scroll", resize);
       root.removeProperty("--audio-keyboard");
       root.removeProperty("--audio-height");
     };
-  }, [visible]);
+  }, [visible, record]);
 
   if (!audio || !visible) return null;
   if (reading) return (

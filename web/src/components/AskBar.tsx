@@ -20,7 +20,7 @@ export function AskBar({ suggestions, sourceCount }: { suggestions: string[]; so
   };
   return (
     <div className="ask-inline grid gap-2.5">
-      <ComposerAudio />
+      <ComposerAudio inline />
       <form
         className="flex gap-2"
         onSubmit={(e) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ReaderAudioProvider } from "./ReaderAudio";
 import { StoryView } from "@/components/StoryView";
@@ -279,6 +279,62 @@ describe("brief narration", () => {
   const page = (changes?: Partial<EventDetail>) =>
     <ReaderAudioProvider><StoryView event={event(changes)} /></ReaderAudioProvider>;
   const listen = () => userEvent.click(screen.getByRole("button", { name: "Listen to this read aloud" }));
+
+  function viewport() {
+    const view = Object.assign(new EventTarget(), { scale: 1, offsetTop: 0, height: 670 });
+    vi.stubGlobal("innerHeight", 670);
+    vi.stubGlobal("visualViewport", view);
+    return view;
+  }
+
+  it.each(["inline", "sheet"])("keeps keyboard clearance when narration ends in the %s composer", async place => {
+    const { speak } = setupSpeech();
+    const view = viewport();
+    const { unmount } = render(page());
+    await listen();
+    if (place === "sheet") await userEvent.click(screen.getByRole("button", { name: /Ask Prism ·/ }));
+    const input = screen.getByRole("textbox", { name: place === "sheet" ? "Ask" : "Ask about this story" });
+    await userEvent.type(input, "Why? ४२");
+    view.height = 370;
+    view.dispatchEvent(new Event("resize"));
+    const style = document.documentElement.style;
+    expect(style.getPropertyValue("--audio-keyboard")).toBe("300px");
+    act(() => speak.mock.calls[0][0].onend());
+    expect(screen.queryByRole("region", { name: "Read aloud" })).toBeNull();
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue("Why? ४२");
+    expect(style.getPropertyValue("--audio-keyboard")).toBe("300px");
+    view.height = 670;
+    view.dispatchEvent(new Event("resize"));
+    expect(style.getPropertyValue("--audio-keyboard")).toBe("0px");
+    unmount();
+    expect(style.getPropertyValue("--audio-keyboard")).toBe("");
+  });
+
+  it("only yields pause to a whole target between the mast and keyboard", async () => {
+    setupSpeech();
+    const view = viewport();
+    render(page());
+    await listen();
+    const mast = document.querySelector(".record-mast")!;
+    vi.spyOn(mast, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 320, 61));
+    for (const selector of [".audio-reading button", ".ask-inline .audio-composer button"]) {
+      const button = document.querySelector(selector)!;
+      const rect = vi.spyOn(button, "getBoundingClientRect");
+      for (const [y, visible] of [[6, false], [61, true], [626, true], [669, false], [1004, false]] as const) {
+        rect.mockReturnValue(new DOMRect(16, y, 44, 44));
+        fireEvent.scroll(window);
+        expect(button.hasAttribute("data-in-view")).toBe(visible);
+      }
+      rect.mockReturnValue(new DOMRect(16, 340, 44, 44));
+      view.height = 370;
+      view.dispatchEvent(new Event("resize"));
+      expect(button).not.toHaveAttribute("data-in-view");
+      view.height = 670;
+      view.dispatchEvent(new Event("resize"));
+      expect(button).toHaveAttribute("data-in-view");
+    }
+  });
 
   it("cancels the previous voice on lens choice, revision, owner and history departure", async () => {
     const { speak, cancel } = setupSpeech();

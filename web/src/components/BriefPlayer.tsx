@@ -1,12 +1,12 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 import type { LensMeta } from "@/lib/lenses";
 import type { EntityOut, SpeakerClaims } from "@/lib/api";
 import { EntityText } from "@/components/EntityText";
 import { Pause, Play } from "@/components/icons";
 import { markBlocks } from "@/lib/entities";
-import { Speed, useReadingAudio } from "./ReaderAudio";
+import { Speed, usePauseTarget, useReadingAudio } from "./ReaderAudio";
 
 export function useNarration(blocks: string[], resetKey: string, currentVisit: () => boolean) {
   const { audio, reading } = useReadingAudio();
@@ -120,30 +120,14 @@ export function BriefText({
 }
 
 export function ListenBox({ narration: n }: { narration: ReturnType<typeof useNarration> }) {
-  const box = useRef<HTMLDivElement>(null);
-  const active = n.status !== "idle";
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el || !active) return;
-    const update = () => {
-      const bounds = el.getBoundingClientRect();
-      el.toggleAttribute("data-in-view", bounds.bottom > 0 && bounds.top < window.innerHeight);
-    };
-    update();
-    const observer = new IntersectionObserver(update);
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      el.removeAttribute("data-in-view");
-    };
-  }, [active]);
+  const target = usePauseTarget(n.status !== "idle");
   if (!n.total) return null;
   const playing = n.status === "playing";
   const label = playing ? "Pause" : n.status === "paused" ? "Resume" : n.status === "failed" ? "Retry" : "Listen";
   return (
-    <div ref={box} className="audio-controls audio-reading" role="group" aria-label="Brief narration">
+    <div className="audio-controls audio-reading" role="group" aria-label="Brief narration">
       {n.supported && <>
-        <button type="button" onClick={n.toggle} aria-label={label === "Listen" ? "Listen to this read aloud" : `${label} narration`}>
+        <button ref={target} type="button" onClick={n.toggle} aria-label={label === "Listen" ? "Listen to this read aloud" : `${label} narration`}>
           {playing ? <Pause size={16} /> : <Play size={16} />}{label}
         </button>
         <Speed label="Narration speed" rate={n.rate} change={n.change} />

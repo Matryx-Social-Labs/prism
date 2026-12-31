@@ -58,7 +58,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   box-shadow: var(--reader-elevation-raised);
   padding: var(--reader-unit);
   width: min(18rem, 90vw);
-  max-height: calc(100dvh - var(--record-top) - 92px - env(safe-area-inset-bottom));
+  max-height: calc(var(--audio-height, 100dvh) - var(--record-top) - 92px - env(safe-area-inset-bottom) - var(--reader-player-height, 0px));
   overflow: auto;
 }
 .record-menu aside a {

@@ -3,8 +3,8 @@ html:has(.audio-dock) {
   --reader-player-height: 84px;
   scroll-padding-bottom: calc(var(--reader-player-height) + env(safe-area-inset-bottom));
 }
-.record-page:has(.ask-inline:focus-within .audio-composer) {
-  --reader-player-height: max(84px, var(--audio-keyboard), env(keyboard-inset-height, 0px));
+.record-page:has(.ask-inline:focus-within) {
+  padding-bottom: calc(env(safe-area-inset-bottom) + max(var(--reader-player-height, 0px), var(--audio-keyboard, 0px), env(keyboard-inset-height, 0px)));
 }
 html:has(.audio-dock [role=alert]) { --reader-player-height: 132px; }
 body:has(.audio-dock) > footer { padding-bottom: var(--reader-player-height); }
@@ -110,13 +110,21 @@ body:has(.audio-dock) > footer { padding-bottom: var(--reader-player-height); }
   background: transparent;
 }
 .audio-composer progress { flex: 1; min-width: 0; width: 0; }
-body:has(.audio-reading[data-in-view]) .audio-dock:has(.audio-composer) { display: none; }
+/* The Sections menu can cover inline controls. Keep the dock below it. */
+body:not(:has(#record-sections:not([hidden]))):has(.audio-reading button[data-in-view], .ask-inline:focus-within button[data-in-view]) .audio-dock {
+  display: none;
+}
 .ask-inline:not(:focus-within) > .audio-composer { visibility: hidden; }
-body:has(.ask-inline:focus-within, [role=dialog][aria-modal=true], dialog[open]) .audio-dock { display: none; }
-.ask-sheet:has(.audio-composer) {
-  bottom: max(var(--audio-keyboard), env(keyboard-inset-height, 0px));
-  max-height: calc(var(--audio-height) - env(safe-area-inset-top) - 4px);
+body:has([role=dialog][aria-modal=true], dialog[open]) .audio-dock { display: none; }
+main[data-record] .ask-sheet {
+  bottom: max(var(--audio-keyboard, 0px), env(keyboard-inset-height, 0px));
+  max-height: calc(var(--audio-height, 100dvh) - env(safe-area-inset-top) - 4px);
   padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right));
+}
+@media (max-width: 1023px) {
+  main[data-record] .ask-sheet:not(:has(.audio-composer)) {
+    max-height: min(88vh, calc(var(--audio-height, 100dvh) - env(safe-area-inset-top) - 4px));
+  }
 }
 :root .ask-sheet [data-reader].audio-composer { margin-inline: 1rem; flex-grow: 0; }
 .ask-sheet:has(.audio-composer) :is(button, input), .ask-inline:has(.audio-composer) button { min-height: 44px; min-width: 44px; }
