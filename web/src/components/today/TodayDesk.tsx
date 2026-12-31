@@ -54,8 +54,7 @@ function RankedRow({ item, preferredLens, read }: { item: FeedItem; preferredLen
         {item.summary && <p>{item.summary}</p>}
         <p>{coverage.label}{published && <> · Updated <Ago iso={published} /></>}</p>
         {languages.length > 0 && <p>{languages.join(" · ").toUpperCase()}</p>}
-        <Link href={`/story/${item.id}`} prefetch={false}>Open record</Link>
-        <LeadShortcuts key={item.id} item={item} />
+        <RecordShortcuts key={item.id} item={item} includeOpen />
       </ReaderSheet>}
     </li>
   );
@@ -102,7 +101,14 @@ function Section({ s, lastOpened, returnHref, viewKey }: { returnHref?: string; 
     const index = firstNew.current;
     if (index === null) return;
     firstNew.current = null;
-    list.current?.children[index]?.querySelector("a")?.focus();
+    const rows = list.current?.children;
+    rows?.[index]?.querySelector("a")?.focus();
+    // Only this append gets the print treatment. Restored rows mount without it.
+    for (let i = index; rows && i < count; i++) {
+      const row = rows[i] as HTMLElement;
+      row.style.setProperty("--today-arrival-delay", `${(i - index) * 40}ms`);
+      row.classList.add("today-arrival");
+    }
     const range = index + 1 === count ? `record ${count}` : `records ${index + 1}–${count}`;
     announce(`Showing ${range} of ${s.total}.${count === s.total ? " End of section." : ""}`);
   }, [count, s.total]);
@@ -130,7 +136,7 @@ function Section({ s, lastOpened, returnHref, viewKey }: { returnHref?: string; 
   );
 }
 
-function LeadShortcuts({ item }: { item: FeedItem }) {
+function RecordShortcuts({ item, includeOpen = false }: { item: FeedItem; includeOpen?: boolean }) {
   const [verified, setVerified] = useState(false);
   useEffect(() => {
     if (!item.story_slug) return;
@@ -141,7 +147,19 @@ function LeadShortcuts({ item }: { item: FeedItem }) {
     return () => controller.abort();
   }, [item.id, item.story_slug]);
   const href = `/story/${item.id}`;
-  return <div className="today-shortcuts">
+  return <div className="today-shortcuts" role="group" aria-label="Report actions" onKeyDown={event => {
+    if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const keys = ["ArrowUp", "ArrowDown", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    const actions = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("a[href],button"));
+    const index = actions.indexOf(document.activeElement as HTMLElement);
+    if (index === -1) return;
+    event.preventDefault();
+    if (event.key === "Home") actions[0].focus();
+    else if (event.key === "End") actions[actions.length - 1].focus();
+    else actions[(index + (event.key === "ArrowDown" ? 1 : -1) + actions.length) % actions.length].focus();
+  }}>
+    {includeOpen && <Link href={href} prefetch={false}>Open record</Link>}
     {item.available_lenses?.includes("reader") && <Link prefetch={false} href={href + "#lens-brief"}>Brief</Link>}
     {verified && <Link prefetch={false} href={href + "#route"}>Story timeline</Link>}
     <ShareButton compact label={`Share ${item.title}`} title={item.title} url={href} />
@@ -158,7 +176,7 @@ export function TodayDesk({ layout, developing, primaryLang, lastOpened, returnH
           <ol className="p-print grid">
             <ChartRow item={lead} lead labelUpdated primaryLang={primaryLang} lastOpened={lead.id === lastOpened} />
           </ol>
-          <LeadShortcuts key={JSON.stringify([lead.id, lead.story_slug])} item={lead} />
+          <RecordShortcuts key={JSON.stringify([lead.id, lead.story_slug])} item={lead} />
         </div>
         {next.length > 0 && (
           <div className="grid content-start lg:col-span-5">

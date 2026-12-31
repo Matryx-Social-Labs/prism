@@ -36,9 +36,13 @@ it("appends four records, focuses the first addition and announces the partial f
   more.focus();
   await user.keyboard("{Enter}");
   expect(screen.getByText("Record 5").closest("a")).toHaveFocus();
+  expect(screen.getByText("Record 4").closest("li")).not.toHaveClass("today-arrival");
+  const delay = (n: number) => screen.getByText(`Record ${n}`).closest("li")?.style.getPropertyValue("--today-arrival-delay");
+  expect([5, 6, 7, 8].map(delay)).toEqual(["0ms", "40ms", "80ms", "120ms"]);
   expect(screen.getByRole("status")).toHaveTextContent("5–8 of 10");
   await user.click(screen.getByRole("button", { name: "Show 2 more" }));
   expect(screen.getByText("Record 9").closest("a")).toHaveFocus();
+  expect([9, 10].map(delay)).toEqual(["0ms", "40ms"]);
   expect(screen.getByRole("status")).toHaveTextContent("9–10 of 10. End of section.");
   expect(screen.getAllByRole("link", { name: /Record \d/ })).toHaveLength(10);
 });

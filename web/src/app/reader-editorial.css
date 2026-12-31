@@ -257,3 +257,8 @@
 .today-titlebar > .p-sechead { grid-template-columns: auto; gap: 0; }
 .today-front [aria-label="Top news"] .today-runner .feed-photo { width: clamp(56px, 21.5vw, 105px); max-width: none; }
 .today-subject-arrows [aria-disabled=true]:not(:focus) { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .today-list > .today-arrival { animation: p-print 200ms cubic-bezier(.16,1,.3,1) var(--today-arrival-delay) backwards; }
+  .p-reduce .today-list > .today-arrival { animation: none; }
+}

@@ -115,7 +115,7 @@ main[data-reader] :is(a, button, input, select, textarea, [tabindex], [id]) {
   .reader-nav a { transition: background-color 160ms ease, color 160ms ease; }
 }
 @media (max-width: 599px) {
-  .reader-nav { display: flex; flex-wrap: wrap; }
+  .reader-nav { display: flex; flex-wrap: wrap; gap: var(--reader-space-2); }
   .reader-nav a { flex: 1 1 max-content; padding-inline: var(--reader-space-1); }
   /* The virtual keyboard owns the thumb area while editing. */
   .reader-nav[data-keyboard] { display: none; }
