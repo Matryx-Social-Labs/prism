@@ -1,6 +1,7 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StoryView } from "@/components/StoryView";
+import { arrivedByTraversal } from "@/lib/nav";
 import type { EventDetail } from "@/lib/api";
 
 const { fetchTrendingStory, fetchStoryDevelopments } = vi.hoisted(() => ({ fetchTrendingStory: vi.fn(), fetchStoryDevelopments: vi.fn() }));
@@ -252,6 +253,120 @@ describe("the record — the route", () => {
     expect(screen.queryByText(/You are here|developments/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     expect(within(screen.getByRole("complementary", { name: "On this story" })).getByRole("link", { name: "Provisional grouping" })).toHaveAttribute("href", "#route");
+  });
+});
+
+describe("returning to a record", () => {
+  const members = Array.from({ length: 6 }, (_, i) => ({
+    id: i === 1 ? current : crypto.randomUUID(), title: String(i), first_published_at: new Date(i * 1000).toISOString(),
+  }));
+  const full = { ...story, counts: { developments: members.length }, developments: members };
+  const origin = event({ story_slug: story.slug });
+  const target = members.at(-1)!;
+  const path = `/story/${current}?from=reading`;
+
+  afterEach(() => {
+    history.replaceState(null, "", "/");
+    arrivedByTraversal();
+  });
+
+  it("waits for verified rows before restoring the expanded target, focus and viewport offset", async () => {
+    history.replaceState({ prismInternal: true }, "", path);
+    fetchTrendingStory.mockResolvedValueOnce(full);
+    const first = render(<StoryView event={origin} />);
+    const route = await screen.findByRole("region", { name: "How it unfolded" });
+    route.scrollIntoView = vi.fn();
+    expect(within(route).queryByRole("link", { name: target.title })).toBeNull();
+    fireEvent.click(within(route).getByRole("button", { name: /View all/ }));
+    const row = within(route).getByRole("link", { name: target.title });
+    vi.spyOn(row, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 250));
+    // Let the capture listener run before the router takes the link.
+    row.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(row, { metaKey: true });
+    expect(history.state.prismRecordRow).toBeUndefined();
+    fireEvent.click(row);
+    const saved = history.state;
+    expect(saved.prismInternal).toBe(true);
+    expect(saved.prismRecordRow).toMatchObject({ expanded: true, target: target.id, top: 250 });
+    first.unmount();
+
+    let finish!: (value: typeof full) => void;
+    fetchTrendingStory.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    history.replaceState(saved, "", path);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    vi.spyOn(HTMLAnchorElement.prototype, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 850 - window.scrollY));
+    render(<StoryView event={origin} />);
+    expect(document.getElementById("route")).toBeNull();
+    expect(window.scrollY).toBe(0);
+    await act(async () => finish(full));
+    const back = screen.getByRole("link", { name: target.title });
+    expect(back).toHaveFocus();
+    expect(back.getBoundingClientRect().top).toBe(250);
+    expect(history.state.prismInternal).toBe(true);
+  });
+
+  it.each([2, 5])("retains a folded selection at index %i, expanding only if it moved outside the preview", async (index) => {
+    const member = members[index];
+    const anchor = { event: current, story: story.id, target: member.id, top: 0, expanded: false };
+    history.replaceState({ prismRecordRow: anchor }, "", path);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    fetchTrendingStory.mockResolvedValueOnce(full);
+    render(<StoryView event={origin} />);
+    const route = await screen.findByRole("region", { name: "How it unfolded" });
+    expect(within(route).getAllByRole("listitem")).toHaveLength(index === 2 ? 3 : members.length);
+    expect(within(route).getByRole("link", { name: member.title })).toHaveFocus();
+  });
+
+  it.each(["fresh", "wrong story", "missing member", "interrupted"])("discards an inapplicable timeline anchor on %s", async (reason) => {
+    const anchor = {
+      event: current, story: reason === "wrong story" ? crypto.randomUUID() : story.id,
+      target: reason === "missing member" ? crypto.randomUUID() : target.id, top: 250, expanded: true,
+    };
+    history.replaceState({ prismRecordRow: anchor, prismInternal: true }, "", path);
+    if (reason !== "fresh") window.dispatchEvent(new PopStateEvent("popstate"));
+    fetchTrendingStory.mockResolvedValueOnce(full);
+    render(<StoryView event={origin} />);
+    if (reason === "interrupted") fireEvent.wheel(window);
+    const route = await screen.findByRole("region", { name: "How it unfolded" });
+    expect(within(route).getAllByRole("listitem")).toHaveLength(3);
+    expect(history.state.prismRecordRow).toBeNull();
+    expect(history.state.prismInternal).toBe(true);
+    expect(window.scrollY).toBe(0);
+  });
+
+  it("jumps to a correction without creating an entry or dropping the Back marker", () => {
+    history.replaceState({ prismInternal: true }, "", path);
+    const length = history.length;
+    render(<StoryView event={event({ corrections: [{ created_at: event().last_updated_at, reason: "prism_error", note: "" }] })} />);
+    const link = screen.getByRole("link", { name: /^Corrected/ });
+    expect(link).toHaveAttribute("href", "#history");
+    const section = document.getElementById("history")!;
+    section.scrollIntoView = vi.fn();
+    const modified = vi.fn((e: MouseEvent) => {
+      const handled = e.defaultPrevented;
+      e.preventDefault();
+      return handled;
+    });
+    document.addEventListener("click", modified, { once: true });
+    fireEvent.click(link, { ctrlKey: true });
+    expect(modified).toHaveReturnedWith(false);
+    expect(section.scrollIntoView).not.toHaveBeenCalled();
+    expect(fireEvent.click(link)).toBe(false);
+    expect(section).toHaveFocus();
+    expect(section.scrollIntoView).toHaveBeenCalledOnce();
+    expect(location.pathname + location.search + location.hash).toBe(path);
+    expect(history.length).toBe(length);
+    expect(history.state.prismInternal).toBe(true);
+  });
+
+  it("keeps coverage current after a jump when the brief and sources share a top edge", () => {
+    render(<StoryView event={event()} />);
+    const sources = document.getElementById("sources")!;
+    sources.scrollIntoView = vi.fn();
+    fireEvent.click(screen.getByRole("button", { name: /1 outlet$/ }));
+    expect(sources).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
+    expect(document.querySelector("#record-sections aside [aria-current]")).toHaveAttribute("href", "#sources");
   });
 });
 

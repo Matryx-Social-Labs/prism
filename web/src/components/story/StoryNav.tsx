@@ -33,13 +33,14 @@ function useScrollSpy(ids: string[]): string {
   const key = ids.join(" ");
   useEffect(() => {
     let raf = 0;
+    let chosen = "";
     const read = () => {
       let cur = ids[0] ?? "";
       let nearest = -Infinity;
       for (const id of ids) {
         const top = document.getElementById(id)?.getBoundingClientRect().top;
-        // At a shared top edge, prefer the reading column.
-        if (top != null && top < SPY_LINE && top > nearest) {
+        // In the two-column overview a deliberate jump breaks a tie.
+        if (top != null && top < SPY_LINE && (top > nearest || (top === nearest && id === chosen))) {
           nearest = top;
           cur = id;
         }
@@ -50,9 +51,19 @@ function useScrollSpy(ids: string[]): string {
       setActive(cur);
     };
     const onScroll = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(read); };
+    const onFocus = (event: FocusEvent) => {
+      if (!(event.target instanceof HTMLElement) || !ids.includes(event.target.id)) return;
+      chosen = event.target.id;
+      read();
+    };
+    document.addEventListener("focusin", onFocus);
     window.addEventListener("scroll", onScroll, { passive: true });
     read();
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("scroll", onScroll); };
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener("focusin", onFocus);
+      window.removeEventListener("scroll", onScroll);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return active;

@@ -47,6 +47,7 @@ import { Impacts } from "@/components/story/Impacts";
 import { LensBrief, LensLocked, LensSwitch, LensUsed, LensWriting } from "@/components/story/LensBrief";
 import { ReadProgress, jumpTo, type NavItem } from "@/components/story/StoryNav";
 import { StoryActionBar } from "@/components/story/StoryActionBar";
+import { withModifier } from "@/lib/nav";
 import { publication } from "@/lib/arc";
 import { istTime, newsTime, shortDate } from "@/lib/dateline";
 import { entityHref, entityRel } from "@/lib/entities";
@@ -489,7 +490,14 @@ function RecordPage({ event, checkedAt, trail, hubs }: RecordProps) {
               {outletCount === 1 && <StatusPill status="single" label="One source so far" />}
               {route?.kind === "provisional" && <StatusPill status="provisional" />}
               {!!event.corrections?.length && (
-                <a href="#history"><StatusPill status="corrected" label={`Corrected ${shortDate(event.corrections[0].created_at)}`} /></a>
+                <a href="#history" onClick={(click) => {
+                  // A native fragment entry would lose the original list's Back marker.
+                  if (click.defaultPrevented || click.button !== 0 || withModifier(click)) return;
+                  click.preventDefault();
+                  jumpTo("history");
+                }}>
+                  <StatusPill status="corrected" label={`Corrected ${shortDate(event.corrections[0].created_at)}`} />
+                </a>
               )}
               {(cyber?.cve_ids ?? []).slice(0, 3).map((cve) => <span key={cve}>{cve}</span>)}
             </div>
