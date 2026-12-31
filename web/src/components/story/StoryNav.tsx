@@ -190,6 +190,8 @@ export function useRecordNavigation(items: NavItem[]) {
       focus.addEventListener("blur", cancel, { signal: controller.signal });
       window.addEventListener("resize", cancel, { signal: controller.signal });
       const smooth = event instanceof CustomEvent && event.detail === "smooth";
+      // Instant jumps move focus before the browser delivers scroll.
+      if (!smooth && target.id === "history") setActive(target.id);
       stopOnInput(input => {
         cancel();
         // A native smooth scroll can otherwise continue after a wheel or
@@ -220,6 +222,10 @@ export function useRecordNavigation(items: NavItem[]) {
       // pixel while the measured article still extends a fraction past it.
       if (fraction === 1 || (range > 0 && box.bottom - window.innerHeight < 1)) {
         current = chosen && chosen.getBoundingClientRect().bottom > 0 ? chosen : targets[targets.length - 1];
+      } else if (jump?.target.id === "history" && Math.abs(window.scrollY - jump.top) <= 1) {
+        // The dock can extend the page one frame before the observer
+        // adjusts the jump. The previous end still belongs to Correction.
+        current = jump.target;
       }
       setActive(current?.id);
       const fold = box.height > 0 && inReading;

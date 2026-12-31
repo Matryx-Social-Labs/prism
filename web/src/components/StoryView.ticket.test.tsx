@@ -699,6 +699,7 @@ describe("returning to a record", () => {
     const section = document.getElementById("history")!;
     section.scrollIntoView = vi.fn();
     const article = document.querySelector(".record-page")!;
+    article.classList.add("p-reduce");
     let end = 900;
     article.getBoundingClientRect = () => new DOMRect(0, 0, 320, innerHeight + end);
     section.getBoundingClientRect = () => new DOMRect(0, 1200, 320, 110);
@@ -713,6 +714,8 @@ describe("returning to a record", () => {
     expect(section.scrollIntoView).not.toHaveBeenCalled();
     expect(fireEvent.click(link)).toBe(false);
     expect(section.querySelector("h2")).toHaveFocus();
+    // Instant activation selects the heading before the first scroll event.
+    expect(document.querySelector(".record-mast aside [aria-current]")).toHaveAttribute("href", "#history");
     expect(section.scrollIntoView).toHaveBeenCalledOnce();
     expect(location.pathname + location.search + location.hash).toBe(path);
     expect(history.length).toBe(length);
