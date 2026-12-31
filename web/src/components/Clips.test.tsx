@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClipOut } from "@/lib/api";
+import { clipTranscript } from "./clipTranscript";
 import { ReaderAudioProvider } from "./ReaderAudio";
 import { ReaderAudio } from "@/lib/readerAudio";
 import { Clips, HeardOn, clipShift } from "@/components/Clips";
@@ -148,6 +149,65 @@ describe("individual podcast transcripts", () => {
     Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
   });
 
+  it("aligns case differences and repeated cues without changing the supplied text", () => {
+    const [one, two, three, four] = first.words!;
+    const capital = one[0].toUpperCase();
+    const text = `${capital} ${two[0]}. ${three[0].toUpperCase()} ${one[0]} ${four[0]}.`;
+    const words: ClipOut["words"] = [one, two, three, [one[0], 121, 121.2], [four[0], 122, 122.2]];
+    const result = clipTranscript(clip({ text, words }));
+    expect(result.markers).toEqual([three[1]]);
+    expect(result.cues.map(c => c.start)).toEqual(words.map(w => w[1]));
+    expect(result.cues[0].word).toBe(capital);
+    expect(result.cues.map(c => c.before + c.word).join("") + result.tail).toBe(text);
+  });
+
+  it("uses a timed neighbour to locate the second sentence and skips ambiguous repeats", () => {
+    const [one, two, three] = first.words!;
+    const text = `${one[0]} ${two[0]}। ${one[0]} ${three[0]}.`;
+    const repeated: [string, number, number] = [one[0], 120.3, 120.5];
+    const result = clipTranscript(clip({ text, words: [repeated, three] }));
+    expect(result.cues[0].before).toBe(`${one[0]} ${two[0]}। `);
+    expect(result.markers).toEqual([120.3]);
+    const joined = text.replace("। ", "।");
+    expect(clipTranscript(clip({ text: joined, words: [repeated, three] })).markers).toEqual([120.3]);
+    expect(clipTranscript(clip({ text, words: [repeated] }))).toMatchObject({ cues: [], markers: [], tail: text });
+    expect(clipTranscript(clip({ text: one[0], words: [one, repeated] })).cues).toEqual([]);
+    const twice = [text, text].join(" ");
+    expect(clipTranscript(clip({ text: twice, words: [repeated, three] })).cues).toEqual([]);
+  });
+
+  it("positions the paused word after the dialog opens and exposes errors and retry inside it", async () => {
+    render(record([first]));
+    await userEvent.click(screen.getByRole("button", { name: /Play the clip/ }));
+    const media = audioEl();
+    fireEvent.loadedMetadata(media);
+    media.currentTime = 121.3;
+    fireEvent.timeUpdate(media);
+    fireEvent.pause(media);
+    const bounds = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const top = this.matches('[aria-current="time"]') && this.closest("dialog[open]") ? 400 : 0;
+      return new DOMRect(0, top, 240, 24);
+    });
+    try {
+      await userEvent.click(screen.getByRole("button", { name: "Full text" }));
+      const sheet = within(screen.getByRole("dialog"));
+      expect(sheet.getByRole("region").scrollTop).toBe(400);
+      await userEvent.click(sheet.getByRole("button", { name: /Play the clip/ }));
+      fireEvent.error(media);
+      expect(sheet.getByRole("alert")).toHaveTextContent(/Audio unavailable/);
+      const retry = sheet.getByRole("button", { name: /Retry/ });
+      expect(retry).toHaveTextContent("Retry");
+      expect(sheet.getByRole("region")).toHaveTextContent(first.text);
+      await userEvent.click(retry);
+      fireEvent.loadedMetadata(audioEl());
+      expect(audioEl().currentTime).toBe(121.3);
+      expect(sheet.queryByRole("alert")).toBeNull();
+    } finally {
+      bounds.mockRestore();
+      await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    }
+  });
+
   it("keeps the clock, active queue and transcript separate from browsing or previewing another card", async () => {
     render(record([first, second]));
     const [one, two] = screen.getAllByRole("listitem");
@@ -210,8 +270,10 @@ describe("individual podcast transcripts", () => {
     expect(screen.getByText("fell")).toHaveAttribute("aria-current", "time");
     expect(toggle).toHaveFocus();
     fireEvent.wheel(screen.getByRole("region", { name: /^Transcript/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Follow audio" }));
-    expect(screen.getByRole("button", { name: "Stop following audio" })).toBeInTheDocument();
+    const follow = screen.getByRole("button", { name: "Follow audio" });
+    expect(follow).toHaveTextContent("Follow audio");
+    await userEvent.click(follow);
+    expect(screen.getByRole("button", { name: "Stop following audio" })).toHaveTextContent("Stop following audio");
     await userEvent.click(toggle);
     media.currentTime = 151.3;
     fireEvent.timeUpdate(media);

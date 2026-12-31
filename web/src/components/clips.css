@@ -88,6 +88,7 @@
 .pod-card > .pod-info { border-bottom: var(--reader-stroke-hairline) solid var(--reader-hair); }
 .pod-clock { font: 500 .75rem/1.5 var(--reader-font-mono); }
 .pod-tools { font-size: .8125rem; }
+.pod-follow { flex: 1; text-wrap: balance; }
 .pod-text {
   min-height: var(--reader-size-target);
   height: 5lh;
@@ -97,6 +98,8 @@
   white-space: pre-wrap;
 }
 .pod-text[data-choosing=true] { height: calc(5 * var(--reader-size-target)); }
+/* Keep the transcript viewport inside the sheet as titles wrap. */
+.pod-card .reader-sheet-body { display: flex; flex-direction: column; max-height: inherit; }
 .reader-sheet .pod-text { height: auto; max-height: 52dvh; }
 .pod-text .clip-word-said { color: var(--reader-ink-2); }
 .pod-text [aria-current=time] {

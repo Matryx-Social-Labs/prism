@@ -136,7 +136,7 @@ const ClipCard = memo(function ClipCard({ clip, eventId, audio, queue, current, 
   const toggle = playable && (
     <button type="button" className="pod-play" onClick={() => current?.playing ? audio?.pause() : play(preview)}
       aria-label={`${current?.playing ? "Pause" : current?.error ? "Retry" : "Play"} the clip from ${show.name} · ${title}`}>
-      {current?.playing ? <Pause /> : <Play />}
+      {current?.error ? "Retry" : current?.playing ? <Pause /> : <Play />}
     </button>
   );
   const transcriptProps = {
@@ -189,14 +189,14 @@ const ClipCard = memo(function ClipCard({ clip, eventId, audio, queue, current, 
           <span className="pod-clock">{mmss(position)}</span>
         </div>
       ) : <p>Audio unavailable</p>}
-      {current?.error && <p>Audio unavailable. Press play to retry.</p>}
+      {current?.error && <p>{current.error}</p>}
       {current?.freeRun ? <p>Full episode mode</p> : current?.playing && (
         <button type="button" onClick={() => audio?.keepListening()}>Keep listening</button>
       )}
       {expanded && (
         <ReaderSheet title="Full transcript" returnTo={opener} onClose={() => setExpanded(false)}>
           <div className="pod-head"><h3 {...textAttrs(detectScript(title))}>{title}</h3>{toggle}</div>
-          <Transcript {...transcriptProps} />
+          <Transcript {...transcriptProps} error={current?.error} />
         </ReaderSheet>
       )}
     </li>
@@ -212,8 +212,8 @@ function ShowArt({ show }: { show: ClipOut["show"] }) {
   );
 }
 
-function Transcript({ transcript, time, title, playing, onPlay, onExpand, opener }: {
-  transcript: ReturnType<typeof clipTranscript>; time: number | null; title: string; playing: boolean;
+function Transcript({ transcript, time, title, playing, onPlay, onExpand, opener, error }: {
+  transcript: ReturnType<typeof clipTranscript>; time: number | null; title: string; playing: boolean; error?: string;
   onPlay?: (at: number) => void; onExpand?: () => void; opener?: React.RefObject<HTMLButtonElement | null>;
 }) {
   const { cues, tail, text } = transcript;
@@ -229,7 +229,9 @@ function Transcript({ transcript, time, title, playing, onPlay, onExpand, opener
     if (selected !== null) box.current?.querySelectorAll("button")[selected]?.focus();
   }, [selected]);
 
-  useLayoutEffect(() => {
+  // ReaderSheet opens the native dialog in its parent layout effect. Wait
+  // for that before measuring, even when a paused clock never ticks again.
+  useEffect(() => {
     const el = box.current;
     if (!el || choosing || held) return;
     if (said < 0) {
@@ -241,7 +243,7 @@ function Transcript({ transcript, time, title, playing, onPlay, onExpand, opener
       const offset = word.getBoundingClientRect().top - el.getBoundingClientRect().top;
       el.scrollTop += offset + (word.offsetHeight - el.clientHeight) / 2;
     }
-  }, [said, held, choosing]);
+  }, [said, held, choosing, error]);
 
   function choose() {
     const el = box.current;
@@ -259,6 +261,7 @@ function Transcript({ transcript, time, title, playing, onPlay, onExpand, opener
   }
   return (
     <>
+      {error && <p role="alert">{error}</p>}
       <div className="pod-tools">
         {onPlay && !!cues.length && (
           <button type="button" ref={toggle} aria-pressed={choosing}
@@ -267,8 +270,9 @@ function Transcript({ transcript, time, title, playing, onPlay, onExpand, opener
           </button>
         )}
         {playing && !!cues.length && !choosing && (
-          <button type="button" aria-label={held ? "Follow audio" : "Stop following audio"}
-            onClick={() => hold(!held)}>{held ? "Follow" : "Unfollow"}</button>
+          <button type="button" className="pod-follow" onClick={() => hold(!held)}>
+            {held ? "Follow audio" : "Stop following audio"}
+          </button>
         )}
         {onExpand && <button type="button" ref={opener} aria-haspopup="dialog" onClick={onExpand}>Full text</button>}
       </div>
