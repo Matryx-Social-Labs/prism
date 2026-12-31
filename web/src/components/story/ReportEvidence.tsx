@@ -1,12 +1,14 @@
 "use client";
 
-import { createContext, useContext, useId } from "react";
+import { createContext, useContext, useId, useMemo, useRef, useState } from "react";
 import { reportUrl } from "@/lib/images";
 import { ReportCard, SourceList } from "@/components/SourceList";
 import { ReaderButton } from "@/components/reader/Actions";
 import { useDisclosure } from "@/components/reader/useDisclosure";
 import type { ClaimOut, SourceRef } from "@/lib/api";
-import { textAttrs } from "@/lib/languages";
+import { OutletIcon } from "@/components/Coverage";
+import { ArrowRight, ReaderIcon } from "@/components/icons";
+import { LANG_NAME, langName, langNative, textAttrs } from "@/lib/languages";
 
 const OUTLET_PREVIEW_LIMIT = 6;
 
@@ -56,7 +58,7 @@ function InlineReport({ report, claim, number, openSheet, children }: {
   );
 }
 
-export function OutletReports({ sources, index }: { sources: SourceRef[]; index: Map<string, number> }) {
+function groupOutlets(sources: SourceRef[]) {
   const groups = new Map<string, SourceRef[]>();
   for (const source of sources) {
     const key = source.publisher || source.source_slug;
@@ -65,18 +67,98 @@ export function OutletReports({ sources, index }: { sources: SourceRef[]; index:
     if (group) group.push(source);
     else groups.set(key, [source]);
   }
-  return <ul className="grid gap-2">
-    {Array.from(groups).slice(0, OUTLET_PREVIEW_LIMIT).map(([key, group]) => {
-      const lead = group.find(report => reportUrl(report.url)) ?? group[0];
-      return <li key={key}>
-        <ReportCard source={lead} n={index.get(lead.article_id)} compact />
-        {group.length > 1 && <details>
-          <summary className="reader-meta cursor-pointer px-3 py-3">
-            Other reports ({group.length - 1})
-          </summary>
-          <SourceList sources={group.filter(report => report !== lead)} sourceIndex={index} compact />
-        </details>}
-      </li>;
-    })}
-  </ul>;
+  return Array.from(groups.values());
+}
+
+function Publisher({ report, detail = false, headline = false }: { report: SourceRef; detail?: boolean; headline?: boolean }) {
+  const name = report.source_name?.trim() || "Outlet unavailable";
+  const language = report.language || (report.publisher ? "en" : null);
+  const url = reportUrl(report.url) ? report.url : null;
+  const content = <>
+    <OutletIcon publisher={report.publisher} domain={report.domain} code={report.code ?? ""} name={name} size={34} />
+    <span><bdi>{name}</bdi>{language && (detail || language !== "en") && <small>{langName(language)}</small>}
+      {headline && report.title && <small>{report.title}</small>}
+      {!url && <small>Original link unavailable</small>}</span>
+    {url && <ReaderIcon name="open-original" size={16} />}
+  </>;
+  return url ? <a className="record-publisher" href={url} target="_blank" rel="noopener noreferrer"
+    title={report.title ?? undefined}>{content}</a> : <span className="record-publisher">{content}</span>;
+}
+
+const lead = (group: SourceRef[]) => group.find(report => reportUrl(report.url)) ?? group[0];
+const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}\p{M}]/gu, "");
+
+export function OutletReports({ sources, open }: { sources: SourceRef[]; open: (from: HTMLElement) => void }) {
+  const groups = useMemo(() => groupOutlets(sources), [sources]);
+  if (!groups.length) return null;
+  return <section id="sources" aria-label="Coverage">
+    {groups.length === 1 ? <span className="reader-meta">Reported by</span> :
+      <header className="record-coverage-heading"><h2>Coverage</h2><span>{groups.length} outlets</span></header>}
+    <div className="record-publishers">{groups.slice(0, OUTLET_PREVIEW_LIMIT).map(group =>
+      <Publisher key={group[0].article_id} report={lead(group)} detail={groups.length === 1} />)}</div>
+    {groups.length > 4 && <button type="button" aria-haspopup="dialog"
+      className={groups.length <= OUTLET_PREVIEW_LIMIT ? "directory-trigger narrow-only" : "directory-trigger"}
+      onClick={e => open(e.currentTarget)}>View all {groups.length} outlets <ArrowRight size={16} /></button>}
+  </section>;
+}
+
+export function OutletDirectory({ sources }: { sources: SourceRef[] }) {
+  const [query, setQuery] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const key = normalize(query);
+  const groups = useMemo(() => groupOutlets(sources), [sources]);
+  const exactLanguage = Object.keys(LANG_NAME).find(code =>
+    [code, langName(code), langNative(code)].some(label => normalize(label) === key));
+  const matches = groups.flatMap(group => {
+    const selected = key ? group.filter(report => {
+      const language = report.language || (report.publisher ? "en" : "");
+      if (exactLanguage) return language === exactLanguage;
+      return [report.source_name, report.code, language, langName(language), langNative(language),
+        report.source_name + " " + langName(language)].some(value => value && normalize(value).includes(key));
+    }) : group;
+    return selected.length ? [lead(selected)] : [];
+  }).sort((a, b) => (a.source_name ?? "").localeCompare(b.source_name ?? ""));
+  return <div className="record-directory">
+    <div className="directory-tools"><input ref={input} type="search" aria-label="Search by outlet or language"
+      placeholder="Search by outlet or language" value={query} onChange={e => setQuery(e.target.value)} />
+      {query && <button type="button" onClick={() => { setQuery(""); input.current?.focus(); }}>Clear search</button>}</div>
+    <div className="directory-meta reader-meta"><span role="status">{matches.length ? `${matches.length} ${matches.length === 1 ? "outlet" : "outlets"}` : "No matching outlets"}</span>
+      {matches.some(report => reportUrl(report.url)) && <span>Opens in a new tab</span>}
+    </div>
+    {matches.map(report => <Publisher key={report.article_id} report={report} detail headline />)}
+  </div>;
+}
+
+export function ReportLanguages({ sources, languages, count, index }: {
+  sources: SourceRef[]; languages: string[]; count: number | null; index: Map<string, number>;
+}) {
+  const [selected, setSelected] = useState<string>();
+  if (!languages.length) return null;
+  const matches = selected ? sources.filter(source => (source.language ?? (source.publisher ? "en" : null)) === selected) : [];
+  const report = matches.length ? lead(matches) : undefined;
+  return <details className="record-languages">
+    <summary>{count == null ? "Report languages" : `${count} ${count === 1 ? "language" : "languages"}`}</summary>
+    <ul>{languages.map(language => <li key={language}>
+      <button type="button" aria-expanded={selected === language}
+        onClick={() => setSelected(selected === language ? undefined : language)}>{langName(language)}</button>
+      {selected === language && report && <ReportCard source={report} n={index.get(report.article_id)} compact />}
+    </li>)}</ul>
+  </details>;
+}
+
+/** Citation numbers retain their supplied positions in either reading order. */
+export function OriginalReports({ sources, index }: { sources: SourceRef[]; index: Map<string, number> }) {
+  const [order, setOrder] = useState("record");
+  const reports = useMemo(() => order === "record" ? sources : [...sources].sort((a, b) =>
+    (Date.parse(b.published_at ?? "") || 0) - (Date.parse(a.published_at ?? "") || 0)), [sources, order]);
+  return <div className="record-originals">
+    <div className="originals-tools">
+      <span className="reader-meta">{sources.length} {sources.length === 1 ? "report" : "reports"}</span>
+      {sources.length > 1 && <select aria-label="Report order" value={order} onChange={e => setOrder(e.target.value)}>
+        <option value="record">Record order</option>
+        <option value="latest">Latest first</option>
+      </select>}
+    </div>
+    <SourceList sources={reports} sourceIndex={index} compact />
+  </div>;
 }

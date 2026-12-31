@@ -377,7 +377,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .record-section { margin-top: var(--reader-section); }
 .record-body .p-chip { max-width: 100%; white-space: normal; }
 .record-report-preview .p-row__title { order: -1; }
-.record-report-preview .p-row__title, #sources .reader-sheet .p-row__title {
+.record-report-preview .p-row__title, .record-originals .p-row__title {
   display: block;
   -webkit-line-clamp: unset;
   overflow: visible;
@@ -923,3 +923,113 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* Each masthead opens its report. The directory keeps alternate editions searchable. */
+.record-coverage-heading, .record-context, .directory-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.record-coverage-heading { min-height: 44px; }
+.record-coverage-heading h2, .record-correction h2 {
+  font: 500 31px/1.15 var(--reader-font-record);
+  letter-spacing: -.03em;
+}
+.record-coverage-heading > span, .record-publisher small, .record-correction time {
+  color: var(--reader-ink-2);
+  font: 400 var(--reader-role-meta)/1.4 var(--reader-font-ui);
+}
+.record-publisher {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding-block: 9px;
+  color: var(--reader-ink);
+  font: 500 .9375rem/1.33 var(--reader-font-ui);
+  overflow-wrap: anywhere;
+}
+.record-publisher + .record-publisher { border-top: 1px solid var(--reader-hair); }
+.record-publisher small { display: block; font-size: .8125rem; }
+.record-coverage-heading + .record-publishers { margin-top: 12px; }
+.record-publisher .outlet-mark { border-radius: 8px; }
+.record-publisher svg { flex: none; margin-inline-start: auto; color: var(--reader-ink-2); }
+.record-publishers > :nth-child(n+5) { display: none; }
+.directory-trigger, .record-context summary, .record-context > button, .record-directory button {
+  min-height: 44px;
+  min-width: 44px;
+  color: var(--reader-action);
+  font: 600 var(--reader-role-meta)/1.4 var(--reader-font-ui);
+  cursor: pointer;
+}
+.directory-trigger, .record-context > details > summary, .record-context > button { display: inline-flex; align-items: center; gap: 8px; }
+.record-context > details > summary, .record-context > button { color: var(--reader-ink-2); }
+.record-context summary::-webkit-details-marker { display: none; }
+.record-context { align-items: baseline; flex-wrap: wrap; padding-block: 16px; }
+.record-context > details[open] { width: 100%; }
+.record-context .record-feedback :is(a,button,summary,select) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+}
+.record-context summary { padding-block: 12px; }
+.record-directory input { min-width: 44px; min-height: 44px; flex: 1; padding: 8px; border: 1px solid var(--reader-hair); border-radius: var(--reader-field-radius); background: var(--reader-ground); }
+.record-directory { min-width: 0; }
+.directory-tools { flex-wrap: wrap; }
+[data-reader] .reader-sheet[data-resizable] { width: 100%; height: 66dvh; max-height: 94dvh; }
+[data-reader] .reader-sheet[data-expanded] { height: 94dvh; }
+.evidence-resize { touch-action: none; cursor: ns-resize; }
+@media (min-width: 820px) {
+  [data-reader] .reader-sheet[data-resizable] { inset: 0 0 0 auto; margin: 0; height: 100dvh; max-height: 100dvh; width: 390px; border-radius: 0; }
+  [data-reader] .reader-sheet[data-expanded] { width: min(75vw, 600px); }
+  .evidence-resize { cursor: ew-resize; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-reader] .reader-sheet[data-resizable] { transition: width 190ms ease, height 190ms ease; }
+  .p-reduce [data-reader] .reader-sheet[data-resizable] { transition: none; }
+}
+.record-languages li > button { color: var(--reader-action); }
+.record-languages .p-row__title { display: block; overflow: visible; -webkit-line-clamp: unset; }
+
+.record-counts a[href="#history"] { display: inline-flex; min-height: 44px; align-items: center; }
+.record-context .record-feedback :is(input,select,textarea) { min-width: 0; max-width: 100%; min-height: 44px; }
+.record-context > details { max-width: 100%; min-width: 0; }
+.record-context .record-feedback label { min-width: 0; }
+.record-context input[type="checkbox"] { min-width: 44px; }
+.record-context :focus-visible, .record-directory :focus-visible, #sources :focus-visible {
+  outline: 2px solid var(--reader-action);
+  outline-offset: 2px;
+}
+.record-correction { padding-block: 16px; }
+.record-correction p { font: 400 var(--reader-role-body)/1.58 var(--reader-font-ui); overflow-wrap: anywhere; }
+@media (min-width: 601px) {
+  .record-publishers > :nth-child(n+5) { display: flex; }
+  .record-publisher { min-height: 58px; }
+  .directory-trigger.narrow-only { display: none; }
+  .record-overview:has(#route) .record-publishers {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    column-gap: 36px;
+  }
+  .record-overview:has(#route) .record-publisher:nth-child(-n+3) { border-top: 0; }
+}
+@media (min-width: 601px) and (max-width: 930px) {
+  .record-overview:has(#route) .record-publishers { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 36px; }
+  .record-overview:has(#route) .record-publisher:nth-child(3) { border-top: 1px solid var(--reader-hair); }
+}
+#sources:has(.record-publishers > :only-child) { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+#sources:has(.record-publishers > :only-child) .record-publishers { display: block; flex: 1; }
+
+.originals-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.originals-tools select { min-height: 44px; appearance: none; border: 1px solid var(--reader-hair); border-radius: var(--reader-field-radius); padding-inline: 12px; background: var(--reader-ground); color: var(--reader-ink); }
+
+.directory-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding-block: 12px; }
+@media (max-width: 930px) {
+  .record-coverage-heading h2 { font-size: 28px; }
+  .record-coverage-heading + .record-publishers { margin-top: 2px; }
+  .record-overview:has(#route) #sources { max-width: 37rem; margin-inline: auto; }
+}
+@media (max-width: 750px) { .record-coverage-heading h2, .record-correction h2 { font-size: 27px; } }
+@media (max-width: 360px) { .record-coverage-heading h2, .record-correction h2 { font-size: 25px; } }

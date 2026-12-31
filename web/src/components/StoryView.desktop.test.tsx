@@ -102,11 +102,11 @@ describe("the desktop story page", () => {
   // them. The whole web suite stayed green because these tests were scoped to
   // the mobile tree. (Perspectives and What to expect were retired in the
   // redesign — D4 — so Sources is the evidence section that remains here.)
-  it.each(["Who reported it", "The brief"])(
+  it.each(["Coverage", "The brief"])(
     "renders %s outside the mobile-only tree, so desktop can see it",
     (heading) => {
       render(<StoryView event={EVENT} />);
-      const found = screen
+      const found = heading === "Coverage" ? screen.getByRole("region", { name: heading }) : screen
         .getAllByRole("heading")
         .find((h) => h.textContent?.includes(heading));
       expect(found, `no "${heading}" heading rendered at all`).toBeDefined();
@@ -119,7 +119,7 @@ describe("the desktop story page", () => {
 
   it("reaches the reports themselves on desktop, not just the heading", () => {
     render(<StoryView event={EVENT} />);
-    const report = screen.getByRole("link", { name: "The Hindu: A report" });
+    const report = screen.getByRole("link", { name: "The Hindu" });
     expect(report).toHaveAttribute("href", "https://x.test/a");
     expect(hiddenOnDesktop(report)).toBe(false);
   });
@@ -159,7 +159,7 @@ describe("the two-column width (1024–1279px)", () => {
   // A single source list remains reachable on both sides of the breakpoint.
   it.each(["lg", "xl"])("still shows the reports at %s", (bp) => {
     render(<StoryView event={EVENT} />);
-    const copies = screen.getAllByText("A report").map((e) => e.closest("a, li") as HTMLElement);
+    const copies = screen.getAllByRole("link", { name: "The Hindu" }).map((e) => e.closest("a, li") as HTMLElement);
     expect(copies.some((c) => visibleAt(c, bp)), `no copy of the reports is visible at ${bp}`).toBe(true);
   });
 });

@@ -236,10 +236,10 @@ describe("story timeline ownership", () => {
     render(<StoryView event={event({ story: STORY_WITH_SIBLINGS } as unknown as Partial<EventDetail>)} />);
     expect(await record().findByText(READER_BRIEF)).toBeInTheDocument();
 
-    // Who reported it still anchors, so the nav itself is proven to render.
+    // The brief still anchors, so the nav itself is proven to render.
     fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     const nav = screen.getByRole("complementary", { name: "On this story" });
-    expect(within(nav).getByRole("link", { name: /Who reported it/ })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: /The brief/ })).toBeInTheDocument();
     expect(within(nav).queryByRole("link", { name: /The story so far/ })).not.toBeInTheDocument();
   });
 });
