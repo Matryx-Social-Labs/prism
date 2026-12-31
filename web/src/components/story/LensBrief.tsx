@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useLayoutEffect, useRef } from "react";
 import { Lock, ForwardArrow, ReaderIcon } from "@/components/icons";
-import { reveal } from "../reading/TimelinePane";
 import { LENS_READS } from "@/lib/billing";
 import type { LensMeta } from "@/lib/lenses";
 
@@ -22,6 +21,16 @@ export function recordLenses(lenses: LensMeta[]) {
   const rank = (slug: string) => slug === "reader" ? 0 : slug === "markets" ? 1 : slug === "cyber" ? 2 : 3;
   return lenses.map(m => m.slug === "cyber" ? { ...m, short: "Cybersecurity" } : m)
     .sort((a, b) => rank(a.slug) - rank(b.slug));
+}
+
+// Scroll only this strip. Centering an obscured tab keeps the full focus
+// outline visible even when WebKit rounds the scroll offset to a pixel.
+function revealTab(strip: HTMLElement, tab: HTMLElement) {
+  const box = strip.getBoundingClientRect();
+  const item = tab.getBoundingClientRect();
+  if (item.left < box.left || item.right > box.right) {
+    strip.scrollLeft += item.left - box.left + (item.width - box.width) / 2;
+  }
 }
 
 /** Visible choices use manual activation. Only the server can mark a reading locked. */
@@ -48,7 +57,8 @@ export function LensSwitch({
       root.style.setProperty("--tab-y", `${selected.offsetTop}px`);
       root.style.setProperty("--tab-width", `${selected.offsetWidth}px`);
       root.style.setProperty("--tab-height", `${selected.offsetHeight}px`);
-      reveal(root, selected);
+      const focused = root.querySelector<HTMLElement>("button:focus");
+      revealTab(root, focused ?? selected);
     };
     position();
     const observer = new ResizeObserver(position);
@@ -67,7 +77,9 @@ export function LensSwitch({
         event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null;
       if (next === null) return;
       event.preventDefault();
-      tabs[(next + tabs.length) % tabs.length].focus();
+      const tab = tabs[(next + tabs.length) % tabs.length];
+      tab.focus({ preventScroll: true });
+      revealTab(event.currentTarget, tab);
     }}>
       {lenses.map((m, i) => {
         const on = m.slug === value;

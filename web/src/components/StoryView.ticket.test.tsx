@@ -170,7 +170,7 @@ describe("the record — the route", () => {
 
   function expectStandalone() {
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
-    expect(document.querySelector('#route, a[href="#route"]')).toBeNull();
+    expect(document.querySelector('#route, a[href="#route"], .route-jump')).toBeNull();
     expect(screen.queryByText(/Verified record|Provisional grouping|How it unfolded|You are here|The whole story|developments/i)).toBeNull();
   }
 
@@ -181,6 +181,12 @@ describe("the record — the route", () => {
     expect(await screen.findByText(story.label)).toBeVisible();
     expect(screen.queryByText(/Verified record|How it unfold|Open this story|developments/i)).toBeNull();
     const route = await screen.findByRole("region", { name: "Story timeline" });
+    const jump = screen.getByRole("button", { name: "Story timeline · Reading 2 of 2" });
+    expect(jump).toHaveTextContent("Timeline · 2 of 2");
+    route.scrollIntoView = vi.fn();
+    fireEvent.click(jump);
+    expect(route).toHaveFocus();
+    expect(route.scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: "start" }));
     expect(within(route).getByRole("link", { name: /How it started/ })).toHaveAttribute("href", `/story/${earlier}`);
     fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     expect(within(screen.getByRole("complementary", { name: "On this story" })).getByRole("link", { name: /^Story timeline$/ })).toHaveAttribute("href", "#route");
@@ -195,7 +201,7 @@ describe("the record — the route", () => {
     const route = await screen.findByRole("region", { name: "Story timeline" });
     expect(within(route).getAllByRole("listitem")).toHaveLength(3);
     expect(within(route).getByText("Reading now").closest("li")).toHaveTextContent("3");
-    expect(screen.getByRole("button", { name: "Story timeline" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Story timeline · Reading 3 of 5" })).toHaveTextContent("Timeline · 3 of 5");
     const open = within(route).getByRole("button", { name: "View all 5 records" });
     fireEvent.click(open);
     const sheet = within(screen.getByRole("dialog", { name: story.label }));
@@ -226,7 +232,7 @@ describe("the record — the route", () => {
     expect(screen.getByText("Reading now").closest("li")).toHaveTextContent("How it started");
     expect(document.querySelector("#route")).toHaveTextContent("1 of 2");
     expect(document.querySelectorAll('a[href="#route"]')).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Story timeline" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Story timeline · Reading 1 of 2" })).toHaveTextContent("Timeline · 1 of 2");
   });
 
   it("drops a settled route on a same-slug event switch and ignores a late page after a failed switch", async () => {
@@ -295,6 +301,11 @@ describe("the record — the route", () => {
     const sheet = within(screen.getByRole("dialog", { name: story.label }));
     const days = within(sheet.getByRole("group", { name: "Reporting date" })).getAllByRole("button");
     expect(days[1]).toHaveAttribute("aria-pressed", "true");
+    const train = document.querySelector<HTMLElement>(".route-train")!;
+    fireEvent.click(days[0], { detail: 0 }); // Enter or Space
+    expect(train.style.transitionDuration).toBe("0s");
+    fireEvent.click(days[1], { detail: 1 });
+    expect(train.style.transitionDuration).toBe("");
     fireEvent.keyDown(days[1], { key: "Home" });
     expect(days[0]).toHaveFocus();
     expect(sheet.getByRole("link")).toHaveAttribute("href", `/story/${earlier}`);
@@ -303,7 +314,21 @@ describe("the record — the route", () => {
     fireEvent.keyDown(days[1], { key: "ArrowLeft" });
     expect(days[0]).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(sheet.getByRole("button", { name: "Current record · 2 of 2" }));
-    await waitFor(() => expect(sheet.getByRole("button", { name: /Reading now/ })).toHaveFocus());
+    const active = sheet.getByRole("button", { name: /Reading now/ });
+    await waitFor(() => expect(active).toHaveFocus());
+    const pane = active.parentElement!;
+    pane.scrollTo = vi.fn();
+    const locate = sheet.getByRole("button", { name: "Current record · 2 of 2" });
+    fireEvent.click(locate, { detail: 1 });
+    expect(pane.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: "smooth" }));
+    pane.scrollTop = 50;
+    fireEvent.click(locate, { detail: 0 });
+    expect(pane.scrollTop).toBe(0);
+    pane.classList.add("p-reduce");
+    pane.scrollTop = 50;
+    fireEvent.click(locate, { detail: 1 });
+    expect(pane.scrollTop).toBe(0);
+    expect(pane.scrollTo).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -366,6 +391,29 @@ describe("returning to a record", () => {
     const route = await screen.findByRole("region", { name: "Story timeline" });
     expect(!!route.querySelector("dialog[open]")).toBe(index === 5);
     expect(route.querySelector(`a[href="/story/${member.id}"]`)).toHaveFocus();
+  });
+
+  it("restores the visible offset of a formerly inline link deep in a newly expanded date", async () => {
+    const anchor = { event: current, story: story.id, target: target.id, top: 370, openerTop: 460, expanded: false };
+    history.replaceState({ prismRecordRow: anchor }, "", path);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    fetchTrendingStory.mockResolvedValueOnce(full);
+    const boxes = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.matches(".route-page")) return new DOMRect(0, 243, 390, 555);
+      if (this.matches(".route-all")) return new DOMRect(0, 460, 170, 44);
+      if (this.matches(".route-page a")) return new DOMRect(0, 1529 - this.parentElement!.scrollTop, 360, 70);
+      return new DOMRect();
+    });
+    try {
+      render(<StoryView event={origin} />);
+      const sheet = await screen.findByRole("dialog");
+      const link = sheet.querySelector<HTMLAnchorElement>(`a[href="/story/${target.id}"]`)!;
+      expect(link).toHaveFocus();
+      expect(link.getBoundingClientRect().top).toBe(anchor.top);
+      expect(link.getBoundingClientRect().bottom).toBeLessThanOrEqual(link.parentElement!.getBoundingClientRect().bottom);
+    } finally {
+      boxes.mockRestore();
+    }
   });
 
   it.each(["fresh", "wrong story", "missing member", "interrupted"])("discards an inapplicable timeline anchor on %s", async (reason) => {

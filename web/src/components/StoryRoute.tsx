@@ -75,9 +75,24 @@ function MemberTitle({ member }: { member: Member }) {
   return <span className="route-title" {...textAttrs(headlineLang(member.title))}>{member.title}</span>;
 }
 
-function CarryNotice({ carry, id }: { carry?: ReadingLink; id: string }) {
-  if (!carry) return null;
-  return <p className="route-carry" id={id} dir="ltr"><bdi>{carry.label}</bdi> when available · May use a reading</p>;
+export function storyPosition(story: Verified) {
+  const index = story.members.findIndex(member => member.is_current);
+  return { index, label: `${index + 1} of ${story.members.length}` };
+}
+
+type ReadingOptions = { carry?: ReadingLink; options?: { slug: string; short: string }[] };
+
+function CarryNotice({ carry, options, id }: ReadingOptions & { id: string }) {
+  const choices = options?.filter(option => option.slug !== "reader");
+  if (!carry && !choices?.length) return null;
+  const message = (name: string) => `${name} when available · May use a reading`;
+  return (
+    <div className="route-notice" dir="ltr">
+      {/* Size the shared slot from offered names only, including at enlarged text. */}
+      {choices?.map(option => <span key={option.slug} aria-hidden data-size={message(option.short)} />)}
+      {carry && <p className="route-carry" id={id}>{message(carry.label)}</p>}
+    </div>
+  );
 }
 
 function MemberLink({ member, carry, children, className, notice }: {
@@ -91,8 +106,8 @@ function MemberLink({ member, carry, children, className, notice }: {
   );
 }
 
-function AllRecords({ story, position, carry, opener, close, target }: {
-  story: Verified; position: string; carry?: ReadingLink;
+function AllRecords({ story, position, carry, options, opener, close, target }: ReadingOptions & {
+  story: Verified; position: string;
   opener: React.RefObject<HTMLButtonElement | null>; close: () => void; target?: string;
 }) {
   // One bounded page per IST day. Keeping the pages mounted preserves each
@@ -133,10 +148,15 @@ function AllRecords({ story, position, carry, opener, close, target }: {
     bar.scrollLeft += tab.left - box.left - (box.width - tab.width) / 2;
   }, [index]);
 
-  function locate() {
+  function locate(smooth = false) {
     const row = active.current!;
     const page = row.parentElement!;
-    page.scrollTop = row.offsetTop - Math.max(0, page.clientHeight - row.offsetHeight) * .4;
+    const top = row.offsetTop - Math.max(0, page.clientHeight - row.offsetHeight) * .4;
+    if (smooth && !page.closest(".p-reduce") && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      page.scrollTo({ top, behavior: "smooth" });
+    } else {
+      page.scrollTop = top;
+    }
     row.focus({ preventScroll: true });
   }
   useLayoutEffect(() => {
@@ -146,7 +166,7 @@ function AllRecords({ story, position, carry, opener, close, target }: {
   return (
     <ReaderSheet title={story.label} onClose={close} returnTo={opener}>
       <div className="route-bar">
-        <CarryNotice carry={carry} id="route-all-notice" />
+        <CarryNotice carry={carry} options={options} id="route-all-notice" />
         <div className="route-dates" role="group" aria-label="Reporting date" ref={strip} onKeyDown={e => {
           const focused = Array.from(e.currentTarget.children).indexOf(e.target as Element);
           const step = e.currentTarget.matches(":dir(rtl)") ? -1 : 1;
@@ -156,7 +176,7 @@ function AllRecords({ story, position, carry, opener, close, target }: {
           choose(next, true);
         }}>
           {days.map(({ date, rows }, i) => (
-            <button key={date} className="route-day" dir="ltr" aria-pressed={i === index} onClick={() => choose(i)}
+            <button key={date} className="route-day" dir="ltr" aria-pressed={i === index} onClick={event => choose(i, !event.detail)}
               aria-label={date + (i === current ? ", current record date" : "")}>
               {shortDate(rows[0].member.first_published_at!)}{i === current && <i />}
             </button>
@@ -184,7 +204,7 @@ function AllRecords({ story, position, carry, opener, close, target }: {
       </div>
       <button className="route-locate" dir="ltr" onClick={e => {
         if (current === index) {
-          locate();
+          locate(e.detail > 0);
           return;
         }
         choose(current, !e.detail);
@@ -198,15 +218,14 @@ function AllRecords({ story, position, carry, opener, close, target }: {
   );
 }
 
-export function StoryRoute({ story, carry }: { story: RecordStory; carry?: ReadingLink }) {
+export function StoryRoute({ story, ...reading }: { story: RecordStory } & ReadingOptions) {
   if (story.kind !== "verified" || !story.selected) return null;
-  return <RecordTimeline key={story.selected.id} story={story} carry={carry} />;
+  return <RecordTimeline key={story.selected.id} story={story} {...reading} />;
 }
 
-function RecordTimeline({ story, carry }: { story: Verified; carry?: ReadingLink }) {
+function RecordTimeline({ story, carry, options }: { story: Verified } & ReadingOptions) {
   const { members, returnRow } = story;
-  const current = members.findIndex(member => member.is_current);
-  const position = `${current + 1} of ${members.length}`;
+  const { index: current, label: position } = storyPosition(story);
   const preview = members.slice(Math.max(0, current - 1), current + 2);
   const [sheet, setSheet] = useState<"restore" | "open" | null>(() =>
     returnRow && (returnRow.expanded || !preview.some(row => row.id === returnRow.target)) ? "restore" : null);
@@ -246,8 +265,14 @@ function RecordTimeline({ story, carry }: { story: Verified; carry?: ReadingLink
     // The modal's row and the opener behind it have independent anchors.
     const restore = () => {
       const pane = row.closest<HTMLElement>(".route-page");
-      if (pane && returnRow.innerTop != null) {
-        pane.scrollTop += row.getBoundingClientRect().top - pane.getBoundingClientRect().top - returnRow.innerTop;
+      if (pane) {
+        // A newly inserted neighbour may move an inline link into the sheet.
+        // Preserve its viewport position where possible, within the visible day.
+        const bounds = pane.getBoundingClientRect();
+        const link = row.getBoundingClientRect();
+        const offset = returnRow.innerTop ?? returnRow.top - bounds.top;
+        const visible = Math.max(0, Math.min(offset, bounds.height - link.height));
+        pane.scrollTop += link.top - bounds.top - visible;
       }
       const delta = pane && returnRow.openerTop != null
         ? opener.current!.getBoundingClientRect().top - returnRow.openerTop
@@ -278,7 +303,7 @@ function RecordTimeline({ story, carry }: { story: Verified; carry?: ReadingLink
     <section id="route" ref={timeline} aria-labelledby="route-title">
       <div className="route-head"><h2 id="route-title">Story timeline</h2><span dir="ltr">{position}</span></div>
       <p className="route-label" dir="auto">{story.label}</p>
-      <CarryNotice carry={carry} id="route-notice" />
+      <CarryNotice carry={carry} options={options} id="route-notice" />
       <ol>
         {preview.map(member => {
           const at = member.first_published_at!;
@@ -303,7 +328,7 @@ function RecordTimeline({ story, carry }: { story: Verified; carry?: ReadingLink
       <button className="route-all" ref={opener} onClick={() => setSheet("open")}>
         <ReaderIcon name="timeline" size={17} />View all {members.length} records<ChevronRight size={16} />
       </button>
-      {sheet && <AllRecords story={story} position={position} carry={carry} opener={opener}
+      {sheet && <AllRecords story={story} options={options} position={position} carry={carry} opener={opener}
         target={sheet === "restore" ? returnRow?.target : undefined} close={() => setSheet(null)} />}
     </section>
   );

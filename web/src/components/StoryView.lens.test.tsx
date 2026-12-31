@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { resizeObservers } from "../../vitest.setup";
 import { StoryView } from "@/components/StoryView";
 import { fetchBrief, fetchQuestions, fetchTrendingStory } from "@/lib/api";
 import type { BriefResult, EventDetail } from "@/lib/api";
@@ -581,6 +582,38 @@ describe("reading controls and context", () => {
     expect(await screen.findByText(MARKETS_BRIEF)).toBeVisible();
     expect(article.style.getPropertyValue("--lens")).toContain("reader-lens-markets-ink");
     expect(vi.mocked(fetchBrief).mock.calls.map(call => call[1])).toEqual(["cyber", "markets"]);
+  });
+
+  it.each(["signin_required", "limit"] as const)("keeps the focused tab in view across a %s gate", async state => {
+    vi.mocked(fetchBrief).mockResolvedValueOnce({ state, used: 3, limit: 3 });
+    render(<StoryView event={{ ...EVENT, available_lenses: [...EVENT.available_lenses!, "new-role"] }} />);
+    const strip = screen.getByRole("tablist", { name: "Reading" });
+    const general = screen.getByRole("tab", { name: "General" });
+    const cyber = screen.getByRole("tab", { name: "Cybersecurity" });
+    const extra = screen.getByRole("tab", { name: "Additional" });
+    strip.getBoundingClientRect = () => new DOMRect(16, 0, 288, 50);
+    general.getBoundingClientRect = () => new DOMRect(20 - strip.scrollLeft, 0, 150, 44);
+    cyber.getBoundingClientRect = () => new DOMRect(330 - strip.scrollLeft, 0, cyber.hasAttribute("aria-label") ? 215 : 199, 44);
+    extra.getBoundingClientRect = () => new DOMRect(545 - strip.scrollLeft, 0, 150, 44);
+    general.focus();
+    await userEvent.keyboard("{End}");
+    expect(extra).toHaveFocus();
+    expect(extra.getBoundingClientRect().right).toBeLessThanOrEqual(304);
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(cyber).toHaveFocus();
+    expect(fetchBrief).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Enter}");
+    expect(cyber).toHaveAccessibleName(/spent/);
+    act(() => {
+      for (const observer of resizeObservers) {
+        if (!observer.disconnected) observer.cb([], {} as ResizeObserver);
+      }
+    });
+    expect(cyber).toHaveFocus();
+    expect(cyber.getBoundingClientRect().left).toBeGreaterThanOrEqual(16);
+    expect(cyber.getBoundingClientRect().right).toBeLessThanOrEqual(304);
+    expect(general).toHaveAttribute("aria-selected", "true");
+    expect(fetchBrief).toHaveBeenCalledTimes(1);
   });
 
   it("uses a served future lens by slug and never opens a reading on keyboard focus", async () => {

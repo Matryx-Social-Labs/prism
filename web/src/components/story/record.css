@@ -448,13 +448,17 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .route-meta time, .route-page time { font: 12px/1.35 var(--reader-font-mono); letter-spacing: -.025em; white-space: nowrap; }
 .route-title { display: block; text-wrap: pretty; }
 .route-item .route-title { line-height: 1.38; letter-spacing: -.009em; margin-top: 5px; }
-[aria-current] .route-meta strong, .route-carry { color: var(--accent); font-weight: 600; }
+[aria-current] .route-meta strong, .route-notice { color: var(--accent); font-weight: 600; }
 [aria-current] .route-title { font-weight: 600; }
-/* Spend the label gap on the first line. Longer notices grow naturally. */
-.route-carry { min-height: 14px; font-size: 12px; line-height: calc(14 / 12); }
-.route-label + .route-carry { margin-top: -14px; }
-.route-bar:has(.route-carry) { display: grid; grid-template-columns: minmax(44px,1fr) auto; padding-block: 0; row-gap: 0; }
-.route-bar .route-carry { grid-column: 1 / -1; }
+/* The first line fits the existing gap. All choices use the same wrapped height. */
+.route-notice { display: grid; min-height: 14px; font-size: 12px; line-height: calc(14 / 12); }
+.route-notice > * { grid-area: 1 / 1; }
+.route-notice [data-size]::before { content: attr(data-size); visibility: hidden; }
+.route-label + .route-notice { margin-top: -14px; }
+.route-bar:has(.route-notice) { display: grid; grid-template-columns: minmax(44px,1fr) auto; row-gap: 0; }
+.route-bar .route-notice { grid-column: 1 / -1; margin-block: -7px; }
+.route-bar:has(.route-carry) { padding-block: 0; }
+.route-bar .route-notice:has(.route-carry) { margin-block: 0; }
 .route-all, .route-locate {
   display: flex;
   align-items: center;
@@ -548,6 +552,8 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 }
 @media (max-width: 360px) {
   .route-day { padding-inline: 10px; font-size: 13px; }
+  .record-counts .route-jump svg { display: none; }
+  .record-counts button.route-jump { font-size: 12.5px; }
 }
 @media (min-width: 751px) {
   .route-head h2 { font-size: 29px; }
@@ -590,6 +596,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   .record-mast .p-btn svg { display: none; }
   .record-counts .monogram-stack { display: none; }
   .record-counts, .record-counts button { font-size: 13px; gap: 6px; }
+  .record-counts button.route-jump { gap: 4px; }
   .record-mast .reader-chip { flex: none; white-space: nowrap; }
   .record-hero .photo-credit { gap: var(--reader-space-1); }
 }

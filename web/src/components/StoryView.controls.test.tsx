@@ -359,6 +359,15 @@ describe("brief narration", () => {
     expect(speak).toHaveBeenCalledTimes(4);
   });
 
+  it("returns focus to Listen if Speed disappears at the end of the reading", async () => {
+    const { speak } = setupSpeech();
+    render(page());
+    await listen();
+    screen.getByRole("combobox", { name: "Narration speed" }).focus();
+    act(() => speak.mock.calls[0][0].onend());
+    expect(screen.getByRole("button", { name: "Listen to this read aloud" })).toHaveFocus();
+  });
+
   it("exposes speech failure, retry and stop without losing the reading", async () => {
     const { speak } = setupSpeech();
     speak.mockImplementationOnce(() => { throw Error(); });
@@ -366,7 +375,9 @@ describe("brief narration", () => {
     await listen();
     expect(screen.getByText(/Couldn’t read aloud/)).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Retry narration" }));
-    await userEvent.click(screen.getByRole("button", { name: "Stop narration" }));
+    screen.getByRole("button", { name: "Stop narration" }).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "Listen to this read aloud" })).toHaveFocus();
     speak.mock.calls[1][0].onerror();
     expect(record().getByText(READER_BRIEF)).toBeVisible();
     expect(record().getByRole("button", { name: /Listen/ })).toBeEnabled();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LensMeta } from "@/lib/lenses";
 import type { EntityOut, SpeakerClaims } from "@/lib/api";
 import { EntityText } from "@/components/EntityText";
@@ -121,11 +121,20 @@ export function BriefText({
 
 export function ListenBox({ narration: n }: { narration: ReturnType<typeof useNarration> }) {
   const target = usePauseTarget(n.status !== "idle");
+  const transportFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (n.status !== "idle") return;
+    // Removing Speed or Stop can leave focus on the document body.
+    if (transportFocus.current && document.activeElement === document.body) target.current?.focus();
+    transportFocus.current = false;
+  }, [n.status, target]);
   if (!n.total) return null;
   const playing = n.status === "playing";
   const label = playing ? "Pause" : n.status === "paused" ? "Resume" : n.status === "failed" ? "Retry" : "Listen";
   return (
-    <div className="audio-controls audio-reading" role="group" aria-label="Brief narration">
+    <div className="audio-controls audio-reading" role="group" aria-label="Brief narration"
+      onFocus={event => { transportFocus.current = !target.current?.contains(event.target); }}
+      onBlur={event => { if (event.target.isConnected) transportFocus.current = false; }}>
       {n.supported && <>
         <button ref={target} type="button" onClick={n.toggle} aria-label={label === "Listen" ? "Listen to this read aloud" : `${label} narration`}>
           {playing ? <Pause size={16} /> : n.status === "idle" ? <Headphones size={17} /> : <Play size={16} />}{label}

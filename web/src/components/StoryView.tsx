@@ -27,7 +27,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { ReportProblem } from "@/components/ReportProblem";
 import { ArrivalNote, ReaderQuestion } from "@/components/story/ReaderPrompts";
 import { RecordHistory } from "@/components/RecordHistory";
-import { StoryRoute, useStoryRoute } from "@/components/StoryRoute";
+import { StoryRoute, storyPosition, useStoryRoute } from "@/components/StoryRoute";
 import { RelatedRoutes } from "@/components/RelatedRoutes";
 import { FollowUps } from "@/components/FollowUps";
 import { Said } from "@/components/Said";
@@ -183,6 +183,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
       ? `No ${regionName(myRegion)} outlet has covered this yet.`
       : null;
   const routeStory = route?.kind === "verified" ? route : null;
+  const position = routeStory && storyPosition(routeStory).label;
   // While the status is unknown, the server-rendered link makes no claim.
   const routeSlug = route === undefined ? event.story_slug : route?.slug;
 
@@ -456,8 +457,9 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
                   {coverage} <ForwardArrow />
                 </button>
               )}
-              {routeStory && <button type="button" onClick={() => jumpTo("route")}>
-                <ReaderIcon name="timeline" size={17} /> Story timeline
+              {position && <button type="button" className="route-jump" onClick={() => jumpTo("route")}
+                aria-label={`Story timeline · Reading ${position}`}>
+                <ReaderIcon name="timeline" size={17} /> Timeline · {position}
               </button>}
               {statementCount > 0 && (
                 <button type="button" onClick={() => jumpTo("said")}>
@@ -513,7 +515,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
             </section>
 
             {routeStory && (
-              <StoryRoute story={routeStory} carry={lens !== "reader" && (!gated || request?.compare) ? {
+              <StoryRoute story={routeStory} options={offered} carry={lens !== "reader" && (!gated || request?.compare) ? {
                 label: meta.short,
                 navigate: target => carryReading(routeStory, event.id, target, lens, owner),
               } : undefined} />
