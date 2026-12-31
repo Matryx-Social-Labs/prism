@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { FrontPage } from "@/components/FrontPage";
 import type { FeedItem } from "@/lib/api";
-import { shortDate } from "@/lib/dateline";
+import { longDay, istToday } from "@/lib/archive";
 
 const fetchFeed = vi.hoisted(() => vi.fn());
 const fetchTrending = vi.hoisted(() => vi.fn());
@@ -285,16 +285,13 @@ describe("the masthead says when the record went quiet", () => {
     expect(await screen.findAllByText(/quiet since/i)).toHaveLength(3);
   });
 
-  // The common case: nothing quiet to say, so the middle rung keeps the day and
-  // the narrowest phone gets the date alone, on the newsroom (IST) calendar.
-  it("prints the day, and the short date on the narrowest phone, while the record is live", async () => {
-    const fresh = new Date(Date.now() - 3_600_000).toISOString();
+  it("uses the calendar as the only live date on Today", async () => {
+    const fresh = new Date().toISOString();
     fetchFeed.mockResolvedValue([item({ latest_published_at: fresh, last_updated_at: fresh })]);
-    const { container } = render(<FrontPage />);
+    const { container } = render(<FrontPage days={[]} />);
     await screen.findByRole("list");
-    const [l, m, s] = ["l", "m", "s"].map((k) => container.querySelector(`.p-dateline__${k}`)!.textContent);
-    expect(m).toBe(l);
-    expect(s).toBe(shortDate(new Date().toISOString()));
+    expect(container.querySelector(".reader-date")?.textContent).toBe("");
+    expect(screen.getByRole("button", { name: `Browse dates · ${longDay(istToday())}` })).toBeVisible();
     expect(container).not.toHaveTextContent(/quiet since/i);
   });
 });
@@ -408,5 +405,56 @@ describe("FrontPage — how to read this", () => {
     render(<FrontPage sector="politics" />);
     await screen.findAllByText("A story on the chart");
     expect(screen.queryByText("How to read this")).toBeNull();
+  });
+});
+
+describe("Today filtered slices", () => {
+  it("waits for the profile slice before restoring against seeded HTML", async () => {
+    loadProfile.mockReturnValue({ state: "IN-KA", languages: ["en"] });
+    let resolve!: (items: FeedItem[]) => void;
+    fetchFeed.mockReturnValue(new Promise<FeedItem[]>(done => { resolve = done; }));
+    useScrollRestore.mockClear();
+    render(<FrontPage initial={[item({ title: "Public seed" })]} />);
+    await waitFor(() => expect(fetchFeed).toHaveBeenCalled());
+    expect(useScrollRestore.mock.calls.every(([, ready]) => !ready)).toBe(true);
+    resolve([item({ title: "Requested slice" })]);
+    await screen.findByText("Requested slice");
+    expect(useScrollRestore.mock.calls.at(-1)?.[1]).toBe(true);
+  });
+
+  it.each([
+    [[], "No records match these filters"],
+    [undefined, "Podcast coverage information is unavailable"],
+  ] as const)("keeps a podcast selection and explains a slice with %j clip metadata", async (shows, message) => {
+    fetchFeed.mockResolvedValueOnce([item({ clip_shows: ["show"] })]);
+    render(<FrontPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Filters" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Podcast coverage" }));
+    fetchFeed.mockResolvedValueOnce([item({ title: "Without a clip", clip_shows: shows ? [...shows] : undefined })]);
+    await userEvent.click(screen.getByRole("button", { name: "World" }));
+    await screen.findByText(message);
+    await userEvent.click(screen.getByRole("button", { name: "Filters" }));
+    expect(screen.queryByText("Without a clip")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Clear Podcast coverage" }));
+    expect(screen.getByText("Without a clip")).toBeVisible();
+  });
+
+  it("marks offered compact records and applies only the chosen reading", async () => {
+    loadProfile.mockReturnValue({ lens: "cyber" });
+    fetchFeed.mockResolvedValue([
+      item({ id: "1", title: "Lead", source_count: 8 }),
+      item({ id: "2", title: "Offered", available_lenses: ["cyber"], clip_shows: ["show"] }),
+      item({ id: "3", title: "Markets only", available_lenses: ["markets"] }),
+    ]);
+    render(<FrontPage />);
+    const row = await screen.findByRole("link", { name: /Offered/ });
+    expect(row).toHaveTextContent("Cyber reading · preferred");
+    expect(row).toHaveTextContent("Heard on 1 show");
+    expect(row).toHaveAttribute("href", "/story/2");
+    await userEvent.click(screen.getByRole("button", { name: "Filters" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cyber reading · preferred" }));
+    expect(screen.queryByText("Markets only")).toBeNull();
+    expect(screen.getByText("Offered")).toBeVisible();
+    expect(fetchFeed).toHaveBeenCalledTimes(1);
   });
 });

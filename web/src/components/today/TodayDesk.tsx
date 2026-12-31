@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { feedCoverage } from "@/lib/coverage";
-import { useEffect, useState } from "react";
-import { ChartRow, rowSubject } from "@/components/ChartRow";
+import { useState } from "react";
+import { ChartRow, lensMarkers, rowSubject } from "@/components/ChartRow";
 import { MonogramStack } from "@/components/Coverage";
 import { FeedPhoto, feedPhoto } from "@/components/PhotoImg";
 import { SectionHead } from "@/components/SectionHead";
@@ -11,7 +11,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { Ago } from "@/components/Ago";
 import type { FeedItem, TrendingStory } from "@/lib/api";
 import { headlineLang, textAttrs } from "@/lib/languages";
-import { arrivedByTraversal } from "@/lib/nav";
+import { HeardOn } from "@/components/Clips";
 import { followRel } from "@/lib/seo";
 import type { TodayLayout, TodaySection } from "@/lib/today";
 import { ForwardArrow } from "@/components/icons";
@@ -19,7 +19,7 @@ import { ForwardArrow } from "@/components/icons";
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** A ranked line beside the lead: subject, headline, coverage; the report's photo small at the right. */
-function RankedRow({ item }: { item: FeedItem }) {
+function RankedRow({ item, preferredLens }: { item: FeedItem; preferredLens?: string }) {
   const outlets = item.outlets ?? [];
   const coverage = feedCoverage(outlets, item.source_count);
   const photo = feedPhoto(item);
@@ -32,6 +32,8 @@ function RankedRow({ item }: { item: FeedItem }) {
           <span className="flex min-w-0 flex-wrap items-center gap-2">
             <MonogramStack outlets={outlets} size={20} />
             <span className="p-count !whitespace-normal">{coverage.label}{coverage.count === 1 && " · one source so far"}</span>
+            {lensMarkers(item).map(m => <span key={m.key} className={`lensdot ${m.className}`}><i />{m.label}{preferredLens === m.key && " · preferred"}</span>)}
+            <HeardOn shows={item.clip_shows} />
           </span>
         </span>
         {photo && <FeedPhoto photo={photo} kind="rank" />}
@@ -66,16 +68,11 @@ function StoryTile({ s }: { s: TrendingStory }) {
 }
 
 /** One section: up to six rows; the rest counted, and reached by its page or opened in place. */
-function Section({ s, primaryLang, lastOpened }: { s: TodaySection; primaryLang: string; lastOpened: string | null }) {
+function Section({ s, primaryLang, lastOpened, returnHref }: { returnHref?: string; s: TodaySection; primaryLang: string; lastOpened: string | null }) {
   const [open, setOpen] = useState(false);
-  // A return anchor may be one of the rows revealed by "Show the other".
-  useEffect(() => {
-    if (!arrivedByTraversal()) return;
-    const href = history.state?.prismPlace?.href;
-    if (href && s.all.slice(s.items.length).some(item => href === `/story/${item.id}`)) setOpen(true);
-  }, [s]);
+  const expanded = open || s.all.slice(s.items.length).some(item => returnHref === `/story/${item.id}`);
   const id = `today-${s.key}`;
-  const shown = open ? s.all : s.items;
+  const shown = expanded ? s.all : s.items;
   const more = s.total - s.items.length;
   return (
     <section aria-labelledby={id} className="grid grid-cols-[minmax(0,1fr)] gap-3">
@@ -83,7 +80,7 @@ function Section({ s, primaryLang, lastOpened }: { s: TodaySection; primaryLang:
         id={id}
         title={s.title}
         count={s.total}
-        sub={more > 0 && !open ? `most reported first · ${s.items.length} of ${s.total}` : "most reported first"}
+        sub={more > 0 && !expanded ? `most reported first · ${s.items.length} of ${s.total}` : "most reported first"}
         right={s.href ? <Link href={s.href} className="p-link whitespace-nowrap text-[13.5px]">All {s.title} <ForwardArrow /></Link> : undefined}
       />
       <ol className="p-print grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -91,7 +88,7 @@ function Section({ s, primaryLang, lastOpened }: { s: TodaySection; primaryLang:
           <ChartRow key={it.id} item={it} primaryLang={primaryLang} lastOpened={it.id === lastOpened} />
         ))}
       </ol>
-      {more > 0 && !open && (
+      {more > 0 && !expanded && (
         <button type="button" onClick={() => setOpen(true)} className="p-link justify-self-start text-[13.5px]">
           Show the other {more}
         </button>
@@ -100,7 +97,7 @@ function Section({ s, primaryLang, lastOpened }: { s: TodaySection; primaryLang:
   );
 }
 
-export function TodayDesk({ layout, developing, primaryLang, lastOpened }: { layout: TodayLayout; developing: TrendingStory[]; primaryLang: string; lastOpened: string | null }) {
+export function TodayDesk({ layout, developing, primaryLang, lastOpened, returnHref, preferredLens }: { returnHref?: string; preferredLens?: string; layout: TodayLayout; developing: TrendingStory[]; primaryLang: string; lastOpened: string | null }) {
   const { lead, next, sections } = layout;
   if (!lead) return null;
   return (
@@ -113,13 +110,13 @@ export function TodayDesk({ layout, developing, primaryLang, lastOpened }: { lay
           <div className="grid content-start lg:col-span-5">
             <h2 id="most-reported" className="sr-only">Most reported today</h2>
             <ol>
-              {next.map((it) => <RankedRow key={it.id} item={it} />)}
+              {next.map((it) => <RankedRow key={it.id} item={it} preferredLens={preferredLens} />)}
             </ol>
           </div>
         )}
       </section>
 
-      {sections.map((s) => <Section key={s.key} s={s} primaryLang={primaryLang} lastOpened={lastOpened} />)}
+      {sections.map((s) => <Section key={s.key} s={s} returnHref={returnHref} primaryLang={primaryLang} lastOpened={lastOpened} />)}
       {developing.length > 0 && (
         <section aria-labelledby="developing" className="grid gap-2.5 pt-7">
           <h2 id="developing" className="p-eyebrow pb-2" style={{ borderBottom: "var(--rule-section) solid var(--ink)" }}>Developing over days</h2>

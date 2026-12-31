@@ -203,3 +203,10 @@
 @media (min-width: 600px) {
   .today-front .editorial-bleed { border: 0; border-radius: var(--reader-photo-radius); }
 }
+.today-front .p-seg > button[role="tab"] {
+  min-height: var(--reader-control-min-target);
+  min-width: var(--reader-control-min-target);
+}
+.today-front .editorial-bleed:has(.photo-missing) {
+  padding-block-start: var(--reader-space-4) !important;
+}
