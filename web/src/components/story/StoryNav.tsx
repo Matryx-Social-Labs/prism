@@ -17,9 +17,14 @@ const SPY_LINE = 160;
 const SECTION_JUMP = "prism-section-jump";
 const INPUT = ["keydown", "pointerdown", "touchstart", "wheel"];
 
-function stopOnInput(stop: (event: Event) => void, signal: AbortSignal) {
+function stopOnInput(stop: (event: Event) => void, signal: AbortSignal, arrivingHash?: string) {
+  // A fragment push can deliver its matching hashchange after popstate,
+  // on either side of the first layout frame.
+  const interrupt = (event: Event) => {
+    if (event.type !== "hashchange" || location.hash !== arrivingHash) stop(event);
+  };
   for (const type of [...INPUT, "hashchange", "popstate", "pagehide", "prism-session", "storage"]) {
-    window.addEventListener(type, stop, { signal, passive: true, capture: true });
+    window.addEventListener(type, interrupt, { signal, passive: true, capture: true });
   }
 }
 
@@ -57,11 +62,7 @@ export function useSectionEntry(eventId: string) {
       controller.abort();
       cancelAnimationFrame(frame);
     };
-    stopOnInput(event => {
-      // A new same-document link can deliver popstate and then hashchange.
-      if (fromAsk && event.type === "hashchange" && location.hash === hash) return;
-      stop();
-    }, controller.signal);
+    stopOnInput(stop, controller.signal, fromAsk ? hash : undefined);
     pending.current = items => {
       pending.current = null;
       const item = items.find(item => "#" + item.id === hash);
@@ -118,7 +119,8 @@ export function useRecordNavigation(items: NavItem[]) {
       jump = undefined;
     };
     const settle = () => {
-      if (!jump || scrolling) return;
+      // Ask restores instantly. Its native hash scroll may have no scrollend.
+      if (!jump || (scrolling && !jump.fromAsk)) return;
       const { target, top } = jump;
       if (!target.isConnected || !target.contains(document.activeElement) ||
           (jump.fromAsk && location.hash !== "#" + target.id)) return cancel();
@@ -144,7 +146,7 @@ export function useRecordNavigation(items: NavItem[]) {
         // A native smooth scroll can otherwise continue after a wheel or
         // touch takes over. Stop it at the live offset before default input.
         if (smooth && scrolling && INPUT.includes(input.type)) window.scrollTo({ top: window.scrollY, behavior: "instant" });
-      }, controller.signal);
+      }, controller.signal, fromAsk ? "#" + target.id : undefined);
     };
     let chosen: HTMLElement | undefined;
     let raf = 0;

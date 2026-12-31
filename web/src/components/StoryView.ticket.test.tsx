@@ -495,6 +495,8 @@ describe("returning to a record", () => {
         top += offset;
         for (const observer of resizeObservers) if (!observer.disconnected) observer.cb([], {} as ResizeObserver);
       });
+      fireEvent.scroll(window);
+      fireEvent(window, new Event("hashchange"));
       reflow(50);
       reflow(0);
       reflow(95);
