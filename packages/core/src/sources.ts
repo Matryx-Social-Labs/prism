@@ -28,15 +28,21 @@ export interface ReadingSource {
   published_at: string | null;
 }
 
+/** The same mastheads as common/outlets.publishers_of, before any display limit.
+ * Language totals still use every news report, including unregistered editions.
+ */
+export function coverageSources<T extends Pick<ReadingSource, "publisher" | "source_slug">>(reports: readonly T[]) {
+  const news = reports.filter((s) => s.source_slug !== "nvd" && s.source_slug !== "cisa_kev");
+  const registered = news.filter((s) => s.publisher);
+  const hasPublisher = registered.length > 0;
+  return { news, feeds: hasPublisher ? registered : news, hasPublisher };
+}
+
 /** One row per article, before any display sorting or grouping by masthead. */
 export function reportEvidence(sources: readonly ReadingSource[] | null | undefined) {
   const index = indexSources(sources ?? []);
   const reports = sources?.filter((s, i) => index.get(s.article_id) === i + 1) ?? [];
-  // common/outlets.publishers_of excludes raw records and falls back to feed
-  // slugs only when no registered publisher is available.
-  const news = reports.filter((s) => s.source_slug !== "nvd" && s.source_slug !== "cisa_kev");
-  const registered = news.filter((s) => s.publisher);
-  const feeds = registered.length ? registered : news;
+  const { news, feeds, hasPublisher } = coverageSources(reports);
   const outlets = feeds.map((s) => ({ publisher: s.publisher || s.source_slug }));
   // An explicit language survives missing publisher metadata. Only registered
   // feeds get the server's English fallback when no language is supplied.
@@ -48,7 +54,7 @@ export function reportEvidence(sources: readonly ReadingSource[] | null | undefi
     index,
     reports: sources ? reports.length : null,
     outlets: sources && outlets.every((s) => s.publisher) ? publishers(outlets).length : null,
-    languages: sources && (registered.length || tagged.length === news.length) ? languagesOf(tagged).length : null,
+    languages: sources && (hasPublisher || tagged.length === news.length) ? languagesOf(tagged).length : null,
     first: times[0] ?? null,
     latest: times.at(-1) ?? null,
   };

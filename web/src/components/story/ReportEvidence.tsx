@@ -35,8 +35,13 @@ function InlineReport({ report, claim, number, openSheet, children }: {
     <div ref={root} className={open ? "w-full min-w-0" : undefined}>
       <button type="button" ref={trigger} aria-label={`Inspect report ${number} from ${report.source_name}`}
         className="reader-action reader-chip" aria-expanded={open} aria-controls={open ? id : undefined}
-        onClick={() => setOpen(!open)}>{children}</button>
-      {open && <section id={id} aria-label={`Original report ${number}`} className="record-report-preview p-card my-2 grid min-w-0 gap-2 p-3">
+        onClick={event => {
+          event.currentTarget.focus({ preventScroll: true });
+          setOpen(!open);
+        }}>{children}</button>
+      {/* WebKit moves pointer focus to the nearest focusable ancestor before click.
+          Keep that focus inside the disclosure while its link or sheet button activates. */}
+      {open && <section tabIndex={-1} id={id} aria-label={`Original report ${number}`} className="record-report-preview p-card my-2 grid min-w-0 gap-2 p-3">
         <p className="reader-meta">Original report</p>
         <ReportCard source={report} compact />
         {claim && (claim.context_before || claim.context_after) && <p {...textAttrs(claim.lang)} className="reader-meta">
@@ -54,8 +59,8 @@ function InlineReport({ report, claim, number, openSheet, children }: {
 export function OutletReports({ sources, index }: { sources: SourceRef[]; index: Map<string, number> }) {
   const groups = new Map<string, SourceRef[]>();
   for (const source of sources) {
-    const key = source.publisher ? `publisher:${source.publisher}`
-      : source.source_slug ? `feed:${source.source_slug}` : `report:${source.article_id}`;
+    const key = source.publisher || source.source_slug;
+    if (!key) continue;
     const group = groups.get(key);
     if (group) group.push(source);
     else groups.set(key, [source]);

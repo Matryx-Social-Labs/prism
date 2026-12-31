@@ -3,7 +3,7 @@
 import { Ago } from "@/components/Ago";
 import Link from "next/link";
 import { cancelReadingIntent, carryReading, useReadingOwner, useRecordPath } from "@/lib/readingNavigation";
-import { reportEvidence } from "@/lib/sources";
+import { coverageSources, reportEvidence } from "@/lib/sources";
 import { reportUrl } from "@/lib/images";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type BriefResult, type CyberLens, type EventDetail, type FinanceLens, type OutletRef } from "@/lib/api";
@@ -72,9 +72,8 @@ function regionName(code: string): string {
 
 /** Registered-source facts from the event's own report list (one per report). */
 function outletsOf(sources: EventDetail["sources"]): OutletRef[] {
-  const registered = sources.some((s) => s.publisher);
   return sources
-    .filter((s) => s.code && s.origin && (registered ? s.publisher : s.source_slug))
+    .filter((s) => s.code && s.origin && (s.publisher || s.source_slug))
     .map((s) => ({ slug: s.source_slug, publisher: s.publisher || s.source_slug, name: s.source_name, code: s.code!, origin: s.origin!, language: s.language ?? null, domain: s.publisher ? s.domain : null }));
 }
 
@@ -141,8 +140,8 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   // Quotes and reported words are counted apart (founder decision 28 Sep): the
   // header's stat counts the quotes, or the reported words when there are none.
   const reportedCount = claims.reduce((n, sp) => n + sp.claims.filter(isReported).length, 0);
-  const news = sources.filter((s) => s.source_slug !== "nvd" && s.source_slug !== "cisa_kev");
-  const outlets = outletsOf(news);
+  const { news, feeds } = coverageSources(sources);
+  const outlets = outletsOf(feeds);
   const languages = languagesOf(news.filter((s) => s.publisher || s.language).map((s) => ({ language: s.language ?? null })));
 
   const route = useStoryRoute(event.story_slug, event.id);
@@ -561,7 +560,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
                   <p className="reader-meta flex flex-wrap gap-x-4 gap-y-1">{coverageLine}</p>
                 )}
                 {sourceCount === 0 && <p className="reader-meta">No reports available.</p>}
-                <OutletReports sources={sources} index={sourceIndex} />
+                <OutletReports sources={feeds} index={sourceIndex} />
                 {sourceCount > 0 && <ReaderButton variant="chip" label={sourceCount === 1 ? "Report details" : `All ${sourceCount} reports`} aria-haspopup="dialog"
                   onClick={e => openReportSheet(e.currentTarget)} />}
                 {allSources && <ReaderSheet title="All reports" onClose={() => setAllSources(false)} returnTo={reportOpener}>

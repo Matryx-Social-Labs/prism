@@ -138,3 +138,44 @@ it("inspects the cited edition using its first API position and keeps unsupporte
   expect(missing.queryByRole("link")).toBeNull();
   expect(said.queryByRole("link", { name: "Source 4: Desk" })).toBeNull();
 });
+
+it("applies outlet eligibility before limiting the coverage preview", () => {
+  const raw = ["nvd", "cisa_kev"].map(slug => SRC(slug, slug, "", slug, ""));
+  const feeds = Array.from({ length: 4 }, (_, i) => ({
+    ...SRC(String(i), String(i), "", "Unregistered", ""), language: "hi",
+  }));
+  const linked = SRC("linked", "edition", "publisher", "Publisher", "P");
+  const missing = { ...linked, article_id: "missing", url: null };
+  const { rerender } = render(<StoryView event={{
+    ...BASE, sources: [...raw, ...feeds, missing, linked],
+  } as unknown as EventDetail} />);
+  const coverage = within(document.getElementById("sources")!);
+  const lead = coverage.getByRole("link", { name: "Publisher: T linked" });
+  expect(lead).toHaveAttribute("href", linked.url);
+  expect(lead).toHaveTextContent("[8]");
+  expect(coverage.getByText(/2 languages/)).toBeVisible();
+  expect(coverage.queryByText("Unregistered")).toBeNull();
+  expect(coverage.getByRole("button", { name: "All 8 reports" })).toBeVisible();
+
+  rerender(<StoryView event={{ ...BASE, sources: raw } as unknown as EventDetail} />);
+  const rawCoverage = within(document.getElementById("sources")!);
+  expect(rawCoverage.queryByRole("link", { name: /nvd|cisa/i })).toBeNull();
+  expect(rawCoverage.getByRole("button", { name: "All 2 reports" })).toBeVisible();
+});
+
+it("keeps pointer focus inside an inspected report and dismisses on outside activation", () => {
+  const source = SRC("id", "desk", "publisher", "Desk", "D");
+  const claims = [{ speaker: "Speaker", claims: [quote("Attributed line", source.article_id, source.source_name)] }];
+  render(<StoryView event={{ ...BASE, sources: [source], claims } as unknown as EventDetail} />);
+  const marker = screen.getByRole("button", { name: "Inspect report 1 from Desk" });
+  marker.focus();
+  fireEvent.click(marker);
+  const preview = screen.getByRole("region", { name: "Original report 1" });
+  fireEvent.pointerDown(within(preview).getByRole("link"));
+  // WebKit focuses the nearest focusable ancestor on pointer activation.
+  preview.focus();
+  expect(preview).toHaveFocus();
+  expect(marker).toHaveAttribute("aria-expanded", "true");
+  fireEvent.pointerDown(document.body);
+  expect(marker).toHaveAttribute("aria-expanded", "false");
+});

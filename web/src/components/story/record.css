@@ -243,6 +243,11 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .record-section { margin-top: var(--reader-section); }
 .record-body .p-chip { max-width: 100%; white-space: normal; }
 .record-report-preview .p-row__title { order: -1; }
+.record-report-preview .p-row__title, #sources .reader-sheet .p-row__title {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
 .record-body .p-row { background: transparent; }
 .record-body .p-row__title { font: 500 var(--reader-row-headline)/1.45 var(--reader-font-reading) !important; }
 #lens-brief .p-seg, #lens-brief .p-seg button { border-radius: var(--reader-control-radius); }
