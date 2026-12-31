@@ -47,7 +47,8 @@ import { Impacts } from "@/components/story/Impacts";
 import { LensBrief, LensLocked, LensSwitch, LensUsed, LensWriting } from "@/components/story/LensBrief";
 import { ReadProgress, jumpTo, type NavItem } from "@/components/story/StoryNav";
 import { StoryActionBar } from "@/components/story/StoryActionBar";
-import { istTime, shortDate } from "@/lib/dateline";
+import { publication } from "@/lib/arc";
+import { istTime, newsTime, shortDate } from "@/lib/dateline";
 import { entityHref, entityRel } from "@/lib/entities";
 import { stateByCode, stateBySlug, stateName } from "@/lib/regions";
 import { subjectTrail, type TrailStep } from "@/lib/sectors";
@@ -252,6 +253,12 @@ function RecordPage({ event, checkedAt, trail, hubs }: RecordProps) {
 
   const sourceCount = sources.length;
   const firstReported = firstReportedAt(event, evidence);
+  // The projection can bound a report window. A rebuild only dates a legacy
+  // record when neither the projection nor its reports carry a publication.
+  const updatedAt = newsTime({
+    latest_published_at: publication(event.projection?.latest_published_at) ?? evidence.latest,
+    last_updated_at: event.last_updated_at,
+  });
   // Where the record sits, root first (lib/sectors.subjectTrail; the page passes it labelled).
   const place = trail ?? subjectTrail(event.subject_path, null, event.sector);
   const subject = place.at(-1);
@@ -478,7 +485,7 @@ function RecordPage({ event, checkedAt, trail, hubs }: RecordProps) {
               {firstReported && (
                 <time className="p-meta__prov" dateTime={firstReported}>First reported {shortDate(firstReported)}, {istTime(firstReported)} IST</time>
               )}
-              <span>Updated <Ago iso={event.last_updated_at} /></span>
+              <span>Updated <Ago iso={updatedAt} /></span>
               {outletCount === 1 && <StatusPill status="single" label="One source so far" />}
               {route?.kind === "provisional" && <StatusPill status="provisional" />}
               {!!event.corrections?.length && (

@@ -25,7 +25,7 @@ export function StoryActionBar({ items, reports, onAsk, url, title }: {
               router.back();
             }
           }}>
-          <ArrowLeft size={18} /> <span className="hidden lg:inline">Back</span>
+          <ArrowLeft size={18} />
         </Link>
         <Link href="/feed" aria-label="Prism · Today" className="record-brand">
           <PrismMark size={24} /> <span>Prism</span>

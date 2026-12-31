@@ -78,6 +78,29 @@ describe("the record's first-reported time", () => {
   });
 });
 
+describe("the record's publication and revision clocks", () => {
+  const first = "2026-09-27T20:45:00Z";
+  const latest = "2026-09-28T03:00:00Z";
+  const served = "2026-09-28T05:00:00Z";
+  const revision = "2026-09-28T09:00:00Z";
+
+  it.each([
+    [served, latest, served],
+    [null, latest, latest],
+    ["invalid", latest, latest],
+    [null, null, revision],
+  ])("uses projection %s, then publication %s, then the legacy revision", (projection, report, expected) => {
+    const e = {
+      ...event([SRC("a1", "thehindu", report), SRC("a2", "mint", null)]),
+      first_published_at: first, projection: { latest_published_at: projection }, last_updated_at: revision,
+    };
+    render(<StoryView event={e} />);
+    expect(screen.getByText(/^Updated/).querySelector("time")).toHaveAttribute("datetime", expected);
+    expect(screen.getByText(/^First reported/)).toHaveAttribute("datetime", first);
+    expect(newsArticleLd(e).dateModified).toBe(revision);
+  });
+});
+
 // Urdu runs right to left: the headline and the summary take their direction from their own text.
 describe("an Urdu record's direction", () => {
   it("puts dir=auto on the h1 and the summary", () => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { HeaderNav } from "@/components/HeaderNav";
 import { IconButton } from "@/components/reader/Actions";
 import { useDisclosure } from "@/components/reader/useDisclosure";
 
@@ -79,26 +80,52 @@ export function ReadProgress() {
 export function SectionMenu({ items }: { items: NavItem[] }) {
   const active = useScrollSpy(items.map((n) => n.id));
   const { root, trigger, open, setOpen } = useDisclosure();
+  const searchRequested = useRef(false);
+  // The normal desktop search lives in this disclosure on the record.
+  // Once open, HeaderNav handles the shortcut itself.
+  useEffect(() => {
+    if (open) {
+      if (searchRequested.current) root.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+      searchRequested.current = false;
+      return;
+    }
+    function search(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.target instanceof HTMLElement &&
+          (event.target.isContentEditable || event.target.closest('input, textarea, select, dialog, [role="dialog"]'))) return;
+      event.preventDefault();
+      searchRequested.current = true;
+      setOpen(true);
+    }
+    document.addEventListener("keydown", search);
+    return () => document.removeEventListener("keydown", search);
+  }, [open, root, setOpen]);
+
   return (
-    <div ref={root} className="record-menu">
-      <IconButton ref={trigger} icon="more" label="Sections" aria-expanded={open}
+    // WebKit can focus a button's nearest focusable ancestor on press.
+    // Keep the trigger and every panel control inside until click.
+    <div ref={root} className="record-menu" tabIndex={-1}>
+      <IconButton ref={trigger} icon="more" label="Sections and navigation" aria-expanded={open}
         aria-controls="record-sections" onClick={() => setOpen(!open)} />
-      <aside id="record-sections" aria-label="On this story" hidden={!open}>
-        <nav aria-label="Sections">
-          {items.map(({ id, label, count }) => (
-            <a key={id} href={`#${id}`} aria-current={active === id ? "true" : undefined}
-              onClick={(event) => {
-                if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-                event.preventDefault();
-                setOpen(false);
-                jumpTo(id);
-              }}>
-              {label}
-              {count != null && <span>{count}</span>}
-            </a>
-          ))}
-        </nav>
-      </aside>
+      <div id="record-sections" hidden={!open}>
+        {open && <div className="record-site"><HeaderNav /></div>}
+        <aside aria-label="On this story">
+          <nav aria-label="Sections">
+            {items.map(({ id, label, count }) => (
+              <a key={id} href={`#${id}`} aria-current={active === id ? "true" : undefined}
+                onClick={(event) => {
+                  if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+                  event.preventDefault();
+                  setOpen(false);
+                  jumpTo(id);
+                }}>
+                {label}
+                {count != null && <span>{count}</span>}
+              </a>
+            ))}
+          </nav>
+        </aside>
+      </div>
     </div>
   );
 }

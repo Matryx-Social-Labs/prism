@@ -11,7 +11,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/story/e1", useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return { ...actual, fetchBrief: vi.fn(async () => null), fetchQuestions: vi.fn(async () => []) };
@@ -123,7 +123,7 @@ describe("What was said", () => {
       { speaker: "A", claims: [{ quote_text: QUOTE, quote_start: 0, quote_end: 0, article_id: "a1", source_name: "Mint", url: "u", published_at: null }] },
       { speaker: "B", claims: [{ quote_text: QUOTE + "!", quote_start: 0, quote_end: 0, article_id: "a2", source_name: "H", url: "u", published_at: null }] },
     ])} />);
-    fireEvent.click(screen.getByRole("button", { name: "Sections" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     const nav = screen.getByRole("complementary", { name: "On this story" });
     const item = within(nav).getByRole("link", { name: /^Who said what/ });
     expect(item).toHaveTextContent("2");

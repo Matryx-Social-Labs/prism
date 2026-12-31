@@ -1,4 +1,6 @@
-/* One record at every width. The site header remains above desktop details. */
+/* Only a mounted record owns the masthead. Quote pages, missing records
+   and recovery screens still use the site header. */
+body:has(> main[data-record] .record-page) > header { display: none; }
 .record-page {
   --record-width: 1160px;
   --record-gutter: max(var(--reader-section), (100% - var(--record-width)) / 2);
@@ -30,7 +32,7 @@
   border-bottom: 1px solid var(--reader-hair);
   padding: calc(var(--record-top) + var(--reader-unit)) var(--reader-unit) var(--reader-unit);
 }
-.record-mast .record-wrap, .record-brand, .record-back, .record-menu a {
+.record-mast .record-wrap, .record-brand, .record-back, .record-menu aside a {
   display: flex;
   align-items: center;
   gap: var(--reader-unit);
@@ -48,7 +50,7 @@
   border: none;
 }
 .record-menu { position: relative; }
-.record-menu aside {
+.record-menu #record-sections {
   position: absolute;
   inset: calc(100% + var(--reader-unit)) 0 auto auto;
   background: var(--reader-raised);
@@ -59,17 +61,35 @@
   max-height: calc(100dvh - var(--record-top) - 92px - env(safe-area-inset-bottom));
   overflow: auto;
 }
-.record-menu a {
+.record-menu aside a {
   justify-content: space-between;
   border-radius: var(--reader-control-radius);
   padding: var(--reader-unit) var(--reader-gap);
   font-size: var(--reader-role-row);
 }
-.record-menu a:is([aria-current], :hover) {
+.record-menu aside a:is([aria-current], :hover) {
   color: var(--reader-action);
   background: var(--reader-lens-reader-surface);
 }
-.record-menu span { font-family: var(--reader-font-mono); }
+.record-menu aside span { font-family: var(--reader-font-mono); }
+.record-site {
+  padding: var(--reader-unit);
+  border-bottom: 1px solid var(--reader-hair);
+  margin-bottom: var(--reader-unit);
+}
+.record-site > div { display: grid; gap: var(--reader-unit); }
+.record-site nav { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+.record-site > div > span { display: none; }
+.record-site form { display: flex; width: 100%; min-height: var(--reader-size-target); }
+.record-site > div > div { justify-content: space-between; }
+.record-site > div > div > :is(a, span), .record-site button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--reader-size-target);
+  min-height: var(--reader-size-target);
+}
+.record-site a:hover { background: var(--reader-ground); border-radius: var(--reader-control-radius); }
 
 /* The text has its own measure, even when the only art is a failed frame. */
 .record-hero {
@@ -145,9 +165,6 @@
   pointer-events: none;
   background: linear-gradient(var(--wash, to bottom), color-mix(in srgb, var(--reader-ground) 60%, transparent), transparent 12%);
 }
-/* Keep the alternate frames in the strip below the credit so that the
-   selected image always has the entire stage, including on narrow phones. */
-.record-hero .photo-panel { display: none; }
 .record-hero .photo-credit { min-width: 0; }
 .record-hero .photo-credit .monogram { flex: none; }
 .record-hero .report-gallery:not(.photo-viewer) .photo-controls {
@@ -187,7 +204,9 @@
 .record-hero .photo-open:not(:has(span))::after {
   content: "⛶";
   position: absolute;
-  inset: calc(100% + var(--reader-unit)) var(--reader-gap) auto auto;
+  /* Align with the full gallery even when neighbouring source panels
+     reduce the selected frame's width. */
+  inset: calc(100% + var(--reader-unit)) auto auto calc(100cqw - var(--reader-gap) - var(--reader-size-target));
   width: var(--reader-size-target);
   height: var(--reader-size-target);
   display: grid;
@@ -269,16 +288,16 @@
 }
 @media (max-width: 359px) {
   .record-mast .reader-chip svg { display: none; }
-  .record-mast .reader-chip { margin-inline: 4px; }
-  .record-brand { font-size: 20px; gap: 4px; }
+  .record-mast .reader-chip { margin-inline: 4px; padding-inline: 5px; }
+  .record-brand { font-size: 18px; gap: 4px; }
   .record-mast .record-wrap { gap: 0; }
   .record-mast .record-back { flex: none; }
   .record-hero .report-gallery:not(.photo-viewer) figcaption { font-size: 12px; }
 }
-@container record-bar (width < 318px) {
+@container record-bar (width < 302px) {
   .record-brand { min-width: var(--reader-size-target); justify-content: center; }
   .record-brand span { display: none; }
-  .record-menu aside { max-width: 96cqw; }
+  .record-menu #record-sections { max-width: 96cqw; }
 }
 @media (min-width: 600px) {
   .record-copy { padding-inline: var(--reader-unit); }
@@ -311,8 +330,7 @@
   .record-overview > section:nth-child(3) { grid-column: 1 / -1; }
 }
 @media (min-width: 1024px) {
-  .record-page { --record-top: var(--topbar); }
-  .record-mast { top: var(--record-top); padding-top: var(--reader-unit); }
-  .record-brand { display: none; }
-  .record-back { width: auto; margin-inline-end: auto; font: 500 var(--reader-role-row)/1 var(--reader-font-ui); }
+  .record-mast { padding-block: calc(var(--record-top) + 12px) 12px; }
+  .record-brand { font-size: 27px; }
+  .record-brand svg { width: 28px; height: 28px; }
 }

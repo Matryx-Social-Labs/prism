@@ -4,7 +4,7 @@ import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
 
 const { fetchTrendingStory, fetchStoryDevelopments } = vi.hoisted(() => ({ fetchTrendingStory: vi.fn(), fetchStoryDevelopments: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/story/e1", useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return { ...actual, fetchBrief: vi.fn(async () => null), fetchQuestions: vi.fn(async () => []), fetchTrendingStory, fetchStoryDevelopments };
@@ -171,7 +171,7 @@ describe("the record — the route", () => {
     expect(await screen.findByText("Verified record")).toBeInTheDocument();
     const route = await screen.findByRole("region", { name: /how it unfolded/i });
     expect(within(route).getByRole("link", { name: /How it started/ })).toHaveAttribute("href", `/story/${earlier}`);
-    fireEvent.click(screen.getByRole("button", { name: "Sections" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     expect(within(screen.getByRole("complementary", { name: "On this story" })).getByRole("link", { name: /^How it unfolded/ })).toHaveAttribute("href", "#route");
   });
 
@@ -250,7 +250,7 @@ describe("the record — the route", () => {
     expect(within(coverage).getByText("These reports may belong together. Prism has not confirmed an order of events.")).toBeInTheDocument();
     expect(within(coverage).queryByRole("list")).toBeNull();
     expect(screen.queryByText(/You are here|developments/i)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Sections" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     expect(within(screen.getByRole("complementary", { name: "On this story" })).getByRole("link", { name: "Provisional grouping" })).toHaveAttribute("href", "#route");
   });
 });
@@ -272,12 +272,12 @@ describe("the record — the reports", () => {
     const sources = Array.from({ length: 9 }, (_, i) => ({ ...src(String(i), null), image_url: "https://x.test/photo" }));
     const { rerender } = render(<StoryView event={event({ sources })} />);
     fireEvent.click(screen.getByRole("button", { name: "All 9 reports" }));
-    fireEvent.click(screen.getByRole("button", { name: "Sections" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     expect(screen.getByRole("figure")).toBeInTheDocument();
     expect(screen.getByText("The reader take.")).toBeInTheDocument();
     rerender(<StoryView event={event({ id: earlier, sources: sources.map((s) => ({ ...s, image_url: null })), lens_briefs: { reader: earlier } })} />);
     expect(screen.getByRole("button", { name: "All 9 reports" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sections" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: "Sections and navigation" })).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("figure")).toBeNull();
     expect(screen.queryByText("The reader take.")).toBeNull();
     expect(screen.getByText(earlier)).toBeInTheDocument();
@@ -315,7 +315,7 @@ describe("the record — the section nav reads in page order", () => {
       impacts: [{ id: "i1", entity_name: "Someone", effect: "loses", direction: "negative", horizon: "weeks", confidence: 0.5, parent_impact_id: null }],
     })} />);
     await screen.findByText("Verified record");
-    fireEvent.click(screen.getByRole("button", { name: "Sections" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     const nav = screen.getByRole("complementary", { name: "On this story" });
     const hrefs = [...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"));
     expect(hrefs).toEqual(["#lens-brief", "#route", "#sources", "#changed", "#said", "#so-what", "#ask"]);

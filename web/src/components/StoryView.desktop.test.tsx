@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/story/e1", useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return { ...actual, fetchBrief: vi.fn(async () => null), fetchQuestions: vi.fn(async () => []) };
@@ -48,6 +50,51 @@ function hiddenOnDesktop(el: HTMLElement | null): boolean {
 }
 
 describe("the desktop story page", () => {
+  it("replaces the site mast only while the event is mounted and retains navigation in overflow", () => {
+    const site = document.createElement("header");
+    const main = document.createElement("main");
+    main.dataset.record = "";
+    const style = document.createElement("style");
+    style.textContent = readFileSync(join(__dirname, "story/record.css"), "utf8");
+    document.head.append(style);
+    document.body.append(site, main);
+    try {
+      const { rerender } = render(<StoryView event={EVENT} />, { container: main });
+      expect(site).not.toBeVisible();
+      const bar = within(main.querySelector<HTMLElement>(".record-mast")!);
+      expect(bar.getByRole("link", { name: "Prism · Today" })).toBeVisible();
+      expect(bar.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/feed");
+      fireEvent.keyDown(document, { key: "/" });
+      expect(bar.getByRole("searchbox")).toHaveFocus();
+      expect(bar.getByRole("navigation", { name: "Primary" })).toBeVisible();
+      expect(bar.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/signin");
+      const theme = bar.getByRole("button", { name: /theme/ });
+      expect(theme).toBeVisible();
+      // WebKit can move focus to this ancestor on pointer down.
+      const panel = theme.closest<HTMLElement>(".record-menu")!;
+      expect(panel).toHaveAttribute("tabindex", "-1");
+      panel.focus();
+      expect(theme).toBeVisible();
+      fireEvent.keyDown(document, { key: "Escape" });
+      const trigger = bar.getByRole("button", { name: "Sections and navigation" });
+      expect(trigger).toHaveFocus();
+      expect(panel).toContainElement(trigger);
+      fireEvent.click(trigger);
+      panel.focus();
+      fireEvent.click(trigger);
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+      rerender(<div className="reading-options" />);
+      expect(site).toBeVisible();
+      delete main.dataset.record;
+      rerender(<article />);
+      expect(site).toBeVisible();
+    } finally {
+      site.remove();
+      style.remove();
+    }
+  });
+
   // REGRESSION: StoryDesktop was mounted self-closing, so the `children` slot
   // built to carry the evidence layer got nothing, and every source lived only
   // inside the lg:hidden mobile tree. Desktop rendered a headline, a brief and

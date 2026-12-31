@@ -8,8 +8,8 @@ const fetchBrief = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknow
 
 const routerBack = vi.hoisted(() => vi.fn());
 const cameFromInside = vi.hoisted(() => vi.fn(() => false));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: routerBack }) }));
-vi.mock("@/lib/nav", () => ({ cameFromInside }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/story/e1", useRouter: () => ({ push: vi.fn(), back: routerBack }) }));
+vi.mock("@/lib/nav", async (actual) => ({ ...await actual<typeof import("@/lib/nav")>(), cameFromInside }));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return { ...actual, fetchBrief, fetchQuestions: vi.fn(async () => []) };
@@ -235,7 +235,7 @@ describe("story timeline ownership", () => {
     expect(await record().findByText(READER_BRIEF)).toBeInTheDocument();
 
     // Who reported it still anchors, so the nav itself is proven to render.
-    fireEvent.click(screen.getByRole("button", { name: "Sections" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     const nav = screen.getByRole("complementary", { name: "On this story" });
     expect(within(nav).getByRole("link", { name: /Who reported it/ })).toBeInTheDocument();
     expect(within(nav).queryByRole("link", { name: /The story so far/ })).not.toBeInTheDocument();
