@@ -28,14 +28,14 @@ function reduced(): boolean {
 }
 
 /** Scroll a section's head under the chrome; its scroll-margin does the offset. */
-export function jumpTo(id: string, heading = false, instant = false): void {
+export function jumpTo(id: string, heading = false, entry?: "instant" | "ask"): void {
   const target = document.getElementById(id);
   if (!target) return;
   const focus = heading ? target.querySelector<HTMLElement>("h2, summary") ?? target : target;
   if (focus === target || focus.tagName === "H2") focus.tabIndex = -1;
   focus.focus({ preventScroll: true });
-  const behavior = instant || reduced() || target.closest(".p-reduce") ? "instant" : "smooth";
-  target.dispatchEvent(new CustomEvent(SECTION_JUMP, { bubbles: true, detail: behavior }));
+  const behavior = entry || reduced() || target.closest(".p-reduce") ? "instant" : "smooth";
+  target.dispatchEvent(new CustomEvent(SECTION_JUMP, { bubbles: true, detail: entry ?? behavior }));
   target.scrollIntoView({ behavior, block: "start" });
 }
 
@@ -71,7 +71,7 @@ export function useSectionEntry(eventId: string) {
         if (controller.signal.aborted) return;
         frame = requestAnimationFrame(() => {
           stop();
-          if (valid()) jumpTo(item.id, intent !== "return", true);
+          if (valid()) jumpTo(item.id, intent !== "return", fromAsk ? "ask" : "instant");
         });
       };
       if (document.fonts?.status === "loading") void document.fonts.ready.then(place);
@@ -109,9 +109,9 @@ export function useRecordNavigation(items: NavItem[]) {
     const article = bar.closest("article")!;
     const hero = article.querySelector("#record-top");
     const targets = key.split(" ").map(id => article.querySelector<HTMLElement>(`#${id}`)).filter(el => el !== null);
-    // An explicit jump can reveal content above its destination. Correct
-    // one actual displacement, never a scroll or an ordinary focus change.
-    let jump: { target: HTMLElement; top: number; controller: AbortController } | undefined;
+    // The split can release its width before the hero, reading and survey
+    // resize. Follow those displacements only on an explicit exit from Ask.
+    let jump: { target: HTMLElement; top: number; fromAsk: boolean; controller: AbortController } | undefined;
     let scrolling = false;
     const cancel = () => {
       jump?.controller.abort();
@@ -120,11 +120,13 @@ export function useRecordNavigation(items: NavItem[]) {
     const settle = () => {
       if (!jump || scrolling) return;
       const { target, top } = jump;
-      if (Math.abs(target.getBoundingClientRect().top + window.scrollY - top) <= 1) return;
-      cancel();
-      if (target.isConnected && target.contains(document.activeElement)) {
-        target.scrollIntoView({ behavior: "instant", block: "start" });
-      }
+      if (!target.isConnected || !target.contains(document.activeElement) ||
+          (jump.fromAsk && location.hash !== "#" + target.id)) return cancel();
+      const next = target.getBoundingClientRect().top + window.scrollY;
+      if (Math.abs(next - top) <= 1) return;
+      if (jump.fromAsk) jump.top = next;
+      else cancel();
+      target.scrollIntoView({ behavior: "instant", block: "start" });
     };
     const anchor = (event: Event) => {
       cancel();
@@ -132,7 +134,8 @@ export function useRecordNavigation(items: NavItem[]) {
       const focus = document.activeElement;
       if (!(target instanceof HTMLElement) || !targets.includes(target) || !focus || !target.contains(focus)) return;
       const controller = new AbortController();
-      jump = { target, top: target.getBoundingClientRect().top + window.scrollY, controller };
+      const fromAsk = event instanceof CustomEvent && event.detail === "ask";
+      jump = { target, top: target.getBoundingClientRect().top + window.scrollY, fromAsk, controller };
       focus.addEventListener("blur", cancel, { signal: controller.signal });
       window.addEventListener("resize", cancel, { signal: controller.signal });
       const smooth = event instanceof CustomEvent && event.detail === "smooth";

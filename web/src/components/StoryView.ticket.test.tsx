@@ -1,5 +1,6 @@
 import { beforeAll, afterAll, afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { resizeObservers } from "../../vitest.setup";
 import { StoryRoute } from "@/components/StoryRoute";
 import { resolveStory } from "@/lib/storyMembership";
 import { StoryView } from "@/components/StoryView";
@@ -469,7 +470,8 @@ describe("returning to a record", () => {
     const brief = document.getElementById("lens-brief")!;
     brief.scrollIntoView = vi.fn();
     brief.style.scrollMarginTop = "128px";
-    brief.getBoundingClientRect = () => new DOMRect(0, mode === "scrolled" ? 20 : 128, 390, 300);
+    let top = mode === "scrolled" ? 20 : 128;
+    brief.getBoundingClientRect = () => new DOMRect(0, top, 390, 300);
     async function move(key: string, navigationType: "push" | "traverse", state: object | null = null) {
       const from = navigation.currentEntry;
       navigation.currentEntry = { key, url: path + "#" + key };
@@ -487,6 +489,20 @@ describe("returning to a record", () => {
     await move("lens-brief", "traverse", marker);
     expect(brief.scrollIntoView).toHaveBeenCalledTimes(mode === "anchored" ? 2 : 1);
     expect(history.state).toEqual(marker);
+    if (mode === "anchored") {
+      // WebKit can release the split width, then lay out the hero and survey.
+      const reflow = (offset: number) => act(() => {
+        top += offset;
+        for (const observer of resizeObservers) if (!observer.disconnected) observer.cb([], {} as ResizeObserver);
+      });
+      reflow(50);
+      reflow(0);
+      reflow(95);
+      expect(brief.scrollIntoView).toHaveBeenCalledTimes(4);
+      fireEvent.wheel(window);
+      reflow(40);
+      expect(brief.scrollIntoView).toHaveBeenCalledTimes(4);
+    }
   });
 
   it("waits for verified rows before restoring the expanded target, focus and viewport offset", async () => {
