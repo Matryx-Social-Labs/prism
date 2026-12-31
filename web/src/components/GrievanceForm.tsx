@@ -217,7 +217,9 @@ export function GrievanceForm({ initialKind = "", initialRecord = "", context, o
         label="What is wrong"
         hint={context ? "What you saw, where, and what it should say." : "What you saw, where, and what it should say. For a payment, the payment reference from your receipt."}
         multiline
-        rows={6}
+        rows={context ? 3 : 6}
+        minLength={context ? BODY_MIN : undefined}
+        validationMessage={context ? `Say what is wrong in at least ${BODY_MIN} characters.` : undefined}
         value={body}
         onChange={setBody}
         error={invalid?.field === "body" ? invalid.message : undefined}

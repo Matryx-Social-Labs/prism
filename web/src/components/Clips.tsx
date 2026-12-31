@@ -75,7 +75,7 @@ export function Clips({ eventId, clips }: { eventId: string; clips: ClipOut[] })
   }
   return (
     <div className="podcasts">
-      <SectionHead id="heard-title" title="From podcasts" right={clips.length > 1 && !(edges.first && edges.last) && (
+      <SectionHead id="heard-title" title="Podcasts" right={clips.length > 1 && !(edges.first && edges.last) && (
         <div className="pod-nav">
           <button type="button" aria-label="Previous podcast card" aria-disabled={edges.first} onClick={() => browse(-1)}><ArrowLeft /></button>
           <button type="button" aria-label="Next podcast card" aria-disabled={edges.last} onClick={() => browse(1)}><ArrowRight /></button>

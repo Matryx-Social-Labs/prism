@@ -3,7 +3,7 @@
  * instant its NewsArticle JSON-LD publishes as datePublished, so the visible
  * date and the structured one cannot disagree. Absolute, on the IST clock.
  */
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
@@ -31,6 +31,14 @@ const event = (sources: ReturnType<typeof SRC>[]) => ({
   coverage: null, entities: [], perspectives: [], impacts: [], sources,
 }) as unknown as EventDetail;
 
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+});
+afterAll(() => {
+  Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+  Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+});
 beforeEach(() => localStorage.clear());
 
 it("keeps the first touch for the lead entity card and restores its word on Escape", () => {
@@ -79,8 +87,10 @@ describe("the record's first-reported time", () => {
     render(<StoryView event={e} />);
     expect(screen.getByText("28 Sept 2026 · 02:15 IST")).toBeInTheDocument();
     expect(screen.getByText("One source so far")).toBeInTheDocument();
-    const coverage = document.getElementById("sources")!;
-    expect(coverage).toHaveTextContent("1 outlet · 2 reports");
+    fireEvent.click(screen.getByText("About this record", { selector: "summary" }));
+    expect(document.getElementById("record-about")).toHaveTextContent("1 outlet · 2 reports");
+    fireEvent.click(screen.getByRole("button", { name: "View 2 original reports" }));
+    const coverage = screen.getByRole("dialog", { name: "All reports" });
     expect(coverage).toHaveTextContent("[3]");
     expect(coverage).not.toHaveTextContent("[2]");
     expect(document.querySelector('a[href="https://x.test/repeat"]')).toBeNull();
