@@ -11,16 +11,16 @@ export const revalidate = 120;
 export default async function TrendingPage() {
   let initial: TrendingStory[] | null = null;
   try {
-    initial = await fetchTrending({ state: null, sector: null, limit: 24 });
+    initial = await fetchTrending({ state: null, sector: null, limit: 24, throwOnError: true });
   } catch {
-    // API unreachable at render: the client fetches as before.
+    // Keep the failure distinct from an empty national list.
   }
   return (
     <>
       {initial && initial.length > 0 && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(itemListLd("Stories developing over days", `${SITE_URL}/trending`, storyListItems(initial))) }} />
       )}
-      <StoriesPage initial={initial} />
+      <StoriesPage initial={initial} initialFailed={initial === null} />
     </>
   );
 }

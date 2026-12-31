@@ -12,20 +12,20 @@ const page = (developments: StoryDevelopment[], next_before: string | null): Sto
 const titles = () => within(screen.getByRole("list")).getAllByRole("link").map((a) => a.textContent);
 const facets = [{ facet: "event", n: 3 }, { facet: "response", n: 2 }];
 
-function setup(nextBefore: string | null = "c1", mode: "timeline" | "related" = "timeline") {
-  render(<Developments slug="s" developments={[dev("a", "A"), dev("b", "B")]} nextBefore={nextBefore} facets={facets} total={5} cast={[]} mode={mode} />);
+function setup(nextBefore: string | null = "c1") {
+  render(<Developments slug="s" developments={[dev("a", "A"), dev("b", "B")]} nextBefore={nextBefore} facets={facets} total={5} />);
 }
 
 beforeEach(() => fetchStoryDevelopments.mockReset());
 
-describe("Older developments", () => {
+describe("More records", () => {
   it("fetches the next page by its cursor and appends it after the rows shown, without duplicates", async () => {
     fetchStoryDevelopments.mockResolvedValue(page([dev("b", "B"), dev("c", "C")], null));
     setup();
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Older developments" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "More records" })));
     expect(fetchStoryDevelopments).toHaveBeenCalledWith("s", { before: "c1" });
     expect(titles()).toEqual(["A", "B", "C"]);
-    expect(screen.queryByRole("button", { name: "Older developments" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More records" })).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent("Showing 3 of 5");
     expect(screen.getByRole("link", { name: "C" })).toHaveFocus(); // the reader goes on from the first new row
   });
@@ -33,7 +33,7 @@ describe("Older developments", () => {
   it("announces loading in the status line", async () => {
     fetchStoryDevelopments.mockReturnValue(new Promise(() => {}));
     setup();
-    const button = screen.getByRole("button", { name: "Older developments" });
+    const button = screen.getByRole("button", { name: "More records" });
     await act(async () => fireEvent.click(button));
     expect(screen.getByRole("status")).toHaveTextContent("Loading…");
     expect(button).not.toHaveAttribute("aria-busy");
@@ -42,37 +42,28 @@ describe("Older developments", () => {
   it("takes the new cursor for the page after", async () => {
     fetchStoryDevelopments.mockResolvedValueOnce(page([dev("c", "C")], "c2")).mockResolvedValueOnce(page([dev("d", "D")], null));
     setup();
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Older developments" })));
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Older developments" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "More records" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "More records" })));
     expect(fetchStoryDevelopments).toHaveBeenLastCalledWith("s", { before: "c2" });
     expect(titles()).toEqual(["A", "B", "C", "D"]);
   });
 
   it("is absent when there is no older page", () => {
     setup(null);
-    expect(screen.queryByRole("button", { name: "Older developments" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More records" })).toBeNull();
   });
 
   it("says so when the page fails, keeps the rows, and tries again", async () => {
     fetchStoryDevelopments.mockRejectedValueOnce(new Error("503"));
     setup();
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Older developments" })));
-    expect(screen.getByRole("status")).toHaveTextContent("Older developments could not load.");
-    expect(screen.getByText("Older developments could not load.").closest(".p-count")).toBeNull(); // a sentence, not the mono count voice
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "More records" })));
+    expect(screen.getByRole("status")).toHaveTextContent("More records could not load.");
+    expect(screen.getByText("More records could not load.").closest(".p-count")).toBeNull(); // a sentence, not the mono count voice
     expect(titles()).toEqual(["A", "B"]);
     fetchStoryDevelopments.mockResolvedValueOnce(page([dev("c", "C")], null));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Try again" })));
     expect(fetchStoryDevelopments).toHaveBeenLastCalledWith("s", { before: "c1" });
     expect(titles()).toEqual(["A", "B", "C"]);
-  });
-});
-
-describe("A provisional grouping", () => {
-  it("asks for older reports, and says so when they fail", async () => {
-    fetchStoryDevelopments.mockRejectedValueOnce(new Error("503"));
-    setup("c1", "related");
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Older reports" })));
-    expect(screen.getByRole("status")).toHaveTextContent("Older reports could not load.");
   });
 });
 
@@ -92,7 +83,7 @@ describe("Facet chips", () => {
     expect(titles()).toEqual(["R"]);
     expect(screen.getByRole("button", { name: "Response 2" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("status")).toHaveTextContent("Showing 1 of 2");
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Older developments" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "More records" })));
     expect(fetchStoryDevelopments).toHaveBeenLastCalledWith("s", { before: "r1", facet: "response" });
   });
 
@@ -100,7 +91,7 @@ describe("Facet chips", () => {
     fetchStoryDevelopments.mockRejectedValueOnce(new Error("503")).mockResolvedValueOnce(page([dev("r", "R")], null));
     setup();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Response 2" })));
-    expect(screen.getByRole("status")).toHaveTextContent("These developments could not load.");
+    expect(screen.getByRole("status")).toHaveTextContent("These records could not load.");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Try again" })));
     expect(screen.getByRole("status")).toHaveTextContent("Showing 1 of 2");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "All 5" })));
@@ -119,4 +110,31 @@ describe("Facet chips", () => {
     expect(titles()).toEqual(["A", "B"]);
     expect(screen.getByRole("button", { name: "All 5" })).toHaveAttribute("aria-pressed", "true");
   });
+});
+
+it("returns to one deep page without replaying every preceding cursor", async () => {
+  const key = "trending:s:direct";
+  const href = "/story/c";
+  const original = history.state;
+  history.replaceState({
+    prismPlace: { key, href, y: 0 },
+    prismReportPage: { key, href, before: "c20", facet: null },
+  }, "");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  fetchStoryDevelopments.mockResolvedValue(page([dev("c", "C")], "c21"));
+  const { unmount } = render(
+    <Developments slug="s" pending={{ current: true }} developments={[dev("a", "A")]}
+      nextBefore="c1" facets={[]} total={1200} />,
+  );
+  try {
+    expect(await screen.findByRole("link", { name: "C" })).toHaveAttribute("href", href);
+    expect(fetchStoryDevelopments).toHaveBeenCalledTimes(1);
+    expect(fetchStoryDevelopments).toHaveBeenCalledWith("s", expect.objectContaining({ before: "c20" }));
+    expect(screen.queryByRole("group", { name: "Dates in IST" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back to first page" }));
+    expect(titles()).toEqual(["A"]);
+  } finally {
+    unmount();
+    history.replaceState(original, "");
+  }
 });

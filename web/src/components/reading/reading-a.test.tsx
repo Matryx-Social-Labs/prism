@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { attentionDays } from "@/components/Attention";
 import { StoryArc } from "@/components/reading/StoryArc";
 
+const fetchTrendingStory = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/api", async orig => ({ ...await orig<typeof import("@/lib/api")>(), fetchTrendingStory }));
 const recordRead = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock("@/lib/readmarks", () => ({ recordRead }));
 import type { StoryDevelopment, StoryEdge, TrendingStoryDetail } from "@/lib/api";
@@ -44,7 +46,15 @@ const paged = (over: Partial<TrendingStoryDetail> = {}) => story({
   ...over,
 });
 
+function complete() {
+  const latest = edge({ id: crypto.randomUUID() });
+  const first = edge({ id: crypto.randomUUID(), title: "First", first_published_at: "2026-09-18T12:00:00Z" });
+  return paged({ id: crypto.randomUUID(), developments: [latest, first], latest, first,
+    next_before: null, counts: { days: 5, developments: 2, outlets: 4, languages: 1 } });
+}
+
 beforeEach(() => {
+  fetchTrendingStory.mockReset().mockResolvedValue(null);
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-09-23T12:00:00Z")); // a day after the latest development
 });
@@ -81,7 +91,7 @@ describe("Where it stands — the whole story's counts", () => {
     expect(screen.getByRole("link", { name: "120 days running" })).toHaveAttribute("href", "/story/f1");
     expect(screen.getByRole("button", { name: "41 outlets" })).toHaveAttribute("aria-haspopup", "dialog");
     expect(screen.getByRole("button", { name: "6 languages" })).toHaveAttribute("aria-haspopup", "dialog");
-    expect(document.getElementById("developments")).toHaveTextContent("All developments");
+    expect(document.getElementById("developments")).toHaveTextContent("Related records");
   });
 
   it("uses the singular for one, and says one source so far", () => {
@@ -126,13 +136,15 @@ describe("Where it stands — the whole story's counts", () => {
 });
 
 describe("Latest — where the story is now, above its developments", () => {
-  it("links the latest headline to its record before the developments list", () => {
+  it("links the supplied headline before the list without claiming a chronology for a partial page", () => {
     render(<StoryArc s={paged()} />);
     const latest = screen.getByRole("link", { name: "The latest development" });
     expect(latest).toHaveAttribute("href", "/story/z");
-    const list = screen.getByRole("heading", { name: /All developments/ });
+    const list = screen.getByRole("heading", { name: /Related records/ });
     expect(latest.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Latest" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "From the reporting" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Latest" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Dates in IST" })).toBeNull();
     expect(screen.queryByText(/Nothing new/)).toBeNull();
     expect(screen.getByText("2 outlets · 1 language")).toBeInTheDocument();
   });
@@ -164,10 +176,12 @@ describe("Latest — where the story is now, above its developments", () => {
     expect(screen.queryByText(/1 outlet ·/)).toBeNull();
   });
 
-  it("says a story has gone quiet when its latest development is a week old or more", () => {
+  it("says a story has gone quiet when its latest development is a week old or more", async () => {
     vi.setSystemTime(new Date("2026-10-02T12:00:00Z"));
-    render(<StoryArc s={paged()} />);
-    expect(screen.getByText("Nothing new in 10 days.")).toBeInTheDocument();
+    const s = complete();
+    fetchTrendingStory.mockResolvedValue(s);
+    render(<StoryArc s={s} />);
+    expect(await screen.findByText("Nothing new in 10 days.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Last development" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Latest" })).toBeNull();
   });
@@ -182,12 +196,14 @@ describe("The developments list", () => {
 });
 
 describe("The rail", () => {
-  it("draws reports per day only when the page holds every development", () => {
-    const { unmount } = render(<StoryArc s={paged()} />);
-    expect(screen.queryByRole("heading", { name: "Reports per day" })).toBeNull();
-    unmount();
-    render(<StoryArc s={paged({ next_before: null, counts: { days: 4, developments: 2, outlets: 4, languages: 1 } })} />);
-    expect(screen.getByRole("heading", { name: "Reports per day" })).toBeInTheDocument();
+  it("does not infer daily reports from the publisher count, even on a complete story", async () => {
+    const s = complete();
+    s.outlets = [{ outlet: { slug: "a", publisher: "a", name: "A", code: "A", origin: "national", language: "en" }, reports: 7 }];
+    fetchTrendingStory.mockResolvedValue(s);
+    render(<StoryArc s={s} />);
+    expect(await screen.findByRole("group", { name: "Dates in IST" })).toBeVisible();
+    expect(screen.getByText("7 reports")).toBeInTheDocument();
+    expect(screen.queryByText(/reports per day/i)).toBeNull();
   });
 
   it("counts who reported it from the story's counts", () => {
@@ -210,5 +226,76 @@ describe("The rail", () => {
     })} />);
     const rows = within(screen.getByRole("region", { name: "Who reported it · 2" })).getAllByRole("listitem").map((li) => li.textContent);
     expect(rows).toEqual(["XThe Hindu7 reports", "XThe Indian Express5 reports"]);
+  });
+});
+
+it("keeps the public links but withholds dates and the chart if the cached owner is stale", async () => {
+  const s = complete();
+  fetchTrendingStory.mockResolvedValue({ ...s, id: crypto.randomUUID() });
+  render(<StoryArc s={s} />);
+  await waitFor(() => expect(screen.queryByText(/Checking developments/)).toBeNull());
+  expect(screen.getByText("First").closest("a")).toHaveAttribute("href", "/story/" + s.first!.id);
+  expect(screen.queryByRole("heading", { name: "Latest" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Reports per day" })).toBeNull();
+  expect(screen.queryByRole("group", { name: "Dates in IST" })).toBeNull();
+});
+
+describe("one direct history entry across verification states", () => {
+  afterEach(() => {
+    history.replaceState(null, "", "/");
+  });
+
+  it("keeps the pane intent through repeated failures when the neutral first page lacks the clicked row", async () => {
+    const s = complete();
+    const firstPage = { ...s, developments: [s.latest!], next_before: "more" };
+    fetchTrendingStory.mockResolvedValueOnce(s).mockRejectedValueOnce(new Error("503"))
+      .mockRejectedValueOnce(new Error("503")).mockResolvedValueOnce(s);
+    history.replaceState({}, "", "/trending/s");
+    const view = render(<main><StoryArc s={firstPage} /></main>);
+    await screen.findByRole("radiogroup");
+    fireEvent.click(screen.getByRole("radio", { name: "Oldest first" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reporting · First" }));
+    const a = within(document.getElementById("developments")!).getByRole("link", { name: "First" });
+    a.addEventListener("click", event => event.preventDefault());
+    fireEvent.click(a);
+    const entry = history.state;
+    view.unmount();
+    history.replaceState(entry, "", "/trending/s");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    render(<main><StoryArc s={firstPage} /></main>);
+    for (let i = 0; i < 2; i++) {
+      const retry = await screen.findByRole("button", { name: "Try again" });
+      expect(screen.queryByRole("link", { name: "First" })).toBeNull();
+      expect(document.querySelector("[data-restored-row]")).toBeNull();
+      fireEvent.pointerDown(retry);
+      fireEvent.click(retry);
+    }
+    expect(await screen.findByRole("radio", { name: "Oldest first" })).toBeChecked();
+    expect(screen.getByRole("link", { name: "First" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Reporting · First" })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it.each([true, false])("returns to the same record when the verified pane is available on Back: %s", async verified => {
+    const s = complete();
+    // On entry the public links work immediately, even while the walk is pending.
+    if (verified) fetchTrendingStory.mockReturnValueOnce(new Promise(() => {}));
+    else fetchTrendingStory.mockResolvedValueOnce(s);
+    history.replaceState({}, "", "/trending/s");
+    const view = render(<main><StoryArc s={s} /></main>);
+    if (!verified) await screen.findByRole("radiogroup");
+    const a = within(document.getElementById("developments")!).getByRole("link", { name: "First" });
+    // Let capture run but keep jsdom on the same document.
+    a.addEventListener("click", event => event.preventDefault());
+    fireEvent.click(a);
+    const entry = history.state;
+    expect(entry.prismPlace.href).toBe("/story/" + s.first!.id);
+    view.unmount();
+    history.replaceState(entry, "", "/trending/s");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    fetchTrendingStory.mockResolvedValueOnce(verified ? s : null);
+    render(<main><StoryArc s={s} /></main>);
+    if (verified) await screen.findByRole("radiogroup");
+    else await screen.findByText(/Showing records without/);
+    await waitFor(() => expect(within(document.getElementById("developments")!).getByRole("link", { name: "First" })).toHaveFocus());
   });
 });
