@@ -268,7 +268,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   /* Keep 44 whole hit positions even at a fractional row boundary. */
   --lead-step: calc(var(--reader-size-target) + 1px);
 }
-.record-dek p:has(.p-ent) :is(.record-phrase, span:has(> .p-ent), .p-ent) {
+.record-dek p:has(.p-ent) :is(.record-phrase, .record-term, span:has(> .p-ent), .p-ent) {
   line-height: inherit !important;
 }
 .record-dek .p-ent {
@@ -279,7 +279,11 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   margin-block: calc(-1 * var(--pad));
   background-clip: content-box;
 }
-.record-dek:lang(en) p:not([data-wrap]) .record-phrase { display: inline-block; max-width: 100%; }
+.record-dek .record-phrase[data-keep] { display: inline-block; max-width: 100%; }
+/* The punctuation is a separate flex item at the end of the last line. */
+.record-dek .record-term { display: inline-flex; align-items: flex-end; max-width: 100%; }
+.record-dek .record-term > span { min-width: 0; }
+.record-dek .record-term .p-ent { justify-content: end; text-align: end; }
 .record-dek [role="tooltip"] { margin-top: var(--reader-space-3); }
 .record-counts { margin-top: var(--reader-space-5); row-gap: 0; }
 @container opening (width <= 750px) {

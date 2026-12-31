@@ -144,19 +144,36 @@ it("keeps the copy and link order when a multiline name needs more space", async
   const links = Array.from(lead.querySelectorAll("a"));
   expect(lead.textContent).toBe(summary);
   expect(links.map(link => link.textContent)).toEqual(["First", "Second"]);
-  let wide = false;
+  const phrase = lead.querySelector<HTMLElement>(".record-phrase")!;
+  const term = links[1].closest(".record-term")!;
+  expect(term.textContent).toBe("Second,");
+  expect(links[1].textContent).toBe("Second");
+  expect(phrase).not.toHaveAttribute("data-keep");
+  let clearance = "group";
   links[0].getBoundingClientRect = () => new DOMRect(0, 0, 68, 78);
-  links[1].getBoundingClientRect = () => new DOMRect(wide ? 70 : 0, 68, 44, 44);
+  links[1].getBoundingClientRect = () => {
+    const kept = phrase.hasAttribute("data-keep");
+    if (clearance === "extra line" && kept) return new DOMRect(0, 100, 44, 44);
+    const clear = clearance === "natural" || (clearance === "group" && kept);
+    return new DOMRect(clear ? 70 : 0, 68, 44, 44);
+  };
   const resize = () => act(async () => {
     for (const entry of resizeObservers) if (!entry.disconnected) entry.cb([], {} as ResizeObserver);
     await new Promise(requestAnimationFrame);
   });
   await resize();
-  expect(lead.dataset.wrap).toBe("dense");
-  expect(lead.querySelector(".record-phrase")).toHaveTextContent("to meet Second");
-  wide = true;
+  expect(phrase).toHaveAttribute("data-keep");
+  expect(lead.dataset.wrap).toBeUndefined();
+  for (const mode of ["dense", "extra line"]) {
+    clearance = mode;
+    await resize();
+    expect(lead.dataset.wrap).toBe("dense");
+    expect(phrase).not.toHaveAttribute("data-keep");
+  }
+  clearance = "natural";
   await resize();
   expect(lead.dataset.wrap).toBeUndefined();
+  expect(phrase).not.toHaveAttribute("data-keep");
   expect(lead.textContent).toBe(summary);
 });
 

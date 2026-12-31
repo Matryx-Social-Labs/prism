@@ -66,8 +66,8 @@ function regionName(code: string): string {
 }
 
 
-// Keep a short preceding phrase with later names. If touch targets still
-// cross, use one full target per line throughout this paragraph.
+// Let prose wrap naturally. Keep a few words with a name only when its
+// touch target crosses a previous one, then reserve full rows if needed.
 function RecordLead({ text, entities, claims }: {
   text: string;
   entities: EventDetail["entities"];
@@ -81,11 +81,28 @@ function RecordLead({ text, entities, claims }: {
     const links = Array.from(box.querySelectorAll<HTMLElement>(".p-ent"));
     // Leads with a detected script already reserve full rows in CSS.
     if (links.length < 2 || box.parentElement?.lang) return;
-    const fit = () => {
+    const phrases = links.map(link => link.closest(".record-phrase"));
+    const reset = () => {
       delete box.dataset.wrap;
-      const bounds = links.map(link => link.getBoundingClientRect());
-      if (bounds.some((r, i) => bounds.some((other, j) =>
-        j < i && other.bottom > r.top && other.top < r.bottom && other.right > r.left && other.left < r.right))) {
+      for (const phrase of phrases) phrase?.removeAttribute("data-keep");
+    };
+    const bounds = () => links.map(link => link.getBoundingClientRect());
+    const crosses = (r: DOMRect, i: number, rects: DOMRect[]) => rects.some((other, j) =>
+      j < i && other.bottom > r.top && other.top < r.bottom && other.right > r.left && other.left < r.right);
+    const fit = () => {
+      reset();
+      const natural = bounds();
+      const crossed = phrases.filter((_, i) => crosses(natural[i], i, natural));
+      if (!crossed.length) return;
+      if (crossed.includes(null)) {
+        box.dataset.wrap = "dense";
+        return;
+      }
+      for (const phrase of crossed) phrase?.setAttribute("data-keep", "");
+      // A phrase that pushes a name to another line defeats the purpose.
+      const grouped = bounds();
+      if (grouped.some(crosses) || grouped.some((r, i) => r.bottom > natural[i].bottom + 1)) {
+        reset();
         box.dataset.wrap = "dense";
       }
     };
@@ -100,7 +117,7 @@ function RecordLead({ text, entities, claims }: {
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
-      delete box.dataset.wrap;
+      reset();
     };
   }, [segments]);
 
@@ -108,17 +125,23 @@ function RecordLead({ text, entities, claims }: {
   // element, before either mouseover or click on a snapped touch.
   const allowHover = () => !missed.current;
   const words = [];
-  for (let i = 0; i < segments.length; i++) {
-    const { text, entity } = segments[i];
+  let consumed = 0;
+  let phrase = "";
+  for (const [i, { text, entity }] of segments.entries()) {
     const next = segments[i + 1];
-    const phrase = i > 0 && !entity && next?.entity && text.match(/(?:^|\s)(\S+\s+(?:\S+\s+)?)$/u)?.[1];
-    if (phrase && next.entity) {
-      words.push(text.slice(0, -phrase.length), <span key={i} className="record-phrase">{phrase}
-        <EntityMark allowHover={allowHover} label={next.text} entity={next.entity} claims={claims} /></span>);
-      i++;
-    } else {
-      words.push(entity ? <EntityMark key={i} allowHover={allowHover} label={text} entity={entity} claims={claims} /> : text);
+    if (!entity) {
+      const plain = text.slice(consumed);
+      phrase = i > 0 && next?.entity ? plain.match(/(?:^|\s)(\S+\s+(?:\S+\s+)?)$/u)?.[1] ?? "" : "";
+      words.push(plain.slice(0, plain.length - phrase.length));
+      continue;
     }
+    // Closing punctuation travels with the name but stays outside the link.
+    const suffix = next && !next.entity ? next.text.match(/^[\p{Pe}\p{Pf}\p{Po}]+/u)?.[0] ?? "" : "";
+    consumed = suffix.length;
+    const mark = <EntityMark key={i} allowHover={allowHover} label={text} entity={entity} claims={claims} />;
+    const term = suffix ? <span key={i} className="record-term">{mark}{suffix}</span> : mark;
+    words.push(phrase ? <span key={i} className="record-phrase">{phrase}{term}</span> : term);
+    phrase = "";
   }
   const clearMiss = () => { missed.current = null; };
   return (
