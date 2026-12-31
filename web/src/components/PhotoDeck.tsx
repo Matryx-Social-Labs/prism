@@ -83,9 +83,11 @@ function Gallery({ photos, hero }: { photos: DeckPhoto[]; hero: boolean }) {
                 <span role="status">Photo unavailable</span> Retry photo
               </button>
             ) : (
-              // Layout-triggered high priority lets WebKit retry a failed URL
-              // without reusing a failed speculative preload.
-              <PhotoImg src={current.image_url} alt={`Photo: ${current.source_name}`} priority onFailure={setFailedSrc} />
+              <>
+                {/* Keep WebKit from pinning a failed speculative preload. */}
+                <PhotoImg src={current.image_url} alt={`Photo: ${current.source_name}`} priority onFailure={setFailedSrc} />
+                <PhotoWash key={current.image_url} />
+              </>
             )}
           </div>
           <figcaption>
@@ -110,6 +112,56 @@ function Gallery({ photos, hero }: { photos: DeckPhoto[]; hero: boolean }) {
         </ReaderSheet>
       )}
     </div>
+  );
+}
+
+/** Reuse the decoded image for faint exterior colour only. A single row or
+ * column discards detail before diffusion. No pixel readback or second URL. */
+function PhotoWash() {
+  const wash = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const node = wash.current!;
+    const frame = node.parentElement!;
+    const image = frame.querySelector("img");
+    if (!image || !window.ResizeObserver) return;
+    let painted = false;
+    const fit = () => {
+      const w = image.naturalWidth, h = image.naturalHeight;
+      if (!w || !h) return;
+      // Letterboxing keeps the neutral surround. Fit never changes the
+      // original's size, crop, position or motion.
+      const { width, height } = frame.getBoundingClientRect();
+      const scale = Math.min(1, width / w, height / h);
+      if (!scale || width - w * scale > 1 || height - h * scale > 1) {
+        node.hidden = true;
+        return;
+      }
+      if (!painted) {
+        const [left, top, bottom] = Array.from(node.querySelectorAll("canvas"), c => c.getContext("2d"));
+        if (!left || !top || !bottom) return;
+        const band = Math.max(1, Math.round(Math.min(w, h) / 32));
+        left.drawImage(image, 0, 0, band, h, 0, 0, 1, left.canvas.height);
+        top.drawImage(image, 0, 0, w, band, 0, 0, top.canvas.width, 1);
+        bottom.drawImage(image, 0, h - band, w, band, 0, 0, bottom.canvas.width, 1);
+        painted = true;
+      }
+      node.hidden = false;
+    };
+    const resize = new ResizeObserver(fit);
+    resize.observe(frame);
+    image.addEventListener("load", fit);
+    return () => {
+      resize.disconnect();
+      image.removeEventListener("load", fit);
+    };
+  }, []);
+
+  return (
+    <span className="record-wash" ref={wash} aria-hidden="true" hidden>
+      <span className="wash-left"><canvas width={1} height={12} /></span>
+      <span className="wash-top"><canvas width={16} height={1} /></span>
+      <span className="wash-bottom"><canvas width={16} height={1} /></span>
+    </span>
   );
 }
 

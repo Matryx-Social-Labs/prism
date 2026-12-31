@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PhotoDeck } from "@/components/PhotoDeck";
 import type { DeckPhoto } from "@/lib/photos";
 
@@ -86,6 +86,32 @@ describe("PhotoDeck", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(opener).toHaveFocus();
     expect(screen.getByRole("link", { name: /Via Mint/ })).toHaveAttribute("href", FRAMES[1].url);
+  });
+
+  it("samples only a fitted image and reuses the bounded wash without another request", () => {
+    render(<PhotoDeck hero frames={FRAMES} />);
+    const image = screen.getByAltText("Photo: The Hindu");
+    const frame = image.parentElement!;
+    const wash = frame.querySelector(".record-wash")!;
+    const drawImage = vi.fn();
+    for (const canvas of wash.querySelectorAll("canvas")) {
+      Object.defineProperty(canvas, "getContext", { value: () => ({ canvas, drawImage }) });
+    }
+    Object.defineProperties(image, { naturalWidth: { value: 960 }, naturalHeight: { value: 540 } });
+    const bounds = vi.spyOn(frame, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 320, 320));
+    fireEvent.load(image);
+    expect(wash).toHaveAttribute("hidden");
+    expect(drawImage).not.toHaveBeenCalled();
+    bounds.mockReturnValue(new DOMRect(0, 0, 320, 180));
+    fireEvent.load(image);
+    fireEvent.load(image);
+    expect(wash).not.toHaveAttribute("hidden");
+    expect(drawImage).toHaveBeenCalledTimes(3);
+    for (const [source, , , , , , , width, height] of drawImage.mock.calls) {
+      expect(source).toBe(image);
+      expect(width * height).toBeLessThanOrEqual(16);
+    }
+    expect(frame.querySelectorAll("img")).toHaveLength(1);
   });
 
   it("retains the direct credit, frame and viewer access when the hero fails", () => {
