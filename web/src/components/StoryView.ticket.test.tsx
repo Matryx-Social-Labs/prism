@@ -461,6 +461,29 @@ describe("returning to a record", () => {
     },
   );
 
+  it.each(["navigation", "fallback"])("keeps the last of two queued native links (%s)", async mode => {
+    const navigation = new EventTarget();
+    vi.stubGlobal("navigation", mode === "fallback" ? undefined : navigation);
+    history.replaceState(null, "", path);
+    render(<StoryView event={event({ corrections: [
+      { created_at: origin.last_updated_at, reason: "prism_error", note: origin.title },
+    ] })} />);
+    const section = document.getElementById("history")!;
+    section.scrollIntoView = vi.fn();
+    // Browsers can commit both entries before delivering either hashchange.
+    const changes = ["record-about", "history"].map(id => {
+      const oldURL = location.href;
+      history.pushState(null, "", "#" + id);
+      navigation.dispatchEvent(Object.assign(new Event("currententrychange"), { navigationType: "push" }));
+      fireEvent.popState(window);
+      return new HashChangeEvent("hashchange", { oldURL, newURL: location.href });
+    });
+    for (const change of changes) fireEvent(window, change);
+    await act(async () => { await new Promise(requestAnimationFrame); });
+    expect(section.querySelector("h2")).toHaveFocus();
+    expect(section.scrollIntoView).toHaveBeenCalledOnce();
+  });
+
   it("releases Correction for a new About fragment at the same scroll position", async () => {
     const navigation = new EventTarget();
     vi.stubGlobal("navigation", navigation);

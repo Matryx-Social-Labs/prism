@@ -50,7 +50,12 @@ export function EntityText({
 
 const norm = (s: string) => s.replace(/\./g, " ").replace(/\s+/g, " ").trim().toLowerCase();
 
-export function EntityMark({ label, entity, claims = [] }: { label: string; entity: EntityOut; claims?: SpeakerClaims[] }) {
+export function EntityMark({ label, entity, claims = [], allowHover }: {
+  label: string;
+  entity: EntityOut;
+  claims?: SpeakerClaims[];
+  allowHover?: () => boolean;
+}) {
   const ask = useAsk();
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -93,7 +98,9 @@ export function EntityMark({ label, entity, claims = [] }: { label: string; enti
   }, [open]);
 
   return (
-    <span ref={wrap} className="relative inline" onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}>
+    <span ref={wrap} className="relative inline"
+      onMouseEnter={() => { if (allowHover?.() !== false) show(); }}
+      onMouseLeave={hide} onFocus={show} onBlur={hide}>
       <Link
         href={href}
         rel={rel}

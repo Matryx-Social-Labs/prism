@@ -242,8 +242,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .record-dek {
   max-width: 52ch;
   margin-top: var(--reader-unit);
-  --lead-line: 1.44;
-  font: 400 clamp(var(--reader-role-body), 1.33cqw, 20px)/var(--lead-line) var(--reader-font-reading);
+  font: 400 clamp(var(--reader-role-body), 1.33cqw, 20px)/1.44 var(--reader-font-reading);
   text-wrap: pretty;
 }
 .record-dek:lang(en) { letter-spacing: -.01em; }
@@ -257,28 +256,30 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   min-width: var(--reader-size-target);
   min-height: var(--reader-size-target);
 }
-/* Extend the link, not the line box. Keep its visible highlight on the
-   words so it cannot cover the lines above or below. */
+/* A link needs half a target on either side of its center. Leave room
+   for the adjacent text too. 1lh preserves the script floor on the dek.
+   Override the global script rules only inside the linked prose. */
+.record-dek p:has(.p-ent) {
+  --lead-step: calc((var(--reader-size-target) + 1.4em) / 2);
+  --pad: max(0px, (var(--reader-size-target) - var(--lead-step)) / 2);
+  line-height: max(1lh, var(--lead-step)) !important;
+}
+.record-dek p[data-wrap="dense"], .record-dek p:has(.p-ent):not(:lang(en)) {
+  /* Keep 44 whole hit positions even at a fractional row boundary. */
+  --lead-step: calc(var(--reader-size-target) + 1px);
+}
+.record-dek p:has(.p-ent) :is(.record-phrase, span:has(> .p-ent), .p-ent) {
+  line-height: inherit !important;
+}
 .record-dek .p-ent {
-  --pad: max(0px, var(--reader-size-target) - 1lh);
-  --above: calc(var(--pad) / 2);
-  --below: calc(var(--pad) - var(--above));
   position: relative;
   z-index: 1;
   max-width: 100%;
-  padding-block: var(--above) var(--below);
-  margin-block: calc(-1 * var(--above)) calc(-1 * var(--below));
+  padding-block: var(--pad);
+  margin-block: calc(-1 * var(--pad));
   background-clip: content-box;
 }
-.record-dek [data-wrap="phrase"] .record-phrase { display: inline-block; max-width: 100%; }
-.record-dek [data-wrap="dense"] {
-  --step: round(down, max(0px, var(--reader-size-target) - var(--lead-line) * 1em) / var(--rows), 1px);
-  line-height: max(var(--lead-line) * 1em, var(--reader-size-target) + 1px - var(--step));
-}
-.record-dek [data-wrap="dense"] .p-ent {
-  line-height: var(--lead-line);
-  --above: calc(var(--pad) / 2 + ((var(--rows) - 1) / 2 - var(--row)) * var(--step));
-}
+.record-dek:lang(en) p:not([data-wrap]) .record-phrase { display: inline-block; max-width: 100%; }
 .record-dek [role="tooltip"] { margin-top: var(--reader-space-3); }
 .record-counts { margin-top: var(--reader-space-5); row-gap: 0; }
 @container opening (width <= 750px) {
@@ -422,7 +423,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .record-dek .p-ent:focus-visible::after {
   content: "";
   position: absolute;
-  inset: var(--above) 0 var(--below);
+  inset: var(--pad) 0;
   outline: var(--reader-stroke-focus) solid var(--reader-focus);
   outline-offset: 1px;
 }
@@ -456,7 +457,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 @container opening (width > 750px) {
   .record-copy, .record-copy:has(+ .record-art) { padding-block: clamp(24px, 3cqw, 46px) 38px; }
   .record-copy h1 { font-size: clamp(38px, 4.2cqw, 59px); line-height: 1.035; margin-block: 10px var(--reader-gap); text-wrap: balance; }
-  .record-dek { --lead-line: 1.48; }
+  .record-dek { line-height: 1.48; }
   .record-copy:has(+ .record-art) {
     grid-area: 1 / 1;
     width: auto;

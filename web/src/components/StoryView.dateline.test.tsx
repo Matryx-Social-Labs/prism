@@ -50,8 +50,23 @@ it("keeps the first touch for the lead entity card and restores its word on Esca
   const down = (pointerType: string) => fireEvent(word, Object.assign(
     new Event("pointerdown", { bubbles: true, cancelable: true }), { pointerType },
   ));
-  expect(down("touch")).toBe(false);
-  expect(down("mouse")).toBe(true);
+  let hit: Element = word.closest("p")!;
+  Object.defineProperty(document, "elementFromPoint", { value: () => hit, configurable: true });
+  try {
+    // A browser-adjusted touch can send both mouseover and click to
+    // the nearest anchor even though the finger landed on plain text.
+    expect(down("touch")).toBe(false);
+    fireEvent.mouseOver(word);
+    expect(fireEvent.click(word)).toBe(false);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    hit = word;
+    expect(down("touch")).toBe(false);
+    expect(down("mouse")).toBe(true);
+    fireEvent.mouseOver(word);
+    expect(screen.getByRole("tooltip")).toBeVisible();
+  } finally {
+    Reflect.deleteProperty(document, "elementFromPoint");
+  }
   fireEvent.focus(word);
   const action = screen.getByRole("link", { name: /All stories about/ });
   act(() => action.focus());
@@ -121,7 +136,7 @@ describe("the record's first-reported time", () => {
   });
 });
 
-it("rewraps overlapping lead targets without changing the copy or link order", async () => {
+it("keeps the copy and link order when a multiline name needs more space", async () => {
   const entities = ["First", "Second"].map(name => ({ name, entity_type: "company", role: "", indexable: false }));
   const summary = "First went on to meet Second, then First left.";
   const { container } = render(<StoryView event={{ ...event([]), entities, summary }} />);
@@ -130,14 +145,15 @@ it("rewraps overlapping lead targets without changing the copy or link order", a
   expect(lead.textContent).toBe(summary);
   expect(links.map(link => link.textContent)).toEqual(["First", "Second"]);
   let wide = false;
-  links[0].getBoundingClientRect = () => new DOMRect(0, 0, 44, 44);
-  links[1].getBoundingClientRect = () => new DOMRect(wide || lead.dataset.wrap ? 70 : 0, 24, 44, 44);
+  links[0].getBoundingClientRect = () => new DOMRect(0, 0, 68, 78);
+  links[1].getBoundingClientRect = () => new DOMRect(wide ? 70 : 0, 68, 44, 44);
   const resize = () => act(async () => {
     for (const entry of resizeObservers) if (!entry.disconnected) entry.cb([], {} as ResizeObserver);
     await new Promise(requestAnimationFrame);
   });
   await resize();
-  expect(lead.dataset.wrap).toBe("phrase");
+  expect(lead.dataset.wrap).toBe("dense");
+  expect(lead.querySelector(".record-phrase")).toHaveTextContent("to meet Second");
   wide = true;
   await resize();
   expect(lead.dataset.wrap).toBeUndefined();

@@ -105,10 +105,13 @@ export function useCorrectionLink(
       pushed = event.navigationType === "push" && !editing();
     };
     const follow = (event: HashChangeEvent) => {
+      // A previous hashchange can arrive after a newer push. Only the
+      // event for the current URL may consume that push or length change.
+      if (event.newURL && event.newURL !== location.href) return;
       const fresh = navigation ? pushed : history.length > length;
       length = history.length;
       pushed = false;
-      if (!fresh || (event.newURL && event.newURL !== location.href)) return;
+      if (!fresh) return;
       // A link leaving Correction can share its final scroll position.
       // Resolve that edge too, or the previous heading stays selected.
       if (location.hash !== "#history" && !event.oldURL?.endsWith("#history")) return;

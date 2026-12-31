@@ -66,35 +66,28 @@ function regionName(code: string): string {
 }
 
 
-// When linked names would stack, try wrapping a short phrase with the
-// later name. Only a genuinely dense run needs extra leading.
+// Keep a short preceding phrase with later names. If touch targets still
+// cross, use one full target per line throughout this paragraph.
 function RecordLead({ text, entities, claims }: {
   text: string;
   entities: EventDetail["entities"];
   claims: EventDetail["claims"];
 }) {
   const paragraph = useRef<HTMLParagraphElement>(null);
+  const missed = useRef<Element | null>(null);
   const segments = useMemo(() => markEntities(text, entities), [text, entities]);
   useLayoutEffect(() => {
     const box = paragraph.current!;
     const links = Array.from(box.querySelectorAll<HTMLElement>(".p-ent"));
-    if (links.length < 2) return;
-    const bounds = () => links.map(link => link.getBoundingClientRect());
-    const crosses = (rects: DOMRect[]) => rects.some((r, i) => rects.some((other, j) =>
-      j < i && other.bottom > r.top && other.top < r.bottom && other.right > r.left && other.left < r.right));
+    // Leads with a detected script already reserve full rows in CSS.
+    if (links.length < 2 || box.parentElement?.lang) return;
     const fit = () => {
       delete box.dataset.wrap;
-      const rects = bounds();
-      if (!crosses(rects)) return;
-      box.dataset.wrap = "phrase";
-      if (!crosses(bounds())) return;
-
-      // Share the space above and below the paragraph across the rows.
-      // Bias the first hit area up, the last down, keeping baselines even.
-      const rows = [...new Set(rects.map(r => Math.round(r.top)))].sort((a, b) => a - b);
-      box.dataset.wrap = "dense";
-      box.style.setProperty("--rows", String(rows.length));
-      links.forEach((link, i) => link.style.setProperty("--row", String(rows.indexOf(Math.round(rects[i].top)))));
+      const bounds = links.map(link => link.getBoundingClientRect());
+      if (bounds.some((r, i) => bounds.some((other, j) =>
+        j < i && other.bottom > r.top && other.top < r.bottom && other.right > r.left && other.left < r.right))) {
+        box.dataset.wrap = "dense";
+      }
     };
     fit();
     let frame = 0;
@@ -107,23 +100,51 @@ function RecordLead({ text, entities, claims }: {
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      delete box.dataset.wrap;
     };
   }, [segments]);
 
+  // Chromium can emulate a hover from mouseout on the previous
+  // element, before either mouseover or click on a snapped touch.
+  const allowHover = () => !missed.current;
   const words = [];
   for (let i = 0; i < segments.length; i++) {
     const { text, entity } = segments[i];
     const next = segments[i + 1];
-    const phrase = i > 0 && !entity && next?.entity && text.match(/(?:\S+\s+){1,2}$/u)?.[0];
+    const phrase = i > 0 && !entity && next?.entity && text.match(/(?:^|\s)(\S+\s+(?:\S+\s+)?)$/u)?.[1];
     if (phrase && next.entity) {
       words.push(text.slice(0, -phrase.length), <span key={i} className="record-phrase">{phrase}
-        <EntityMark label={next.text} entity={next.entity} claims={claims} /></span>);
+        <EntityMark allowHover={allowHover} label={next.text} entity={next.entity} claims={claims} /></span>);
       i++;
     } else {
-      words.push(entity ? <EntityMark key={i} label={text} entity={entity} claims={claims} /> : text);
+      words.push(entity ? <EntityMark key={i} allowHover={allowHover} label={text} entity={entity} claims={claims} /> : text);
     }
   }
-  return <p ref={paragraph}>{words}</p>;
+  const clearMiss = () => { missed.current = null; };
+  return (
+    <p ref={paragraph}
+      onPointerOver={clearMiss}
+      onPointerCancel={clearMiss}
+      onKeyDown={clearMiss}
+      onPointerDown={e => {
+        clearMiss();
+        const target = e.target as Element;
+        if (e.pointerType !== "touch" || !target.matches(".p-ent")) return;
+        // Suppress touch focus before the first tap opens the card. As on
+        // the photo, Chromium can snap a tap outside the link onto it.
+        e.preventDefault();
+        if (!target.contains(document.elementFromPoint(e.clientX, e.clientY))) missed.current = target;
+      }}
+      onClickCapture={e => {
+        if (e.target === missed.current) {
+          clearMiss();
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}>
+      {words}
+    </p>
+  );
 }
 
 /** Registered-source facts from the event's own report list (one per report). */
@@ -569,10 +590,6 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, initialRecord, secti
             {!firstReported && byline && <p className="record-byline">{byline}</p>}
             {showSummary && (
               <div className="record-dek" {...textAttrs(detectScript(summary))}
-                onPointerDown={(e) => {
-                  // Touch focus before click would turn the first tap into a follow.
-                  if (e.pointerType === "touch" && (e.target as Element).matches(".p-ent")) e.preventDefault();
-                }}
                 onKeyDown={(e) => {
                   if (e.key !== "Escape") return;
                   // Return to the word before the card removes its focused action.
