@@ -380,7 +380,13 @@ describe("brief narration", () => {
       await userEvent.type(screen.getByRole("textbox", { name: "Ask about this story" }), "Why?");
       await userEvent.click(screen.getByRole("button", { name: "Reading view" }));
       const full = within(screen.getByRole("dialog", { name: "General reading" }));
-      await userEvent.hover(full.getByRole("link", { name: "reader" }));
+      const word = full.getByRole("link", { name: "reader" });
+      await userEvent.hover(word);
+      act(() => full.getByRole("button", { name: /Ask about Reader/ }).focus());
+      await userEvent.keyboard("{Escape}");
+      expect(word).toHaveFocus();
+      expect(full.queryByRole("tooltip")).toBeNull();
+      await userEvent.hover(word);
       await userEvent.click(full.getByRole("button", { name: /Ask about Reader/ }));
       expect(screen.queryByRole("dialog", { name: "General reading" })).toBeNull();
       expect(screen.getByRole("textbox", { name: "Ask" })).toHaveValue("Why?");

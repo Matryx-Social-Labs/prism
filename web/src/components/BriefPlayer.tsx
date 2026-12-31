@@ -374,7 +374,19 @@ export function BriefText({
   const note = meta.slug === "reader" && parts.some(p => p.point) && (
     <p className="reader-meta">The points restate the reports; where one says why it matters, that is Prism&apos;s reading, not a reported fact.</p>
   );
-  return <div className="brief-book" onKeyDown={event => {
+  return <div className="brief-book" onPointerDown={event => {
+    // Match the opening's first-tap preview. Focus before click would
+    // otherwise make the very first touch follow the link in Chromium.
+    if (event.pointerType === "touch" && (event.target as Element).matches(".p-ent")) event.preventDefault();
+  }} onKeyDown={event => {
+    if (event.key === "Escape") {
+      const card = (event.target as Element).closest('[role="tooltip"]');
+      const mark = card?.previousElementSibling;
+      if (mark instanceof HTMLElement) mark.focus({ preventScroll: true });
+      // The entity handles Escape at window. Don't also close its parent.
+      if (full && event.currentTarget.querySelector('dialog [role="tooltip"]')) event.preventDefault();
+      return;
+    }
     if (count < 2 || full || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
@@ -408,10 +420,7 @@ export function BriefText({
     </div>}
     {note}
     {full && <ReaderSheet title={`${meta.short} reading`} returnTo={opener} onClose={() => setExpanded()}>
-      <div className="brief-prose" onKeyDown={event => {
-        // Escape first dismisses the entity card inside the reading.
-        if (event.key === "Escape" && event.currentTarget.querySelector("[role=tooltip]")) event.preventDefault();
-      }} onClick={event => {
+      <div className="brief-prose" onClick={event => {
         if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const anchor = (event.target as Element).closest<HTMLAnchorElement>('a[href="#said"]');
         const quotes = anchor && document.getElementById("said");

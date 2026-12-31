@@ -803,7 +803,14 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .brief-point::before { position: absolute; inset-inline-start: 0; top: .55em; width: 6px; height: 6px; background: var(--lens); content: ""; }
 .brief-prose [data-spoken] { background: var(--lens-soft); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 #lens-brief dialog .brief-prose { position: relative; }
-#lens-brief dialog .brief-prose span:has(> .p-ent) { position: static; }
+#lens-brief dialog .brief-prose span:has(> .p-ent) { position: static; display: inline-block; max-width: 100%; }
+#lens-brief dialog .p-ent {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--reader-size-target);
+  /* Leave room for pixel rounding at fractional text baselines. */
+  min-height: calc(var(--reader-size-target) + 2px);
+}
 #lens-brief dialog .brief-prose [role=tooltip] {
   inset: auto 0 auto 0;
   left: 0 !important;
