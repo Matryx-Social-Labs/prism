@@ -65,3 +65,25 @@ test("reviews the selected report and authorized snapshot in the complaint body 
   expect(fileGrievance).toHaveBeenCalledTimes(3);
   expect(vi.mocked(fileGrievance).mock.calls[2][0].body).toBe("Check the date.\n\nReport: Outlet · Updated headline [a1]");
 });
+
+test("an immediate rejection needs a fresh activation to retry", async () => {
+  const file = vi.mocked(fileGrievance).mockReset().mockRejectedValue(new Error("Try again."));
+  const user = userEvent.setup();
+  render(<ReportProblem path="/story/e1" context={{ sources: [], versions: [] }} />);
+  await user.click(screen.getByRole("button", { name: "A fact is wrong" }));
+  await user.type(screen.getByLabelText("What is wrong"), "Check the date.");
+  await user.type(screen.getByLabelText("Your email"), "reader@example.test");
+  await user.click(screen.getByRole("button", { name: "Review complaint" }));
+  await user.click(screen.getByRole("checkbox"));
+  await user.dblClick(screen.getByRole("button", { name: "Send the complaint" }));
+  const retry = await screen.findByRole("button", { name: "Retry submission" });
+  expect(file).toHaveBeenCalledTimes(1);
+  expect(retry).toHaveFocus();
+  expect(fireEvent.keyDown(retry, { key: "Enter", repeat: true })).toBe(false);
+  fireEvent.keyUp(retry, { key: "Enter" });
+  expect(file).toHaveBeenCalledTimes(1);
+  await user.keyboard("{Enter}");
+  expect(file).toHaveBeenCalledTimes(2);
+  await user.click(retry);
+  expect(file).toHaveBeenCalledTimes(3);
+});

@@ -169,7 +169,16 @@ export function GrievanceForm({ initialKind = "", initialRecord = "", context, o
       <div className="flex flex-wrap gap-2">
         <button type="button" className="p-btn" disabled={busy} onClick={() => { setReview(null); setError(""); }}>Edit</button>
         <button type="button" className="p-btn" disabled={busy} onClick={cancel}>Cancel</button>
-        <button type="button" className="p-btn p-btn--primary" ref={sendButton} data-retry={error ? true : undefined} disabled={busy || !confirmed} onClick={submit}>
+        <button type="button" className="p-btn p-btn--primary" ref={sendButton} data-retry={error ? true : undefined} disabled={busy || !confirmed}
+          onKeyDown={event => {
+            if (event.key === "Enter" && event.repeat) event.preventDefault();
+          }}
+          onClick={event => {
+            // Native keyboard and assistive activations have zero click count.
+            // Only the first click in a pointer multi-click starts a request.
+            if (event.detail <= 1) void submit();
+            else if (error) event.currentTarget.focus();
+          }}>
           {busy ? "Sending…" : error ? "Retry submission" : "Send the complaint"}
         </button>
       </div>
