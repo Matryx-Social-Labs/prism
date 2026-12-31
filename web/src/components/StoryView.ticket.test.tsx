@@ -97,7 +97,7 @@ describe("the record — the header", () => {
       versions: [], corrections: [next, tied, { ...first, note: "Other record", event_id: earlier }],
     });
     render(<StoryView event={event({ corrections: [first, next] })} />);
-    expect(screen.getByRole("link", { name: "Corrected", exact: true })).toHaveAttribute("href", "#history");
+    expect(screen.getByRole("link", { name: "Corrected" })).toHaveAttribute("href", "#history");
     fireEvent.click(screen.getByText("About this record", { selector: "summary" }));
     fireEvent.click(screen.getByRole("button", { name: "Compare earlier readings" }));
     const retry = await screen.findByRole("button", { name: "Retry earlier versions" });
