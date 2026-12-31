@@ -43,11 +43,14 @@ export function Composer({ draft, change, submit, busy, input, inline = false, s
 }) {
   const length = Array.from(questionOf(draft)).length;
   const over = length > 500;
+  // WebKit can blur the field on mousedown and move the floating action
+  // below the keyboard before mouseup. Leave activation to click/submit.
+  const keepFocus = (event: React.MouseEvent) => event.preventDefault();
   return <div data-reader="" className={inline ? "ask-inline" : "ask-foot"}>
     <ComposerAudio inline={inline} />
     {draft.passage && <div className="ask-passage flex items-center">
       <p dir="auto" tabIndex={0} className="min-w-0 flex-1 overflow-auto">{draft.passage}</p>
-      <button type="button" aria-label="Clear passage" onClick={() => {
+      <button type="button" aria-label="Clear passage" onMouseDown={keepFocus} onClick={() => {
         change({ text: draft.text, via: "foot" });
         input.current?.focus();
       }}><Close /></button>
@@ -65,8 +68,8 @@ export function Composer({ draft, change, submit, busy, input, inline = false, s
           e.preventDefault();
           if (!e.nativeEvent.isComposing && !busy && !over) submit();
         }} />
-      {busy ? <button type="button" aria-label="Stop answer" onClick={e => { e.preventDefault(); stop?.(); }}><Close /></button> :
-        <button type="submit" aria-label={inline ? "Ask" : "Ask (send)"} disabled={over}><ArrowRight /></button>}
+      {busy ? <button type="button" aria-label="Stop answer" onMouseDown={keepFocus} onClick={e => { e.preventDefault(); stop?.(); }}><Close /></button> :
+        <button type="submit" onMouseDown={keepFocus} aria-label={inline ? "Ask" : "Ask (send)"} disabled={over}><ArrowRight /></button>}
     </form>
   </div>;
 }

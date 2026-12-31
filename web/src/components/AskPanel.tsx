@@ -210,7 +210,10 @@ function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpe
     {open && <AskShell turns={turns} phase={phase} sources={sources} suggestions={suggestedQuestions}
       onClose={close} onUpgrade={setUpgrade} upgrading={!!upgrade} draft={draft} change={change}
       input={field} fallback={floating} stop={stop} submit={submit} />}
-    <UpgradeSheet open={!!upgrade} onClose={() => setUpgrade(null)} reason={upgrade?.reason}
+    <UpgradeSheet open={!!upgrade} onClose={() => {
+      setUpgrade(null);
+      field.current?.focus({ preventScroll: true });
+    }} reason={upgrade?.reason}
       used={upgrade?.used} limit={upgrade?.limit} back={`/story/${eventId}`} />
   </>;
 }
@@ -218,6 +221,7 @@ function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpe
 // Local to the mounted record. The neighboring article stays interactive
 // beside the conversation, including its perspective and evidence controls.
 const styles = `
+.record-page .p-ent + [role=tooltip] > button,
 :is(.ask-conversation, .ask-inline, .ask-prompts) :is(button, input, a, summary) {
   min-width: var(--reader-size-target);
   min-height: var(--reader-size-target);
@@ -231,6 +235,7 @@ const styles = `
   gap: var(--reader-space-1);
   cursor: pointer;
 }
+.record-page .p-ent + [role=tooltip] > button:focus,
 :is(.ask-conversation, .ask-inline, .ask-prompts) :focus {
   outline: var(--reader-stroke-focus) solid var(--reader-focus);
   outline-offset: var(--reader-stroke-offset);
@@ -282,10 +287,12 @@ const styles = `
   }
   @keyframes ask-edge { from { offset-distance: 0%; } 90% { opacity: 1; } to { offset-distance: 100%; opacity: 0; } }
 }
+.ask-conversation ~ .upgrade-sheet :focus { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 html:has(.ask-conversation[aria-modal=true]) { overflow: hidden; }
 body:has(.ask-conversation) .audio-dock { display: none; }
 :root main[data-record] .ask-conversation.ask-sheet, .ask-conversation {
   position: fixed;
+  container: ask-panel / size;
   display: flex;
   flex-direction: column;
   z-index: 61;
@@ -301,8 +308,11 @@ body:has(.ask-conversation) .audio-dock { display: none; }
   padding-bottom: max(var(--reader-unit), env(safe-area-inset-bottom));
 }
 .ask-conversation header { padding-inline: var(--reader-space-4) var(--reader-unit); }
-.ask-thread { overflow-y: auto; overscroll-behavior: contain; flex: 1; padding: var(--reader-space-4); }
-.ask-thread > * + * { margin-top: var(--reader-space-4); }
+/* Keep vertical spacing inside the scroll area. With the keyboard up the
+   thread must be able to yield its full height to the editable controls. */
+.ask-thread { overflow-y: auto; overscroll-behavior: contain; flex: 1; min-height: 0; padding-inline: var(--reader-space-4); }
+.ask-thread > * { margin-top: var(--reader-space-4); }
+.ask-thread > :last-child { margin-bottom: var(--reader-space-4); }
 .ask-conversation a, .ask-conversation summary { color: var(--reader-action); font-weight: 600; }
 .ask-conversation summary { font-size: var(--reader-role-meta); }
 .ask-conversation .ask-suggestion, .ask-mark, .ask-question, .ask-preview {
@@ -324,6 +334,19 @@ body:has(.ask-conversation) .audio-dock { display: none; }
 :is(.ask-inline, .ask-foot) > .audio-composer { margin-bottom: var(--reader-unit); }
 .ask-passage { padding: var(--reader-space-1); font-size: var(--reader-role-meta); }
 .ask-passage p { min-height: var(--reader-size-target); max-height: min(5rem, calc(var(--audio-height, 100dvh) * .16)); }
+/* On a short phone sheet keep room for a complete thread control even
+   while the audio row, passage and length warning are all present. */
+@container ask-panel (height < 22rem) and (width >= 18rem) {
+  .ask-conversation > .ask-note:has([data-orb=breathing]) {
+    position: absolute;
+    inset: 0 var(--reader-size-row) auto auto;
+    min-height: var(--reader-size-target);
+    margin: 0;
+  }
+  .ask-thread [data-orb=breathing] { display: none; }
+  .ask-thread > :first-child { margin-top: var(--reader-unit); }
+  .ask-foot > .audio-composer { margin-bottom: var(--reader-space-1); }
+}
 @media (min-width: 520px) {
   .record-page:has(~ .ask-conversation) { margin-right: max(42%, 240px); }
   :root main[data-record] .ask-conversation.ask-sheet, .ask-conversation {
