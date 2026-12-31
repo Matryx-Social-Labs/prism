@@ -91,9 +91,11 @@ describe("PhotoDeck", () => {
   it("retains the direct credit, frame and viewer access when the hero fails", () => {
     render(<PhotoDeck hero frames={FRAMES} />);
     const image = screen.getByAltText("Photo: The Hindu");
+    const frame = image.closest(".record-photo-frame");
+    expect(frame?.querySelectorAll("img")).toHaveLength(1);
+    expect(image).toHaveAttribute("referrerpolicy", "no-referrer");
     expect(image).toHaveAttribute("loading", "lazy");
     expect(image).toHaveAttribute("fetchpriority", "high");
-    const frame = image.closest(".record-photo-frame");
     fireEvent.error(image);
     const retry = screen.getByRole("button", { name: /Retry photo/ });
     expect(retry.parentElement).toBe(frame);

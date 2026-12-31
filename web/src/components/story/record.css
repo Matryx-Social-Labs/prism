@@ -192,6 +192,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   padding-bottom: var(--reader-gap);
+  background: radial-gradient(ellipse 50% 60% at 50% 66%, var(--reader-hair), transparent);
 }
 .record-photo-frame {
   position: relative;
@@ -201,10 +202,14 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
 }
-.record-photo { position: relative; max-width: 100%; }
-.record-photo:has(> img:not(.is-ready)) { width: 100%; height: 100%; }
-.record-photo > img { max-height: var(--frame-height); object-fit: contain; }
-.record-photo > img.is-ready { width: auto; height: auto; }
+/* A neutral surround stays independent of the picture's edge pixels.
+   Keep the loading target full-size, then contain the entire original. */
+.record-photo-frame > img {
+  max-height: var(--frame-height);
+  object-fit: contain;
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--reader-hair) 65%, transparent);
+}
+.record-photo-frame > img.is-ready { width: auto; height: auto; }
 .record-photo-frame button {
   position: relative;
   z-index: 2;
@@ -213,38 +218,6 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 }
 .record-photo-frame button span { display: block; color: var(--reader-ink-2); }
 
-/* Extend only the outside pixel band into the gutter. Neither the
-   gradient nor the controls touch the actual photo, even for text art. */
-.record-seam {
-  position: absolute;
-  pointer-events: none;
-  overflow: hidden;
-  inset: -90px 0 100%;
-}
-.record-seam img {
-  position: absolute;
-  top: 100%;
-  width: 100%;
-  transform-origin: top;
-  /* Overscan one source pixel so fractional frame edges cannot leave a seam. */
-  transform: translateY(48px) scaleY(-48);
-}
-.record-seam::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(var(--reader-ground), color-mix(in srgb, var(--reader-ground) 91%, transparent) 75%, transparent);
-}
-.record-photo:not(:has(.is-ready)) .record-seam { visibility: hidden; }
-.record-seam-corner { display: none; }
-.record-seam-end { inset: 100% 0 -120px; }
-.record-seam-end img {
-  top: auto;
-  bottom: 100%;
-  transform-origin: bottom;
-  transform: translateY(-48px) scaleY(-48);
-}
-.record-seam-end::after { background: linear-gradient(transparent, var(--reader-ground) 96%); }
 .record-art > figure > figcaption, .record-photo-link, .record-photos {
   display: flex;
   align-items: center;
@@ -319,31 +292,6 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   }
   .record-art > figure { height: 100%; align-content: space-between; padding-bottom: 38px; }
   .record-photo-frame { --frame-height: min((50cqw - var(--reader-space-3)) * .5625, 470px); }
-  .record-seam-start { inset: 0 100% 0 -160px; }
-  .record-seam-start img {
-    top: 0;
-    left: 100%;
-    width: auto;
-    height: 100%;
-    max-width: none;
-    transform-origin: left;
-    transform: translateX(48px) scaleX(-48);
-  }
-  .record-seam-start, .record-seam-corner {
-    --side-wash: linear-gradient(to right, var(--reader-ground), color-mix(in srgb, var(--reader-ground) 86%, transparent) 60%, transparent);
-  }
-  .record-seam-start::after { background: var(--side-wash); }
-  .record-seam-corner { display: block; inset: 100% 100% -120px -160px; }
-  .record-seam-corner img {
-    top: 0;
-    width: 6px;
-    height: 6px;
-    object-fit: none;
-    object-position: left bottom;
-    transform-origin: top left;
-    transform: translate(-40px, -30px) scale(40, 30);
-  }
-  .record-seam-corner::after { background: var(--side-wash), linear-gradient(transparent, var(--reader-ground) 96%); }
   .record-photos { margin-inline-start: 0; }
   .record-art > figure > figcaption {
     justify-content: flex-end;
@@ -353,7 +301,6 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 }
 
 /* Reading and the adjacent evidence use the same DOM order on a phone. */
-.record-hero + .record-body { position: relative; }
 @media (max-width: 599px) { .record-hero + .record-body { padding-top: 22px; } }
 .record-body {
   margin-inline: auto;

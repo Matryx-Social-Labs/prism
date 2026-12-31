@@ -83,19 +83,9 @@ function Gallery({ photos, hero }: { photos: DeckPhoto[]; hero: boolean }) {
                 <span role="status">Photo unavailable</span> Retry photo
               </button>
             ) : (
-              <span className="record-photo">
-                {/* WebKit can pin a failed speculative preload. Start at layout
-                    with high priority so Retry can request the same URL. */}
-                <PhotoImg src={current.image_url} alt={`Photo: ${current.source_name}`} priority onFailure={setFailedSrc} />
-                {/* Only the outer edge continues into the surrounding wash.
-                    Use the same no-referrer request as the uncut original. */}
-                {["start", "end", "corner"].map(edge => (
-                  <span key={edge} className={`record-seam record-seam-${edge}`} aria-hidden="true">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img alt="" src={current.image_url} loading="lazy" referrerPolicy="no-referrer" draggable={false} />
-                  </span>
-                ))}
-              </span>
+              // Layout-triggered high priority lets WebKit retry a failed URL
+              // without reusing a failed speculative preload.
+              <PhotoImg src={current.image_url} alt={`Photo: ${current.source_name}`} priority onFailure={setFailedSrc} />
             )}
           </div>
           <figcaption>
