@@ -169,7 +169,7 @@ export function GrievanceForm({ initialKind = "", initialRecord = "", context, o
       <div className="flex flex-wrap gap-2">
         <button type="button" className="p-btn" disabled={busy} onClick={() => { setReview(null); setError(""); }}>Edit</button>
         <button type="button" className="p-btn" disabled={busy} onClick={cancel}>Cancel</button>
-        <button type="button" className="p-btn p-btn--primary" ref={sendButton} disabled={busy || !confirmed} onClick={submit}>
+        <button type="button" className="p-btn p-btn--primary" ref={sendButton} data-retry={error ? true : undefined} disabled={busy || !confirmed} onClick={submit}>
           {busy ? "Sending…" : error ? "Retry submission" : "Send the complaint"}
         </button>
       </div>
