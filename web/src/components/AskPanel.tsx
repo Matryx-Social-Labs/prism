@@ -49,7 +49,6 @@ function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpe
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, change] = useState<Draft>(emptyDraft);
   const [phase, progress] = useState<Phase>("breathing");
-  const busy = phase !== "breathing";
   const session = useRef<string | null>(null);
   const active = useRef<AbortController | null>(null);
   const sequence = useRef(0);
