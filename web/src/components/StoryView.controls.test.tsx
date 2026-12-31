@@ -372,6 +372,65 @@ describe("brief narration", () => {
       await userEvent.click(dialog.getByRole("button", { name: "Close" }));
     });
 
+    it.each([true, false])("keeps the real passage through WebKit focus transfer (backward %s)", async backward => {
+      render(page());
+      await userEvent.type(screen.getByRole("textbox", { name: "Ask about this story" }), "Why? ४२");
+      await userEvent.click(screen.getByRole("button", { name: "Reading view" }));
+      const dialog = within(screen.getByRole("dialog", { name: "General reading" }));
+      dialog.getByRole("button", { name: "Close" }).focus();
+      const selection = document.getSelection()!;
+      const range = document.createRange();
+      range.selectNodeContents(dialog.getByText(READER_BRIEF));
+      // jsdom supplies ranges but no geometry, including on a cloned range.
+      const clone = range.cloneRange.bind(range);
+      range.getBoundingClientRect = () => new DOMRect(25, 170, 110, 20);
+      range.cloneRange = () => Object.assign(clone(), { getBoundingClientRect: range.getBoundingClientRect });
+      selection.removeAllRanges();
+      selection.addRange(range);
+      fireEvent(document, new Event("selectionchange"));
+      const action = await dialog.findByRole("button", { name: "Ask about this" });
+      vi.spyOn(action, "focus").mockImplementationOnce(() => {
+        selection.removeAllRanges();
+        HTMLElement.prototype.focus.call(action);
+      });
+      await userEvent.tab({ shift: backward });
+      expect(action).toHaveFocus();
+      expect(selection.toString()).toBe(READER_BRIEF);
+      await userEvent.keyboard("{Enter}");
+      expect(screen.getByRole("textbox", { name: "Ask" })).toHaveValue("Why? ४२");
+      expect(screen.getByText(/About this line/)).toHaveTextContent(READER_BRIEF);
+      expect(screen.queryByRole("dialog", { name: "General reading" })).toBeNull();
+      expect(fetchBrief).not.toHaveBeenCalled();
+    });
+
+    it("fits the measured name boxes before exposing the next sentence", async () => {
+      const entities = ["The reader", "The cyber"].map(name => ({
+        name, entity_type: "person", slug: name.split(" ")[1],
+      })) as EventDetail["entities"];
+      render(page({ entities, lens_briefs: { reader: READER_BRIEF + " " + CYBER_BRIEF } }));
+      const probe = document.querySelector<HTMLElement>(".brief-probe")!;
+      Object.defineProperties(probe, { clientWidth: { value: 320 }, clientHeight: { value: 70 } });
+      const rect = HTMLElement.prototype.getBoundingClientRect;
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        if (this === probe) return new DOMRect(0, 0, 320, 70);
+        if (this.closest(".brief-probe")) {
+          // Two ordinary lines would fit. Two rows containing names do not.
+          return new DOMRect(0, 0, 320, Math.max(26, this.querySelectorAll(".brief-name").length * 46));
+        }
+        return rect.call(this);
+      });
+      act(() => {
+        for (const o of resizeObservers) if (!o.disconnected) o.cb([], {} as ResizeObserver);
+      });
+      const reading = within(screen.getByRole("tabpanel", { name: "General" }));
+      expect(reading.getByRole("link", { name: "The reader" })).toHaveAttribute("href", "/entity/reader");
+      expect(reading.queryByRole("link", { name: "The cyber" })).toBeNull();
+      await userEvent.click(reading.getByRole("button", { name: "Next brief page" }));
+      expect(reading.getByRole("link", { name: "The cyber" })).toHaveAttribute("href", "/entity/cyber");
+      expect(probe).toBeEmptyDOMElement();
+      expect(fetchBrief).not.toHaveBeenCalled();
+    });
+
     it("hands an entity question from the full brief to the existing editable draft", async () => {
       const name = "Reader";
       render(page({ lens_briefs: { reader: READER_BRIEF }, entities: [

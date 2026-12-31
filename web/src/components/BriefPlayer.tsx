@@ -9,7 +9,7 @@ import { EntityText } from "@/components/EntityText";
 import { clusters } from "@/lib/graphemes";
 import { sentences } from "@/lib/sentences";
 import { ChevronRight, Headphones, Pause, Play } from "@/components/icons";
-import { markBlocks } from "@/lib/entities";
+import { markBlocks, type Segment } from "@/lib/entities";
 import { useSwipe } from "./reading/TimelinePane";
 import { ReaderSheet } from "./story/Sheet";
 import { Speed, usePauseTarget, useReadingAudio } from "./ReaderAudio";
@@ -115,13 +115,46 @@ function groups(parts: Part[]) {
   return result;
 }
 
+// A name can make its line taller than the font's normal leading.
+// Merge adjacent inline fragments on the same line before deciding
+// which complete lines can share a page. No layout writes in this pass.
+function markedBreaks(node: HTMLElement, space: number, line: number) {
+  const rows: { top: number; bottom: number }[] = [];
+  const range = document.createRange();
+  for (const child of node.childNodes) {
+    range.selectNodeContents(child);
+    const boxes = child instanceof HTMLElement ? child.getClientRects() : range.getClientRects();
+    for (const rect of boxes) {
+      if (!rect.width) continue;
+      const last = rows.at(-1);
+      if (last && rect.top < last.bottom && rect.bottom > last.top) {
+        last.top = Math.min(last.top, rect.top);
+        last.bottom = Math.max(last.bottom, rect.bottom);
+      } else rows.push({ top: rect.top, bottom: rect.bottom });
+    }
+  }
+  const breaks: number[] = [];
+  let used = 0;
+  for (const row of rows) {
+    const height = Math.max(line, row.bottom - row.top);
+    if (used && used + height > space + .5) {
+      breaks.push(row.top);
+      used = 0;
+    }
+    used += height;
+  }
+  return breaks;
+}
+
 // Read the browser's line breaks from one stable text run. A Range read
 // does not invalidate layout. Segment the run once, never its shrinking tail.
 function splitRun(node: HTMLElement, part: Part, space: number): Part[] {
   const { text } = part;
   const style = getComputedStyle(node);
   const line = parseFloat(style.lineHeight);
-  const lines = Math.max(1, Math.floor((space - parseFloat(style.paddingBottom) + .5) / line));
+  const available = space - parseFloat(style.paddingBottom);
+  const lines = Math.max(1, Math.floor((available + .5) / line));
+  const breaks = node.childElementCount ? markedBreaks(node, available, line) : null;
   const starts: number[] = [];
   if (typeof Intl.Segmenter === "function") {
     for (const chunk of new Intl.Segmenter().segment(text)) starts.push(chunk.index);
@@ -132,20 +165,38 @@ function splitRun(node: HTMLElement, part: Part, space: number): Part[] {
       offset += glyph.length;
     }
   }
-  const source = node.firstChild!;
+  // Entity boxes are indivisible. Map offsets to the inert runs, so a
+  // page never cuts a name in half or treats its extra height as plain text.
   const range = document.createRange();
-  const top = (i: number) => {
-    range.setStart(source, starts[i]);
-    range.setEnd(source, starts[i + 1] ?? text.length);
-    return range.getBoundingClientRect().top;
+  let offset = 0;
+  const runs = Array.from(node.childNodes, source => {
+    const start = offset;
+    offset += source.textContent!.length;
+    return { source, start, end: offset };
+  });
+  const box = (i: number) => {
+    const at = starts[i];
+    const run = runs.find(r => at < r.end)!;
+    if (run.source instanceof HTMLElement) return run.source.getBoundingClientRect();
+    range.setStart(run.source, at - run.start);
+    range.setEnd(run.source, Math.min(run.end, starts[i + 1] ?? text.length) - run.start);
+    return range.getBoundingClientRect();
   };
+  function center(i: number) {
+    const rect = box(i);
+    return rect.top + rect.height / 2;
+  }
   const chunks: Part[] = [];
   for (let i = 0; i < starts.length;) {
-    const edge = top(i) + (lines - .5) * line;
+    if (breaks && chunks.length === breaks.length) {
+      chunks.push({ ...part, start: starts[i], text: text.slice(starts[i]) });
+      break;
+    }
+    const edge = breaks ? breaks[chunks.length] : center(i) + (lines - .5) * line;
     let lo = i + 1, hi = starts.length;
     while (lo < hi) {
       const mid = (lo + hi) >>> 1;
-      if (top(mid) < edge) lo = mid + 1;
+      if (center(mid) < edge) lo = mid + 1;
       else hi = mid;
     }
     const start = starts[i];
@@ -157,7 +208,7 @@ function splitRun(node: HTMLElement, part: Part, space: number): Part[] {
 
 // Batch the probes. Read layout once for all paragraphs, and once more
 // for individual sentences only if a paragraph overflows the page.
-function paginate(probe: HTMLElement, parts: Part[], general: string, heading: string) {
+function paginate(probe: HTMLElement, parts: Part[], marked: Segment[][], general: Segment[][], heading: string) {
   const sample = document.createElement("div");
   function add(tag: string, text: string, className = "", parent: HTMLElement = sample) {
     const node = document.createElement(tag);
@@ -168,18 +219,28 @@ function paginate(probe: HTMLElement, parts: Part[], general: string, heading: s
     return node;
   }
 
-  // Use the resolved public reading even if it arrived after hydration.
-  // A real paragraph gap belongs in its natural height, not on each page.
-  const baseline = add("div", "");
-  for (const line of general.split(/[\r\n\u2028\u2029]+/)) {
-    if (line.trim()) add("p", line, "", baseline);
+  function fill(node: HTMLElement, segments: Segment[]) {
+    for (const segment of segments) {
+      if (segment.entity) add("span", segment.text, "brief-name", node);
+      else node.append(segment.text);
+    }
   }
-  const title = parts.some(p => p.point) ? add("h3", heading, "p-eyebrow") : null;
-  const paragraphs = groups(parts).map(group => {
+
+  // Measure real entity geometry without rendering links, cards or actions.
+  function paragraph(group: Part[]) {
     const point = group[0].point;
-    const text = group.map(p => (p.gap ?? "") + p.text).join("");
-    return { group, node: add(point ? "div" : "p", text, point ? "brief-point" : "") };
-  });
+    const node = add(point ? "div" : "p", "", point ? "brief-point" : "");
+    for (const part of group) {
+      if (node.hasChildNodes() && part.gap) node.append(part.gap);
+      fill(node, marked[part.index]);
+    }
+    return { group, node };
+  }
+
+  const baseline = add("div", "");
+  for (const segments of general) fill(add("p", "", "", baseline), segments);
+  const title = parts.some(p => p.point) ? add("h3", heading, "p-eyebrow") : null;
+  const paragraphs = groups(parts).map(paragraph);
   probe.append(sample);
   const limit = probe.getBoundingClientRect().height;
   const natural = baseline.getBoundingClientRect().height;
@@ -191,7 +252,7 @@ function paginate(probe: HTMLElement, parts: Part[], general: string, heading: s
   const split = paragraphs.map(({ group, node }) =>
     group.length > 1 && node.getBoundingClientRect().height > height + .5);
   const runs = paragraphs.flatMap(({ group, node }, i) => split[i]
-    ? group.map(part => ({ group: [part], node: add("p", part.text) }))
+    ? group.map(part => paragraph([part]))
     : [{ group, node }]);
 
   const pages: Part[][] = [];
@@ -265,6 +326,8 @@ export function BriefText({
   full: boolean;
   setExpanded: (lens?: string) => void;
 }) {
+  const marked = useMemo(() => markBlocks(parts.map(p => p.text), entities), [parts, entities]);
+  const baseline = useMemo(() => markBlocks(general.split(/[\r\n\u2028\u2029]+/).filter(line => line.trim()), entities), [general, entities]);
   const probe = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const [measured, setMeasured] = useState<ReturnType<typeof paginate>>();
@@ -293,7 +356,7 @@ export function BriefText({
       const key = `${el.clientWidth}:${el.clientHeight}`;
       if (!el.clientWidth || !el.clientHeight || size === key) return;
       size = key;
-      setMeasured(paginate(el, parts, general, pointsHeading));
+      setMeasured(paginate(el, parts, marked, baseline, pointsHeading));
     };
     const fonts = () => { size = ""; measure(); };
     measure();
@@ -304,7 +367,7 @@ export function BriefText({
       observer.disconnect();
       document.fonts?.removeEventListener("loadingdone", fonts);
     };
-  }, [parts, general, pointsHeading]);
+  }, [parts, marked, baseline, pointsHeading]);
 
   useLayoutEffect(() => {
     if (reflow) reflow(layout?.pages.flat() ?? parts);
@@ -337,7 +400,6 @@ export function BriefText({
     if (window.getSelection()?.isCollapsed) turn(leaf.current?.matches(":dir(rtl)") ? -delta : delta);
   });
 
-  const marked = useMemo(() => markBlocks(parts.map(p => p.text), entities), [parts, entities]);
   function block({ index, start, text }: Part) {
     let segments = marked[index];
     if (text !== parts[index].text) {
@@ -433,7 +495,7 @@ export function BriefText({
         if (location.hash === anchor.hash) quotes.scrollIntoView();
         else location.hash = anchor.hash;
       }}>{transcript(parts)}</div>
-      <SelectionAsk />
+      <SelectionAsk inReading />
       {note}
     </ReaderSheet>}
   </div>;

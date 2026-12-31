@@ -803,11 +803,14 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .brief-point::before { position: absolute; inset-inline-start: 0; top: .55em; width: 6px; height: 6px; background: var(--lens); content: ""; }
 .brief-prose [data-spoken] { background: var(--lens-soft); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 #lens-brief dialog .brief-prose { position: relative; }
-#lens-brief dialog .brief-prose span:has(> .p-ent) { position: static; display: inline-block; max-width: 100%; }
-#lens-brief dialog .p-ent {
+#lens-brief .brief-prose span:has(> .p-ent) { display: inline-block; max-width: 100%; }
+#lens-brief dialog .brief-prose span:has(> .p-ent) { position: static; }
+/* The inert probe and the actual word must take the same space in a line. */
+#lens-brief .brief-prose :is(.p-ent, .brief-name) {
   display: inline-flex;
   align-items: center;
-  min-width: var(--reader-size-target);
+  max-width: 100%;
+  min-width: calc(var(--reader-size-target) + 2px);
   /* Leave room for pixel rounding at fractional text baselines. */
   min-height: calc(var(--reader-size-target) + 2px);
 }
