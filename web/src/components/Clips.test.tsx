@@ -176,6 +176,109 @@ describe("individual podcast transcripts", () => {
     expect(clipTranscript(clip({ text: twice, words: [repeated, three] })).cues).toEqual([]);
   });
 
+  it("preserves both supplied credits but only one queue position for duplicate media bounds", async () => {
+    const alternate = { ...first, episode_title: second.episode_title };
+    const { rerender } = render(record([first, alternate, second]));
+    const items = screen.getAllByRole("listitem");
+    expect(items).toHaveLength(3);
+    await userEvent.click(within(items[1]).getByText("rupee"));
+    fireEvent.loadedMetadata(audioEl());
+    expect(items[1]).toHaveAttribute("data-active", "true");
+    expect(screen.getByRole("region", { name: "Now playing" })).toHaveTextContent(first.show.name);
+    rerender(record([second, { ...first }, { ...alternate }]));
+    expect(screen.getAllByRole("listitem")[2]).toHaveAttribute("data-active", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Playback queue" }));
+    const queue = within(screen.getByRole("dialog"));
+    expect(queue.getAllByRole("listitem")).toHaveLength(2);
+    expect(queue.getAllByRole("listitem")[0]).toHaveTextContent(alternate.episode_title);
+    await userEvent.click(queue.getByRole("button", { name: "Close" }));
+    expect(elements).toHaveLength(1);
+  });
+
+  it("uses the artwork fallback when the image failed before hydration", () => {
+    const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+    try {
+      render(record([clip({ show: { ...show, art_url: first.episode_url } })]));
+      expect(screen.queryByRole("presentation")).toBeNull();
+      expect(screen.getByText(show.name)).toBeVisible();
+    } finally {
+      complete.mockRestore();
+    }
+  });
+
+  it("seeks directly to the tapped occurrence in either view, reusing the shifted media clock", async () => {
+    const words = first.words!;
+    const repeat = clip({ text: "the rupee fell the", words: [...words.slice(0, 3), ["the", 121, 121.2]] });
+    render(record([repeat]));
+    await userEvent.click(screen.getAllByText("the")[1]);
+    const media = audioEl();
+    Object.defineProperty(media, "duration", { value: 930 });
+    fireEvent.loadedMetadata(media);
+    expect(media.currentTime).toBe(151);
+    media.currentTime = 151.4;
+    fireEvent.timeUpdate(media);
+    expect(document.querySelector('[aria-current="time"]')).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Transcript · Ep/ }));
+    const sheet = within(screen.getByRole("dialog"));
+    expect(sheet.getByText(/2:00–3:00/)).toBeVisible();
+    await userEvent.click(sheet.getByText("rupee"));
+    expect(media.currentTime).toBeCloseTo(150.2);
+    expect(elements).toHaveLength(1);
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
+    await userEvent.click(sheet.getByRole("button", { name: "Close" }));
+  });
+
+  it("never plays a drag, cancelled contact, selection or silent cue", async () => {
+    render(record([first, clip({ audio_url: "" })]));
+    const [word, silent] = screen.getAllByText("rupee");
+    await userEvent.click(silent);
+    fireEvent.pointerDown(word, { clientX: 1, clientY: 1 });
+    fireEvent.pointerMove(word, { clientX: 1, clientY: 21, buttons: 1 });
+    fireEvent.click(word, { clientX: 1, clientY: 1 });
+    fireEvent.pointerDown(word);
+    fireEvent.pointerCancel(word);
+    fireEvent.click(word);
+    const selection = window.getSelection()!;
+    selection.selectAllChildren(word);
+    try {
+      fireEvent.pointerDown(word);
+      fireEvent.click(word);
+      expect(elements).toHaveLength(0);
+    } finally {
+      selection.removeAllRanges();
+    }
+    await userEvent.click(word);
+    expect(elements).toHaveLength(1);
+  });
+
+  it("leaves visible lines still and follows only across the transcript edge, respecting manual hold", async () => {
+    render(record([first]));
+    const box = screen.getByRole("region");
+    Object.defineProperty(box, "clientHeight", { value: 120 });
+    Object.defineProperty(box, "scrollHeight", { value: 460 });
+    const bounds = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const top = this.matches("[data-said]") ? (this.textContent === "Monday" ? 144 : 72) - box.scrollTop : 0;
+      return new DOMRect(0, top, 230, 20);
+    });
+    const motion = vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
+    try {
+      await userEvent.click(screen.getByRole("button", { name: /Play the clip/ }));
+      const media = audioEl();
+      fireEvent.loadedMetadata(media);
+      expect(box.scrollTop).toBe(0);
+      fireEvent.wheel(box, { deltaY: 24 });
+      media.currentTime = 121.75;
+      fireEvent.timeUpdate(media);
+      expect(box.scrollTop).toBe(0);
+      await userEvent.click(screen.getByRole("button", { name: "Follow audio" }));
+      expect(box.scrollTop).toBe(114);
+      expect(media.currentTime).toBe(121.75);
+    } finally {
+      motion.mockRestore();
+      bounds.mockRestore();
+    }
+  });
+
   it("positions the paused word after the dialog opens and exposes errors and retry inside it", async () => {
     render(record([first]));
     await userEvent.click(screen.getByRole("button", { name: /Play the clip/ }));
@@ -184,14 +287,15 @@ describe("individual podcast transcripts", () => {
     media.currentTime = 121.3;
     fireEvent.timeUpdate(media);
     fireEvent.pause(media);
+    const height = vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(800);
     const bounds = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
       const top = this.matches('[aria-current="time"]') && this.closest("dialog[open]") ? 400 : 0;
       return new DOMRect(0, top, 240, 24);
     });
     try {
-      await userEvent.click(screen.getByRole("button", { name: "Full text" }));
+      await userEvent.click(screen.getByRole("button", { name: /^Transcript ·/ }));
       const sheet = within(screen.getByRole("dialog"));
-      expect(sheet.getByRole("region").scrollTop).toBe(400);
+      expect(sheet.getByRole("region").scrollTop).toBe(370);
       await userEvent.click(sheet.getByRole("button", { name: /Play the clip/ }));
       fireEvent.error(media);
       expect(sheet.getByRole("alert")).toHaveTextContent(/Audio unavailable/);
@@ -203,6 +307,7 @@ describe("individual podcast transcripts", () => {
       expect(audioEl().currentTime).toBe(121.3);
       expect(sheet.queryByRole("alert")).toBeNull();
     } finally {
+      height.mockRestore();
       bounds.mockRestore();
       await userEvent.click(screen.getByRole("button", { name: "Close" }));
     }
@@ -219,7 +324,7 @@ describe("individual podcast transcripts", () => {
     fireEvent.timeUpdate(media);
     const slider = within(two).getByRole("slider");
     fireEvent.change(slider, { target: { value: "142" } });
-    await userEvent.click(within(two).getByRole("button", { name: "Full text" }));
+    await userEvent.click(within(two).getByRole("button", { name: /^Transcript ·/ }));
     expect(within(screen.getByRole("dialog")).getByRole("region")).toHaveTextContent(second.text);
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.getByRole("region", { name: "Now playing" })).not.toHaveTextContent(first.text);
@@ -259,6 +364,7 @@ describe("individual podcast transcripts", () => {
     const toggle = screen.getByRole("button", { name: "Seek by word" });
     await userEvent.click(toggle);
     expect(screen.getByRole("button", { name: /^Play from the / })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Play from rupee at 2:00.2" })).toHaveAttribute("tabindex", "-1");
     await userEvent.keyboard("{End}{ArrowLeft}{Escape}");
     expect(toggle).toHaveFocus();
     expect(elements).toHaveLength(0);
@@ -269,7 +375,7 @@ describe("individual podcast transcripts", () => {
     expect(media.currentTime).toBeCloseTo(150.6);
     expect(screen.getByText("fell")).toHaveAttribute("aria-current", "time");
     expect(toggle).toHaveFocus();
-    fireEvent.wheel(screen.getByRole("region", { name: /^Transcript/ }));
+    fireEvent.wheel(screen.getByRole("region", { name: /^Transcript/ }), { deltaY: 1 });
     const follow = screen.getByRole("button", { name: "Follow audio" });
     expect(follow).toHaveTextContent("Follow audio");
     await userEvent.click(follow);
