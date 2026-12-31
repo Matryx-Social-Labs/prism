@@ -324,10 +324,10 @@ export function AskShell({ turns, phase, suggestions, sources, input, lensStyle,
           </div>)}
         </details>}
       </div>
-      {last && away && <button type="button" className="ask-latest" onClick={() => {
+      {last && away && <button type="button" aria-label="Latest" className="ask-latest" onClick={() => {
         thread.current?.focus({ preventScroll: true });
         setAway(false);
-      }}>Latest <ArrowDown /></button>}
+      }}><span>Latest</span> <ArrowDown /></button>}
       <Composer draft={busy ? { text: "", via: "foot" } : draft} change={change} busy={busy}
         input={input} stop={stop} submit={() => { setAway(false); setShowReports(false); submit(draft); }} />
     </section>

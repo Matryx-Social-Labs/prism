@@ -81,20 +81,24 @@ function outletsOf(sources: EventDetail["sources"]): OutletRef[] {
  */
 type RecordProps = { event: EventDetail; checkedAt?: string | null; trail?: TrailStep[]; hubs?: Record<string, boolean> };
 
+type VisitProps = RecordProps & { owner?: string; initialRecord: React.RefObject<string | null> };
+
 export function StoryView(props: RecordProps) {
   const { event } = props;
   const owner = useReadingOwner();
+  // A direct fragment is an arrival, not a command to repeat on sign-in.
+  const initialRecord = useRef<string | null>(null);
   // Never reuse private readings across owners, revisions or a change to
   // the source positions that bind the evidence on this record.
   const revision = JSON.stringify([event.id, owner, event.last_updated_at, event.story_slug,
     event.available_lenses, event.sources.map(s => s.article_id)]);
-  return <RecordVisit key={revision} {...props} owner={owner} />;
+  return <RecordVisit key={revision} {...props} owner={owner} initialRecord={initialRecord} />;
 }
 
 // Back and Forward can overtake a slow Next response. Hide the stale tree
 // immediately. A tree that was already visible is just departing. Only a
 // newly committed wrong record needs a corrective navigation.
-function RecordVisit(props: RecordProps & { owner?: string }) {
+function RecordVisit(props: VisitProps) {
   const path = useRecordPath();
   const router = useRouter();
   const expected = `/story/${props.event.id}`;
@@ -124,7 +128,7 @@ function RecordVisit(props: RecordProps & { owner?: string }) {
   return <RecordPage {...props} />;
 }
 
-function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { owner?: string }) {
+function RecordPage({ event, checkedAt, trail, hubs, owner, initialRecord }: VisitProps) {
   // Keep citation numbers in API order, including gaps left by duplicate reports.
   const evidence = useMemo(() => reportEvidence(event.sources), [event.sources]);
   const { index: sourceIndex, outlets: outletCount } = evidence;
@@ -237,20 +241,17 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
     // Dismiss their native top layers before focusing the conversation.
     setAllSources(false);
     setDirectory(false);
-    if (o.via === "selection") {
-      reportOpener.current?.closest("#said dialog[open]")?.dispatchEvent(new Event("cancel", { cancelable: true }));
+    if (o.via === "bar" || o.via === "selection") {
+      article.current?.querySelector("#said dialog[open]")?.dispatchEvent(new Event("cancel", { cancelable: true }));
     }
     setAskRequest(last => ({ ...o, nonce: (last?.nonce ?? 0) + 1 }));
     setAskOpen(true);
-  }, []);
+  }, [article]);
   useEffect(() => {
-    const linked = () => {
-      if (location.hash === "#ask" && currentVisit()) openAsk({ via: "bar" });
-    };
-    linked();
-    window.addEventListener("hashchange", linked);
-    return () => window.removeEventListener("hashchange", linked);
-  }, [currentVisit, openAsk]);
+    if (!currentVisit() || initialRecord.current === event.id) return;
+    initialRecord.current = event.id;
+    if (location.hash === "#ask") openAsk({ via: "bar" });
+  }, [currentVisit, event.id, initialRecord, openAsk]);
 
   // Only a deliberate switch can reveal text. Never pull a reader back
   // after they scroll or navigate while a request is in flight.

@@ -303,6 +303,20 @@ describe("brief narration", () => {
     render(page());
     expect(await screen.findByRole("textbox", { name: "Ask" })).toHaveFocus();
     expect(document.querySelector("section#ask")).toBeNull();
+    await userEvent.keyboard("Draft ४२{Escape}");
+    localStorage.setItem("prism.session.v1", JSON.stringify({ userId: "a", email: "a@example.test" }));
+    fireEvent(window, new Event("prism-session"));
+    expect(screen.queryByRole("textbox", { name: "Ask" })).toBeNull();
+    localStorage.removeItem("prism.session.v1");
+    fireEvent(window, new Event("prism-session"));
+    expect(screen.queryByRole("textbox", { name: "Ask" })).toBeNull();
+    history.replaceState(history.state, "", "#history");
+    fireEvent.popState(window);
+    history.replaceState(history.state, "", "#ask");
+    fireEvent.popState(window);
+    fireEvent(window, new Event("hashchange"));
+    expect(screen.getByRole("textbox", { name: "Ask" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "Ask" })).toHaveFocus();
   });
 
   it("keeps one masthead opener and resumes the same draft through the section menu", async () => {
@@ -359,6 +373,7 @@ describe("brief narration", () => {
       rect.mockReturnValue(new DOMRect(16, y, 44, 44));
       fireEvent.scroll(window);
       expect(button.hasAttribute("data-in-view")).toBe(visible);
+      if (visible) expect(button.hasAttribute("data-near-foot")).toBe(y === 626);
     }
     rect.mockReturnValue(new DOMRect(16, 340, 44, 44));
     view.height = 370;

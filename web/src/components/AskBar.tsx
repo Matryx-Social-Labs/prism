@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type RefObject } from "react";
 import type { ThinkingOrb } from "thinking-orbs";
-import { questionOf, type Draft } from "./AskContext";
+import { clearPassage, questionOf, type Draft } from "./AskContext";
 import { ComposerAudio } from "./ReaderAudio";
 import { ArrowUp, Close } from "./icons";
 
@@ -53,11 +53,11 @@ export function Composer({ draft, change, submit, busy, input, stop }: {
     {draft.passage && <div className="ask-passage flex items-center">
       <p dir="auto" tabIndex={0} className="min-w-0 flex-1 overflow-auto">{draft.passage}</p>
       <button type="button" aria-label="Clear passage" onMouseDown={keepFocus} onClick={() => {
-        change({ text: draft.text, via: "foot" });
+        change(clearPassage(draft));
         input.current?.focus();
       }}><Close /></button>
     </div>}
-    {over && <p role="alert" className="px-2 text-sm">{length}/500 · Shorten your question.</p>}
+    {over && <p role="alert" className="ask-length px-2">{length}/500 · Shorten your question.</p>}
     <form className="ask-field" onSubmit={e => { e.preventDefault(); if (ready) submit(); }}>
       <input ref={input} dir="auto" value={draft.text} readOnly={busy}
         placeholder={draft.passage ? "Ask about this passage" : "Ask about this record"}

@@ -6,7 +6,7 @@ import { canonicalUuid } from "@/lib/arc";
 import { track } from "@/lib/analytics";
 import { loadSession } from "@/lib/session";
 import { isReadingVisit, useReadingOwner } from "@/lib/readingNavigation";
-import { emptyDraft, questionOf, suggest, useAsk, type AskOpen, type Draft } from "./AskContext";
+import { clearPassage, emptyDraft, questionOf, suggest, useAsk, type AskOpen, type Draft } from "./AskContext";
 import type { Phase } from "./AskBar";
 import { Close } from "./icons";
 import { AskShell, type Turn, type UpgradeAsk } from "./AskShell";
@@ -55,8 +55,8 @@ function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpe
   const sequence = useRef(0);
   const field = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => { onPhaseChange?.(phase); }, [onPhaseChange, phase]);
-  const latest = useRef({ turns, draft, open, setOpen, reset });
-  useLayoutEffect(() => { latest.current = { turns, draft, open, setOpen, reset }; });
+  const latest = useRef({ turns, draft, open, setOpen, reset, close });
+  useLayoutEffect(() => { latest.current = { turns, draft, open, setOpen, reset, close }; });
 
   useLayoutEffect(() => {
     if (adoption && adoption.eventId === eventId && adoption.owner === owner && isReadingVisit(eventId, owner)) {
@@ -73,10 +73,32 @@ function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpe
       latest.current.setOpen(false);
       latest.current.reset();
     };
-    const traverse = () => { if (!isReadingVisit(eventId, owner)) leave(); };
+    // A fragment traversal can emit both events. Handle each edge once,
+    // keeping the visit and draft alive when only the fragment changes.
+    let linked = location.hash === "#ask";
+    const traverse = (event: Event) => {
+      if (!isReadingVisit(eventId, owner)) return leave();
+      const arriving = location.hash === "#ask";
+      // Abort immediately on departure. Chromium can still focus the
+      // fragment after popstate, so transfer on arrival at hashchange.
+      if (linked === arriving || (arriving && event.type === "popstate")) return;
+      linked = arriving;
+      if (arriving) ask?.({ via: "bar" });
+      else if (latest.current.open) {
+        latest.current.close();
+        const destination = document.getElementById(location.hash.slice(1));
+        if (destination?.closest(".record-page")) requestAnimationFrame(() => {
+          if (!destination.isConnected || !isReadingVisit(eventId, owner) || location.hash !== "#" + destination.id) return;
+          if (destination.tabIndex < 0) destination.tabIndex = -1;
+          destination.focus({ preventScroll: true });
+        });
+      }
+    };
+    window.addEventListener("hashchange", traverse);
     window.addEventListener("popstate", traverse);
     window.addEventListener("pagehide", leave);
     return () => {
+      window.removeEventListener("hashchange", traverse);
       window.removeEventListener("popstate", traverse);
       window.removeEventListener("pagehide", leave);
       active.current?.abort();
@@ -89,7 +111,7 @@ function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpe
         queueMicrotask(() => { if (adoption === transfer) adoption = undefined; });
       }
     };
-  }, [eventId, owner]);
+  }, [ask, eventId, owner]);
 
   useEffect(() => {
     if (!request || request.nonce === consumed.current) return;
@@ -175,10 +197,11 @@ function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpe
     }
   }
 
-  const close = () => {
-    if (busy) stop();
+  function close() {
+    if (active.current) stop();
+    setUpgrade(null);
     setOpen(false);
-  };
+  }
   return <>
     <style>{styles}</style>
     {!open && draft.passage && <div data-reader="" className="ask-inline flex items-center">
@@ -186,7 +209,7 @@ function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpe
         <span dir="auto" className="truncate">{draft.passage}</span>
       </button>
       <button type="button" aria-label="Clear passage" onClick={() => {
-        change({ text: draft.text, via: "foot" });
+        change(clearPassage(draft));
         document.getElementById("ask")?.focus({ preventScroll: true });
       }}><Close /></button>
     </div>}
@@ -286,7 +309,14 @@ body:has(dialog[open], [role=dialog][aria-modal=true]) .ask-inline { display: no
 }
 .ask-conversation ~ .upgrade-sheet :focus { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 html:has(.ask-conversation[aria-modal=true]) { overflow: hidden; }
-body:has(.ask-conversation) .audio-dock { display: none; }
+/* The dock has a :root [data-reader] display rule. Remove its focus
+   targets as well as its paint while the composer owns transport. */
+:root body:has(.ask-conversation) [data-reader].audio-dock { display: none; }
+.record-page:has(~ .ask-conversation .audio-composer) .audio-reading:has(select) { visibility: hidden; }
+:root body:has(.audio-reading button[data-near-foot]) .ask-inline[data-reader] {
+  bottom: auto;
+  top: calc(env(safe-area-inset-top) + var(--reader-player-height));
+}
 :root main[data-record] .ask-conversation.ask-sheet, .ask-conversation {
   position: fixed;
   container: ask-panel / size;
@@ -302,7 +332,7 @@ body:has(.ask-conversation) .audio-dock { display: none; }
   background: var(--reader-raised);
   box-shadow: var(--reader-elevation-raised);
   overflow-wrap: anywhere;
-  padding-bottom: calc(var(--reader-space-3) + env(safe-area-inset-bottom));
+  padding-bottom: max(var(--reader-space-3), calc(env(safe-area-inset-bottom) - var(--audio-keyboard, 0px)));
   --reader-action: var(--lens, var(--reader-lens-reader-ink));
   --accent: var(--reader-action);
   font: 500 .9375rem/1.48 var(--reader-font-ui);
@@ -355,7 +385,7 @@ body:has(.ask-conversation) .audio-dock { display: none; }
 .ask-preview strong { font-size: var(--reader-role-body); }
 .ask-note { font: 400 var(--reader-role-meta)/1.4 var(--reader-font-ui); color: var(--reader-ink-2); }
 .ask-foot { border-top: var(--reader-stroke-hairline) solid var(--reader-hair); padding: .625rem var(--reader-space-3) 0; }
-.ask-foot [role=alert] { font-size: var(--reader-role-meta); }
+.ask-length { font: 500 var(--reader-role-meta)/1.25 var(--reader-font-ui); }
 .ask-foot > .audio-composer { margin-bottom: var(--reader-unit); }
 .ask-passage { padding: var(--reader-space-1); font-size: var(--reader-role-meta); }
 .ask-passage p { min-height: var(--reader-size-target); max-height: min(5rem, calc(var(--audio-height, 100dvh) * .16)); }
@@ -387,6 +417,27 @@ body:has(.ask-conversation) .audio-dock { display: none; }
     margin: 0;
     font-size: var(--reader-role-meta);
   }
+}
+/* The field, transport and a thread action must still fit above a
+   landscape keyboard. Use the title slot for the live length warning. */
+@container ask-panel (height < 260px) {
+  .ask-conversation:has(.ask-length) header h2 { visibility: hidden; }
+  .ask-conversation:has(.ask-length) header button span { display: none; }
+  .ask-conversation:has(.ask-length) header button svg { display: block; }
+  .ask-conversation .ask-length {
+    position: absolute;
+    inset: 0 4em auto;
+    min-height: var(--reader-size-target);
+    display: grid;
+    align-items: center;
+    padding: 0;
+    line-height: 1;
+  }
+  .ask-conversation:has(.ask-length) .ask-latest {
+    left: var(--reader-space-1);
+    padding-inline: 0;
+  }
+  .ask-conversation:has(.ask-length) .ask-latest span { display: none; }
 }
 @media (min-width: 520px) and (prefers-reduced-motion: no-preference) {
   .ask-conversation.ask-sheet { animation-name: askIn; }

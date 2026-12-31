@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { AskContext } from "./AskContext";
 import { Orb } from "./AskBar";
 import { AskPanel } from "@/components/AskPanel";
 import type { AskCallbacks } from "@/lib/api";
@@ -367,10 +368,31 @@ describe("AskPanel — opened by an entry point", () => {
     await userEvent.click(screen.getByRole("button", { name: "What led to this?" }));
     expect(input).toHaveValue("What led to this?");
     expect(screen.getByText("Passage")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Clear passage" }));
+    expect(screen.queryByText("Passage")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Restore previous draft" }));
     expect(input).toHaveValue("Why?");
     expect(input).toHaveFocus();
     expect(askQuestion).not.toHaveBeenCalled();
+  });
+
+  it("retains Undo after an interrupted retry and clearing a dismissed passage", async () => {
+    const stream = streamController();
+    render(<AskPanel {...PROPS} request={{ prefill: "Passage", via: "selection", nonce: 1 }} />);
+    const open = () => userEvent.click(screen.getByRole("button", { name: /Ask about this story/ }));
+    await open();
+    await userEvent.keyboard("Why ४२?");
+    await userEvent.click(screen.getByText("What led to this?"));
+    await userEvent.keyboard("{Enter}");
+    act(() => stream.cb().onError("Connection failed."));
+    await userEvent.keyboard("{Enter}{Escape}");
+    expect(askQuestion.mock.calls[1][4].aborted).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Clear passage" }));
+    await open();
+    expect(screen.getByRole("textbox")).toHaveValue("What led to this?");
+    await userEvent.click(screen.getByRole("button", { name: "Restore previous draft" }));
+    expect(screen.getByRole("textbox")).toHaveValue("Why ४२?");
+    expect(askQuestion).toHaveBeenCalledTimes(2);
   });
 
   it("adds a headline to the existing draft only when picked", async () => {
@@ -471,6 +493,39 @@ describe("Ask visit and evidence boundaries", () => {
     expect(askQuestion.mock.calls[1][2]).toBeNull();
   });
 
+  it("aborts a working fragment on Back and does not replay it on Forward", async () => {
+    function LinkedRecord() {
+      const [open, show] = useState(true);
+      const arrive = useCallback(() => show(true), []);
+      return <AskContext.Provider value={arrive}>
+        <AskPanel {...PROPS} open={open} onOpenChange={show} launcher={false} />
+      </AskContext.Provider>;
+    }
+    const path = location.href;
+    const state = history.state;
+    history.replaceState({ keep: true }, "", "/story/e1#ask");
+    try {
+      streamController();
+      render(<LinkedRecord />);
+      const first = send("Why?");
+      history.replaceState(history.state, "", "#history");
+      fireEvent.popState(window);
+      expect(askQuestion.mock.calls[0][4].aborted).toBe(true);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      act(() => first.onToken("Late. More"));
+      history.replaceState(history.state, "", "#ask");
+      fireEvent.popState(window);
+      fireEvent(window, new Event("hashchange"));
+      expect(field()).toHaveFocus();
+      expect(field()).toHaveValue("Why?");
+      expect(screen.queryByText(/Late/)).toBeNull();
+      expect(askQuestion).toHaveBeenCalledOnce();
+      expect(history.state).toEqual({ keep: true });
+    } finally {
+      history.replaceState(state, "", path);
+    }
+  });
+
   it("keeps the same anonymous conversation on sign-in and accepts only a current replacement session", () => {
     const path = location.pathname;
     history.replaceState({}, "", "/story/e1");
@@ -504,6 +559,9 @@ describe("Ask visit and evidence boundaries", () => {
       streamController();
       const request = { via: "entity" as const, nonce: 1, prefill: "entity context" };
       const { rerender } = render(<AskPanel {...PROPS} open request={request} />);
+      fireEvent.change(field(), { target: { value: "private draft" } });
+      fireEvent.click(screen.getByText("What led to this?"));
+      expect(screen.getByLabelText("Restore previous draft")).toBeVisible();
       const previous = send("draft");
       act(() => previous.onSession!(sid));
       if (boundary === "event") rerender(<AskPanel {...PROPS} eventId="e2" open request={request} />);
@@ -511,6 +569,7 @@ describe("Ask visit and evidence boundaries", () => {
       expect(askQuestion.mock.calls[0][4].aborted).toBe(true);
       expect(field()).toHaveValue("");
       expect(screen.queryByText(/entity context/)).toBeNull();
+      expect(screen.queryByLabelText("Restore previous draft")).toBeNull();
       const current = send("new");
       act(() => {
         previous.onToken("Retired.");

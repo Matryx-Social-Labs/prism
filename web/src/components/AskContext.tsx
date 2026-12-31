@@ -24,6 +24,10 @@ export function questionOf({ text, passage }: Draft) {
 
 export const emptyDraft: Draft = { text: "", via: "foot" };
 
+export function clearPassage({ text, previous }: Draft): Draft {
+  return { text, previous, via: "foot" };
+}
+
 export function suggest(draft: Draft, text: string): Draft {
   return { ...draft, text, via: "chip", previous: draft.previous ?? (draft.text.trim() ? draft.text : undefined) };
 }

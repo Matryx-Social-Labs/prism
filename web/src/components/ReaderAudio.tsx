@@ -94,11 +94,16 @@ export function usePauseTarget(active: boolean) {
       const box = button.getBoundingClientRect();
       const top = view?.offsetTop ?? 0;
       const left = view?.offsetLeft ?? 0;
-      button.toggleAttribute("data-in-view",
-        box.width >= 44 && box.height >= 44 &&
+      const bottom = top + (view?.height ?? window.innerHeight);
+      const visible = box.width >= 44 && box.height >= 44 &&
         box.top >= Math.max(top, mast?.getBoundingClientRect().bottom ?? 0) &&
-        box.bottom <= top + (view?.height ?? window.innerHeight) &&
-        box.left >= left && box.right <= left + (view?.width ?? window.innerWidth));
+        box.bottom <= bottom &&
+        box.left >= left && box.right <= left + (view?.width ?? window.innerWidth);
+      button.toggleAttribute("data-in-view", visible);
+      // Reserve the dock and a passage with safe-area clearance below.
+      // In landscape, switch ends only if mast + passage fit above too.
+      const fitsAbove = box.top - top >= 3 * box.height;
+      button.toggleAttribute("data-near-foot", visible && fitsAbove && bottom - box.bottom < 4 * box.height);
     };
     measure();
     const observer = typeof IntersectionObserver === "function" ? new IntersectionObserver(measure, { threshold: 1 }) : null;
@@ -112,6 +117,7 @@ export function usePauseTarget(active: boolean) {
       observer?.disconnect();
       controller.abort();
       button.removeAttribute("data-in-view");
+      button.removeAttribute("data-near-foot");
     };
   }, [active]);
   return target;
