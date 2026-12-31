@@ -280,10 +280,12 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   background-clip: content-box;
 }
 .record-dek .record-phrase[data-keep] { display: inline-block; max-width: 100%; }
-/* The punctuation is a separate flex item at the end of the last line. */
-.record-dek .record-term { display: inline-flex; align-items: flex-end; max-width: 100%; }
-.record-dek .record-term > span { min-width: 0; }
-.record-dek .record-term .p-ent { justify-content: end; text-align: end; }
+/* Keep the name and punctuation in one inline flow for native selection.
+   Reserve one em at the paragraph edge and align only the last line to it. */
+.record-dek p:has(.record-term) { container-type: inline-size; }
+.record-dek .record-term { display: inline-block; max-width: 100%; }
+.record-dek .record-term > span { max-width: calc(100cqi - 1em); }
+.record-dek .record-term .p-ent { display: inline-block; text-align-last: end; }
 .record-dek [role="tooltip"] { margin-top: var(--reader-space-3); }
 .record-counts { margin-top: var(--reader-space-5); row-gap: 0; }
 @container opening (width <= 750px) {
