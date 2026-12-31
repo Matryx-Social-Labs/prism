@@ -235,6 +235,8 @@ const styles = `
   gap: var(--reader-space-1);
   cursor: pointer;
 }
+/* WebKit can restore the Ask chip after touch without :focus-visible. */
+.record-mast .reader-chip:focus,
 .record-page .p-ent + [role=tooltip] > button:focus,
 :is(.ask-conversation, .ask-inline, .ask-prompts) :focus {
   outline: var(--reader-stroke-focus) solid var(--reader-focus);
