@@ -213,3 +213,12 @@ describe("reader opt-in", () => {
     expect(main).toHaveAttribute("data-reader", "today");
   });
 });
+
+it.each([["/feed", "Today"], ["/trending", "Stories"], ["/search", "Search"], ["/watchlist", "Following"], ["/you", "You"]])(
+  "retains all five named links with %s active", (path, name) => {
+    at(path);
+    render(<BottomTabBar />);
+    expect(screen.getAllByRole("link").map(link => link.textContent)).toEqual(["Today", "Stories", "Search", "Following", "You"]);
+    expect(screen.getByRole("link", { current: "page" })).toHaveAccessibleName(name);
+  },
+);

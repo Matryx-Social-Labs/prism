@@ -50,7 +50,8 @@ main[data-reader] :is(a, button, input, select, textarea, [tabindex], [id]) {
   border-radius: var(--reader-space-5);
   color: var(--reader-ink-2);
   font: 500 clamp(.6875rem, 3vw, .75rem)/1.2 var(--reader-font-ui);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  min-inline-size: var(--reader-control-min-target);
   text-align: center;
   text-decoration: none;
   touch-action: manipulation;
@@ -114,6 +115,8 @@ main[data-reader] :is(a, button, input, select, textarea, [tabindex], [id]) {
   .reader-nav a { transition: background-color 160ms ease, color 160ms ease; }
 }
 @media (max-width: 599px) {
+  .reader-nav { display: flex; flex-wrap: wrap; }
+  .reader-nav a { flex: 1 1 max-content; padding-inline: var(--reader-space-1); }
   /* The virtual keyboard owns the thumb area while editing. */
   .reader-nav[data-keyboard] { display: none; }
   .reader-mast > div { background: var(--reader-raised); -webkit-backdrop-filter: none; backdrop-filter: none; }

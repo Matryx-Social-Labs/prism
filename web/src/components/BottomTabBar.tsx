@@ -29,10 +29,22 @@ export function BottomTabBar() {
       const keyboard = inset > 100 && viewport?.scale === 1 && document.activeElement?.matches("input, textarea, [contenteditable=true]");
       nav.current?.toggleAttribute("data-keyboard", !!keyboard);
     };
+    const bar = nav.current;
+    const main = document.querySelector<HTMLElement>("main[data-reader]");
+    const observer = bar && typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => {
+      // A second row at enlarged text needs the same bottom clearance as the dock.
+      const height = bar.offsetHeight;
+      if (height && window.matchMedia("(max-width: 599px)").matches) {
+        main?.style.setProperty("--tabbar", `${Math.max(86, height + 20)}px`);
+      } else main?.style.removeProperty("--tabbar");
+    }) : null;
+    if (bar) observer?.observe(bar);
     resize();
     viewport?.addEventListener("resize", resize);
     window.addEventListener("keydown", search);
     return () => {
+      observer?.disconnect();
+      main?.style.removeProperty("--tabbar");
       viewport?.removeEventListener("resize", resize);
       window.removeEventListener("keydown", search);
     };

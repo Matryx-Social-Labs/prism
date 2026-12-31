@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { feedCoverage } from "@/lib/coverage";
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChartRow, lensMarkers, rowSubject } from "@/components/ChartRow";
-import { MonogramStack } from "@/components/Coverage";
+import { MonogramStack, languagesOf } from "@/components/Coverage";
 import { FeedPhoto, feedPhoto } from "@/components/PhotoImg";
 import { SectionHead } from "@/components/SectionHead";
 import { StatusPill } from "@/components/StatusPill";
@@ -14,18 +14,26 @@ import { headlineLang, textAttrs } from "@/lib/languages";
 import { HeardOn } from "@/components/Clips";
 import { followRel } from "@/lib/seo";
 import type { TodayLayout, TodaySection } from "@/lib/today";
-import { ForwardArrow } from "@/components/icons";
+import { ShareButton } from "@/components/ShareButton";
+import { arrivedByTraversal, rememberEntry } from "@/lib/nav";
+import { resolveStory } from "@/lib/storyMembership";
+import { ReaderSheet } from "@/components/story/Sheet";
+import { ForwardArrow, ReaderIcon } from "@/components/icons";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** A ranked line beside the lead: subject, headline, coverage; the report's photo small at the right. */
-function RankedRow({ item, preferredLens }: { item: FeedItem; preferredLens?: string }) {
+function RankedRow({ item, preferredLens, read }: { item: FeedItem; preferredLens?: string; read?: boolean }) {
   const outlets = item.outlets ?? [];
   const coverage = feedCoverage(outlets, item.source_count);
   const photo = feedPhoto(item);
+  const [details, setDetails] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const languages = languagesOf(outlets);
+  const published = item.latest_published_at ?? item.last_updated_at;
   return (
-    <li className="border-b" style={{ borderColor: "var(--line)" }}>
-      <Link href={`/story/${item.id}`} rel={followRel(item.indexable)} className="today-runner group grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-3.5 active:opacity-65" style={{ color: "var(--ink)" }}>
+    <li className="today-runner-line border-b" style={{ borderColor: "var(--line)" }}>
+      <Link href={`/story/${item.id}`} rel={followRel(item.indexable)} aria-current={read ? "true" : undefined} className="today-runner group grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-3.5 active:opacity-65" style={{ color: "var(--ink)" }}>
         <span className="grid min-w-0 gap-1.5">
           <span className="p-meta__subject">{rowSubject(item, null)}</span>
           <span {...textAttrs(headlineLang(item.title, item.headline_lang))} className="p-headline underline-offset-4 group-hover:underline" style={{ font: "var(--t-title-s)" }}>{item.title}</span>
@@ -34,10 +42,21 @@ function RankedRow({ item, preferredLens }: { item: FeedItem; preferredLens?: st
             <span className="p-count !whitespace-normal">{coverage.label}{coverage.count === 1 && " · one source so far"}</span>
             {lensMarkers(item).map(m => <span key={m.key} className={`lensdot ${m.className}`}><i />{m.label}{preferredLens === m.key && " · preferred"}</span>)}
             <HeardOn shows={item.clip_shows} />
+            {read && <span className="p-count">read</span>}
           </span>
         </span>
         {photo && <FeedPhoto photo={photo} kind="rank" />}
       </Link>
+      <button type="button" className="today-details" aria-label={`Details for ${item.title}`}
+        aria-haspopup="dialog" ref={trigger} onClick={() => setDetails(true)}><ReaderIcon name="more" /></button>
+      {details && <ReaderSheet title="Brief and reporting" returnTo={trigger} onClose={() => setDetails(false)}>
+        <h3 {...textAttrs(headlineLang(item.title, item.headline_lang))}>{item.title}</h3>
+        {item.summary && <p>{item.summary}</p>}
+        <p>{coverage.label}{published && <> · Updated <Ago iso={published} /></>}</p>
+        {languages.length > 0 && <p>{languages.join(" · ").toUpperCase()}</p>}
+        <Link href={`/story/${item.id}`} prefetch={false}>Open record</Link>
+        <LeadShortcuts key={item.id} item={item} />
+      </ReaderSheet>}
     </li>
   );
 }
@@ -67,45 +86,80 @@ function StoryTile({ s }: { s: TrendingStory }) {
   );
 }
 
-/** One section: up to six rows; the rest counted, and reached by its page or opened in place. */
-function Section({ s, primaryLang, lastOpened, returnHref }: { returnHref?: string; s: TodaySection; primaryLang: string; lastOpened: string | null }) {
-  const [open, setOpen] = useState(false);
-  const expanded = open || s.all.slice(s.items.length).some(item => returnHref === `/story/${item.id}`);
+const BATCH = 4;
+
+function Section({ s, lastOpened, returnHref, viewKey }: { returnHref?: string; s: TodaySection; lastOpened: string | null; viewKey?: string }) {
+  const restored = returnHref ? s.all.findIndex(item => returnHref === `/story/${item.id}`) + 1 : 0;
+  const [limit, setLimit] = useState(BATCH);
+  const saved = returnHref && viewKey && typeof window !== "undefined" && arrivedByTraversal()
+    ? history.state?.prismTodaySections : null;
+  const returnedLimit = viewKey && saved?.view === viewKey ? saved.counts?.[s.key] : 0;
+  const count = Math.min(s.all.length, Math.max(limit, Number.isSafeInteger(returnedLimit) ? returnedLimit : 0, Math.ceil(restored / BATCH) * BATCH));
+  const list = useRef<HTMLOListElement>(null);
+  const firstNew = useRef<number | null>(null);
+  const [announcement, announce] = useState("");
+  useLayoutEffect(() => {
+    const index = firstNew.current;
+    if (index === null) return;
+    firstNew.current = null;
+    list.current?.children[index]?.querySelector("a")?.focus();
+    const range = index + 1 === count ? `record ${count}` : `records ${index + 1}–${count}`;
+    announce(`Showing ${range} of ${s.total}.${count === s.total ? " End of section." : ""}`);
+  }, [count, s.total]);
+  const more = s.total - count;
   const id = `today-${s.key}`;
-  const shown = expanded ? s.all : s.items;
-  const more = s.total - s.items.length;
   return (
     <section aria-labelledby={id} className="grid grid-cols-[minmax(0,1fr)] gap-3">
-      <SectionHead
-        id={id}
-        title={s.title}
-        count={s.total}
-        sub={more > 0 && !expanded ? `most reported first · ${s.items.length} of ${s.total}` : "most reported first"}
-        right={s.href ? <Link href={s.href} className="p-link whitespace-nowrap text-[13.5px]">All {s.title} <ForwardArrow /></Link> : undefined}
-      />
-      <ol className="p-print grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {shown.map((it) => (
-          <ChartRow key={it.id} item={it} primaryLang={primaryLang} lastOpened={it.id === lastOpened} />
-        ))}
+      <SectionHead id={id} title={s.title}
+        right={s.href ? <Link href={s.href} className="p-link">All {s.title} <ForwardArrow /></Link> : undefined} />
+      <ol ref={list} className="today-list">
+        {s.all.slice(0, count).map(item => <RankedRow key={item.id} item={item} read={item.id === lastOpened} />)}
       </ol>
-      {more > 0 && !expanded && (
-        <button type="button" onClick={() => setOpen(true)} className="p-link justify-self-start text-[13.5px]">
-          Show the other {more}
-        </button>
-      )}
+      {more > 0 && <button type="button" className="p-link justify-self-start" onClick={() => {
+        firstNew.current = count;
+        const next = Math.min(count + BATCH, s.total);
+        setLimit(next);
+        if (viewKey) {
+          const previous = history.state?.prismTodaySections;
+          const counts = previous?.view === viewKey ? previous.counts : {};
+          rememberEntry({ prismTodaySections: { view: viewKey, counts: { ...counts, [s.key]: next } } });
+        }
+      }}>{more >= BATCH ? "Load four more" : `Show ${more} more`}</button>}
+      <span role="status" className="sr-only">{announcement}</span>
     </section>
   );
 }
 
-export function TodayDesk({ layout, developing, primaryLang, lastOpened, returnHref, preferredLens }: { returnHref?: string; preferredLens?: string; layout: TodayLayout; developing: TrendingStory[]; primaryLang: string; lastOpened: string | null }) {
+function LeadShortcuts({ item }: { item: FeedItem }) {
+  const [verified, setVerified] = useState(false);
+  useEffect(() => {
+    if (!item.story_slug) return;
+    const controller = new AbortController();
+    void resolveStory(item.story_slug, controller.signal, item.id).then(group => {
+      if (!controller.signal.aborted) setVerified(group?.kind === "verified" && !!group.selected);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [item.id, item.story_slug]);
+  const href = `/story/${item.id}`;
+  return <div className="today-shortcuts">
+    {item.available_lenses?.includes("reader") && <Link prefetch={false} href={href + "#lens-brief"}>Brief</Link>}
+    {verified && <Link prefetch={false} href={href + "#route"}>Story timeline</Link>}
+    <ShareButton compact label={`Share ${item.title}`} title={item.title} url={href} />
+  </div>;
+}
+
+export function TodayDesk({ layout, developing, primaryLang, lastOpened, returnHref, preferredLens, viewKey }: { viewKey?: string; returnHref?: string; preferredLens?: string; layout: TodayLayout; developing: TrendingStory[]; primaryLang: string; lastOpened: string | null }) {
   const { lead, next, sections } = layout;
   if (!lead) return null;
   return (
     <div className="grid gap-10">
       <section aria-label="Top news" className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-12 lg:items-start lg:gap-8">
-        <ol className={next.length ? "p-print grid lg:col-span-7" : "p-print grid lg:col-span-12"}>
-          <ChartRow item={lead} lead labelUpdated primaryLang={primaryLang} lastOpened={lead.id === lastOpened} />
-        </ol>
+        <div className={`today-lead ${next.length ? "lg:col-span-7" : "lg:col-span-12"}`}>
+          <ol className="p-print grid">
+            <ChartRow item={lead} lead labelUpdated primaryLang={primaryLang} lastOpened={lead.id === lastOpened} />
+          </ol>
+          <LeadShortcuts key={JSON.stringify([lead.id, lead.story_slug])} item={lead} />
+        </div>
         {next.length > 0 && (
           <div className="grid content-start lg:col-span-5">
             <h2 id="most-reported" className="sr-only">Most reported today</h2>
@@ -116,7 +170,7 @@ export function TodayDesk({ layout, developing, primaryLang, lastOpened, returnH
         )}
       </section>
 
-      {sections.map((s) => <Section key={s.key} s={s} returnHref={returnHref} primaryLang={primaryLang} lastOpened={lastOpened} />)}
+      {sections.map((s) => <Section key={s.key} s={s} viewKey={viewKey} returnHref={returnHref} lastOpened={lastOpened} />)}
       {developing.length > 0 && (
         <section aria-labelledby="developing" className="grid gap-2.5 pt-7">
           <h2 id="developing" className="p-eyebrow pb-2" style={{ borderBottom: "var(--rule-section) solid var(--ink)" }}>Developing over days</h2>

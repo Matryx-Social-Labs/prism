@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type { FeedItem, TrendingStory } from "@/lib/api";
@@ -24,4 +25,20 @@ describe("TodayDesk — a title's language", () => {
     expect(screen.getByText("ಬೆಂಗಳೂರು ಮಳೆ ಸುದ್ದಿ")).toHaveClass("p-headline");
     expect(screen.getByText("ಕಾವೇರಿ ನೀರು ಹಂಚಿಕೆ")).toHaveClass("p-headline");
   });
+});
+
+it("appends four records, focuses the first addition and announces the partial final batch", async () => {
+  const user = userEvent.setup();
+  const all = Array.from({ length: 10 }, (_, i) => item({ id: String(i), title: `Record ${i + 1}` }));
+  const section = { key: "politics", title: "Politics", href: null, all, items: all.slice(0, 6), total: all.length };
+  render(<TodayDesk layout={{ lead: item({ id: "lead" }), next: [], sections: [section] }} primaryLang="en" developing={[]} lastOpened={null} />);
+  const more = screen.getByRole("button", { name: "Load four more" });
+  more.focus();
+  await user.keyboard("{Enter}");
+  expect(screen.getByText("Record 5").closest("a")).toHaveFocus();
+  expect(screen.getByRole("status")).toHaveTextContent("5–8 of 10");
+  await user.click(screen.getByRole("button", { name: "Show 2 more" }));
+  expect(screen.getByText("Record 9").closest("a")).toHaveFocus();
+  expect(screen.getByRole("status")).toHaveTextContent("9–10 of 10. End of section.");
+  expect(screen.getAllByRole("link", { name: /Record \d/ })).toHaveLength(10);
 });
