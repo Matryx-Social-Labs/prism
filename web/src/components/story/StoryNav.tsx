@@ -72,7 +72,10 @@ export function useSectionEntry(eventId: string) {
 // Keep a keyboard reader's chosen link visible even when a different
 // section becomes current. Never scroll the surrounding document.
 function centerLink(rail: HTMLElement) {
-  const link = rail.querySelector<HTMLElement>("a:focus") ?? rail.querySelector<HTMLElement>("[aria-current]");
+  if (rail.matches(":active")) return;
+  const focused = document.activeElement;
+  const link = focused instanceof HTMLAnchorElement && rail.contains(focused)
+    ? focused : rail.querySelector<HTMLElement>("[aria-current]");
   if (!link) return;
   if (rail.scrollWidth > rail.clientWidth) rail.scrollLeft = link.offsetLeft - (rail.clientWidth - link.offsetWidth) / 2;
   if (rail.scrollHeight > rail.clientHeight) rail.scrollTop = link.offsetTop - (rail.clientHeight - link.offsetHeight) / 2;
@@ -88,6 +91,7 @@ export function useRecordNavigation(items: NavItem[]) {
   const key = items.map(item => item.id).join(" ");
   useLayoutEffect(() => {
     const bar = progress.current!;
+    const mast = bar.parentElement!;
     const article = bar.closest("article")!;
     const hero = article.querySelector("#record-top");
     const targets = key.split(" ").map(id => article.querySelector<HTMLElement>(`#${id}`)).filter(el => el !== null);
@@ -116,7 +120,6 @@ export function useRecordNavigation(items: NavItem[]) {
       const fold = box.height > 0 && inReading;
       // One landmark changes host between More and the persistent strip.
       // Return focus before React removes a focused link from the old host.
-      const mast = bar.parentElement!;
       if (mast.dataset.folded !== String(fold) && strip.current?.contains(document.activeElement)) {
         mast.querySelector<HTMLButtonElement>(".record-menu > button")?.focus({ preventScroll: true });
       }
@@ -132,6 +135,13 @@ export function useRecordNavigation(items: NavItem[]) {
     const onFocus = (event: FocusEvent) => {
       const el = event.target;
       if (!(el instanceof HTMLElement)) return;
+      // A tap can focus the link between pointerup and click. Moving it
+      // then changes the hit target. Only follow keyboard focus here.
+      const rail = strip.current?.querySelector("nav");
+      if (rail && mast.dataset.folded === "true" && el.matches(":focus-visible") &&
+          (rail.contains(el) || (event.relatedTarget instanceof Node && rail.contains(event.relatedTarget)))) {
+        centerLink(rail);
+      }
       const target = targets.find(section => section === el || section.contains(el));
       if (target) {
         chosen = target;
@@ -163,11 +173,7 @@ export function useRecordNavigation(items: NavItem[]) {
     observer.observe(rail);
     // Text zoom can resize the labels without resizing the rail.
     for (const link of rail.children) observer.observe(link);
-    rail.addEventListener("focusin", center);
-    return () => {
-      observer.disconnect();
-      rail.removeEventListener("focusin", center);
-    };
+    return () => observer.disconnect();
   }, [folded, key]);
   useLayoutEffect(() => {
     if (!folded) return;

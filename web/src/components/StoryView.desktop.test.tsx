@@ -95,6 +95,39 @@ describe("the desktop story page", () => {
     expect(more).toHaveFocus();
   });
 
+  it("leaves a pointer target still and recenters the current section on keyboard exit", async () => {
+    render(<StoryView event={EVENT} />);
+    const article = screen.getByRole("progressbar").closest("article")!;
+    article.getBoundingClientRect = () => new DOMRect(0, -300, 800, innerHeight + 600);
+    document.getElementById("lens-brief")!.getBoundingClientRect = () => new DOMRect(0, 120, 800, 300);
+    fireEvent.scroll(window);
+    const nav = await screen.findByRole("navigation", { name: "Sections" });
+    const brief = within(nav).getByRole("link", { name: "The brief" });
+    const coverage = within(nav).getByRole("link", { name: /Coverage/ });
+    Object.defineProperties(nav, { clientWidth: { value: 300 }, scrollWidth: { value: 600 } });
+    Object.defineProperties(brief, { offsetLeft: { value: 120 }, offsetWidth: { value: 100 } });
+    Object.defineProperties(coverage, { offsetLeft: { value: 320 }, offsetWidth: { value: 100 } });
+
+    // jsdom has no pointer/keyboard modality for :focus-visible.
+    const more = screen.getByRole("button", { name: "Sections and navigation" });
+    let keyboard = false;
+    for (const element of [brief, coverage, more]) {
+      const matches = element.matches.bind(element);
+      vi.spyOn(element, "matches").mockImplementation(q => q === ":focus-visible" ? keyboard : matches(q));
+    }
+    coverage.focus();
+    expect(nav.scrollLeft).toBe(0);
+    keyboard = true;
+    brief.focus();
+    expect(nav.scrollLeft).toBe(20);
+    coverage.focus();
+    expect(nav.scrollLeft).toBe(220);
+    more.focus();
+    expect(more).toHaveFocus();
+    expect(brief).toHaveAttribute("aria-current", "true");
+    expect(nav.scrollLeft).toBe(20);
+  });
+
   it("replaces the site mast only while the event is mounted and retains navigation in overflow", () => {
     const site = document.createElement("header");
     const main = document.createElement("main");
