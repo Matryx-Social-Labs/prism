@@ -79,7 +79,7 @@ export function RecordHistory({ eventId, corrections, current, onVersions }: {
         <>
           {versions.length >= VERSIONS_SERVED && <p>Showing the latest {VERSIONS_SERVED} earlier snapshots.</p>}
           {versions.length > 1 && <SelectField label="Earlier snapshot" value={String(selected)} onChange={v => setSelected(Number(v))}
-            options={versions.map((v, i) => ({ value: String(i), label: date(v.replaced_at) }))} />}
+            options={versions.map((v, i) => ({ value: String(i), label: `${i + 1}. ${date(v.replaced_at)} · ${v.title || "Headline unavailable"}` }))} />}
           <section className="grid gap-1 border-t pt-3" aria-label="Earlier reading">
             <h3>Earlier reading · replaced <time dateTime={earlier.replaced_at}>{date(earlier.replaced_at)}</time></h3>
             <strong>{earlier.title ?? "Earlier headline unavailable"}</strong>

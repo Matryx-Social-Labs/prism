@@ -92,6 +92,7 @@ describe("/grievance — the IT Rules grievance page", () => {
     await userEvent.type(screen.getByLabelText("Your email"), "asha@example.test");
     await userEvent.click(screen.getByRole("button", { name: "Review complaint" }));
     expect(fileGrievance).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("checkbox", { name: "I have reviewed this complaint." }));
     await userEvent.click(screen.getByRole("button", { name: "Send the complaint" }));
     expect(fileGrievance).toHaveBeenCalledWith({
       category: "A fact is wrong", subject_url: "/story/abc", body: "The date in the headline is wrong.",
@@ -109,6 +110,7 @@ describe("/grievance — the IT Rules grievance page", () => {
     await userEvent.type(screen.getByLabelText("Your email"), "asha@example.test");
     await userEvent.click(screen.getByRole("button", { name: "Review complaint" }));
     expect(fileGrievance).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("checkbox", { name: "I have reviewed this complaint." }));
     await userEvent.click(screen.getByRole("button", { name: "Send the complaint" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/Too many complaints/);
     await userEvent.click(screen.getByRole("button", { name: "Edit" }));
@@ -122,6 +124,8 @@ describe("/grievance — the IT Rules grievance page", () => {
     await userEvent.click(screen.getByRole("button", { name: "Review complaint" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Choose what the complaint is about.");
     expect(fileGrievance).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("What is it about?")).toHaveFocus();
+    expect(screen.getByLabelText("What is it about?")).toHaveAccessibleDescription("Choose what the complaint is about.");
     const trap = document.querySelector<HTMLInputElement>('input[name="website"]')!;
     expect(trap.tabIndex).toBe(-1);
     expect(trap.closest('[aria-hidden="true"]')).not.toBeNull();

@@ -54,4 +54,17 @@ describe("RecordHistory — corrections always, versions on request", () => {
     expect(screen.queryByRole("region", { name: "Earlier reading" })).toBeNull();
     expect(fetchVersions).toHaveBeenCalledTimes(1);
   });
+
+  it("keeps tied public snapshots independently selectable for comparison", async () => {
+    const replaced_at = "2026-01-01T00:00:00.001Z";
+    const versions = ["First headline", "Second headline"].map(title => ({ title, replaced_at, summary: null, brief: null }));
+    fetchVersions.mockResolvedValue({ corrections: [], versions });
+    render(<RecordHistory current={{ title: "Current headline" }} onVersions={vi.fn()} eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: "Compare earlier readings" }));
+    const options = screen.getAllByRole("option");
+    expect(options[0]).toHaveTextContent("First headline");
+    expect(options[1]).toHaveTextContent("Second headline");
+    await userEvent.selectOptions(screen.getByLabelText("Earlier snapshot"), options[1]);
+    expect(within(screen.getByRole("region", { name: "Earlier reading" })).getByText("Second headline")).toBeVisible();
+  });
 });
