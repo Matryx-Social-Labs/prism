@@ -1,12 +1,12 @@
 /**
- * "Who said what" — the perspectives layer's read surface.
+ * "Quotes" — the perspectives layer's read surface.
  *
  * Every assertion here is a product rule, not a render check: verified text in
  * the record voice, [n] in mono and the same index Coverage uses, the link
  * opens the article on the quote, and nothing at all when there is nothing to
  * say.
  */
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
@@ -40,6 +40,15 @@ function withClaims(claims: unknown): EventDetail {
   return { ...BASE, claims } as unknown as EventDetail;
 }
 
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+});
+afterAll(() => {
+  Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+  Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+});
+
 beforeEach(() => localStorage.clear());
 
 describe("What was said", () => {
@@ -49,9 +58,10 @@ describe("What was said", () => {
         article_id: "a2", source_name: "The Hindu", url: "https://x.example/a2",
         published_at: "2026-07-27T10:00:00Z" }] },
     ])} />);
-    const section = screen.getAllByRole("region", { name: /who said what/i })[0];
+    const section = screen.getAllByRole("region", { name: /quotes/i })[0];
     expect(within(section).getByText("Anita Dipke")).toBeInTheDocument();
-    const bq = within(section).getByText(`“${QUOTE}”`);
+    const bq = within(section).getByRole("blockquote");
+    expect(bq).toHaveTextContent(`“${QUOTE}”`);
     // DESIGN.md: the quote is the record voice, never mono.
     expect(bq.tagName).toBe("BLOCKQUOTE");
     expect(bq.className).toMatch(/font-record/);
@@ -60,7 +70,7 @@ describe("What was said", () => {
     // links must not hear "Open at the quote" five times) and the [n] beside
     // it is the SAME number Coverage gives that article.
     const cite = within(section).getByRole("link", { name: "Source 2: The Hindu" });
-    expect(within(section).getByText("[2]").className).toMatch(/font-mono/);
+    expect(within(section).queryByText("[2]")).toBeNull();
     // The link opens the article ON the quote: the URL carries a text fragment.
     expect(cite.getAttribute("href")).toMatch(/^https:\/\/x\.example\/a2#:~:text=/);
     expect(within(section).getByText("The Hindu")).toBeInTheDocument();
@@ -72,9 +82,10 @@ describe("What was said", () => {
         source_name: "PTI", url: null, published_at: null }] },
     ])} />);
     const sources = screen.getAllByRole("region", { name: /^who reported it/i })[0];
-    const said = screen.getAllByRole("region", { name: /who said what/i })[0];
+    const said = screen.getAllByRole("region", { name: /quotes/i })[0];
     // a3 is third in event.sources → [3] in both places; a3 has no url → no "open" link
     expect(within(sources).getAllByText("[3]").length).toBeGreaterThan(0);
+    fireEvent.click(within(said).getByRole("button", { name: /Expand statement/ }));
     expect(within(said).getByText("[3]").tagName).toBe("SPAN");
     expect(within(said).queryByRole("link", { name: /Source 3/ })).toBeNull();
   });
@@ -84,10 +95,10 @@ describe("What was said", () => {
       { speaker: "J.D. Vance", role: "Vice President of the United States", claims: [{ quote_text: QUOTE, quote_start: 0, quote_end: 0, article_id: "a1", source_name: "Mint", url: "u", published_at: null }] },
       { speaker: "Someone", role: null, claims: [{ quote_text: QUOTE + "?", quote_start: 0, quote_end: 0, article_id: "a2", source_name: "H", url: "u", published_at: null }] },
     ])} />);
-    const said = screen.getAllByRole("region", { name: /who said what/i })[0];
+    const said = screen.getAllByRole("region", { name: /quotes/i })[0];
     expect(within(said).getByText("Vice President of the United States")).toBeInTheDocument();
     // a speaker without a stated role gets no line, not an empty one
-    expect(within(said).getByText("Someone").parentElement!.querySelectorAll("p")).toHaveLength(1);
+    expect(within(said).getByText("Someone").parentElement!.querySelectorAll("p")).toHaveLength(0);
   });
 
   it("shows one speaker once with a count when they have several quotes", () => {
@@ -97,17 +108,17 @@ describe("What was said", () => {
         { quote_text: "second thing said here at length", quote_start: 0, quote_end: 0, article_id: "a1", source_name: "Mint", url: "u", published_at: null },
       ] },
     ])} />);
-    const said = screen.getAllByRole("region", { name: /who said what/i })[0];
+    const said = screen.getAllByRole("region", { name: /quotes/i })[0];
     expect(within(said).getAllByText("Jose Pradeep")).toHaveLength(1);
-    const count = within(said).getByText(/2 quotes · 1 outlet/);
+    const count = within(said).getByText("2 quotes");
     expect(count).toBeInTheDocument();
     expect(count.className).not.toMatch(/font-mono/); // a bare count is UI voice
   });
 
   it("renders NOTHING when there are no claims — no section, no chip", () => {
     render(<StoryView event={withClaims([])} />);
-    expect(screen.queryByRole("region", { name: /who said what/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /^Who said what/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /quotes/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Quotes/ })).not.toBeInTheDocument();
   });
 
   it("survives a payload with no claims field at all (old backend, cached response)", () => {
@@ -115,7 +126,7 @@ describe("What was said", () => {
     // new page WILL meet an old payload for a window. It must not crash.
     render(<StoryView event={withClaims(undefined)} />);
     expect(screen.getAllByText("A story").length).toBeGreaterThan(0);
-    expect(screen.queryByRole("region", { name: /who said what/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /quotes/i })).not.toBeInTheDocument();
   });
 
   it("puts the count in the section nav", () => {
@@ -125,18 +136,19 @@ describe("What was said", () => {
     ])} />);
     fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     const nav = screen.getByRole("complementary", { name: "On this story" });
-    const item = within(nav).getByRole("link", { name: /^Who said what/ });
+    const item = within(nav).getByRole("link", { name: /^Quotes/ });
     expect(item).toHaveTextContent("2");
     expect(item).toHaveAttribute("href", "#said");
   });
 });
 
 
-describe("Who said what — the quote in the article", () => {
+describe("Quotes — the quote in the article", () => {
   it("shows the article's own words around the quote when the server sends them, folded", () => {
     render(<StoryView event={withClaims([
       { speaker: "Anita Dipke", claims: [{ quote_text: QUOTE, quote_start: 20, quote_end: 30, context_before: "Earlier that day,", context_after: "she added later.", article_id: "a2", source_name: "The Hindu", url: "https://x.example/a2", published_at: null }] },
     ])} />);
+    fireEvent.click(screen.getByRole("button", { name: /Expand statement/ }));
     expect(screen.getByText("In the report")).toBeInTheDocument();
     expect(screen.getByText(/Earlier that day,/)).toBeInTheDocument();
     expect(screen.getByText(/she added later\./)).toBeInTheDocument();

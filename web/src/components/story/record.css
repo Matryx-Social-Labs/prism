@@ -405,22 +405,137 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   .record-overview:has(.reading-pair) > section:nth-child(2) { border-inline-start: 0; padding-inline-start: 0; }
 }
 
+#said { padding-block: 28px 30px; }
+#said .reader-sheet-body { padding-inline: 1rem; }
+#said .reader-sheet-body > header { padding-bottom: 8px; border-bottom: 1px solid var(--reader-hair); }
+@media (min-width: 751px) {
+  #said .reader-sheet { inset: 0; margin: auto; border-radius: var(--reader-panel-corner); }
+  #said .reader-sheet-body { padding-inline: 1.4375rem; }
+  #said .reader-sheet-body:has(.quote-pages) { padding-inline: 1.5625rem; }
+}
+#said .reader-sheet:has(.quote-pages) { width: min(100%, 41.5625rem); height: min(84dvh, 760px); }
+#said .reader-sheet-body:has(.quote-pages) { display: flex; flex-direction: column; height: 100%; padding-bottom: 0; }
+#said .reader-sheet-body:has(.quote-pages) > header { margin-bottom: 0; }
+#said .p-field:has(+ .quote-pages) {
+  display: flex; flex-direction: row; align-items: center; gap: 12px; padding-block: 12px;
+  border-bottom: 1px solid var(--reader-hair);
+}
+#said .quote-pages header > span { width: 40px; height: 40px; }
+#said .p-field label { margin: 0; font-size: .875rem; }
+#said select { flex: 1; min-width: 0; height: max(44px, 2.75rem); min-height: 44px; border-radius: 12px; background: var(--reader-ground); }
+.quote-pages {
+  overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 5rem;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+.quote-group { --inspection-quote: italic 400 1.4375rem/1.35 var(--reader-font-record); }
+.quote-group > header { position: sticky; top: 0; z-index: 1; background: var(--reader-raised); padding-block: 18px 14px; }
+.quote-entry { min-width: 0; padding: 18px 20px 10px; margin-bottom: 10px; border-radius: 16px; background: var(--reader-ground); }
+.quote-entry .quote-origin { margin-top: 8px; }
+@media (max-width: 750px) {
+  .quote-group { --inspection-quote: italic 400 1.3125rem/1.35 var(--reader-font-record); }
+  .quote-entry { padding: 14px 14px 9px; }
+}
+.quote-detail {
+  --inspection-quote: italic 400 1.6875rem/1.35 var(--reader-font-record);
+  min-width: 0;
+}
+.quote-detail > header { margin-bottom: 20px; }
+.quote-detail blockquote { letter-spacing: -.012em; }
+.quote-origin { display: flex; align-items: center; flex-wrap: wrap; gap: 0 6px; margin-top: 16px; font-size: .8125rem; color: var(--ink-2); }
+.quote-origin .quote-source { color: inherit; }
+.quote-inspect > summary, .quote-ask { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); font-size: .875rem; font-weight: 600; cursor: pointer; }
+.quote-inspect > summary { list-style: none; }
+.quote-inspect > summary::-webkit-details-marker { display: none; }
+.quote-inspect[open] > summary svg { transform: rotate(90deg); }
+.quote-ask { justify-self: start; padding-inline: 16px; border-radius: 2rem; background: var(--accent-soft); }
+.quote-section { container-type: inline-size; }
+.quote-heading, .quote-count, .quote-all, .quote-foot { display: flex; align-items: center; }
+.quote-heading { gap: 4px; flex-wrap: wrap; }
+.quote-heading h2 {
+  margin-inline-end: auto;
+  font: 500 2rem/1.16 var(--reader-font-record);
+  letter-spacing: -.03em;
+}
+.quote-heading h2 span { margin-inline-start: 4px; letter-spacing: 0; font: 500 .9375rem/1.2 var(--font-read); color: var(--ink-2); vertical-align: 4px; }
+.quote-all, .quote-count { gap: 4px; font-size: .8125rem; }
+.quote-all { color: var(--accent); font-weight: 600; }
 .record-speakers {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: min(88%, 26rem);
-  align-items: start;
-  gap: var(--reader-gap);
+  grid-auto-columns: calc((100% - 32px) / 3);
+  gap: 16px;
   overflow-x: auto;
   scroll-snap-type: inline proximity;
-  padding: 3px;
+  padding-top: 2px;
+  margin-top: 18px;
 }
-.record-speakers > article { scroll-snap-align: start; }
-.record-speakers:has(> article:only-child) { grid-template-columns: minmax(0, 1fr); }
+.record-speakers:has(> article:only-child) { grid-template-columns: min(100%, 38.25rem); }
+.quote-stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; scroll-snap-align: start; }
+.quote-stack header { min-height: 52px; gap: 9px; }
+.quote-stack header > span { width: 40px; height: 40px; }
+.quote-stack h3 { font-size: .9375rem; line-height: 1.3; }
+.quote-stack header p { margin-top: 2px; font-size: .8125rem; line-height: 1.25; overflow-wrap: anywhere; }
+#said button.quote-count { margin-inline-start: auto; flex-shrink: 0; max-width: 50%; overflow-wrap: normal; color: var(--ink-2); }
+.quote-panels {
+  display: grid;
+  flex: 1;
+  grid-auto-rows: 1fr;
+  gap: 1px;
+  border: 1px solid var(--reader-hair);
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--reader-hair);
+  --preview-quote: italic 400 clamp(1.1875rem, 1.74cqi, 1.375rem)/1.28 var(--reader-font-record);
+}
+.quote-panels:has(> :only-child) {
+  --preview-quote: italic 400 clamp(1.25rem, 1.86cqi, 1.4375rem)/1.28 var(--reader-font-record);
+}
+.quote-statement {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 18px 5px;
+  background: var(--reader-raised);
+}
+.quote-excerpt {
+  display: block; width: 100%; text-align: start; font: inherit;
+  color: inherit; cursor: pointer; -webkit-user-select: text; user-select: text;
+}
+.quote-excerpt:focus-visible { outline: 2px solid var(--reader-action); outline-offset: 2px; }
+.quote-excerpt > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  letter-spacing: -.012em;
+}
+.quote-statement:only-child .quote-excerpt > span { -webkit-line-clamp: 10; }
+.quote-foot { justify-content: space-between; margin-top: auto; gap: 8px; font-size: .8125rem; }
+.quote-foot a { color: var(--ink-2); font-weight: 500; line-height: 1.35; }
+.quote-foot button { display: grid; place-items: center; flex: none; color: var(--ink-2); }
+@container (max-width: 980px) {
+  .record-speakers { grid-auto-columns: 45%; }
+  .quote-heading h2 { font-size: 1.8125rem; }
+}
+@container (max-width: 790px) { .record-speakers { grid-auto-columns: 48%; } }
+@container (max-width: 660px) {
+  .record-speakers { grid-auto-columns: 78%; margin-top: 15px; }
+  .quote-heading h2 { font-size: 1.6875rem; }
+}
+@media (min-width: 768px) and (max-width: 1023px) { #said { margin-inline: var(--reader-section); } }
+@media (max-width: 660px) { #said { padding-block: 22px; } }
+@container (max-width: 480px) {
+  .quote-stack header > span { width: 34px; height: 34px; }
+  .quote-stack h3, .quote-heading h2 span { font-size: .875rem; }
+  .quote-stack header p { font-size: .75rem; }
+  .record-speakers { grid-auto-columns: 90%; gap: 12px; }
+  .quote-statement { padding-inline: 14px; }
+}
+@container (max-width: 355px) { .record-speakers { grid-auto-columns: 94%; } }
 
-#said { --t-quote: italic 400 21px/1.34 var(--font-record); }
-
-#said :is(button, a, summary) {
+#said :is(button, [role="button"], a, summary) {
   min-width: var(--reader-size-target);
   min-height: var(--reader-size-target);
   max-width: 100%;
