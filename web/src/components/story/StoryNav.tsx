@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { arrivedByTraversal, withModifier } from "@/lib/nav";
 import { HeaderNav } from "@/components/HeaderNav";
 import { IconButton } from "@/components/reader/Actions";
@@ -43,10 +43,12 @@ export function jumpTo(id: string, heading = false, instant = false): void {
 // request above the keyed reader so an identity change cannot replay it.
 export function useSectionEntry(eventId: string) {
   const pending = useRef<((items: NavItem[]) => void) | null>(null);
-  useLayoutEffect(() => {
+  const queue = useCallback((intent: "initial" | "link" | "return") => {
+    const fromAsk = intent !== "initial";
     const hash = location.hash;
-    if (!hash || hash === "#ask" || location.pathname !== `/story/${eventId}` ||
-        arrivedByTraversal() || history.state?.prismRecordRow) return;
+    const valid = () => location.pathname === `/story/${eventId}` && location.hash === hash &&
+      (fromAsk || !arrivedByTraversal()) && !history.state?.prismRecordRow;
+    if (!hash || hash === "#ask" || !valid()) return;
 
     const controller = new AbortController();
     let frame = 0;
@@ -55,7 +57,11 @@ export function useSectionEntry(eventId: string) {
       controller.abort();
       cancelAnimationFrame(frame);
     };
-    stopOnInput(stop, controller.signal);
+    stopOnInput(event => {
+      // A new same-document link can deliver popstate and then hashchange.
+      if (fromAsk && event.type === "hashchange" && location.hash === hash) return;
+      stop();
+    }, controller.signal);
     pending.current = items => {
       pending.current = null;
       const item = items.find(item => "#" + item.id === hash);
@@ -65,8 +71,7 @@ export function useSectionEntry(eventId: string) {
         if (controller.signal.aborted) return;
         frame = requestAnimationFrame(() => {
           stop();
-          if (location.pathname === `/story/${eventId}` && location.hash === hash &&
-              !arrivedByTraversal() && !history.state?.prismRecordRow) jumpTo(item.id, true, true);
+          if (valid()) jumpTo(item.id, intent !== "return", true);
         });
       };
       if (document.fonts?.status === "loading") void document.fonts.ready.then(place);
@@ -74,7 +79,8 @@ export function useSectionEntry(eventId: string) {
     };
     return stop;
   }, [eventId]);
-  return pending;
+  useLayoutEffect(() => queue("initial"), [queue]);
+  return { pending, fromAsk: queue };
 }
 
 // Keep a keyboard reader's chosen link visible even when a different

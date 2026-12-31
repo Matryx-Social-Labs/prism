@@ -220,6 +220,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, initialRecord, secti
   // Gated here, not inside the component: a section head with nothing under it
   // would advertise the kill switch.
   const xposts = visibleXPosts(event.x_posts);
+  const [askOpen, setAskOpen] = useState(false);
   const navItems: NavItem[] = [
     { id: "lens-brief", label: "The brief" },
     ...(routeStory ? [{ id: "route", label: "Story timeline" }] : []),
@@ -232,14 +233,16 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, initialRecord, secti
   ];
 
   useEffect(() => {
-    if (sectionEntry.current && route !== undefined && currentVisit()) sectionEntry.current(navItems);
+    // A same-record link from Ask needs the full-width article before anchoring.
+    if (!askOpen && sectionEntry.pending.current && route !== undefined && currentVisit()) {
+      sectionEntry.pending.current(navItems);
+    }
   });
 
   const [expanded, setExpanded] = useState<string>();
   useLayoutEffect(() => {
     if (expanded && expanded !== lens && expanded !== pair?.lens) setExpanded(undefined);
   }, [expanded, lens, pair?.lens]);
-  const [askOpen, setAskOpen] = useState(false);
   const [askPhase, setAskPhase] = useState<Phase>("breathing");
   // What opened Ask and with what (AskContext); the nonce makes a repeat new.
   const [askRequest, setAskRequest] = useState<(AskOpen & { nonce: number }) | null>(null);
@@ -706,6 +709,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, initialRecord, secti
         sourceCount={sourceCount}
         suggestedQuestions={questions}
         open={askOpen}
+        onSectionEntry={sectionEntry.fromAsk}
         onOpenChange={setAskOpen}
         onPhaseChange={setAskPhase}
         lensStyle={lensVars(meta)}

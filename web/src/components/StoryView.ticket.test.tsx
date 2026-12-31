@@ -420,6 +420,75 @@ describe("returning to a record", () => {
     }
   });
 
+  it.each(["push", "traverse", "interrupted", "fallback"])("leaves #ask for a delayed #route (%s)", async mode => {
+    const navigation = new EventTarget();
+    vi.stubGlobal("navigation", mode === "fallback" ? undefined : navigation);
+    history.replaceState({}, "", path + "#ask");
+    let finish!: (value: unknown) => void;
+    fetchTrendingStory.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const previous = Element.prototype.scrollIntoView;
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      render(<StoryView event={origin} />);
+      const field = await screen.findByRole("textbox", { name: "Ask" });
+      fireEvent.change(field, { target: { value: "Why ४२?" } });
+      const marker = { prismInternal: true };
+      history.pushState(marker, "", path + "#route");
+      navigation.dispatchEvent(Object.assign(new Event("currententrychange"), {
+        navigationType: mode === "traverse" ? "traverse" : "push",
+      }));
+      fireEvent.popState(window);
+      fireEvent(window, new Event("hashchange"));
+      expect(field).not.toBeInTheDocument();
+      if (mode === "interrupted") fireEvent.wheel(window);
+      await act(async () => finish(full));
+      const heading = await screen.findByRole("heading", { name: "Story timeline" });
+      await act(async () => { await new Promise(resolve => requestAnimationFrame(resolve)); });
+      if (mode === "push" || mode === "fallback") {
+        expect(heading).toHaveFocus();
+        expect(scroll).toHaveBeenCalledOnce();
+        expect(scroll.mock.instances[0]).toBe(document.getElementById("route"));
+      } else {
+        expect(heading).not.toHaveFocus();
+        expect(scroll).not.toHaveBeenCalled();
+      }
+      expect(history.state).toEqual(marker);
+      fireEvent.click(document.getElementById("ask")!);
+      expect(screen.getByRole("textbox", { name: "Ask" })).toHaveValue("Why ४२?");
+    } finally {
+      Element.prototype.scrollIntoView = previous;
+    }
+  });
+
+  it.each(["anchored", "scrolled", "marked"])("only restores a section jump still owned by Ask (%s)", async mode => {
+    const navigation = Object.assign(new EventTarget(), { currentEntry: { key: "ask" } });
+    vi.stubGlobal("navigation", navigation);
+    history.replaceState(null, "", path + "#ask");
+    render(<StoryView event={event()} />);
+    const brief = document.getElementById("lens-brief")!;
+    brief.scrollIntoView = vi.fn();
+    brief.style.scrollMarginTop = "128px";
+    brief.getBoundingClientRect = () => new DOMRect(0, mode === "scrolled" ? 20 : 128, 390, 300);
+    async function move(key: string, navigationType: "push" | "traverse", state: object | null = null) {
+      const from = navigation.currentEntry;
+      navigation.currentEntry = { key };
+      history.replaceState(state, "", path + "#" + key);
+      navigation.dispatchEvent(Object.assign(new Event("currententrychange"), { navigationType, from }));
+      fireEvent.popState(window);
+      fireEvent(window, new Event("hashchange"));
+      await act(async () => { await new Promise(resolve => requestAnimationFrame(resolve)); });
+    }
+    await move("lens-brief", "push");
+    expect(brief.querySelector("h2")).toHaveFocus();
+    await move("ask", "traverse");
+    expect(screen.getByRole("textbox", { name: "Ask" })).toHaveFocus();
+    const marker = mode === "marked" ? { prismInternal: true } : null;
+    await move("lens-brief", "traverse", marker);
+    expect(brief.scrollIntoView).toHaveBeenCalledTimes(mode === "anchored" ? 2 : 1);
+    expect(history.state).toEqual(marker);
+  });
+
   it("waits for verified rows before restoring the expanded target, focus and viewport offset", async () => {
     history.replaceState({ prismInternal: true }, "", path);
     fetchTrendingStory.mockResolvedValueOnce(full);

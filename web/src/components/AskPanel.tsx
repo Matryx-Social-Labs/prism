@@ -15,6 +15,7 @@ import { UpgradeSheet } from "./UpgradeSheet";
 interface Props {
   eventId: string;
   sourceCount: number;
+  onSectionEntry?: (intent: "link" | "return") => (() => void) | undefined;
   suggestedQuestions: string[];
   open?: boolean;
   onOpenChange?: (v: boolean) => void;
@@ -28,6 +29,17 @@ interface Props {
 // StoryView remounts the whole visit when the reader signs in. Transfer only
 // during that same commit, never via history, browser storage or another visit.
 let adoption: { eventId: string; owner: string; sid: string | null; turns: Turn[]; draft: Draft; open: boolean } | undefined;
+
+// A history entry is still anchored only if the reader left the focused
+// section at its jump position (which can be clamped by the document end).
+function stillAnchored(id: string) {
+  const section = document.getElementById(id);
+  if (!section?.contains(document.activeElement)) return false;
+  const margin = parseFloat(getComputedStyle(section).scrollMarginTop);
+  const delta = section.getBoundingClientRect().top - margin;
+  const remaining = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+  return Math.abs(delta) <= 1 || (delta > 0 && Math.abs(remaining) <= 1);
+}
 
 export function AskPanel(props: Props) {
   const owner = useReadingOwner();
@@ -219,7 +231,7 @@ function usePassagePosition(visible: boolean) {
   return ref;
 }
 
-function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpenChange, request,
+function Conversation({ eventId, owner, consumed, reset, onSectionEntry, open: controlled, onOpenChange, request,
   onPhaseChange, lensStyle, sourceCount, suggestedQuestions, sources = [], launcher = true }: Props & {
     owner?: string; consumed: React.RefObject<number | undefined>; reset: () => void;
   }) {
@@ -258,16 +270,41 @@ function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpe
     // A fragment traversal can emit both events. Handle each edge once,
     // keeping the visit and draft alive when only the fragment changes.
     let linked = location.hash === "#ask";
+    // popstate also fires for a newly pushed fragment. Keep the distinction
+    // without writing into Next's history state or changing scrollRestoration.
+    const navigation = (window as Window & { navigation?: EventTarget & { currentEntry?: { key: string } } }).navigation;
+    let historyLength = history.length;
+    let pushed = false;
+    let anchor: { key: string; id: string } | undefined;
+    let cancelEntry: (() => void) | undefined;
+    const entryChanged = (event: Event & { navigationType?: string; from?: { key: string } }) => {
+      pushed = event.navigationType === "push";
+      if (anchor && location.hash === "#ask" && event.navigationType !== "replace" &&
+          (event.from?.key !== anchor.key || !stillAnchored(anchor.id))) anchor = undefined;
+    };
+    navigation?.addEventListener("currententrychange", entryChanged);
     const traverse = (event: Event) => {
       if (!isReadingVisit(eventId, owner)) return leave();
       const arriving = location.hash === "#ask";
       // Abort immediately on departure. Chromium can still focus the
       // fragment after popstate, so transfer on arrival at hashchange.
       if (linked === arriving || (arriving && event.type === "popstate")) return;
+      const fresh = navigation ? pushed : history.length > historyLength;
+      historyLength = history.length;
+      pushed = false;
       linked = arriving;
       if (arriving) ask?.({ via: "bar" });
       else if (latest.current.open) {
         latest.current.close();
+        const key = navigation?.currentEntry?.key;
+        // Forward can restore the old split geometry too. Only realign our
+        // own untouched entry, never a marked or manually scrolled visit.
+        const returning = anchor && anchor.key === key && "#" + anchor.id === location.hash && !history.state;
+        if ((fresh || returning) && onSectionEntry && location.hash) {
+          anchor = key ? { key, id: location.hash.slice(1) } : undefined;
+          cancelEntry = onSectionEntry(fresh ? "link" : "return");
+          return;
+        }
         const destination = document.getElementById(location.hash.slice(1));
         if (destination?.closest(".record-page")) requestAnimationFrame(() => {
           if (!destination.isConnected || !isReadingVisit(eventId, owner) || location.hash !== "#" + destination.id) return;
@@ -280,6 +317,8 @@ function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpe
     window.addEventListener("popstate", traverse);
     window.addEventListener("pagehide", leave);
     return () => {
+      cancelEntry?.();
+      navigation?.removeEventListener("currententrychange", entryChanged);
       window.removeEventListener("hashchange", traverse);
       window.removeEventListener("popstate", traverse);
       window.removeEventListener("pagehide", leave);
@@ -293,7 +332,7 @@ function Conversation({ eventId, owner, consumed, reset, open: controlled, onOpe
         queueMicrotask(() => { if (adoption === transfer) adoption = undefined; });
       }
     };
-  }, [ask, eventId, owner]);
+  }, [ask, eventId, owner, onSectionEntry]);
 
   useEffect(() => {
     if (!request || request.nonce === consumed.current) return;
