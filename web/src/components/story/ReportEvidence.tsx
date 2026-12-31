@@ -31,17 +31,17 @@ function InlineReport({ report, claim, number, openSheet, children }: {
 }) {
   const { root, trigger, open, setOpen } = useDisclosure();
   const id = useId();
+  // WebKit can focus a pointer target's ancestor before click. Anchor both the
+  // trigger and its preview inside the disclosure without adding a Tab stop.
   return (
-    <div ref={root} className={open ? "w-full min-w-0" : undefined}>
+    <div ref={root} tabIndex={-1} className={open ? "w-full min-w-0" : undefined}>
       <button type="button" ref={trigger} aria-label={`Inspect report ${number} from ${report.source_name}`}
         className="reader-action reader-chip" aria-expanded={open} aria-controls={open ? id : undefined}
         onClick={event => {
           event.currentTarget.focus({ preventScroll: true });
           setOpen(!open);
         }}>{children}</button>
-      {/* WebKit moves pointer focus to the nearest focusable ancestor before click.
-          Keep that focus inside the disclosure while its link or sheet button activates. */}
-      {open && <section tabIndex={-1} id={id} aria-label={`Original report ${number}`} className="record-report-preview p-card my-2 grid min-w-0 gap-2 p-3">
+      {open && <section id={id} aria-label={`Original report ${number}`} className="record-report-preview p-card my-2 grid min-w-0 gap-2 p-3">
         <p className="reader-meta">Original report</p>
         <ReportCard source={report} compact />
         {claim && (claim.context_before || claim.context_after) && <p {...textAttrs(claim.lang)} className="reader-meta">

@@ -163,18 +163,30 @@ it("applies outlet eligibility before limiting the coverage preview", () => {
   expect(rawCoverage.getByRole("button", { name: "All 2 reports" })).toBeVisible();
 });
 
-it("keeps pointer focus inside an inspected report and dismisses on outside activation", () => {
+it("keeps pointer focus inside the citation through a second marker press or a preview action", () => {
   const source = SRC("id", "desk", "publisher", "Desk", "D");
   const claims = [{ speaker: "Speaker", claims: [quote("Attributed line", source.article_id, source.source_name)] }];
   render(<StoryView event={{ ...BASE, sources: [source], claims } as unknown as EventDetail} />);
   const marker = screen.getByRole("button", { name: "Inspect report 1 from Desk" });
+  const previewRegion = () => screen.getByRole("region", { name: "Original report 1" });
+  // WebKit moves focus to the nearest focusable ancestor before delivering click.
+  function pointerDown(target: HTMLElement) {
+    fireEvent.pointerDown(target);
+    const ancestor = target.parentElement?.closest<HTMLElement>("[tabindex]");
+    expect(ancestor).toBeTruthy();
+    ancestor!.focus();
+    expect(ancestor).toHaveFocus();
+  }
   marker.focus();
   fireEvent.click(marker);
-  const preview = screen.getByRole("region", { name: "Original report 1" });
-  fireEvent.pointerDown(within(preview).getByRole("link"));
-  // WebKit focuses the nearest focusable ancestor on pointer activation.
-  preview.focus();
-  expect(preview).toHaveFocus();
+  pointerDown(marker);
+  expect(marker).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(marker);
+  expect(marker).toHaveAttribute("aria-expanded", "false");
+  expect(marker).toHaveFocus();
+
+  fireEvent.click(marker);
+  pointerDown(within(previewRegion()).getByRole("link"));
   expect(marker).toHaveAttribute("aria-expanded", "true");
   fireEvent.pointerDown(document.body);
   expect(marker).toHaveAttribute("aria-expanded", "false");
