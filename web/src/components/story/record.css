@@ -226,7 +226,8 @@ body:has(> main[data-record] .record-page) > header { display: none; }
   top: 100%;
   width: 100%;
   transform-origin: top;
-  transform: scaleY(-48);
+  /* Overscan one source pixel so fractional frame edges cannot leave a seam. */
+  transform: translateY(48px) scaleY(-48);
 }
 .record-seam::after {
   content: "";
@@ -237,7 +238,12 @@ body:has(> main[data-record] .record-page) > header { display: none; }
 .record-photo:not(:has(.is-ready)) .record-seam { visibility: hidden; }
 .record-seam-corner { display: none; }
 .record-seam-end { inset: 100% 0 -120px; }
-.record-seam-end img { top: auto; bottom: 100%; transform-origin: bottom; }
+.record-seam-end img {
+  top: auto;
+  bottom: 100%;
+  transform-origin: bottom;
+  transform: translateY(-48px) scaleY(-48);
+}
 .record-seam-end::after { background: linear-gradient(transparent, var(--reader-ground) 96%); }
 .record-art > figure > figcaption, .record-photo-link, .record-photos {
   display: flex;
@@ -321,7 +327,7 @@ body:has(> main[data-record] .record-page) > header { display: none; }
     height: 100%;
     max-width: none;
     transform-origin: left;
-    transform: scaleX(-48);
+    transform: translateX(48px) scaleX(-48);
   }
   .record-seam-start, .record-seam-corner {
     --side-wash: linear-gradient(to right, var(--reader-ground), color-mix(in srgb, var(--reader-ground) 86%, transparent) 60%, transparent);
@@ -335,7 +341,6 @@ body:has(> main[data-record] .record-page) > header { display: none; }
     object-fit: none;
     object-position: left bottom;
     transform-origin: top left;
-    /* Overscan one sample on each side for fractional WebKit coordinates. */
     transform: translate(-40px, -30px) scale(40, 30);
   }
   .record-seam-corner::after { background: var(--side-wash), linear-gradient(transparent, var(--reader-ground) 96%); }
