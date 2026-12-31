@@ -197,14 +197,23 @@ function Dock({ path }: { path: string }) {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(reveal);
     };
+    // jumpTo focuses first, then announces the section before scrolling it.
+    // A second scroll on the next frame would interrupt the native jump.
+    const onSectionJump = (event: Event) => {
+      if (event.target instanceof HTMLElement && event.target.contains(document.activeElement)) {
+        cancelAnimationFrame(frame);
+      }
+    };
     resize();
     document.addEventListener("focusin", reveal);
+    if (visible) document.addEventListener("prism-section-jump", onSectionJump);
     const viewport = view ?? window;
     viewport.addEventListener("resize", resize);
     view?.addEventListener("scroll", resize);
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener("focusin", reveal);
+      document.removeEventListener("prism-section-jump", onSectionJump);
       viewport.removeEventListener("resize", resize);
       view?.removeEventListener("scroll", resize);
       root.removeProperty("--audio-keyboard");

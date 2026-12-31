@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClipOut } from "@/lib/api";
 import { clipTranscript } from "./clipTranscript";
+import { jumpTo } from "./story/StoryNav";
 import { ReaderAudioProvider } from "./ReaderAudio";
 import { ReaderAudio } from "@/lib/readerAudio";
 import { Clips, HeardOn, clipShift } from "@/components/Clips";
@@ -490,6 +491,46 @@ describe("HeardOn", () => {
 });
 
 describe("Clips — the now-playing bar", () => {
+  it("lets a section jump own its focus scroll but still clears the dock on keyboard focus and resize", () => {
+    vi.useFakeTimers();
+    const scroll = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    render(
+      <main>
+        {record([clip()])}
+        <section id="said"><h2>Quotes</h2></section>
+        <button>Next section</button>
+      </main>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Play the clip/ }));
+    const dock = screen.getByRole("region", { name: "Now playing" });
+    const heading = screen.getByRole("heading", { name: "Quotes" });
+    const next = screen.getByRole("button", { name: "Next section" });
+    const section = document.getElementById("said")!;
+    section.scrollIntoView = vi.fn();
+    vi.spyOn(dock, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 600, 320, 64));
+    for (const el of [heading, next]) {
+      vi.spyOn(el, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 580, 120, 44));
+    }
+
+    jumpTo("said", true);
+    vi.advanceTimersToNextFrame();
+    expect(heading).toHaveFocus();
+    expect(section.scrollIntoView).toHaveBeenCalledWith({ block: "start", behavior: "smooth" });
+    expect(scroll).not.toHaveBeenCalled();
+
+    // A later viewport change must still protect the very same heading.
+    fireEvent(window, new Event("resize"));
+    vi.advanceTimersToNextFrame();
+    vi.advanceTimersToNextFrame();
+    expect(scroll).toHaveBeenCalledWith(0, 36);
+    scroll.mockClear();
+
+    next.focus();
+    section.dispatchEvent(new CustomEvent("prism-section-jump", { bubbles: true }));
+    vi.advanceTimersToNextFrame();
+    expect(scroll).toHaveBeenCalledWith(0, 36);
+  });
+
   it("preserves the active playhead across records, interruption and return until closed", async () => {
     const { rerender } = render(record([clip()]));
     expect(elements).toHaveLength(0);
