@@ -104,6 +104,10 @@ export function usePauseTarget(active: boolean) {
     measure();
     const observer = typeof IntersectionObserver === "function" ? new IntersectionObserver(measure, { threshold: 1 }) : null;
     observer?.observe(button);
+    // The section strip can fold over Pause after the last scroll event.
+    // IntersectionObserver still considers the covered button fully visible.
+    const mastSize = mast && new ResizeObserver(measure);
+    if (mast) mastSize?.observe(mast);
     const controller = new AbortController();
     for (const source of [window, view]) {
       // Resolve the dock's visibility before the saved passage measures its space.
@@ -112,6 +116,7 @@ export function usePauseTarget(active: boolean) {
     }
     return () => {
       observer?.disconnect();
+      mastSize?.disconnect();
       controller.abort();
       button.removeAttribute("data-in-view");
     };

@@ -5,7 +5,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "reac
 import { IconButton } from "@/components/reader/Actions";
 import { SingleChoice } from "@/components/reader/Choices";
 import { ReaderIcon } from "@/components/icons";
-import { FacetChips, StoryTimeline, type ReadingLink } from "@/components/StoryTimeline";
+import { FacetChips, StoryTimeline } from "@/components/StoryTimeline";
 import { billingDay, shortDate } from "@/lib/dateline";
 import { arrivedByTraversal, navigationLink, rememberEntry } from "@/lib/nav";
 import { loadSession } from "@/lib/session";
@@ -63,7 +63,7 @@ function visibleAnchor(list: HTMLElement): Anchor | undefined {
 
 function align(list: HTMLElement, anchor: Anchor) {
   const rows = Array.from(list.querySelectorAll("li"));
-  const member = rows.find(el => el.dataset.event === anchor.event);
+  const member = rows.find(el => el.dataset.event === anchor.event && el.dataset.day === anchor.day);
   const row = member ?? rows.find(el => el.dataset.day === anchor.day);
   if (row) {
     const rect = row.getBoundingClientRect();
@@ -79,7 +79,9 @@ type Place = {
   expanded: string[];
   anchor?: Anchor;
 };
-export type Places = Map<string, Place>;
+// Per-day offsets belong only to this mounted explorer. Never spread
+// them into the history view used by the existing Back restoration.
+export type Places = Map<string, { view: Place; positions: Map<string, Anchor> }>;
 
 // A local shortcut for this tab, never a read receipt or an unread count.
 const opened = new Map<string, string>();
@@ -115,33 +117,50 @@ function Resume({ story }: { story: VerifiedStory }) {
       window.removeEventListener("pageshow", refresh);
     };
   }, [story.id]);
-  const row = story.members.find(m => m.id === last);
-  if (!row) return null;
+  const row = last && story.members.find(m => m.id === last);
+  if (!row || row === story.latest) return null;
+  // Membership is ordered, but a UUID tie-break is not a later report.
+  // Withhold the count when two distinct stamps round to the same ms.
+  const at = Date.parse(row.first_published_at!);
+  let later = 0;
+  for (const member of story.members) {
+    const time = Date.parse(member.first_published_at!);
+    if (time === at && member.first_published_at !== row.first_published_at) {
+      later = 0;
+      break;
+    }
+    if (time > at) later++;
+  }
+  const count = later ? ` · ${later} later` : "";
+  const label = count ? count + (later === 1 ? " development" : " developments") : "";
   return <Link data-story-action="resume" href={`/story/${row.id}`} prefetch={false}
-    className="story-action" aria-label={`Return to last opened record · ${row.title}`}>
-    <ReaderIcon name="timeline" /> Resume
+    className="story-action" aria-label={`Resume${label} · ${row.title}`}>
+    <ReaderIcon name="timeline" /> Resume{count}
   </Link>;
 }
 
 type Props = {
   story: VerifiedStory;
-  carry?: ReadingLink;
   places?: RefObject<Places>;
   pending?: RefObject<boolean>;
   details?: React.ReactNode;
 };
 
-export function TimelinePane({ story, carry, places, pending, details }: Props) {
-  const { members, selected, id } = story;
+export function TimelinePane({ story, places, pending, details }: Props) {
+  const { members, id } = story;
   const onIndex = !!details;
-  const key = !selected && !onIndex ? directEntry(id) : `trending:${id}:${selected?.id ?? "list"}`;
+  const key = onIndex ? `trending:${id}:list` : directEntry(id);
   const anchor = useRef<Anchor | undefined>(undefined);
   const pane = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<Place>({ oldest: !!selected, filters: false, facet: null, expanded: [] });
+  const [view, setView] = useState<Place>({ oldest: false, filters: false, facet: null, expanded: [] });
   const [ready, setReady] = useState(false);
 
   const [day, setDay] = useState("");
+  // Keep the continuous list scrollable across midnight. Explicit switches
+  // return to a member, so wrapping or opening a preceding row is harmless.
+  const positions = useRef(new Map<string, Anchor>());
+  const slide = useRef<Animation | undefined>(undefined);
   // The index has a separate latest link. Keep the date calculations
   // stable while scrolling through or expanding a long list.
   const { counts, rows, dates, days, total } = useMemo(() => {
@@ -187,8 +206,8 @@ export function TimelinePane({ story, carry, places, pending, details }: Props) 
     const saved = history.state?.prismTimeline;
     const report = history.state?.prismReportPage;
     const marker = history.state?.prismPlace;
-    const traversal = arrivedByTraversal() && (selected ? !!history.state?.prismRecordRow : pending?.current);
-    const fromReport = traversal && !onIndex && !selected && report?.key === key &&
+    const traversal = arrivedByTraversal() && pending?.current;
+    const fromReport = traversal && !onIndex && report?.key === key &&
       marker?.key === key && marker.href === report.href && Number.isFinite(report.top);
     // A retry must still own the clicked row in this exact visible set.
     // A reclassified member can survive verification but leave the facet.
@@ -196,8 +215,10 @@ export function TimelinePane({ story, carry, places, pending, details }: Props) 
       (!saved.href || members.some(m => saved.href === `/story/${m.id}` &&
         saved.stamp === m.first_published_at && (!onIndex || m.id !== story.latest.id) &&
         (!saved.view?.facet || saved.view.facet === m.facet)));
-    const previous: Place | undefined = returning ? saved.view : places?.current.get(id);
+    const local = places?.current.get(id);
+    const previous: Place | undefined = returning ? saved.view : local?.view;
     if (!ready && previous && Array.isArray(previous.expanded) && (!previous.facet || members.some(m => (!onIndex || m.id !== story.latest.id) && m.facet === previous.facet))) {
+      positions.current = local?.positions ?? new Map();
       setView({ ...previous, expanded: previous.expanded.filter(event => members.some(m => m.id === event)) });
     }
     if (!ready && fromReport && pane.current) {
@@ -207,7 +228,7 @@ export function TimelinePane({ story, carry, places, pending, details }: Props) 
     } else if (!ready && returning && saved.retryPlace?.key === key && saved.retryPlace.href === saved.href) {
       const { retryPlace, ...timeline } = saved;
       rememberEntry({ prismPlace: retryPlace, prismTimeline: timeline });
-    } else if (!ready && !selected && arrivedByTraversal() && !returning) {
+    } else if (!ready && arrivedByTraversal() && !returning) {
       // A different owner, or input before the fetch finished. Do not let
       // R11 fall back to an unrelated session offset for the same URL.
       rememberEntry({ prismPlace: { key, y: 0 } });
@@ -218,19 +239,17 @@ export function TimelinePane({ story, carry, places, pending, details }: Props) 
       target?.focus({ preventScroll: true });
     }
     setReady(true);
-  }, [id, key, members, pending, places, selected, onIndex, story.latest.id, story.slug, ready, view]);
+  }, [id, key, members, pending, places, onIndex, story.latest.id, story.slug, ready, view]);
 
   useLayoutEffect(() => {
     if (!ready || !pane.current) return;
     const list = pane.current;
     const remembered = places?.current;
-    if (selected || !arrivedByTraversal() || !pending?.current) {
-      const initial = selected && !history.state?.prismRecordRow && !view.facet
-        ? { event: selected.id, top: 0, day: billingDay(selected.first_published_at!, { tag: false }) } : undefined;
-      const target = view.anchor ?? initial;
-      if (target) align(list, target);
+    const byDate = positions.current;
+    if (!arrivedByTraversal() || !pending?.current) {
+      if (view.anchor) align(list, view.anchor);
       else list.scrollTop = 0;
-      if (!selected) rememberEntry({ prismTimeline: { key, slug: story.slug, view } });
+      rememberEntry({ prismTimeline: { key, slug: story.slug, view } });
     }
     anchor.current = visibleAnchor(list);
     if (anchor.current) setDay(anchor.current.day);
@@ -249,26 +268,36 @@ export function TimelinePane({ story, carry, places, pending, details }: Props) 
     };
     document.addEventListener("click", capture, true);
     return () => {
-      remembered?.set(id, { ...view, anchor: anchor.current });
+      remembered?.set(id, { view: { ...view, anchor: anchor.current }, positions: byDate });
       document.removeEventListener("click", capture, true);
     };
-  }, [ready, view, places, id, key, selected, pending, members, story.slug]);
+  }, [ready, view, places, id, key, pending, members, story.slug]);
 
   function jump(index: number, focus = false) {
     const list = pane.current;
     const date = days[index];
     if (!list || !date) return;
-    const row = Array.from(list.querySelectorAll<HTMLElement>("li")).find(el => el.dataset.day === date);
-    if (!row) return;
-    list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    const chip = strip.current?.children[index];
+    if (chip instanceof HTMLElement && (focus || list.contains(document.activeElement) || strip.current?.contains(document.activeElement))) {
+      chip.focus({ preventScroll: true });
+    }
+    slide.current?.cancel();
+    const origin = visibleAnchor(list);
+    if (origin && origin.day !== date) positions.current.set(origin.day, origin);
+    const saved = date !== active ? positions.current.get(date) : undefined;
+    align(list, saved ?? { day: date, event: "", top: 0 });
     anchor.current = visibleAnchor(list);
     setDay(date);
-    if (focus) (strip.current?.children[index] as HTMLElement)?.focus({ preventScroll: true });
-    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
-      list.firstElementChild?.animate?.([{ opacity: .55 }, { opacity: 1 }], { duration: 160 });
+    const direction = Math.sign(index - days.indexOf(active));
+    if (direction && !focus && !list.closest(".p-reduce") &&
+        !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+      const dx = direction * (list.matches(":dir(rtl)") ? -1 : 1);
+      slide.current = list.firstElementChild?.animate?.(
+        [{ transform: `translateX(${dx * 24}px)` }, { transform: "translateX(0)" }],
+        { duration: 200, easing: "ease-out" });
     }
   }
-  const swipe = useSwipe(dir => jump(days.indexOf(active) + dir));
+  const swipe = useSwipe(dir => jump(days.indexOf(active) + (pane.current?.matches(":dir(rtl)") ? -dir : dir)));
   useLayoutEffect(() => {
     const bar = strip.current;
     const item = bar?.querySelector<HTMLElement>('[aria-pressed="true"]');
@@ -287,15 +316,14 @@ export function TimelinePane({ story, carry, places, pending, details }: Props) 
   }
   const canFilter = onIndex && counts.size > 1;
   return <div className="story-timeline">
-    {ready && !selected && <Restore entry={key} pane={pane} />}
-    {!selected && <div className="story-actions">
+    {ready && <Restore entry={key} pane={pane} />}
+    <div className="story-actions">
       {details}<Resume story={story} />
       {canFilter && <IconButton icon="filters" label={view.facet ? "Filter earlier developments · Filter active" : "Filter earlier developments"} aria-expanded={view.filters}
         onClick={() => setView({ ...view, filters: !view.filters, anchor: anchor.current })} />}
-    </div>}
-    {selected && !!story.cast?.length && <p className="reader-meta mb-3">People and organisations named · {story.cast.join(", ")}</p>}
+    </div>
     {(!canFilter || view.filters) && <FacetChips counts={counts} total={total} chosen={view.facet}
-      choose={facet => { setDay(""); setView({ ...view, facet, anchor: undefined }); }} />}
+      choose={facet => { positions.current.clear(); setDay(""); setView({ ...view, facet, anchor: undefined }); }} />}
     <div className="story-controls">
       <div className="story-dates hide-scroll" role="group" aria-label="Dates in IST" ref={strip}
         onKeyDown={e => {
@@ -304,24 +332,27 @@ export function TimelinePane({ story, carry, places, pending, details }: Props) 
           const next = { ArrowRight: current + 1, ArrowLeft: current - 1, Home: 0, End: days.length - 1 }[e.key];
           if (next !== undefined) { e.preventDefault(); jump(next, true); }
         }}>
-        {days.map((d, i) => <button key={d} aria-label={d} aria-pressed={d === active} onClick={() => jump(i)}>
+        {days.map((d, i) => <button key={d} aria-label={d} aria-pressed={d === active} onClick={event => jump(i, event.detail === 0)}>
           {days[0].slice(-4) !== days.at(-1)?.slice(-4) ? d : shortDate(dates.get(d)!)}
         </button>)}
       </div>
       <SingleChoice label="Timeline order"
         options={[{ value: "latest", label: "Latest first" }, { value: "oldest", label: "Oldest first" }]}
         value={view.oldest ? "oldest" : "latest"}
-        onChange={order => setView({ ...view, oldest: order === "oldest", anchor: anchor.current })} />
+        onChange={order => {
+          positions.current.clear();
+          setView({ ...view, oldest: order === "oldest", anchor: anchor.current });
+        }} />
     </div>
     <div ref={pane} className="story-scroll" role="region" aria-label={details ? "Earlier developments in IST" : "Developments in IST"} tabIndex={0}
       {...swipe} onScroll={updateDay} onFocus={updateDay}>
-      <StoryTimeline story={{ developments: rows, cast: [] }} carry={carry} chips={false}
+      <StoryTimeline story={{ developments: rows, cast: [] }} chips={false}
         expanded={view.expanded} expand={expand} />
     </div>
   </div>;
 }
 
-// Records already own an R13 anchor for their folded or expanded row.
+// Mount after the history view (facet, order and disclosures) has rendered.
 function Restore({ entry, pane }: { entry: string; pane: RefObject<HTMLDivElement | null> }) {
   useScrollRestore(entry, true, pane);
   return null;

@@ -5,7 +5,7 @@ import { NavMemory } from "@/components/NavMemory";
 import { RouteProgress } from "@/components/RouteProgress";
 import { UsageBeacon } from "@/components/UsageBeacon";
 import { Anek_Bangla, Anek_Devanagari, Anek_Gujarati, Anek_Gurmukhi, Anek_Kannada, Anek_Latin, Anek_Malayalam, Anek_Odia, Anek_Tamil, Anek_Telugu, Geist_Mono, Newsreader, Noto_Naskh_Arabic, Noto_Nastaliq_Urdu, Noto_Serif_Bengali, Noto_Serif_Devanagari, Noto_Serif_Gujarati, Noto_Serif_Gurmukhi, Noto_Serif_Kannada, Noto_Serif_Malayalam, Noto_Serif_Oriya, Noto_Serif_Tamil, Noto_Serif_Telugu } from "next/font/google";
-import { ReaderMain, SiteHeader } from "@/components/SiteHeader";
+import { ReaderMain, SiteHeader, SkipToContent } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { jsonLd, siteGraph } from "@/lib/seo";
 import { FEED_TITLE } from "@/lib/atom";
@@ -122,12 +122,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="alternate" type="application/atom+xml" title={FEED_TITLE} href="/feed.xml" />
       </head>
       <body className="flex min-h-dvh flex-col antialiased">
-        <a
-          href="#main-content"
-          className="btn btn-primary btn-sm fixed left-3 top-3 z-[100] -translate-y-20 focus:translate-y-0"
-        >
-          Skip to content
-        </a>
+        <SkipToContent />
         {/* Aggregate counts only, cookieless (lib/analytics.ts); absent until the domain is configured. */}
         <UsageBeacon />
         <NavMemory />

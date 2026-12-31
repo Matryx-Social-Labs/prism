@@ -12,7 +12,7 @@ import { useStateNames } from "@/lib/useStateName";
 import { useRouter } from "next/navigation";
 
 import { useReadings } from "@/components/story/useReadings";
-import { ArrowDown, ArrowUpRight, ChevronDown, ReaderIcon, ArrowUp, Dash, ForwardArrow, BackArrow } from "@/components/icons";
+import { ArrowDown, ArrowUpRight, ChevronDown, ReaderIcon, ArrowUp, Dash, ForwardArrow } from "@/components/icons";
 import { loadProfile } from "@/lib/profile";
 import { AskPanel } from "@/components/AskPanel";
 import { UpgradeSheet } from "@/components/UpgradeSheet";
@@ -44,10 +44,10 @@ import { briefParts, BriefText, ListenBox, useNarration } from "@/components/Bri
 import { FollowSignals } from "@/components/FollowSignals";
 import { Impacts } from "@/components/story/Impacts";
 import { lensVars, recordLenses, revealReading, LensBrief, LensLocked, LensSwitch, LensUsed, LensWriting } from "@/components/story/LensBrief";
-import { ReadProgress, jumpTo, type NavItem } from "@/components/story/StoryNav";
+import { jumpTo, useSectionEntry, type NavItem } from "@/components/story/StoryNav";
 import { StoryActionBar } from "@/components/story/StoryActionBar";
 import { withModifier } from "@/lib/nav";
-import { canonicalUuid, publication } from "@/lib/arc";
+import { canonicalUuid, isStorySlug, publication } from "@/lib/arc";
 import { billingDay, istTime, newsTime, shortDate } from "@/lib/dateline";
 import { entityHref, entityRel } from "@/lib/entities";
 import { stateByCode, stateBySlug, stateName } from "@/lib/regions";
@@ -81,18 +81,23 @@ function outletsOf(sources: EventDetail["sources"]): OutletRef[] {
  */
 type RecordProps = { event: EventDetail; checkedAt?: string | null; trail?: TrailStep[]; hubs?: Record<string, boolean> };
 
-type VisitProps = RecordProps & { owner?: string; initialRecord: React.RefObject<string | null> };
+type VisitProps = RecordProps & {
+  owner?: string;
+  initialRecord: React.RefObject<string | null>;
+  sectionEntry: ReturnType<typeof useSectionEntry>;
+};
 
 export function StoryView(props: RecordProps) {
   const { event } = props;
   const owner = useReadingOwner();
-  // A direct fragment is an arrival, not a command to repeat on sign-in.
+  // Consume direct fragments once, even if sign-in remounts the reading.
   const initialRecord = useRef<string | null>(null);
+  const sectionEntry = useSectionEntry(event.id);
   // Never reuse private readings across owners, revisions or a change to
   // the source positions that bind the evidence on this record.
   const revision = JSON.stringify([event.id, owner, event.last_updated_at, event.story_slug,
     event.available_lenses, event.sources.map(s => s.article_id)]);
-  return <RecordVisit key={revision} {...props} owner={owner} initialRecord={initialRecord} />;
+  return <RecordVisit key={revision} {...props} owner={owner} initialRecord={initialRecord} sectionEntry={sectionEntry} />;
 }
 
 // Back and Forward can overtake a slow Next response. Hide the stale tree
@@ -128,7 +133,7 @@ function RecordVisit(props: VisitProps) {
   return <RecordPage {...props} />;
 }
 
-function RecordPage({ event, checkedAt, trail, hubs, owner, initialRecord }: VisitProps) {
+function RecordPage({ event, checkedAt, trail, hubs, owner, initialRecord, sectionEntry }: VisitProps) {
   // Keep citation numbers in API order, including gaps left by duplicate reports.
   const evidence = useMemo(() => reportEvidence(event.sources), [event.sources]);
   const { index: sourceIndex, outlets: outletCount } = evidence;
@@ -224,8 +229,11 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, initialRecord }: Vis
     ...(xposts.length > 0 ? [{ id: "on-x", label: "On X" }] : []),
     ...(notes.length ? [{ id: "history", label: "Correction" }] : []),
     { id: "record-about", label: "About this record" },
-    { id: "ask", label: "Ask", onActivate: () => openAsk({ via: "bar" }) },
   ];
+
+  useEffect(() => {
+    if (sectionEntry.current && route !== undefined && currentVisit()) sectionEntry.current(navItems);
+  });
 
   const [expanded, setExpanded] = useState<string>();
   useLayoutEffect(() => {
@@ -471,9 +479,11 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, initialRecord }: Vis
   return (
     <AskContext.Provider value={openAsk}>
       <article ref={article} data-reader="" className="record-page" style={lensVars(meta)} aria-labelledby="record-title">
-        <ReadProgress />
-        <StoryActionBar items={navItems} reports={sourceCount} askOpen={askOpen} phase={askPhase}
-          onAsk={() => openAsk({ via: "thumb" })} url={`/story/${event.id}`} title={event.title} />
+        <StoryActionBar items={navItems} linked={isStorySlug(event.story_slug)} storyLink={routeSlug ?
+          <Link href={`/trending/${routeSlug}`} prefetch={false} rel={followRel(route?.indexable)}>
+            {routeStory ? "The whole story" : "Open the grouping"}
+          </Link> : null} reports={sourceCount} askOpen={askOpen} phase={askPhase}
+          onAsk={via => openAsk({ via })} url={`/story/${event.id}`} title={event.title} />
         <ArrivalNote className="record-wrap" />
         <header className="record-hero" id="record-top">
           <div className="record-copy">
@@ -687,13 +697,6 @@ function RecordPage({ event, checkedAt, trail, hubs, owner, initialRecord }: Vis
 
             <Link href="/corrections">Corrections log</Link>
           </RecordHistory>
-
-          <p className="flex flex-wrap justify-between gap-4 pb-6 pt-7 text-[14.5px] font-semibold">
-            <Link href="/feed" style={{ color: "var(--accent)" }}><BackArrow /> Today</Link>
-            {routeSlug && (
-              <Link href={`/trending/${routeSlug}`} rel={followRel(route?.indexable)} style={{ color: "var(--accent)" }}>{routeStory ? "The whole story" : "Open the grouping"} <ForwardArrow /></Link>
-            )}
-          </p>
         </div>
       </article>
 

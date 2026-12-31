@@ -258,10 +258,10 @@ describe("story timeline ownership", () => {
 describe("the record's phone bar", () => {
   it("is an arrow back to Today and the lockup", () => {
     render(<StoryView event={event()} />);
-    const back = screen.getByRole("link", { name: "Back" });
+    const back = screen.getByRole("link", { name: "Back to Today" });
     expect(back).toHaveAttribute("href", "/feed");
     expect(back).not.toHaveTextContent("Today");
-    expect(back.parentElement).toContainElement(screen.getAllByRole("link", { name: "Prism · Today" })[0]);
+    expect(back.parentElement).toContainElement(screen.getByRole("button", { name: "Prism · Back to top" }));
   });
 
   it("goes really back, not to /feed, when the reader came from inside Prism", async () => {
@@ -331,9 +331,19 @@ describe("brief narration", () => {
     await userEvent.keyboard("Draft ४२{Escape}");
     expect(mast).toHaveAttribute("aria-expanded", "false");
     expect(document.querySelector(".ask-field, .ask-inline")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
-    await userEvent.click(screen.getByRole("link", { name: "Ask" }));
+    screen.getByRole("article").getBoundingClientRect = () => new DOMRect(0, -400, 800, 2400);
+    document.getElementById("lens-brief")!.getBoundingClientRect = () => new DOMRect(0, 120, 800, 300);
+    fireEvent.scroll(window);
+    const strip = await screen.findByRole("navigation", { name: "Sections" });
+    expect(within(strip).queryByRole("link", { name: "Ask" })).toBeNull();
+    const more = screen.getByRole("button", { name: "Sections and navigation" });
+    await userEvent.click(more);
+    const shortcut = screen.getByRole("link", { name: "Ask" });
+    expect(shortcut).toHaveAttribute("href", "#ask");
+    await userEvent.click(shortcut);
+    expect(more).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByRole("textbox", { name: "Ask" })).toHaveValue("Draft ४२");
+    expect(screen.getByRole("textbox", { name: "Ask" })).toHaveFocus();
   });
 
   it("keeps keyboard clearance when narration ends in the conversation", async () => {
@@ -366,7 +376,7 @@ describe("brief narration", () => {
     render(page());
     await listen();
     const mast = document.querySelector(".record-mast")!;
-    vi.spyOn(mast, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 320, 61));
+    const mastRect = vi.spyOn(mast, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 320, 61));
     const button = document.querySelector(".audio-reading button")!;
     const rect = vi.spyOn(button, "getBoundingClientRect");
     for (const [y, visible] of [[6, false], [61, true], [626, true], [669, false], [1004, false]] as const) {
@@ -374,6 +384,15 @@ describe("brief narration", () => {
       fireEvent.scroll(window);
       expect(button.hasAttribute("data-in-view")).toBe(visible);
     }
+    // The strip can appear after the last scroll, covering a stationary Pause.
+    rect.mockReturnValue(new DOMRect(16, 79, 44, 44));
+    fireEvent.scroll(window);
+    expect(button).toHaveAttribute("data-in-view");
+    mastRect.mockReturnValue(new DOMRect(0, 0, 320, 104));
+    act(() => {
+      for (const o of resizeObservers) if (!o.disconnected) o.cb([], {} as ResizeObserver);
+    });
+    expect(button).not.toHaveAttribute("data-in-view");
     rect.mockReturnValue(new DOMRect(16, 340, 44, 44));
     view.height = 370;
     view.dispatchEvent(new Event("resize"));

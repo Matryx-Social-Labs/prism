@@ -3,7 +3,7 @@
 // Reader routes own the adaptive navigation. Detail pages keep their
 // compact Back bar and the site links at desktop widths.
 import { usePathname } from "next/navigation";
-import { readerDestination } from "@/lib/nav";
+import { readerDestination, withModifier } from "@/lib/nav";
 import { ReaderTitle } from "@/components/Masthead";
 import { Brand } from "@/components/Brand";
 import { HeaderNav } from "@/components/HeaderNav";
@@ -62,6 +62,25 @@ export function SiteHeader() {
         <HeaderNav />
       </div>
     </header>
+  );
+}
+
+/** Keep the native fallback, but don't push a new fragment entry over
+ * the current record's origin or a filtered list's restoration state. */
+export function SkipToContent() {
+  return (
+    <a href="#main-content"
+      className="btn btn-primary fixed left-3 top-3 z-[100] -translate-y-20 focus:translate-y-0 !transition-none"
+      onClick={event => {
+        if (event.defaultPrevented || event.button !== 0 || withModifier(event)) return;
+        const main = document.getElementById("main-content");
+        if (!main) return;
+        event.preventDefault();
+        main.focus({ preventScroll: true });
+        main.scrollIntoView({ block: "start", behavior: "instant" });
+      }}>
+      Skip to content
+    </a>
   );
 }
 

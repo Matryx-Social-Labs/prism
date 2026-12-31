@@ -128,7 +128,8 @@ describe("the record — the header", () => {
 
   it("sends the reader back to /feed — never to /, which is the landing for a first visitor", () => {
     render(<StoryView event={event()} />);
-    for (const a of [...screen.getAllByRole("link", { name: "Back" }), ...screen.getAllByRole("link", { name: /^Today$/ })]) {
+    fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
+    for (const a of [...screen.getAllByRole("link", { name: "Back to Today" }), ...screen.getAllByRole("link", { name: /^Today$/ })]) {
       expect(a).toHaveAttribute("href", "/feed");
     }
   });
@@ -201,6 +202,8 @@ describe("the record — the route", () => {
     render(<StoryView event={event({ story_slug: "s" })} />);
     expect(fetchTrendingStory).toHaveBeenCalledWith("s", { signal: expect.any(AbortSignal) });
     expect(await screen.findByText(story.label)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Back to Stories" })).toHaveAttribute("href", "/trending");
+    expect(screen.queryByRole("link", { name: "The whole story" })).toBeNull();
     expect(screen.queryByText(/Verified record|How it unfold|Open this story|developments/i)).toBeNull();
     const route = await screen.findByRole("region", { name: "Story timeline" });
     const jump = screen.getByRole("button", { name: "Story timeline · Reading 2 of 2" });
@@ -283,11 +286,25 @@ describe("the record — the route", () => {
     expect(screen.getByText("The reader take.")).toBeInTheDocument();
   });
 
+  it("keeps shared Back linked and recovers focus when the grouping check fails", async () => {
+    let fail!: (reason: Error) => void;
+    fetchTrendingStory.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+    render(<StoryView event={event({ story_slug: "s" })} />);
+    const more = screen.getByRole("button", { name: "Sections and navigation" });
+    fireEvent.click(more);
+    screen.getByRole("link", { name: "Open the grouping" }).focus();
+    await act(async () => fail(new Error("503")));
+    expect(more).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Back to Stories" })).toHaveAttribute("href", "/trending");
+    expect(screen.queryByRole("link", { name: "Open the grouping" })).toBeNull();
+    expectStandalone();
+  });
+
   it("retains the provisional destination without a banner or chronology", async () => {
     fetchTrendingStory.mockResolvedValue({ ...story, boundary_status: "provisional", indexable: false });
     render(<StoryView event={event({ story_slug: "s" })} />);
-    await waitFor(() => expect(screen.getByRole("link", { name: /Open the grouping/ })).toHaveAttribute("rel", "nofollow"));
     fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
+    await waitFor(() => expect(screen.getByRole("link", { name: /Open the grouping/ })).toHaveAttribute("rel", "nofollow"));
     expectStandalone();
   });
 
@@ -366,6 +383,41 @@ describe("returning to a record", () => {
   afterEach(() => {
     history.replaceState(null, "", "/");
     arrivedByTraversal();
+  });
+
+  it.each(["fresh", "keyboard", "traversal", "identity", "ask"])("honors a delayed #route only on uninterrupted entry (%s)", async mode => {
+    history.replaceState({}, "", path + "#route");
+    if (mode === "traversal") window.dispatchEvent(new PopStateEvent("popstate"));
+    let finish!: (value: unknown) => void;
+    fetchTrendingStory.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const previous = Element.prototype.scrollIntoView;
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      render(<StoryView event={origin} />);
+      expect(document.getElementById("route")).toBeNull();
+      if (mode === "keyboard") fireEvent.keyDown(window, { key: "Tab" });
+      if (mode === "identity") window.dispatchEvent(new Event("prism-session"));
+      if (mode === "ask") {
+        history.replaceState({}, "", path + "#ask");
+        fireEvent(window, new Event("hashchange"));
+        expect(screen.getByRole("textbox", { name: "Ask" })).toHaveFocus();
+      }
+      await act(async () => finish(full));
+      const heading = await screen.findByRole("heading", { name: "Story timeline" });
+      await act(async () => { await new Promise(resolve => requestAnimationFrame(resolve)); });
+      if (mode === "fresh") {
+        expect(heading).toHaveFocus();
+        expect(scroll).toHaveBeenCalledOnce();
+        expect(scroll.mock.instances[0]).toBe(document.getElementById("route"));
+      } else {
+        expect(heading).not.toHaveFocus();
+        expect(scroll).not.toHaveBeenCalled();
+        if (mode === "ask") expect(screen.getByRole("textbox", { name: "Ask" })).toHaveFocus();
+      }
+    } finally {
+      Element.prototype.scrollIntoView = previous;
+    }
   });
 
   it("waits for verified rows before restoring the expanded target, focus and viewport offset", async () => {
@@ -590,8 +642,8 @@ describe("the record — the section nav reads in page order", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sections and navigation" }));
     const nav = screen.getByRole("complementary", { name: "On this story" });
     const hrefs = [...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual(["#lens-brief", "#route", "#sources", "#said", "#record-about", "#ask"]);
-    // The legacy Ask link opens the masthead action, not a duplicate section.
+    expect(hrefs).toEqual(["#lens-brief", "#route", "#sources", "#said", "#record-about"]);
+    expect(screen.getByRole("link", { name: "Ask" })).toHaveAttribute("href", "#ask");
     expect(document.getElementById("ask")).toHaveAttribute("aria-haspopup", "dialog");
     const ids = [...document.querySelectorAll("section[id], #record-about")].map((s) => s.id).filter((id) => hrefs.includes(`#${id}`));
     expect(ids).toEqual(["lens-brief", "route", "sources", "said", "record-about"]);

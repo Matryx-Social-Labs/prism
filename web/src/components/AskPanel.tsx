@@ -190,7 +190,16 @@ function usePassagePosition(visible: boolean) {
       place();
     };
     refresh();
-    const observer = new ResizeObserver(refresh);
+    let frame = 0;
+    const observer = new ResizeObserver(entries => {
+      refresh();
+      // The mast can fold after the last scroll event. Let the independent
+      // Pause observer resolve visibility before checking the dock once more.
+      if (narration && entries.some(entry => entry.target === mast)) {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(place);
+      }
+    });
     // The fixed-size Clear button tracks visibility without observing our own width changes.
     for (const node of [bar.lastElementChild, mast, article, brief, article.querySelector(".record-hero"), brief.querySelector(".brief-head")]) {
       if (node) observer.observe(node, { box: "border-box" });
@@ -199,6 +208,7 @@ function usePassagePosition(visible: boolean) {
     window.addEventListener("resize", place);
     return () => {
       observer.disconnect();
+      cancelAnimationFrame(frame);
       window.removeEventListener("scroll", place);
       window.removeEventListener("resize", place);
       if (transport) {
@@ -634,6 +644,8 @@ html:has(.ask-conversation[aria-modal=true]) { overflow: hidden; }
 }
 @media (min-width: 520px) {
   .record-page:has(~ .ask-conversation) { margin-right: max(42%, 240px); }
+  .record-page:has(~ .ask-conversation) .record-mast :is(.record-back, #ask) { flex: none; }
+  .record-page:has(~ .ask-conversation) .record-menu #record-sections { max-width: 96cqw; }
   :root main[data-record] .ask-conversation.ask-sheet, .ask-conversation {
     left: auto;
     width: max(42%, 240px);
@@ -643,6 +655,16 @@ html:has(.ask-conversation[aria-modal=true]) { overflow: hidden; }
   .record-page:has(~ .ask-conversation) .record-overview { grid-template-columns: minmax(0, 1fr); }
   .record-page:has(~ .ask-conversation) .record-overview > section:nth-child(2) { border: 0; padding-inline-start: 0; }
   .record-page:has(~ .ask-conversation) .record-hero { grid-template-columns: minmax(0, 1fr); }
+}
+/* The desktop rail needs the full article gutter. With the conversation
+   alongside, keep the same folded strip and jump clearance as on tablet. */
+@media (min-width: 1580px) {
+  .record-page:has(~ .ask-conversation) .record-mast > aside { position: static; width: auto; }
+  .record-page:has(~ .ask-conversation) .record-mast > aside nav { flex-direction: row; max-height: none; }
+  .record-page:has(~ .ask-conversation) .record-mast > aside a { padding-block: 0; }
+  .record-page:has(~ .ask-conversation) .record-body :is([id], a, button, summary, input):not(dialog *, .p-seg *) {
+    scroll-margin-top: calc(var(--record-top) + 128px);
+  }
 }
 @media (min-width: 520px) and (max-width: 760px) {
   .record-page:has(~ .ask-conversation) .record-mast .record-wrap { gap: 0; }
