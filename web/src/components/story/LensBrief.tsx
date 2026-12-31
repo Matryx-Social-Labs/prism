@@ -108,36 +108,38 @@ export function LensSwitch({
   );
 }
 
-/** Keep the tallest observed reading at this width. Only the live, authorized
- * content is measured. No extra copies of the readings or their actions. */
-export function ReadingArea({ label, paired, children }: {
-  label: string; paired: boolean; children: React.ReactNode;
-}) {
-  const area = useRef<HTMLDivElement>(null);
-  const heights = useRef([{ width: 0, height: 0 }, { width: 0, height: 0 }]);
-  useLayoutEffect(() => {
-    const root = area.current!;
-    const content = root.firstElementChild as HTMLElement;
-    const size = heights.current[paired ? 1 : 0];
-    const reserve = () => {
-      if (size.width !== content.offsetWidth) {
-        size.width = content.offsetWidth;
-        size.height = 0;
-      }
-      size.height = Math.max(size.height, content.offsetHeight);
-      root.style.minHeight = `${size.height}px`;
-    };
-    reserve();
-    const observer = new ResizeObserver(reserve);
-    observer.observe(content);
-    return () => observer.disconnect();
-  }, [paired]);
-
-  return (
-    <div ref={area} id="record-reading" role="tabpanel" aria-label={label}>
-      <div className={paired ? "reading-pair" : undefined}>{children}</div>
-    </div>
-  );
+/** Keep any readable line in place. When the switch lands beyond the
+ * fold, reveal just the nearest line outside the fixed controls. */
+export function revealReading(article: HTMLElement) {
+  const leaf = article.querySelector<HTMLElement>("#record-reading .brief-leaf");
+  if (!leaf) return;
+  const view = window.visualViewport;
+  const offset = view?.offsetTop ?? 0;
+  const top = Math.max(offset, article.querySelector(".record-mast")?.getBoundingClientRect().bottom ?? 0);
+  let bottom = offset + (view?.height ?? window.innerHeight);
+  const column = leaf.getBoundingClientRect();
+  for (const bar of document.querySelectorAll(".ask-inline, .audio-dock")) {
+    const box = bar.getBoundingClientRect();
+    if (box.width && box.right > column.left && box.left < column.right && box.bottom > top) {
+      bottom = Math.min(bottom, box.top);
+    }
+  }
+  let delta = Infinity;
+  for (const paragraph of leaf.querySelectorAll("p, li")) {
+    const range = document.createRange();
+    range.selectNodeContents(paragraph);
+    if (!range.getClientRects) return;
+    for (const line of range.getClientRects()) {
+      if (!line.width || !line.height) continue;
+      if (line.top >= top && line.bottom <= bottom) return;
+      const distance = line.top < top ? Math.floor(line.top - top) : Math.ceil(line.bottom - bottom);
+      if (Math.abs(distance) < Math.abs(delta)) delta = distance;
+    }
+  }
+  if (Number.isFinite(delta)) {
+    const reduced = article.closest(".p-reduce") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollBy({ top: delta, behavior: reduced ? "instant" : "smooth" });
+  }
 }
 
 export function LensBrief({

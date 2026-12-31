@@ -1,6 +1,7 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { resizeObservers } from "../../vitest.setup";
 import { ReaderAudioProvider } from "./ReaderAudio";
 import { StoryView } from "@/components/StoryView";
 import type { EventDetail } from "@/lib/api";
@@ -76,7 +77,7 @@ beforeEach(() => {
 });
 
 describe("lens flip — keyboard", () => {
-  // The desktop flip binds to 1/2/3 (the brief header prints "PRESS 1 · 2 · 3").
+  // The record binds to 1/2/3 in picker order.
   // It routes through the same pickLens as the tabs, so ISSUE-004's dead-button
   // regression killed it too — and nothing covered it.
   it("flips a signed-out reader with the number key, no scroll", async () => {
@@ -152,37 +153,47 @@ describe("lens flip — keyboard", () => {
 
 });
 
-describe("lens flip — pinned mobile rail", () => {
-  // The rail sits in the thumb zone with the brief scrolled off-screen, so the
-  // pick has to bring the result into view or it reads as a dead button.
-  it("flips and scrolls the brief into view", async () => {
+describe("reading position on an explicit switch", () => {
+  function viewport(lineTop: number) {
+    const scroll = vi.fn();
+    vi.stubGlobal("scrollBy", scroll);
+    const create = document.createRange.bind(document);
+    vi.spyOn(document, "createRange").mockImplementation(() => Object.assign(create(), {
+      getClientRects: () => [new DOMRect(16, lineTop, 280, 27)],
+    }));
+    return scroll;
+  }
+
+  it("keeps the visible reading in place on re-tap and manual activation", async () => {
+    const scroll = viewport(360);
     render(<StoryView event={event()} />);
-    await record().findByText(READER_BRIEF);
-
-    // The pinned rail is the one tablist on the page; the desk's lens board uses aria-pressed.
-    await userEvent.click(screen.getByRole("tab", { name: /Cyber/ }));
-
-    await waitFor(() =>
-      expect(screen.getByRole("tab", { name: /Cyber/ })).toHaveAttribute("aria-selected", "true"),
-    );
-    expect(scrollIntoView).toHaveBeenCalledWith(
-      expect.objectContaining({ behavior: "smooth", block: "start" }),
-    );
+    await userEvent.click(screen.getByRole("tab", { name: "General" }));
+    await userEvent.keyboard("{ArrowRight}{Enter}");
+    expect(await screen.findByText(CYBER_BRIEF)).toBeVisible();
+    expect(scroll).not.toHaveBeenCalled();
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
-  it("jumps instantly when the reader asked for reduced motion", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: true, // prefers-reduced-motion: reduce
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
+  it.each([false, true])("reveals only the obscured line (reduced motion %s)", async reduced => {
+    vi.stubGlobal("matchMedia", () => ({ matches: reduced, addEventListener() {}, removeEventListener() {} }));
+    const scroll = viewport(window.innerHeight + 5);
     render(<StoryView event={event()} />);
-    await record().findByText(READER_BRIEF);
-
     await userEvent.click(screen.getByRole("tab", { name: /Cyber/ }));
+    await screen.findByText(CYBER_BRIEF);
+    await waitFor(() => expect(scroll).toHaveBeenCalledExactlyOnceWith({ top: 32, behavior: reduced ? "instant" : "smooth" }));
+  });
 
-    expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ behavior: "auto" }));
+  it.each(["wheel", "touchstart"])("yields to %s before a delayed answer", async type => {
+    const scroll = viewport(window.innerHeight);
+    let finish!: (value: unknown) => void;
+    fetchBrief.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    render(<StoryView event={event()} />);
+    await userEvent.click(screen.getByRole("tab", { name: /Cyber/ }));
+    fireEvent(window, new Event(type));
+    await act(async () => finish({ state: "ok", lens: "cyber", brief: CYBER_BRIEF }));
+    await new Promise(requestAnimationFrame);
+    expect(screen.getByText(CYBER_BRIEF)).toBeVisible();
+    expect(scroll).not.toHaveBeenCalled();
   });
 });
 
@@ -334,6 +345,196 @@ describe("brief narration", () => {
       view.dispatchEvent(new Event("resize"));
       expect(button).toHaveAttribute("data-in-view");
     }
+  });
+
+  describe("brief pages", () => {
+    beforeEach(() => {
+      HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+      HTMLDialogElement.prototype.close = function () { this.open = false; };
+    });
+    afterEach(() => {
+      Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+      Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+    });
+
+    it("preserves paragraphs and supplied points, including the interpretation disclosure", async () => {
+      const paragraph = [READER_BRIEF, READER_BRIEF, READER_BRIEF].join(" ");
+      render(page({ lens_briefs: { reader: paragraph + "\r\n\r\n" + READER_BRIEF }, lens_points: { reader: [READER_BRIEF] } }));
+      const brief = within(screen.getByRole("tabpanel", { name: "General" }));
+      expect(brief.getAllByRole("paragraph").map(p => p.textContent).slice(0, 2)).toEqual([paragraph, READER_BRIEF]);
+      expect(brief.getAllByRole("listitem")).toHaveLength(1);
+      expect(brief.getByText(/The points restate the reports/)).toBeVisible();
+      expect(fetchBrief).not.toHaveBeenCalled();
+      await userEvent.click(brief.getByRole("button", { name: "Reading view" }));
+      const dialog = within(screen.getByRole("dialog", { name: "General reading" }));
+      expect(dialog.getAllByRole("listitem")).toHaveLength(1);
+      expect(dialog.getByText(/The points restate the reports/)).toBeVisible();
+      await userEvent.click(dialog.getByRole("button", { name: "Close" }));
+    });
+
+    it.each([true, false])("keeps the real passage through WebKit focus transfer (backward %s)", async backward => {
+      render(page());
+      await userEvent.type(screen.getByRole("textbox", { name: "Ask about this story" }), "Why? ४२");
+      await userEvent.click(screen.getByRole("button", { name: "Reading view" }));
+      const dialog = within(screen.getByRole("dialog", { name: "General reading" }));
+      dialog.getByRole("button", { name: "Close" }).focus();
+      const selection = document.getSelection()!;
+      const range = document.createRange();
+      range.selectNodeContents(dialog.getByText(READER_BRIEF));
+      // jsdom supplies ranges but no geometry, including on a cloned range.
+      const clone = range.cloneRange.bind(range);
+      range.getBoundingClientRect = () => new DOMRect(25, 170, 110, 20);
+      range.cloneRange = () => Object.assign(clone(), { getBoundingClientRect: range.getBoundingClientRect });
+      selection.removeAllRanges();
+      selection.addRange(range);
+      fireEvent(document, new Event("selectionchange"));
+      const action = await dialog.findByRole("button", { name: "Ask about this" });
+      vi.spyOn(action, "focus").mockImplementationOnce(() => {
+        selection.removeAllRanges();
+        HTMLElement.prototype.focus.call(action);
+      });
+      await userEvent.tab({ shift: backward });
+      expect(action).toHaveFocus();
+      expect(selection.toString()).toBe(READER_BRIEF);
+      await userEvent.keyboard("{Enter}");
+      expect(screen.getByRole("textbox", { name: "Ask" })).toHaveValue("Why? ४२");
+      expect(screen.getByText(/About this line/)).toHaveTextContent(READER_BRIEF);
+      expect(screen.queryByRole("dialog", { name: "General reading" })).toBeNull();
+      expect(fetchBrief).not.toHaveBeenCalled();
+    });
+
+    it("fits the measured name boxes before exposing the next sentence", async () => {
+      const entities = ["The reader", "The cyber"].map(name => ({
+        name, entity_type: "person", slug: name.split(" ")[1],
+      })) as EventDetail["entities"];
+      render(page({ entities, lens_briefs: { reader: READER_BRIEF + " " + CYBER_BRIEF } }));
+      const probe = document.querySelector<HTMLElement>(".brief-probe")!;
+      Object.defineProperties(probe, { clientWidth: { value: 320 }, clientHeight: { value: 70 } });
+      const rect = HTMLElement.prototype.getBoundingClientRect;
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        if (this === probe) return new DOMRect(0, 0, 320, 70);
+        if (this.closest(".brief-probe")) {
+          // Two ordinary lines would fit. Two rows containing names do not.
+          return new DOMRect(0, 0, 320, Math.max(26, this.querySelectorAll(".brief-name").length * 46));
+        }
+        return rect.call(this);
+      });
+      act(() => {
+        for (const o of resizeObservers) if (!o.disconnected) o.cb([], {} as ResizeObserver);
+      });
+      const reading = within(screen.getByRole("tabpanel", { name: "General" }));
+      expect(reading.getByRole("link", { name: "The reader" })).toHaveAttribute("href", "/entity/reader");
+      expect(reading.queryByRole("link", { name: "The cyber" })).toBeNull();
+      await userEvent.click(reading.getByRole("button", { name: "Next brief page" }));
+      expect(reading.getByRole("link", { name: "The cyber" })).toHaveAttribute("href", "/entity/cyber");
+      expect(probe).toBeEmptyDOMElement();
+      expect(fetchBrief).not.toHaveBeenCalled();
+    });
+
+    it("hands an entity question from the full brief to the existing editable draft", async () => {
+      const name = "Reader";
+      render(page({ lens_briefs: { reader: READER_BRIEF }, entities: [
+        { name, entity_type: "person", slug: "reader" } as EventDetail["entities"][number],
+      ] }));
+      await userEvent.type(screen.getByRole("textbox", { name: "Ask about this story" }), "Why?");
+      await userEvent.click(screen.getByRole("button", { name: "Reading view" }));
+      const full = within(screen.getByRole("dialog", { name: "General reading" }));
+      const word = full.getByRole("link", { name: "reader" });
+      await userEvent.hover(word);
+      act(() => full.getByRole("button", { name: /Ask about Reader/ }).focus());
+      await userEvent.keyboard("{Escape}");
+      expect(word).toHaveFocus();
+      expect(full.queryByRole("tooltip")).toBeNull();
+      await userEvent.hover(word);
+      await userEvent.click(full.getByRole("button", { name: /Ask about Reader/ }));
+      expect(screen.queryByRole("dialog", { name: "General reading" })).toBeNull();
+      expect(screen.getByRole("textbox", { name: "Ask" })).toHaveValue("Why?");
+      expect(screen.getByText("What do the reports say about Reader on this story?")).toBeVisible();
+    });
+
+    it("keeps the live utterance and reflows only the unspoken tail without a Segmenter", async () => {
+      const { speak, cancel } = setupSpeech();
+      const unit = "क्‍ष";
+      const sentence = unit.repeat(4);
+      render(page({ lens_briefs: { reader: [sentence, sentence].join("\n") } }));
+      await listen();
+      expect(speak).toHaveBeenCalledTimes(1);
+      const probe = document.querySelector<HTMLElement>(".brief-probe")!;
+      Object.assign(probe.style, { lineHeight: "20px", paddingBottom: "0px" });
+      Object.defineProperties(probe, { clientWidth: { value: 320 }, clientHeight: { value: 40 } });
+      const rect = HTMLElement.prototype.getBoundingClientRect;
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        if (this === probe) return new DOMRect(0, 0, 320, 40);
+        if (this.closest(".brief-probe")) {
+          this.style.lineHeight = "20px";
+          this.style.paddingBottom = "0px";
+          return new DOMRect(0, 0, 320, 80);
+        }
+        return rect.call(this);
+      });
+      const create = document.createRange.bind(document);
+      vi.spyOn(document, "createRange").mockImplementation(() => {
+        const range = create();
+        range.getBoundingClientRect = () => new DOMRect(0, range.startOffset / unit.length * 20, 20, 20);
+        return range;
+      });
+      vi.stubGlobal("Intl", Object.create(Intl, { Segmenter: { value: undefined } }));
+      act(() => {
+        for (const o of resizeObservers) if (!o.disconnected) o.cb([], {} as ResizeObserver);
+      });
+      expect(cancel).not.toHaveBeenCalled();
+      expect(speak).toHaveBeenCalledTimes(1);
+      expect(document.querySelector("[data-spoken]")).toHaveTextContent(sentence);
+      for (const i of [1, 2]) {
+        act(() => speak.mock.calls[i - 1][0].onend());
+        expect(screen.getByText(`${i + 1} / 3`, { selector: ".brief-pages span" })).toBeVisible();
+        expect(document.querySelector("[data-spoken]")?.textContent).toBe(unit.repeat(2));
+      }
+      act(() => speak.mock.calls[2][0].onend());
+      expect(speak).toHaveBeenCalledTimes(3);
+      expect(screen.getByText("4 / 4")).toBeVisible();
+    });
+
+    it("pages complete sentences, follows speech, and restores the chosen page without a specialist fetch", async () => {
+      const { speak } = setupSpeech();
+      const text = [READER_BRIEF, READER_BRIEF, READER_BRIEF].join(" ");
+      render(page({ lens_briefs: { reader: text } }));
+      // jsdom has no text layout. Give the column room for two sentences.
+      const probe = document.querySelector<HTMLElement>(".brief-probe")!;
+      Object.defineProperties(probe, { clientWidth: { value: 320 }, clientHeight: { value: 60 } });
+      const rect = HTMLElement.prototype.getBoundingClientRect;
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        if (this === probe) return new DOMRect(0, 0, 320, 60);
+        if (this.closest(".brief-probe")) return new DOMRect(0, 0, 320, (this.textContent?.match(/\./g)?.length ?? 0) * 30);
+        return rect.call(this);
+      });
+      act(() => {
+        for (const o of resizeObservers) if (!o.disconnected) o.cb([], {} as ResizeObserver);
+      });
+      const next = screen.getByRole("button", { name: "Next brief page" });
+      const previous = screen.getByRole("button", { name: "Previous brief page" });
+      expect(previous).toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(next);
+      expect(next).toHaveFocus();
+      expect(next).toHaveAttribute("aria-disabled", "true");
+      expect(screen.getByText("2 / 2")).toBeVisible();
+      await userEvent.keyboard("{ArrowLeft}");
+      expect(screen.getByText("1 / 2")).toBeVisible();
+      await userEvent.click(next);
+      const full = screen.getByRole("button", { name: "Read full brief" });
+      await userEvent.click(full);
+      expect(screen.getByRole("dialog")).toHaveTextContent(text);
+      fireEvent(screen.getByRole("dialog"), new Event("cancel"));
+      expect(full).toHaveFocus();
+      expect(screen.getByText("2 / 2")).toBeVisible();
+      await listen();
+      expect(screen.getByText("1 / 2")).toBeVisible();
+      act(() => speak.mock.calls[0][0].onend());
+      act(() => speak.mock.calls[1][0].onend());
+      expect(screen.getByText("2 / 2")).toBeVisible();
+      expect(document.querySelector("[data-spoken]")).toHaveTextContent(READER_BRIEF);
+      expect(fetchBrief).not.toHaveBeenCalled();
+    });
   });
 
   it("cancels the previous voice on lens choice, revision, owner and history departure", async () => {
