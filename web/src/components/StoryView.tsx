@@ -12,7 +12,7 @@ import { useStateNames } from "@/lib/useStateName";
 import { useRouter } from "next/navigation";
 
 import { useReadings } from "@/components/story/useReadings";
-import { ArrowDown, ReaderIcon, ArrowUp, Dash, ForwardArrow, BackArrow } from "@/components/icons";
+import { ArrowDown, ArrowUpRight, ChevronDown, ReaderIcon, ArrowUp, Dash, ForwardArrow, BackArrow } from "@/components/icons";
 import { loadProfile } from "@/lib/profile";
 import { AskPanel } from "@/components/AskPanel";
 import { UpgradeSheet } from "@/components/UpgradeSheet";
@@ -50,7 +50,7 @@ import { ReadProgress, jumpTo, type NavItem } from "@/components/story/StoryNav"
 import { StoryActionBar } from "@/components/story/StoryActionBar";
 import { withModifier } from "@/lib/nav";
 import { canonicalUuid, publication } from "@/lib/arc";
-import { istTime, newsTime, shortDate } from "@/lib/dateline";
+import { billingDay, istTime, newsTime, shortDate } from "@/lib/dateline";
 import { entityHref, entityRel } from "@/lib/entities";
 import { stateByCode, stateBySlug, stateName } from "@/lib/regions";
 import { subjectTrail, type TrailStep } from "@/lib/sectors";
@@ -137,7 +137,7 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
   const claims = event.claims ?? [];
   const statementCount = claims.reduce((n, sp) => n + sp.claims.length, 0);
   // Quotes and reported words are counted apart (founder decision 28 Sep): the
-  // header's stat counts the quotes, or the reported words when there are none.
+  // section menu counts quotes, or reported words when there are none.
   const reportedCount = claims.reduce((n, sp) => n + sp.claims.filter(isReported).length, 0);
   const quoteCount = statementCount - reportedCount;
   const { news, feeds } = coverageSources(sources);
@@ -188,6 +188,11 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
 
   const sourceCount = sources.length;
   const firstReported = firstReportedAt(event, evidence);
+  const byline = sourceCount > 0 && headlineByline({ headline_by: event.headline_by, sources });
+  const firstStamp = firstReported && `${billingDay(firstReported, { tag: false })} · ${istTime(firstReported)} IST`;
+  const original = sourceCount === 1 && reportUrl(sources[0].url) ? sources[0].url : null;
+  const summary = event.summary?.trim();
+  const showSummary = summary && summary !== event.title.trim() && summary !== event.lens_briefs?.reader?.trim();
   // The projection can bound a report window. A rebuild only dates a legacy
   // record when neither the projection nor its reports carry a publication.
   const updatedAt = newsTime({
@@ -425,12 +430,52 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
           <div className="record-copy">
             <SubjectTrail steps={place} className="hidden lg:block" />
             <div className="meta-line">
-              {subject && <Link href={subject.href} className="record-subject lg:hidden">{subject.name}</Link>}
-              {firstReported && (
-                <time className="p-meta__prov" dateTime={firstReported}>First reported {shortDate(firstReported)}, {istTime(firstReported)} IST</time>
+              {subject && <Link href={subject.href} className="record-subject flex lg:hidden">{subject.name}</Link>}
+              {firstReported ? (
+                <details className="record-date">
+                  <summary aria-label={`First reported ${firstStamp} · Record details`}>
+                    <time dateTime={firstReported}>{firstStamp}</time>
+                    <ChevronDown size={14} />
+                  </summary>
+                  <span>Updated <Ago iso={updatedAt} /></span>
+                  {byline && <p>{byline}</p>}
+                </details>
+              ) : <span>Updated <Ago iso={updatedAt} /></span>}
+              {outletCount === 1 && !original && <StatusPill status="single" label="One source so far" />}
+            </div>
+            <h1 id="record-title" {...textAttrs(headlineLang(event.title))}>{event.title}</h1>
+            {!firstReported && byline && <p className="record-byline">{byline}</p>}
+            {showSummary && (
+              <div className="record-dek" {...textAttrs(detectScript(summary))}
+                onPointerDown={(e) => {
+                  // Touch focus before click would turn the first tap into a follow.
+                  if (e.pointerType === "touch" && (e.target as Element).matches(".p-ent")) e.preventDefault();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== "Escape") return;
+                  // Return to the word before the card removes its focused action.
+                  const card = (e.target as Element).closest('[role="tooltip"]');
+                  if (card?.previousElementSibling instanceof HTMLElement) card.previousElementSibling.focus({ preventScroll: true });
+                }}>
+                <EntityText as="p" text={summary} entities={cast} claims={claims} />
+              </div>
+            )}
+            <div className="record-counts">
+              {original && outletCount === 1 ? (
+                <a href={original} target="_blank" rel="noopener noreferrer" aria-label={`One source so far · Open report from ${sources[0].source_name}`}>
+                  <MonogramStack outlets={outlets} size={26} />
+                  <span>One source so far</span> <ArrowUpRight size={15} />
+                </a>
+              ) : coverage && (
+                <button type="button" onClick={() => jumpTo("sources")}>
+                  <MonogramStack outlets={outlets} size={26} />
+                  {coverage} <ForwardArrow />
+                </button>
               )}
-              <span>Updated <Ago iso={updatedAt} /></span>
-              {outletCount === 1 && <StatusPill status="single" label="One source so far" />}
+              {position && <button type="button" className="route-jump" onClick={() => jumpTo("route")}
+                aria-label={`Story timeline · Reading ${position}`}>
+                <ReaderIcon name="timeline" size={17} /> Timeline · {position}
+              </button>}
               {!!event.corrections?.length && (
                 <a href="#history" onClick={(click) => {
                   // A native fragment entry would lose the original list's Back marker.
@@ -442,34 +487,8 @@ function RecordPage({ event, checkedAt, trail, hubs, owner }: RecordProps & { ow
                 </a>
               )}
             </div>
-            <h1 id="record-title" {...textAttrs(headlineLang(event.title))}>{event.title}</h1>
-            {sourceCount > 0 && <p className="record-byline">{headlineByline({ headline_by: event.headline_by, sources })}</p>}
-            {event.summary && (
-              <div className="record-dek" {...textAttrs(detectScript(event.summary))}>
-                <EntityText as="p" text={event.summary} entities={cast} claims={claims} />
-              </div>
-            )}
-            <div className="record-counts">
-              {coverage && (
-                <button type="button" onClick={() => jumpTo("sources")}>
-                  <MonogramStack outlets={outlets} size={26} />
-                  {coverage} <ForwardArrow />
-                </button>
-              )}
-              {position && <button type="button" className="route-jump" onClick={() => jumpTo("route")}
-                aria-label={`Story timeline · Reading ${position}`}>
-                <ReaderIcon name="timeline" size={17} /> Timeline · {position}
-              </button>}
-              {statementCount > 0 && (
-                <button type="button" onClick={() => jumpTo("said")}>
-                  {quoteCount > 0
-                    ? `${quoteCount} ${plural(quoteCount, "quote", "quotes")}`
-                    : `${reportedCount} reported`}
-                </button>
-              )}
-            </div>
           </div>
-          <PhotoDeck sources={sources} />
+          <PhotoDeck hero sources={sources} />
         </header>
 
         <div className="record-body">
