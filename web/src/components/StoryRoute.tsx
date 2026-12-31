@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { noteOpened, TimelinePane } from "./reading/TimelinePane";
 import { ReaderButton } from "@/components/reader/Actions";
 import { jumpTo } from "@/components/story/StoryNav";
 import { StoryTimeline, type ReadingLink } from "@/components/StoryTimeline";
@@ -12,7 +13,7 @@ import { ForwardArrow } from "@/components/icons";
 
 // A record may appear more than once in a tab. Only its departing history
 // entry owns the fold and the clicked member's viewport position.
-type RecordRow = { event: string; story: string; target: string; expanded: boolean; top: number };
+type RecordRow = { event: string; story: string; target: string; expanded: boolean; top: number; innerTop?: number };
 type RecordStory = ResolvedStory & { returnRow?: RecordRow };
 const interruptions = ["pointerdown", "keydown", "touchstart", "wheel", "popstate", "pagehide"];
 
@@ -72,6 +73,7 @@ export function StoryRoute({ story, carry }: { story: RecordStory; carry?: Readi
     if (story.kind !== "verified" || !story.selected) return;
     const { id: storyId, members } = story;
     const eventId = story.selected.id;
+    noteOpened(storyId, eventId);
     function capture(event: MouseEvent) {
       const link = navigationLink(event);
       if (!link) return;
@@ -82,9 +84,11 @@ export function StoryRoute({ story, carry }: { story: RecordStory; carry?: Readi
         if (history.state?.prismRecordRow) rememberEntry({ prismRecordRow: null });
         return;
       }
+      const pane = link.closest(".story-scroll");
       const row: RecordRow = {
         event: eventId, story: storyId, target: target.id, expanded,
         top: link.getBoundingClientRect().top,
+        innerTop: pane ? link.getBoundingClientRect().top - pane.getBoundingClientRect().top : undefined,
       };
       rememberEntry({ prismRecordRow: row });
     }
@@ -99,6 +103,10 @@ export function StoryRoute({ story, carry }: { story: RecordStory; carry?: Readi
     // Restore against the newly laid out row, not the old document height.
     // Safari can finish its native scroll after React commits the new list.
     const restore = () => {
+      const pane = row.closest<HTMLElement>(".story-scroll");
+      if (pane && returnRow.innerTop != null) {
+        pane.scrollTop += row.getBoundingClientRect().top - pane.getBoundingClientRect().top - returnRow.innerTop;
+      }
       const delta = row.getBoundingClientRect().top - returnRow.top;
       if (Math.abs(delta) > 1) window.scrollTo(0, window.scrollY + delta);
     };
@@ -135,9 +143,9 @@ export function StoryRoute({ story, carry }: { story: RecordStory; carry?: Readi
     (!returnRow || preview.some((member) => member.id === returnRow.target));
   return (
     <div ref={timeline}>
-      {story.kind === "verified" && (
-        <StoryTimeline carry={carry} chips={!folded} story={{ developments: folded ? preview : members, cast: story.cast }} />
-      )}
+      {story.kind === "verified" && (folded
+        ? <StoryTimeline carry={carry} chips={false} story={{ developments: preview, cast: story.cast }} />
+        : <TimelinePane key={story.selected?.id} story={story} carry={carry} />)}
       {folded && (
         <ReaderButton variant="text" icon="timeline" label={`View all ${members.length} developments`}
           onClick={() => {

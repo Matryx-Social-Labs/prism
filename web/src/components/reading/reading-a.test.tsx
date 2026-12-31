@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { attentionDays } from "@/components/Attention";
 import { StoryArc } from "@/components/reading/StoryArc";
 
+const fetchTrendingStory = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/api", async orig => ({ ...await orig<typeof import("@/lib/api")>(), fetchTrendingStory }));
 const recordRead = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock("@/lib/readmarks", () => ({ recordRead }));
 import type { StoryDevelopment, StoryEdge, TrendingStoryDetail } from "@/lib/api";
@@ -44,7 +46,15 @@ const paged = (over: Partial<TrendingStoryDetail> = {}) => story({
   ...over,
 });
 
+function complete() {
+  const latest = edge({ id: crypto.randomUUID() });
+  const first = edge({ id: crypto.randomUUID(), title: "First", first_published_at: "2026-09-18T12:00:00Z" });
+  return paged({ id: crypto.randomUUID(), developments: [latest, first], latest, first,
+    next_before: null, counts: { days: 5, developments: 2, outlets: 4, languages: 1 } });
+}
+
 beforeEach(() => {
+  fetchTrendingStory.mockReset().mockResolvedValue(null);
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-09-23T12:00:00Z")); // a day after the latest development
 });
@@ -126,13 +136,15 @@ describe("Where it stands — the whole story's counts", () => {
 });
 
 describe("Latest — where the story is now, above its developments", () => {
-  it("links the latest headline to its record before the developments list", () => {
+  it("links the supplied headline before the list without claiming a chronology for a partial page", () => {
     render(<StoryArc s={paged()} />);
     const latest = screen.getByRole("link", { name: "The latest development" });
     expect(latest).toHaveAttribute("href", "/story/z");
     const list = screen.getByRole("heading", { name: /All developments/ });
     expect(latest.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Latest" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "From the reporting" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Latest" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Dates in IST" })).toBeNull();
     expect(screen.queryByText(/Nothing new/)).toBeNull();
     expect(screen.getByText("2 outlets · 1 language")).toBeInTheDocument();
   });
@@ -164,10 +176,12 @@ describe("Latest — where the story is now, above its developments", () => {
     expect(screen.queryByText(/1 outlet ·/)).toBeNull();
   });
 
-  it("says a story has gone quiet when its latest development is a week old or more", () => {
+  it("says a story has gone quiet when its latest development is a week old or more", async () => {
     vi.setSystemTime(new Date("2026-10-02T12:00:00Z"));
-    render(<StoryArc s={paged()} />);
-    expect(screen.getByText("Nothing new in 10 days.")).toBeInTheDocument();
+    const s = complete();
+    fetchTrendingStory.mockResolvedValue(s);
+    render(<StoryArc s={s} />);
+    expect(await screen.findByText("Nothing new in 10 days.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Last development" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Latest" })).toBeNull();
   });
@@ -182,12 +196,14 @@ describe("The developments list", () => {
 });
 
 describe("The rail", () => {
-  it("draws reports per day only when the page holds every development", () => {
+  it("draws reports per day only for complete verified membership", async () => {
     const { unmount } = render(<StoryArc s={paged()} />);
     expect(screen.queryByRole("heading", { name: "Reports per day" })).toBeNull();
     unmount();
-    render(<StoryArc s={paged({ next_before: null, counts: { days: 4, developments: 2, outlets: 4, languages: 1 } })} />);
-    expect(screen.getByRole("heading", { name: "Reports per day" })).toBeInTheDocument();
+    const s = complete();
+    fetchTrendingStory.mockResolvedValue(s);
+    render(<StoryArc s={s} />);
+    expect(await screen.findByRole("heading", { name: "Reports per day" })).toBeInTheDocument();
   });
 
   it("counts who reported it from the story's counts", () => {
@@ -211,4 +227,15 @@ describe("The rail", () => {
     const rows = within(screen.getByRole("region", { name: "Who reported it · 2" })).getAllByRole("listitem").map((li) => li.textContent);
     expect(rows).toEqual(["XThe Hindu7 reports", "XThe Indian Express5 reports"]);
   });
+});
+
+it("keeps the public links but withholds dates and the chart if the cached owner is stale", async () => {
+  const s = complete();
+  fetchTrendingStory.mockResolvedValue({ ...s, id: crypto.randomUUID() });
+  render(<StoryArc s={s} />);
+  await waitFor(() => expect(screen.queryByText(/Checking developments/)).toBeNull());
+  expect(screen.getByText("First").closest("a")).toHaveAttribute("href", "/story/" + s.first!.id);
+  expect(screen.queryByRole("heading", { name: "Latest" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Reports per day" })).toBeNull();
+  expect(screen.queryByRole("group", { name: "Dates in IST" })).toBeNull();
 });

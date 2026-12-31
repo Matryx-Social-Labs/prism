@@ -1,49 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Masthead } from "@/components/Masthead";
 import { SectorStrip } from "@/components/SectorStrip";
 import { StatusPill } from "@/components/StatusPill";
 import { Alert, EmptyState } from "@/components/ui";
 import { fetchTrending, type TrendingStory } from "@/lib/api";
-import { arcHref, isStale, spanDays } from "@/lib/arc";
+import { arcHref, canonicalUuid, isStale, spanDays } from "@/lib/arc";
 import { Ago } from "@/components/Ago";
-import { istTime } from "@/lib/dateline";
+import { istToday, longDay } from "@/lib/archive";
 import { headlineLang, textAttrs } from "@/lib/languages";
 import { loadProfile } from "@/lib/profile";
 import { loadScope, saveScope, type Scope as SharedScope } from "@/lib/scope";
 import { navFilter, navItem, sectorGroup } from "@/lib/sectors";
 import { followRel } from "@/lib/seo";
+import { arrivedByTraversal, rememberEntry, withModifier } from "@/lib/nav";
+import { usePendingReturn, useSelection } from "./reading/storySelection";
+import { reveal, TimelinePane, useSwipe, type Places } from "./reading/TimelinePane";
+import { LatestRecord } from "./reading/WhereItStands";
 import { useScrollRestore } from "@/lib/useScrollRestore";
 import { useStateName } from "@/lib/useStateName";
-import { ForwardArrow } from "@/components/icons";
+import { ForwardArrow, ReaderIcon } from "@/components/icons";
 
-/**
- * Stories: what is developing over days (the URL stays /trending). Design
- * System v2 · Reading board, flow 01: a title and one line on what the page
- * is, the subject chips (no counts: the list is one capped page), then one
- * ArcRow per story — subject · span · last update, the story's name in the
- * record voice, and its counts. Stories are related coverage while their
- * boundaries are unverified (founder, 27 Sep): the page says "provisional"
- * once above the list, and a row counts records, not developments. The list
- * API carries no outlet-origin split, so a row draws no coverage bar: one grey
- * bar at a fixed width carried no data but read as a chart.
- *
- * Trending has no "all" tier — National IS everything here — so the shared
- * scope is narrowed at this one call site, and writing it back never narrows
- * what the Feed saved (an "all" there stays "all").
- *
- * `initial` is the national list the server fetched (app/trending/page.tsx),
- * so the stories are in the HTML for crawlers; a reader whose scope is their
- * state re-fetches once the profile is read.
- */
 type Scope = Extract<SharedScope, "region" | "national">;
 
 /** The API serves a ranked page, not the whole set: a full page prints "24+". */
 const LIMIT = 24;
 
 export function StoriesPage({ initial = null }: { initial?: TrendingStory[] | null }) {
+  const pending = usePendingReturn();
+  const [slug, select] = useState<string>();
+  const [attempt, retry] = useState(0);
   const [state, setState] = useState<string | null>(null);
   const [scope, setScope] = useState<Scope>("national");
   const [group, setGroup] = useState<string | null>(null);
@@ -53,19 +41,25 @@ export function StoriesPage({ initial = null }: { initial?: TrendingStory[] | nu
   // The profile is a client-only read: wait for it rather than fetch national
   // and then again scoped.
   const [ready, setReady] = useState(false);
-  // The masthead's clock is the reader's, read after mount: the server's would
-  // be minutes stale in the cached HTML and would not hydrate.
-  const [clock, setClock] = useState<string | null>(null);
+  // Read the IST day after hydration, independently of the cached national list.
+  const [date, setDate] = useState<string | null>(null);
   const stateName = useStateName(state);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const saved = arrivedByTraversal() && history.state?.prismStoriesList;
+    if (saved) {
+      select(saved.slug);
+      if (navItem(saved.group)) setGroup(saved.group);
+    }
     const p = loadProfile();
     if (p?.state) setState(p.state);
-    const saved = loadScope(Boolean(p?.state));
-    if (saved) setScope(saved === "region" ? "region" : "national");
+    const scopeValue = loadScope(Boolean(p?.state));
+    if (saved?.scope === "national" || (saved?.scope === "region" && p?.state)) setScope(saved.scope);
+    else if (scopeValue) setScope(scopeValue === "region" ? "region" : "national");
     else if (p?.state) setScope("region");
+    if (saved?.group || (p?.state && (saved?.scope ?? scopeValue ?? "region") === "region")) setStories(null);
     setReady(true);
-    setClock(istTime(new Date().toISOString()));
+    setDate(longDay(istToday()));
   }, []);
 
   const pickScope = (next: Scope) => {
@@ -86,9 +80,12 @@ export function StoriesPage({ initial = null }: { initial?: TrendingStory[] | nu
       .then((s) => { if (!cancelled) setStories(s); })
       .catch(() => { if (!cancelled) setError("The Prism API is unreachable right now."); });
     return () => { cancelled = true; };
-  }, [scope, state, group, ready]);
+  }, [scope, state, group, ready, attempt]);
 
-  useScrollRestore("trending:scrollY", stories !== null);
+  const picked = stories?.find(s => s.slug === slug) ?? stories?.[0];
+  useLayoutEffect(() => {
+    if (ready && picked) rememberEntry({ prismStoriesList: { slug: picked.slug, group, scope } });
+  }, [picked, group, scope, ready]);
 
   // Only what the API gives: how many came back (a full page is "24+", the
   // list is capped), how many gained a new outlet in the last six hours, and
@@ -105,21 +102,13 @@ export function StoriesPage({ initial = null }: { initial?: TrendingStory[] | nu
 
   const scopes: [Scope, string][] = [["region", stateName ?? "Your state"], ["national", "National"]];
   const subject = navItem(group)?.name ?? null;
-  // Said once for the page, not on every row (founder, 27 Sep: stories are
-  // related coverage while their boundaries are unverified).
-  const provisional = Boolean(stories?.some((s) => s.boundary_status !== "verified"));
-
   return (
-    <div className="mx-auto max-w-[760px] px-[var(--gutter)] pb-[calc(var(--tabbar)+24px)] lg:pb-16">
-      <Masthead dateline={clock ? `Stories · ${clock} IST` : "Stories"} datelineM={clock ? `${clock} IST` : null} />
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 pt-4 lg:gap-5 lg:pt-8">
-        <div className="grid gap-2">
-          <h1 id="stories-title" className="[font:var(--t-display-m)] lg:[font:var(--t-display-l)]" style={{ letterSpacing: "var(--track-display)", textWrap: "balance" }}>
-            Developing stories
-          </h1>
-          <p style={{ font: "var(--t-body-s)", color: "var(--ink-3)" }}>
-            Stories that run over days, each with the reports on it, grouped as related reporting.
-          </p>
+    <div data-reader className="today-front stories-page mx-auto max-w-[1240px] px-[var(--gutter)] pb-[calc(var(--tabbar)+24px)] lg:pb-16">
+      <Masthead dateline={null} />
+      <div className="today-heading pt-3 lg:pt-6">
+        <div className="today-titlebar">
+          <h1 id="stories-title">Stories</h1>
+          {date && <Link href="/archive" className="today-calendar"><ReaderIcon name="today" />{date}</Link>}
         </div>
         {state && (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Scope">
@@ -128,34 +117,26 @@ export function StoriesPage({ initial = null }: { initial?: TrendingStory[] | nu
             ))}
           </div>
         )}
-        <SectorStrip active={group} onPick={setGroup} allHref="/trending" allLabel="All stories" />
-        <section aria-labelledby="stories-title" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
+        <div className="today-subjects">
+          <SectorStrip active={group} onPick={setGroup} allHref="/trending" allLabel="All stories" />
+        </div>
+        <section aria-labelledby="stories-title" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
           {error ? (
-            <Alert tone="error">{error}</Alert>
+            <div><Alert tone="error">{error}</Alert><button className="story-action" onClick={() => retry(n => n + 1)}>Try again</button></div>
           ) : stories === null ? (
             <ArcListSkeleton />
           ) : stories.length === 0 ? (
             <EmptyState
               title={subject ? `No developing ${subject} stories right now` : "No developing stories right now"}
-              action={subject ? <button type="button" onClick={() => setGroup(null)} className="p-link inline-flex min-h-11 items-center gap-1">All subjects <ForwardArrow /></button> : undefined}
+              action={subject ? <button type="button" onClick={() => setGroup(null)} className="p-link inline-flex min-h-11 items-center gap-1">All subjects <ForwardArrow /></button> : <button className="story-action" onClick={() => retry(n => n + 1)}>Try again</button>}
             >
               A story appears here once two or more outlets have reported it across two or more records.
             </EmptyState>
           ) : (
-            <>
-              {subline && <p className="p-count whitespace-normal">{subline}</p>}
-              {provisional && (
-                <p className="flex flex-wrap items-center gap-2" style={{ font: "var(--t-body-s)", color: "var(--ink-2)" }}>
-                  <StatusPill status="provisional" />
-                  <span>Grouped automatically and under review. No order of events is implied.</span>
-                </p>
-              )}
-              <ol className="p-print">
-                {stories.map((s) => <ArcRow key={s.slug} story={s} />)}
-              </ol>
-            </>
+            picked && <Explorer stories={stories} picked={picked} select={select} ready={ready} pending={pending} />
           )}
         </section>
+        {subline && <p className="reader-meta">{subline}</p>}
       </div>
     </div>
   );
@@ -163,61 +144,110 @@ export function StoriesPage({ initial = null }: { initial?: TrendingStory[] | nu
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/**
- * One developing story (Reading board · ArcRow): "Verified" first when it is
- * (provisional is said once for the page), then subject · span · last update,
- * the story's name, and its counts. State is line
- * form: a single-outlet story sits on a dashed rule, one that has not moved in
- * three days at reduced weight. A story opens on its own page (lib/arc). A
- * founder's pin is said in words, first: it is why the row leads.
- */
-function ArcRow({ story }: { story: TrendingStory }) {
-  const verified = story.boundary_status === "verified";
-  const single = story.source_count <= 1;
-  const stale = isStale(story);
+function Counts({ story }: { story: TrendingStory }) {
   const span = spanDays(story);
-  const group = sectorGroup(story.sector);
-  // "updated 11h ago" goes through <Ago>: this page is prerendered, so the
-  // server's relative time and the reader's legitimately differ (React #418).
-  const prov: React.ReactNode[] = [
-    span ? plural(span, "day", "days") : null,
-    story.last_updated_at ? <>updated <Ago iso={story.last_updated_at} /></> : null,
-  ].filter(Boolean);
-  const parts = [...(group ? [{ key: "s", subject: true, text: group.name }] : []), ...prov.map((t, i) => ({ key: `p${i}`, subject: false, text: t }))];
+  return <span className="story-counts">
+    <span>{story.boundary_status === "verified" ? plural(story.developments, "development", "developments") : plural(story.developments, "story", "stories")} · {plural(story.source_count, "outlet", "outlets")}</span>
+    {span ? ` · ${plural(span, "day", "days")}` : null}
+  </span>;
+}
 
-  return (
-    <li>
-      <Link
-        href={arcHref(story)}
-        rel={followRel(verified)}
-        className={`group grid gap-2 border-b py-4 ${single ? "p-row--single" : ""} ${stale ? "p-row--stale" : ""} active:opacity-65`}
-        style={{ borderColor: single ? "var(--line-strong)" : "var(--line)", color: "var(--ink)" }}
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          {story.pinned && <span className="p-eyebrow">Pinned</span>}
-          {verified && <StatusPill status="verified" label="Verified" />}
-          {parts.length > 0 && (
-            <span className="p-meta">
-              {parts.map((p, i) => (
-                <span key={p.key} className="contents">
-                  {i > 0 && <span className="p-meta__sep" />}
-                  <span className={p.subject ? "p-meta__subject" : "p-meta__prov"}>{p.text}</span>
-                </span>
-              ))}
+type Selection = {
+  picked: TrendingStory;
+  pending: React.RefObject<boolean>;
+  ready: boolean;
+};
+
+function Explorer({ stories, picked, select, ready, pending }: Selection & {
+  stories: TrendingStory[]; select: (slug: string) => void;
+}) {
+  const rail = useRef<HTMLOListElement>(null);
+  const places = useRef<Places>(new Map());
+  const index = stories.indexOf(picked);
+  const choose = (i: number, focus = false) => {
+    if (!stories[i]) return;
+    select(stories[i].slug);
+    if (focus) rail.current?.children[i].querySelector("a")?.focus({ preventScroll: true });
+  };
+  const swipe = useSwipe(dir => choose(index + dir));
+  useLayoutEffect(() => {
+    if (rail.current) reveal(rail.current, rail.current.children[index] as HTMLElement);
+  }, [index, ready]);
+  return <div className="story-explorer">
+    <ol ref={rail} aria-label="Choose a story" className="story-index" onKeyDown={e => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const current = Array.from(e.currentTarget.children).indexOf((e.target as HTMLElement).closest("li")!);
+      const next = { ArrowRight: current + 1, ArrowDown: current + 1, ArrowLeft: current - 1,
+        ArrowUp: current - 1, Home: 0, End: stories.length - 1, " ": current }[e.key];
+      if (next !== undefined) { e.preventDefault(); choose(next, true); }
+    }}>
+      {stories.map((story, i) => {
+        const verified = story.boundary_status === "verified";
+        const title = story.label ?? story.hero_title;
+        return <li key={story.slug}>
+          <Link href={arcHref(story)} prefetch={false} rel={followRel(verified)} data-no-progress
+            aria-current={story === picked ? "true" : undefined} aria-controls="story-focus" tabIndex={!ready || story === picked ? 0 : -1}
+            className={`${story.source_count <= 1 ? "p-row--single" : ""} ${isStale(story) ? "p-row--stale" : ""}`}
+            onClick={e => {
+              if (withModifier(e) || e.button !== 0) return;
+              e.preventDefault();
+              choose(i);
+            }}>
+            {story.pinned && <span className="p-eyebrow">Pinned</span>}
+            <span className="story-name" {...textAttrs(headlineLang(title))}>{title}</span>
+            <span className="story-index-meta">
+              <Counts story={story} />
+              <span className="sr-only"> {verified && "Verified"} {sectorGroup(story.sector)?.name}
+                {story.last_updated_at && <> updated <Ago iso={story.last_updated_at} /></>}
+              </span>
             </span>
-          )}
-        </div>
-        <h2 {...textAttrs(headlineLang(story.label ?? story.hero_title))} className="text-balance group-hover:underline" style={{ font: "var(--t-title)", textUnderlineOffset: 4, textDecorationThickness: 1 }}>
-          {story.label ?? story.hero_title}
-        </h2>
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
-          <span className="p-count">
-            {verified ? plural(story.developments, "development", "developments") : plural(story.developments, "story", "stories")} · {plural(story.source_count, "outlet", "outlets")}
-          </span>
-        </span>
-      </Link>
-    </li>
-  );
+          </Link>
+        </li>;
+      })}
+    </ol>
+    <section id="story-focus" aria-labelledby="story-label" {...swipe}>
+      {picked.boundary_status !== "verified" && <p className="reader-meta mb-2">
+        <StatusPill status="provisional" /> Grouped automatically and under review. No order of events is implied.
+      </p>}
+      <h2 id="story-label" aria-live="polite" {...textAttrs(headlineLang(picked.label ?? picked.hero_title))}>{picked.label ?? picked.hero_title}</h2>
+      <Counts story={picked} />
+      <StoryFocus key={picked.slug} picked={picked} pending={pending} ready={ready} places={places} />
+    </section>
+  </div>;
+}
+
+function StoryFocus({ picked, pending, ready, places }: Selection & { places: React.RefObject<Places> }) {
+  const verified = picked.boundary_status === "verified";
+  const { verified: group, failed, retry, canonical, loading } =
+    useSelection(ready && verified ? picked.slug : null, picked.developments);
+  // The ranked page carries no owner UUID. A named hero outside the
+  // canonical group is a positive sign this ranked snapshot is stale.
+  const hero = canonicalUuid(picked.hero_event_id);
+  const story = group && (picked.hero_event_id == null || group.members.some(m => m.id === hero)) ? group : null;
+  const details = <Link className="story-action" data-story-action="details" prefetch={false} rel={followRel(verified)}
+    href={arcHref({ slug: canonical ?? picked.slug })}>
+    <ReaderIcon name={story ? "timeline" : "outlet"} />
+    {story ? <span>All {story.members.length}<span className="story-noun"> developments</span></span> : "Open related reporting"} <ForwardArrow />
+  </Link>;
+  if (story) return <>
+    <LatestRecord row={story.latest} photos={picked.photos} />
+    <TimelinePane story={story} pending={pending} places={places} details={details} />
+  </>;
+  return <>
+    {ready && !loading && <RelatedReturn slug={picked.slug} />}
+    {details}
+    <div role="status" className="reader-meta">
+      {loading ? "Checking developments…" : verified && ready && <>
+        {failed ? "The timeline could not load." : "A complete timeline isn’t available."}
+        {picked.developments <= 100 && <button className="story-action" onClick={retry}>Try again</button>}
+      </>}
+    </div>
+  </>;
+}
+
+function RelatedReturn({ slug }: { slug: string }) {
+  useScrollRestore(`trending:related:${slug}`, true);
+  return null;
 }
 
 /** The list's own shape while it loads: pill and meta, a title line. */

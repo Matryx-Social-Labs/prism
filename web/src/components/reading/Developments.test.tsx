@@ -13,7 +13,7 @@ const titles = () => within(screen.getByRole("list")).getAllByRole("link").map((
 const facets = [{ facet: "event", n: 3 }, { facet: "response", n: 2 }];
 
 function setup(nextBefore: string | null = "c1", mode: "timeline" | "related" = "timeline") {
-  render(<Developments slug="s" developments={[dev("a", "A"), dev("b", "B")]} nextBefore={nextBefore} facets={facets} total={5} cast={[]} mode={mode} />);
+  render(<Developments slug="s" developments={[dev("a", "A"), dev("b", "B")]} nextBefore={nextBefore} facets={facets} total={5} mode={mode} />);
 }
 
 beforeEach(() => fetchStoryDevelopments.mockReset());
@@ -119,4 +119,31 @@ describe("Facet chips", () => {
     expect(titles()).toEqual(["A", "B"]);
     expect(screen.getByRole("button", { name: "All 5" })).toHaveAttribute("aria-pressed", "true");
   });
+});
+
+it("returns to one deep page without replaying every preceding cursor", async () => {
+  const key = "trending:s:reports";
+  const href = "/story/c";
+  const original = history.state;
+  history.replaceState({
+    prismPlace: { key, href, y: 0 },
+    prismReportPage: { key, href, before: "c20", facet: null },
+  }, "");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  fetchStoryDevelopments.mockResolvedValue(page([dev("c", "C")], "c21"));
+  const { unmount } = render(
+    <Developments slug="s" pending={{ current: true }} developments={[dev("a", "A")]}
+      nextBefore="c1" facets={[]} total={1200} mode="timeline" />,
+  );
+  try {
+    expect(await screen.findByRole("link", { name: "C" })).toHaveAttribute("href", href);
+    expect(fetchStoryDevelopments).toHaveBeenCalledTimes(1);
+    expect(fetchStoryDevelopments).toHaveBeenCalledWith("s", expect.objectContaining({ before: "c20" }));
+    expect(screen.queryByRole("group", { name: "Dates in IST" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back to first page" }));
+    expect(titles()).toEqual(["A"]);
+  } finally {
+    unmount();
+    history.replaceState(original, "");
+  }
 });

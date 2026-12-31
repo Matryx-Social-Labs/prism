@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 
 import { Attention } from "@/components/Attention";
@@ -9,27 +11,15 @@ import { SectionHead } from "@/components/SectionHead";
 import { BackBar } from "@/components/ui";
 import type { StoryDevelopment, StoryOutlet, TrendingStoryDetail } from "@/lib/api";
 import { publishers } from "@/lib/coverage";
-import { reportedAt } from "@/lib/dateline";
+import { canonicalUuid } from "@/lib/arc";
+import { TimelinePane } from "./TimelinePane";
+import { usePendingReturn, useSelection } from "./storySelection";
 import { entityRel } from "@/lib/entities";
 import { framesFromStory } from "@/lib/photos";
 import { Developments } from "./Developments";
 import { MarkRead } from "./MarkRead";
 import { notHere, plural, reach } from "./figures";
-import { WhereItStands } from "./WhereItStands";
-
-/**
- * The whole story (Design System v2 · Reading board, flow 02): where it stands
- * (WhereItStands: subject, name, the whole story's counts, its latest
- * development, Share), then its developments a page at a time, newest first
- * (Developments); a provisional grouping lists its related reporting on dashed
- * rules and says no order is implied. Beside it at lg: reports per day (only
- * when the page holds every development), the coverage split and who reported
- * it — on a phone those two live in the Who reported it panel the header's
- * figures open. People and organisations named follows.
- *
- * A server component: the parts that move (the figures' panel, the paged list,
- * the chart's table toggle, Share) are client components.
- */
+import { LatestRecord, WhereItStands } from "./WhereItStands";
 
 function RailHead({ id, children }: { id: string; children: React.ReactNode }) {
   return <h2 id={id} className="p-eyebrow mb-1 pb-2" style={{ borderBottom: "var(--rule-section) solid var(--ink)" }}>{children}</h2>;
@@ -51,9 +41,8 @@ function StoryRail({ s, developments }: { s: TrendingStoryDetail; developments: 
   // Distinct mastheads (The Hindu's English and Tamil editions count once), so
   // the bar, its count and the legend print the same number.
   const outlets = publishers((s.outlets ?? []).map((o) => o.outlet));
-  // ponytail: Reports per day cannot be drawn from one page of developments; it
-  // shows only when the page holds them all (T-052 decides whether a per-day aggregate earns its place).
-  const dated = s.developments.length >= s.counts.developments && s.developments.some((d) => reportedAt(d));
+  // Only the complete membership is passed to the daily chart.
+  const dated = developments.length > 0;
   const mastheads = byMasthead(s.outlets ?? []);
   return (
   <Rail className="grid min-w-0 content-start gap-6" label="About this story">
@@ -102,35 +91,35 @@ function StoryRail({ s, developments }: { s: TrendingStoryDetail; developments: 
 
 export function StoryArc({ s }: { s: TrendingStoryDetail }) {
   const verified = s.boundary_status === "verified";
-  // No development is "here" on the story's own page: that mark belongs to a record.
-  const developments = s.developments.map(notHere);
+  const pending = usePendingReturn();
+  const selection = useSelection(verified && canonicalUuid(s.id) && s.counts.developments > 1 && s.counts.developments <= 100
+    ? s.canonical_slug : null, s.counts.developments, s);
+  const story = selection.verified;
   const photos = framesFromStory(s.photos ?? []);
-  const list = (mode: "timeline" | "related") => (
-    // Keyed on the newest row: a revalidated page with a new latest starts the list over.
-    <Developments key={s.developments[0]?.id ?? "none"} slug={s.canonical_slug} developments={developments} nextBefore={s.next_before} facets={s.facets ?? []}
-      total={s.counts.developments} cast={mode === "timeline" ? s.timeline_cast : []} mode={mode} />
-  );
-
-  const route = verified ? (
+  const route = (
     <section id="developments" aria-labelledby="developments-title" className="scroll-mt-20">
-      <SectionHead id="developments-title" title="All developments" />
-      <div className="mt-2">{list("timeline")}</div>
-    </section>
-  ) : (
-    <section id="developments" aria-labelledby="developments-title" className="scroll-mt-20">
-      <h2 id="developments-title" className="sr-only">Related reporting</h2>
-      {list("related")}
+      <SectionHead id="developments-title" title={verified ? "All developments" : "Related reporting"} />
+      {story ? <TimelinePane key={story.id} story={story} pending={pending} /> : <>
+        {verified && <div role="status" className="reader-meta">
+          {selection.loading ? "Checking developments…" : "Showing records without a confirmed timeline."}
+          {!selection.loading && s.counts.developments <= 100 && s.counts.developments > 1 &&
+            <button className="story-action" onClick={selection.retry}>Try again</button>}
+        </div>}
+        <Developments key={s.id + s.developments[0]?.id} slug={s.canonical_slug}
+          developments={s.developments.map(notHere)} nextBefore={s.next_before} facets={s.facets ?? []}
+          total={s.counts.developments} owner={s.id} pending={pending} mode={verified ? "timeline" : "related"} restoring={!selection.loading} />
+      </>}
     </section>
   );
 
   return (
-    <>
-      {/* display:contents, so the bar sticks to the page and not to a wrapper its own height. */}
+    <div data-reader className="story-shell">
       <MarkRead storyId={s.id} />
       <div className="contents lg:hidden"><BackBar label="Stories" href="/trending" /></div>
-      <div className="mx-auto grid max-w-[1020px] gap-8 px-[var(--gutter)] pb-[calc(var(--tabbar)+32px)] pt-4 lg:grid-cols-[minmax(0,640px)_340px] lg:justify-center lg:gap-10 lg:pb-16 lg:pt-8">
+      <div className="story-direct mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[1020px] gap-8 px-[var(--gutter)] pb-[calc(var(--tabbar)+32px)] pt-4 lg:grid-cols-[minmax(0,640px)_340px] lg:justify-center lg:gap-10 lg:pb-16 lg:pt-8">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
-          <WhereItStands s={s} />
+          <WhereItStands s={s} complete={!!story} />
+          {story && !s.latest && <LatestRecord row={story.latest} photos={s.photos} />}
           {route}
           {photos.length > 0 && (
             <section aria-labelledby="photos-title">
@@ -145,8 +134,8 @@ export function StoryArc({ s }: { s: TrendingStoryDetail }) {
             </section>
           )}
         </div>
-        <StoryRail s={s} developments={developments} />
+        <StoryRail s={s} developments={story?.members ?? []} />
       </div>
-    </>
+    </div>
   );
 }

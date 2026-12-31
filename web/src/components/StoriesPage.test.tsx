@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StoriesPage as TrendingPage } from "@/components/StoriesPage";
 import type { TrendingStory } from "@/lib/api";
@@ -7,7 +7,9 @@ import type { TrendingStory } from "@/lib/api";
 const fetchTrending = vi.hoisted(() => vi.fn());
 const fetchRegions = vi.hoisted(() => vi.fn());
 const loadProfile = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/api", () => ({ fetchTrending, fetchRegions }));
+const fetchTrendingStory = vi.hoisted(() => vi.fn());
+const fetchStoryDevelopments = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/api", () => ({ fetchTrending, fetchRegions, fetchTrendingStory, fetchStoryDevelopments }));
 vi.mock("@/lib/profile", () => ({ loadProfile }));
 // @/lib/scope is deliberately NOT mocked: the persisted value is the point.
 
@@ -29,6 +31,8 @@ const lastQuery = () => fetchTrending.mock.calls.at(-1)![0];
 const row = (name: string | RegExp) => screen.getByRole("link", { name });
 
 beforeEach(() => {
+  fetchTrendingStory.mockReset().mockResolvedValue(null);
+  fetchStoryDevelopments.mockReset();
   fetchRegions.mockReset().mockResolvedValue([{ code: "IN-KL", name: "Kerala" }, { code: "IN-BR", name: "Bihar" }]);
   fetchTrending.mockReset().mockResolvedValue([story()]);
   loadProfile.mockReset().mockReturnValue(null);
@@ -225,7 +229,89 @@ describe("Trending — a row's counts", () => {
   it("prints the counts and draws no coverage bar", async () => {
     const { container } = render(<TrendingPage />);
     await screen.findByRole("list");
-    expect(screen.getByText("5 stories · 4 outlets")).toBeInTheDocument();
+    expect(screen.getAllByText("5 stories · 4 outlets")).toHaveLength(2); // selector and selected pane
     expect(container.querySelector(".covbar")).toBeNull();
+  });
+});
+
+describe("Stories selection", () => {
+  const picked = story({ boundary_status: "verified", developments: 3, hero_event_id: null });
+  const other = story({ slug: "other", label: "Other" });
+  const rows = [0, 1, 2].map(n => ({
+    id: crypto.randomUUID(), title: String(n), source_count: n + 1,
+    first_published_at: new Date(Date.UTC(2026, 0, 2 - n, 20)).toISOString(),
+  }));
+  const detail = { id: crypto.randomUUID(), slug: picked.slug, canonical_slug: picked.slug,
+    status: "active", boundary_status: "verified", counts: { developments: 3 },
+    developments: rows, next_before: null, latest: rows[0], first: rows[2] };
+
+  it("preserves order, isolates the provisional notice and verifies the final page before showing dates", async () => {
+    fetchTrendingStory.mockResolvedValueOnce({ ...detail, developments: rows.slice(0, 2), next_before: "more" })
+      .mockResolvedValue(detail);
+    let finish!: (value: unknown) => void;
+    fetchStoryDevelopments.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    render(<TrendingPage initial={[picked, other]} />);
+    const links = within(screen.getByRole("list")).getAllByRole("link");
+    expect(links.map(a => a.getAttribute("href"))).toEqual(["/trending/kerala-power", "/trending/other"]);
+    expect(links[0]).toHaveAttribute("aria-current", "true");
+    expect(screen.queryByText(/provisional/i)).toBeNull();
+    await waitFor(() => expect(fetchStoryDevelopments).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("Latest")).toBeNull();
+    await act(async () => finish({ developments: [rows[2]], next_before: null }));
+    expect(screen.getByText("Latest").closest("a")).toHaveAttribute("href", "/story/" + rows[0].id);
+    const pane = within(screen.getByRole("region", { name: "Earlier developments in IST" }));
+    expect(pane.getAllByRole("link").map(a => a.textContent)).toEqual(["1", "2"]);
+    fireEvent.click(screen.getByRole("button", { name: "Latest first" }));
+    expect(pane.getAllByRole("link").map(a => a.textContent)).toEqual(["2", "1"]);
+    fireEvent.click(pane.getByRole("button", { name: "Reporting · 2" }));
+    const first = pane.getByRole("button", { name: "Reporting · 1" });
+    fireEvent.click(first);
+    expect(pane.getByText(/3 outlets/)).toBeVisible();
+    expect(pane.getByText(/2 outlets/)).toBeVisible();
+    fireEvent.click(first);
+    expect(pane.queryByText(/2 outlets/)).toBeNull();
+    expect(pane.getByText(/3 outlets/)).toBeVisible();
+    expect(fetchStoryDevelopments).toHaveBeenCalledTimes(1);
+    const day = screen.getByRole("button", { name: "1 Jan 2026" });
+    fireEvent.keyDown(day, { key: "ArrowRight" });
+    expect(screen.getByRole("button", { name: "2 Jan 2026" })).toHaveFocus();
+    fireEvent.keyDown(links[0], { key: "ArrowRight" });
+    expect(links[1]).toHaveFocus();
+    expect(screen.getByText(/provisional/i)).toBeVisible();
+    expect(screen.queryByText("Latest")).toBeNull();
+    fireEvent.keyDown(links[1], { key: "Home" });
+    expect(await screen.findByRole("button", { name: "Oldest first" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Reporting · 2" })).toHaveAttribute("aria-expanded", "true");
+    expect(fetchTrending).not.toHaveBeenCalled();
+  });
+
+  it("aborts selection on swipe, ignoring a late result and never walking the provisional group", async () => {
+    let finish!: (value: unknown) => void;
+    fetchTrendingStory.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    render(<TrendingPage initial={[picked, other]} />);
+    const focus = document.getElementById("story-focus")!;
+    fireEvent.touchStart(focus, { touches: [{ clientX: 250, clientY: 110 }] });
+    fireEvent.touchEnd(focus, { touches: [], changedTouches: [{ clientX: 125, clientY: 100 }] });
+    await act(async () => finish(detail));
+    expect(fetchTrendingStory.mock.calls[0][1].signal.aborted).toBe(true);
+    expect(fetchTrendingStory).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Latest")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Other" })).toBeVisible();
+  });
+
+  it("withholds the timeline if the ranked hero is no longer in the group", async () => {
+    fetchTrendingStory.mockResolvedValue(detail);
+    render(<TrendingPage initial={[{ ...picked, hero_event_id: crypto.randomUUID() }]} />);
+    expect(await screen.findByText(/complete timeline/)).toBeVisible();
+    expect(screen.queryByText("Latest")).toBeNull();
+  });
+
+  it("keeps a direct route through failure and retry, without promoting a stale count", async () => {
+    fetchTrendingStory.mockRejectedValueOnce(new Error()).mockResolvedValue(detail);
+    render(<TrendingPage initial={[{ ...picked, developments: 4 }]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/complete timeline/)).toBeVisible();
+    expect(screen.getByRole("link", { name: /Open related/ })).toHaveAttribute("href", "/trending/kerala-power");
+    expect(screen.queryByText("Latest")).toBeNull();
   });
 });
