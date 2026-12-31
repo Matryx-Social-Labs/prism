@@ -39,17 +39,13 @@ export function XPosts({ posts }: { posts: XPostOut[] }) {
         return (
           <li key={p.post_id} className="p-card grid min-w-0 gap-2.5" data-testid="x-post">
             <div className="flex items-center gap-2.5">
-              <a href={profile} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0" aria-label={`@${p.handle} on X`}>
-                <Avatar post={p} />
+              <a href={profile} aria-label={`${p.name} @${p.handle}`} target="_blank" rel="noopener noreferrer" className="group flex min-h-reader-size-target min-w-reader-size-target flex-1 items-center gap-2.5">
+                <span className="shrink-0"><Avatar post={p} /></span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  <span dir="auto" className="block font-semibold group-hover:underline">{p.name}</span>
+                  <span dir="ltr" className="block font-mono text-reader-role-meta text-reader-ink-2">@{p.handle}</span>
+                </span>
               </a>
-              <div className="min-w-0 flex-1">
-                <a dir="auto" href={profile} target="_blank" rel="noopener noreferrer" className="block font-semibold hover:underline">
-                  {p.name}
-                </a>
-                <a dir="ltr" href={profile} target="_blank" rel="noopener noreferrer" className="block font-mono text-reader-role-meta text-reader-ink-2">
-                  @{p.handle}
-                </a>
-              </div>
               <span className="inline-flex shrink-0 text-reader-ink-2" aria-label="X">
                 <XIcon size={14} />
               </span>
@@ -58,10 +54,10 @@ export function XPosts({ posts }: { posts: XPostOut[] }) {
               {p.text}
             </p>
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <a href={p.url} target="_blank" rel="noopener noreferrer" className="p-count">
+              <a href={p.url} target="_blank" rel="noopener noreferrer" className="p-count inline-flex min-h-reader-size-target min-w-reader-size-target items-center">
                 <Ago iso={p.created_at} />
               </a>
-              <a href={p.url} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex min-h-reader-size-target items-center gap-1 font-semibold text-reader-action">
+              <a href={p.url} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex min-h-reader-size-target min-w-reader-size-target items-center gap-1 font-semibold text-reader-action">
                 View on X <ArrowUpRight size={13} />
               </a>
             </div>

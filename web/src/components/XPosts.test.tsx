@@ -20,9 +20,10 @@ const post = (over: Partial<XPostOut> = {}): XPostOut => ({
 describe("the row X's display rules and the record agree on", () => {
   it("prints the author linking to the profile, the text as written, the time linking to the post, and View on X", () => {
     render(<XPosts posts={[post()]} />);
-    const name = screen.getByRole("link", { name: "Reserve Bank of India" });
-    expect(name).toHaveAttribute("href", "https://x.com/RBI");
-    expect(screen.getByRole("link", { name: "@RBI" })).toHaveAttribute("href", "https://x.com/RBI");
+    const profile = screen.getByRole("link", { name: "Reserve Bank of India @RBI" });
+    expect(profile).toHaveAttribute("href", "https://x.com/RBI");
+    expect(profile.querySelector("img")).toHaveAttribute("alt", "");
+    expect(screen.getAllByRole("link")).toHaveLength(3);
     // Verbatim, line break and all — never truncated, never "smartened".
     expect(screen.getByText(/OMO sale of Government of India securities/).textContent).toBe(post().text);
     expect(screen.getByRole("link", { name: "View on X" })).toHaveAttribute("href", "https://x.com/RBI/status/1001");
@@ -49,3 +50,8 @@ it("preserves ranked full posts and falls back to the account initials on image 
   expect(screen.getAllByRole("link", { name: "View on X" })[0]).toHaveAttribute("rel", "noopener noreferrer");
   expect(screen.queryByText(/first on X/i)).toBeNull();
 });
+
+it.each(["https://x.com/other/status/1001", "https://x.com/RBI/status/1002"])(
+  "hides a post whose supplied original %s disagrees with its account or ID",
+  url => expect(visibleXPosts([post({ url })])).toEqual([]),
+);
