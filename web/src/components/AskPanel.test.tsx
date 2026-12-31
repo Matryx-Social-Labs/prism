@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { ReaderButton } from "./reader/Actions";
 import { AskPanel } from "@/components/AskPanel";
 import type { AskCallbacks } from "@/lib/api";
 
@@ -258,6 +260,41 @@ describe("AskPanel — submitting", () => {
 });
 
 describe("AskPanel — the floating panel", () => {
+  it("returns a visible ring to the mast Ask action after touch inspection and two Escapes", async () => {
+    function RecordAsk() {
+      const [open, setOpen] = useState(false);
+      return <>
+        <div className="record-mast">
+          <ReaderButton icon="discuss" variant="chip" label="Ask Prism" onClick={() => setOpen(true)} />
+        </div>
+        <AskPanel {...PROPS} open={open} onOpenChange={setOpen} launcher={false} />
+      </>;
+    }
+
+    const user = userEvent.setup();
+    const stream = streamController();
+    render(<RecordAsk />);
+    const opener = screen.getByRole("button", { name: "Ask Prism" });
+    await user.tab();
+    expect(opener).toHaveFocus();
+    await user.keyboard("{Enter}why?{Enter}");
+    act(() => {
+      stream.cb().onToken("Answer [1].");
+      stream.cb().onCitations([{ number: 1, article_id: "a", source_name: "Outlet", url: null }]);
+      stream.cb().onDone();
+    });
+    const mark = screen.getByRole("button", { name: /Inspect report 1/ });
+    await user.pointer({ target: mark, keys: "[TouchA]" });
+    expect(mark).toHaveAttribute("aria-expanded", "true");
+    await user.keyboard("{Escape}");
+    expect(mark).toHaveFocus();
+    expect(mark).toHaveAttribute("aria-expanded", "false");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(opener).toHaveFocus());
+    // jsdom leaves the outline shorthand's custom properties unresolved.
+    expect(getComputedStyle(opener).outline).toContain("var(--reader-stroke-focus) solid");
+  });
+
   it("closes on Escape and on the scrim", async () => {
     const onOpenChange = vi.fn();
     render(<AskPanel {...PROPS} open onOpenChange={onOpenChange} launcher={false} />);
